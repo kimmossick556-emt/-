@@ -4,3 +4,5 @@ __pycache__/
 node_modules/
 *.blend1
 .pytest_cache/
+# headless capture output of the boss viewers (regenerable review stills)
+bosses/*/shots/
