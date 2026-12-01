@@ -6,3 +6,10 @@ node_modules/
 .pytest_cache/
 # headless capture output of the boss viewers (regenerable review stills)
 bosses/*/shots/
+# TEMPORARY while the boss viewers are being reworked: built pages and regenerated rigs change on every
+# build, so only their sources are checkpointed; the finished files get committed once at the end.
+bosses/*/*.html
+bosses/*/assets/*_rigged*.glb
+bosses/*/assets/*.new.glb
+bosses/*/tmp/
+bosses/*/out/
