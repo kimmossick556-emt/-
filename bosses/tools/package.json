@@ -1,0 +1,17 @@
+{
+  "name": "boss-viewer-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Re-rigging, embedding and headless capture tools for the boss viewers (Hrimvald, Flame Lich).",
+  "dependencies": {
+    "@gltf-transform/core": "^4.0.0",
+    "@gltf-transform/extensions": "^4.0.0",
+    "@gltf-transform/functions": "^4.0.0",
+    "esbuild": "^0.25.0",
+    "gl-matrix": "^3.4.3",
+    "meshoptimizer": "^0.22.0",
+    "sharp": "^0.33.0",
+    "three": "0.170.0"
+  }
+}
