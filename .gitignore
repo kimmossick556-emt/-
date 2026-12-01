@@ -1,0 +1,6 @@
+build/
+__pycache__/
+*.pyc
+node_modules/
+*.blend1
+.pytest_cache/

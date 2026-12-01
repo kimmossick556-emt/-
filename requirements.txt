@@ -1,0 +1,13 @@
+# Pinned to the versions verified in the build environment (Python 3.13).
+# petforge itself needs: numpy, scipy, scikit-image, pillow (+ bpy for the
+# Blender side) and pytest for the tests.
+bpy==5.3.0
+numpy==2.5.3
+scipy==1.18.1
+scikit-image==0.26.0
+pillow==13.0.0.post1
+pytest==9.1.1
+# used by later pipeline phases (export checks, UV atlas, glTF inspection)
+trimesh==5.2.2
+pygltflib==1.16.5
+xatlas==0.0.11

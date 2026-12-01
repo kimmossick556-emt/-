@@ -1,0 +1,25 @@
+{
+  "name": "petforge-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node-side validation, inspection, headless rendering and viewer build tools for exported pet assets (GLB/FBX).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "validate": "node validate_gltf.mjs",
+    "inspect": "node inspect_glb.mjs",
+    "render": "node render_glb.mjs",
+    "inspect-fbx": "node inspect_fbx.mjs",
+    "build-viewer": "node viewer/build.mjs"
+  },
+  "dependencies": {
+    "gltf-validator": "2.0.0-dev.3.10",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  }
+}

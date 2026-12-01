@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1e24">
+<title>__TITLE__</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <canvas id="view" tabindex="0" aria-label="3D 모델 뷰"></canvas>
+    <header id="hud">
+      <h1 id="title">__TITLE__</h1>
+      <p id="stats"></p>
+    </header>
+    <p id="hint"></p>
+    <div id="loading" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text">불러오는 중…</p>
+    </div>
+  </main>
+  <aside id="panel" aria-label="조작 패널">
+    <button id="panel-toggle" type="button" aria-expanded="true" aria-controls="panel-body"><span class="grip" aria-hidden="true"></span><span class="sr" id="panel-toggle-label">패널 접기</span></button>
+    <div id="panel-body">
+      <section id="sec-view">
+        <h2>보기</h2>
+        <div class="chips" id="view-chips"></div>
+      </section>
+      <section id="sec-anim" hidden>
+        <h2>애니메이션</h2>
+        <div class="chips" id="anim-chips"></div>
+        <div class="row" id="anim-controls">
+          <button class="chip small" id="anim-pause" type="button" aria-pressed="false">일시정지</button>
+          <span class="row-label">속도</span>
+          <div class="chips tight" id="speed-chips"></div>
+        </div>
+      </section>
+      <section id="sec-expr" hidden>
+        <h2>표정</h2>
+        <div class="chips" id="expr-chips"></div>
+        <details id="expr-details">
+          <summary>세부 조절</summary>
+          <div id="expr-sliders"></div>
+        </details>
+      </section>
+      <section id="sec-lod" hidden>
+        <h2>LOD (디테일 단계)</h2>
+        <div class="chips" id="lod-chips"></div>
+      </section>
+      <section id="sec-display">
+        <h2>표시</h2>
+        <div class="toggles" id="toggles"></div>
+      </section>
+      <p id="footer"></p>
+    </div>
+  </aside>
+</div>
+<script id="model-meta" type="application/json">__META__</script>
+<script id="model-data" type="application/octet-stream">__GLB_BASE64__</script>
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>
