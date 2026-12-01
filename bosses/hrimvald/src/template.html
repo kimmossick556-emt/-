@@ -1,0 +1,206 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Hrimvald Boss Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one dark frozen hall — the seal-break cinematic first, run sheet and spec sheet below. */
+:root {
+  color-scheme: dark;
+  --bg: #060a10;
+  --panel: #0c131c;
+  --panel-2: #101a26;
+  --line: #1d2b3b;
+  --fg: #dce8f4;
+  --muted: #8397ab;
+  --ice: #7fd6ff;
+  --ice-deep: #2b8fd6;
+  --frost: #d4f3ff;
+  --shade: rgba(4, 8, 13, 0.62);
+  --font-display: "Marcellus SC", "Cinzel", Georgia, serif;
+  --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+html, body { background: var(--bg); color: var(--fg); }
+body { font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { padding-block: 26px 16px; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ice); }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(34px, 6vw, 60px); line-height: 1.02; margin: 6px 0 8px; letter-spacing: 0.03em; text-wrap: balance; }
+h1 .ko { display: block; font-family: var(--font-body); font-weight: 500; font-size: clamp(16px, 2.2vw, 20px); letter-spacing: 0.02em; color: var(--muted); margin-top: 6px; }
+.lede { max-width: 66ch; color: var(--muted); margin: 0; }
+
+.stage-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; min-width: 0; }
+.stage { position: relative; aspect-ratio: 21 / 9; max-width: 100%; background: #000; }
+@media (max-width: 960px) { .stage { aspect-ratio: 16 / 10; } }
+@media (max-width: 600px) { .stage { aspect-ratio: 4 / 5; } }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.hud { position: absolute; left: 14px; top: 12px; right: 14px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; font-family: var(--font-mono); font-size: 12px; color: var(--frost); text-shadow: 0 1px 3px #000; letter-spacing: 0.06em; }
+#hudPhase { font-weight: 600; }
+#hudTime { font-variant-numeric: tabular-nums; opacity: 0.85; }
+.hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); font-family: var(--font-mono); font-size: 12px; color: var(--frost); background: var(--shade); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap; animation: hintIn 0.8s ease both; }
+@keyframes hintIn { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-family: var(--font-mono); font-size: 13px; background: #000; text-align: center; }
+.loading .bar { width: min(260px, 70vw); height: 2px; background: var(--line); margin: 12px auto 0; overflow: hidden; border-radius: 2px; }
+.loading .bar i { display: block; height: 100%; width: 0%; background: var(--ice); transition: width 0.25s; }
+
+.transport { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 12px; border-top: 1px solid var(--line); }
+.timeline { position: relative; flex: 1 1 420px; min-width: 0; }
+.phases { display: flex; gap: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.phase { flex-basis: 0; min-width: 0; padding: 0 0 6px; border-bottom: 2px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 0.3s, border-color 0.3s; }
+.phase span { padding-left: 2px; }
+.phase.on { color: var(--frost); border-color: var(--ice-deep); }
+.prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none; }
+.prog i { display: block; height: 100%; width: 0; background: var(--ice); box-shadow: 0 0 8px var(--ice); }
+.btns { display: flex; gap: 8px; }
+button { font: inherit; font-size: 13px; color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--ice-deep); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+
+.details { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 860px) { .details { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+.card h3 { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
+.card .sub { font-family: var(--font-mono); font-size: 12px; color: var(--ice); margin-bottom: 12px; }
+.runsheet { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.runsheet td { padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.runsheet tr:last-child td { border-bottom: 0; }
+.runsheet td:first-child { font-family: var(--font-mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; width: 1%; }
+.runsheet b { font-weight: 700; color: var(--frost); margin-right: 6px; }
+.card.wide { grid-column: 1 / -1; }
+.atk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.atk-grid section { border: 1px solid var(--line); border-radius: calc(var(--radius) - 4px); padding: 12px; background: var(--panel-2); min-width: 0; }
+.atk-grid h4 { margin: 0 0 2px; font-size: 15px; color: var(--frost); }
+.atk-grid .meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--ice); margin-bottom: 8px; }
+.atk-grid p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--fg); }
+.runsheet span { color: var(--muted); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 5px 14px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.callouts { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.callouts li { display: grid; gap: 2px; padding-left: 12px; border-left: 2px solid var(--ice-deep); }
+.callouts b { font-weight: 700; }
+.callouts span { color: var(--muted); font-size: 13px; }
+.sheet { margin: 16px 0 40px; }
+.sheet img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #0a1119; display: block; }
+.sheet figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+[hidden] { display: none !important; }
+.attacks { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; order: 3; }
+.attacks button { font-size: 12.5px; padding: 7px 10px; }
+.attacks button b { font-family: var(--font-mono); font-weight: 600; color: var(--ice); margin-right: 4px; }
+.attacks button[aria-pressed="true"] { border-color: var(--ice); background: var(--panel-2); color: var(--frost); }
+.dmg-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.dmg { position: absolute; left: 0; top: 0; font-family: var(--font-mono); font-weight: 600; font-size: 20px; color: var(--fg); text-shadow: 0 2px 6px #000, 0 0 2px #000; white-space: nowrap; will-change: transform; }
+.dmg.crit { color: #ffd36b; font-size: 28px; }
+.dmg.cold { color: var(--ice); font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="eyebrow">Boss asset · rigged glTF · 봉인 해제 시네마틱</div>
+    <h1>HRIMVALD<span class="ko">흐림발드 — 서리관의 군주</span></h1>
+    <p class="lede">페이지를 열면 바닥을 타고 얼음 안개가 번지고, 그 한가운데 거대한 얼음덩어리에 봉인된 군주가 깨어납니다. 몸을 비틀 때마다 금이 번지다가 봉인이 산산이 터지고, 도끼를 한 손에 쥔 채 미동 없이 내려다봅니다. 연출이 끝나면 드래그해서 둘러보고, 아래 버튼으로 공격 모션 4종을 재생할 수 있습니다.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stage-card" aria-label="봉인 해제 시네마틱">
+    <div class="stage" id="stage">
+      <canvas id="c" aria-label="얼음 봉인을 깨고 나오는 흐림발드 3D 장면"></canvas>
+      <div class="hud"><span id="hudPhase">서리 안개</span><span id="hudTime">00:00.0</span></div>
+      <div class="hint" id="hint" hidden>드래그해서 둘러보기 · 휠로 확대</div>
+      <div class="loading" id="loading"><div><div id="loadText">봉인된 군주를 불러오는 중…</div><div class="bar"><i id="loadBar"></i></div></div></div>
+    </div>
+    <div class="transport">
+      <div class="timeline">
+        <div class="phases" id="phases"></div>
+        <div class="prog"><i id="progFill"></i></div>
+      </div>
+      <div class="attacks" role="group" aria-label="공격 모션">
+        <button type="button" data-attack="1" disabled><b>공격 1</b> 연속 베기</button>
+        <button type="button" data-attack="2" disabled><b>공격 2</b> 얼음 파편</button>
+        <button type="button" data-attack="3" disabled><b>공격 3</b> 도끼 투척</button>
+        <button type="button" data-attack="4" disabled><b>공격 4</b> 냉기 폭발</button>
+      </div>
+      <div class="btns">
+        <button id="btnReplay" type="button">↺ 다시 보기</button>
+        <button id="btnSkip" type="button">건너뛰기</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="details">
+    <div class="card">
+      <h3>연출 구성</h3>
+      <div class="sub">시네마틱 시간 · 파쇄 직후 0.3초는 1/7 속도 슬로모션</div>
+      <table class="runsheet">
+        <tr><td>00:00.0</td><td><b>서리 안개</b><span>봉인 결정 밑에서 얼음 안개가 흘러나와 바닥 전체로 번지고, 얼음 바닥에 서리꽃이 핍니다.</span></td></tr>
+        <tr><td>00:03.6</td><td><b>봉인</b><span>얼음덩어리 속 서리 심장이 뛰기 시작합니다. 박동마다 얼음 안쪽이 맥동합니다.</span></td></tr>
+        <tr><td>00:04.6</td><td><b>균열 ×8</b><span>군주가 몸을 비틀 때마다 금이 퍼지고 파편이 떨어집니다. 표면의 금은 실제로 깨질 조각의 경계선과 같습니다.</span></td></tr>
+        <tr><td>00:07.2</td><td><b>눈 점화</b><span>두 번 깜빡인 뒤 V자 바이저 안의 눈이 켜지고, 갑옷의 서리 문양이 심장에서부터 번지며 점등됩니다.</span></td></tr>
+        <tr><td>00:09.5</td><td><b>응축</b><span>몸을 웅크려 힘을 모으고, 얼음 전체가 빛으로 차오릅니다.</span></td></tr>
+        <tr><td>00:10.0</td><td><b>파쇄</b><span>얼음덩어리가 <span class="js-shards">183</span>조각으로 터져 나가는 순간 일어서며, 도끼를 한 손으로 옮겨 쥐고 오른쪽에 세웁니다. 파편은 실제 중력으로 떨어져 크기가 느껴집니다.</span></td></tr>
+        <tr><td>00:11.0</td><td><b>군림</b><span>기합이나 동작 없이 도끼를 한 손에 쥔 채 가슴을 펴고 플레이어를 내려다봅니다. 망토와 잔해, 안개만 움직입니다.</span></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>설계 사양</h3>
+      <div class="sub">Hrimvald.glb · 실시간 렌더 (three.js)</div>
+      <dl class="kv">
+        <dt>크기 기준</dt><dd>로블록스 기본 캐릭터 5 studs (1 stud = 0.28 m)</dd>
+        <dt>보스 키</dt><dd>30 studs · 8.4 m (기준 ×6)</dd>
+        <dt>도끼 길이</dt><dd>35 studs · 9.8 m (기준 ×7)</dd>
+        <dt>폴리곤</dt><dd id="specTris">≈ 200k tris</dd>
+        <dt>본</dt><dd>84 (루트 Root, 무기 Weapon)</dd>
+        <dt>모션</dt><dd>봉인 해제 1종 + 공격 4종 · 전부 새로 만든 절차 모션 (기존 클립 미사용) + 발/손 IK</dd>
+        <dt>훈련 인형</dt><dd>5 studs · 1.4 m, 보스 정면 9.5 m</dd>
+        <dt>얼음 봉인</dt><dd><span class="js-masses">얼음덩어리 8개 · 고드름 10개</span> · 보로노이 파쇄 <span class="js-shards">183</span>조각</dd>
+        <dt>안개</dt><dd>깊이 기반 볼류메트릭 레이마칭</dd>
+      </dl>
+      <ul class="callouts">
+        <li><b>가시 왕관 투구 · 발광 눈</b><span>V자 바이저 안에서 푸른 눈이 빛납니다. 봉인이 풀리는 순간 눈부터 켜집니다.</span></li>
+        <li><b>찢어진 서리 망토</b><span>얼음 속에서는 굳어 있다가, 파쇄 순간 폭풍에 펄럭인 뒤 바람에 흔들립니다.</span></li>
+        <li><b>흐림팡 도끼</b><span>35 studs. 보랏빛 양날 도끼머리에 깨진 은빛 날, 푸른 다이아몬드 보석과 룬 띠. 깨고 나오며 한 손으로 옮겨 쥐고, 큰 날을 바깥으로 세운 채 멈춥니다.</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card wide" style="margin-top:16px">
+    <h3>공격 모션</h3>
+    <div class="sub">연출이 끝나면 활성화 · 전부 새로 만든 절차 모션 · 발/손 IK, 망토 관성, 타격 경직</div>
+    <div class="atk-grid">
+      <section><h4>공격 1 · 연속 베기</h4><div class="meta">7.75초 · 4타 · 근접 (플레이어 8 m)</div><p>두 손 자세에서 한 걸음 들어가며 도끼를 머리 위로 들어 얼음에 내려찍고, 뽑아 올려 머리 위로 넘겨 오른쪽으로 내린 뒤 대각선으로 올려 벱니다. 한 바퀴 돌며 낮게 쓸어 베고, 어깨 위로 들어 올려 마지막으로 얼음에 깊이 내려꽂은 채 웅크려 멈춥니다. 내려찍을 때는 두 손으로 자루 가운데를 잡습니다.</p></section>
+      <section><h4>공격 2 · 얼음 파편</h4><div class="meta">3.2초 · 원거리 (플레이어 17 m) · 파편 최대 8히트</div><p>멀리 있는 플레이어를 향해 두 손으로 자루 가운데를 잡고 도끼를 머리 위로 들었다가 앞의 얼음 바닥에 내려찍습니다. 균열이 플레이어 쪽으로 내달리고, 깨진 바닥 파편이 10 m를 날아가 맞힙니다.</p></section>
+      <section><h4>공격 3 · 도끼 투척</h4><div class="meta">7.25초 · 원거리 (플레이어 15 m) · 관통 1타</div><p>멀리 있는 플레이어를 향해 낮고 곧게 던진 도끼가 세로로 회전하며 플레이어를 꿰뚫고, 회전이 빨라지며 뒤쪽 얼음에 가파르게 박힙니다. 박히는 순간 얼음이 세 갈래로 갈라지고 자루가 떨립니다. 크게 도약해 플레이어를 넘어 한쪽 무릎과 주먹으로 착지하고, 한 손으로 도끼를 뽑아 들고 돌아섭니다.</p></section>
+      <section><h4>공격 4 · 냉기 폭발</h4><div class="meta">9.6초 · 지속 피해 12회</div><p>거의 움직이지 않은 채 두 눈에서 푸른 기운이 흐르고, 몸 주위의 빛이 아지랑이처럼 일렁이며 휩니다. 이어 갑옷과 도끼에서 번개가 터져 얼음 바닥을 때리고, 냉기가 쏟아져 바닥을 타고 퍼집니다. 기온이 급감해 시야 가장자리에 서리가 끼고 추위 피해가 이어집니다.</p></section>
+    </div>
+  </div>
+
+  <figure class="sheet">
+    <img id="sheet" alt="흐림발드 설계도 시트: 직교 3면도와 높이 치수" src="data:image/jpeg;base64,{{SHEET_JPEG_B64}}">
+    <figcaption>원본 설계도 시트 — 직교 3면도와 부위 명칭 (치수는 원본 모델 기준, 게임 스케일은 위 설계 사양 기준)</figcaption>
+  </figure>
+</main>
+
+<script type="application/octet-stream" id="hv-glb">
+{{HV_GLB_B64}}
+</script>
+<script type="application/octet-stream" id="hv-axe">
+{{HV_AXE_B64}}
+</script>
+<script type="application/json" id="hv-poses">{{HV_POSES_JSON}}</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+{{APP_JS}}</script>
+
+</body></html>
