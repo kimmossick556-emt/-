@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // ---------------------------------------------------------------- ice prison: crystals + Voronoi fracture
 // Pure geometry (no rendering): builds convex crystals from planes, fractures them into Voronoi cells,
@@ -462,7 +463,7 @@ const onIce = (x, y, z) => { const c = V(0, 1.12, -0.02), r = V(1.58, 1.78, 1.78
 
 // ---------------------------------------------------------------- timeline (seconds of cinematic time)
 const SEQ = {
-  heart: 3.6, eyes: 7.2, gather: 9.5, burst: 9.93, shatter: 10.0, stand: 11.0, plant: 9.93 + 0.6, end: 14.8,
+  heart: 3.6, eyes: 7.2, gather: 9.5, burst: 9.93, shatter: 10.0, rise: 10.085, stand: 11.0, plant: 10.8, end: 14.8,
   cracks: [
     { t: 4.6, o: onIce(-0.1, 0.15, 1), r: 0.85, v: 2.6, s: 0.35, lift: 0.07 },
     { t: 5.5, o: onIce(-0.8, 0.45, 0.6), r: 1.35, v: 3.4, s: 0.45, lift: 0.12, chip: 1 },
@@ -492,10 +493,16 @@ function realSince(ds) {
 }
 function simSpeed(t) {
   const d = t - SEQ.shatter;
-  if (d < -0.03 || d > 1.35) return 1;
+  // bullet time on the ice breaking -> he comes up in a burst at more than full speed -> a long float at the top of
+  // the rise (cape and shards hanging) -> back to full speed for the axe coming down
+  if (d < -0.03 || d > 0.72) return 1;
   if (d < 0) return 1 - 0.86 * smooth(-0.03, 0, d);
-  if (d < 0.3) return 0.14;
-  return 0.14 + 0.86 * easeInOut((d - 0.3) / 1.05);
+  if (d < 0.07) return 0.14;
+  if (d < 0.1) return 0.14 + 1.36 * smooth(0.07, 0.1, d);
+  if (d < 0.26) return 1.5;
+  if (d < 0.34) return 1.5 - 1.3 * smooth(0.26, 0.34, d);
+  if (d < 0.64) return 0.2;
+  return 0.2 + 0.8 * smooth(0.64, 0.72, d);
 }
 
 // ---------------------------------------------------------------- renderer
@@ -1323,11 +1330,11 @@ function program(t, d, flat, out) {
     if (c.rise) rise += c.rise * jerk(t - c.t - d * 0.6, 0.32, 1.0);
   }
   out.push('HEADUP', Math.min(1.05, lift), 'RISE', rise);
-  const bx = (t - SEQ.burst - d * 0.5) / 0.44;
+  const bx = (t - SEQ.rise - d * 0.35) / 0.17;
   out.push('GUARD', bx <= 0 ? 0 : flat ? easeOutCubic(bx) : easeOutBack(bx, 1.25));
   // he does not stop at the stance: the rise carries him through it, chest thrown open, before the weight comes down
-  const rx = t - SEQ.burst - d * 0.5;
-  out.push('ROAR', rx <= 0 ? 0 : 0.5 * smooth(0.05, 0.32, rx) * (1 - smooth(0.42, 1.2, rx)));
+  const rx = t - SEQ.rise - d * 0.35;
+  out.push('ROAR', rx <= 0 ? 0 : 0.55 * smooth(0.03, 0.17, rx) * (1 - smooth(0.4, 1.1, rx)));
   return out;
 }
 const progBuf = [];
@@ -1443,7 +1450,7 @@ function poseAt(t) {
   const prog0 = program(t, 0, true, []);
   const pre = t < SEQ.shatter;
   // anticipation: gather down before the burst
-  const gather = smooth(SEQ.gather, SEQ.burst - 0.02, t) * (1 - smooth(SEQ.burst, SEQ.burst + 0.12, t));
+  const gather = (smooth(SEQ.gather, SEQ.burst - 0.02, t) + 0.5 * smooth(SEQ.burst, SEQ.rise, t)) * (1 - smooth(SEQ.rise, SEQ.rise + 0.05, t));   // the coil deepens through the shatter
   B.Hips.position.y -= gather * 0.055;
   // once he stands he is never a frozen frame: breath, a slow drift of weight, the head keeping watch
   const life = smooth(SEQ.stand + 0.9, SEQ.stand + 2.8, t), lb = breath(t) * life, lsway = sn(t * 0.21, 2.0) * life, lnod = sn(t * 0.43, 5.2) * life;
@@ -1464,13 +1471,13 @@ function poseAt(t) {
   rotWorld(B.LeftShoulder, AX.z, (tr(7) * 1.2 + jolt * 2.5 - gather * 3) * D2R);
   rotWorld(B.RightShoulder, AX.z, (-tr(8) * 1.2 - jolt * 2.5 + gather * 3) * D2R);
   // finale attitude (held perfectly still): chest out, shoulders back, head turned down onto the viewer
-  const king = smooth(SEQ.burst + 0.2, SEQ.burst + 0.9, t);
+  const king = smooth(SEQ.rise + 0.12, SEQ.rise + 0.75, t);
   const slam = 0;
   if (king > 0 || slam) {
     rotWorld(B.Spine1, AX.x, (-2.5 * king + slam * 4) * D2R);
     rotChest(AX.x, (-4 * king + slam * 3) * D2R);
     rotChest(AX.y, 6 * king * D2R);
-    const kh = easeInOut((t - SEQ.burst - 0.7) / 1.2);    // the look down onto the viewer comes last, unhurried
+    const kh = easeInOut((t - SEQ.plant - 0.1) / 1.2);    // the look down onto the viewer comes last, unhurried
     rotNeck(AX.y, 13 * kh * D2R);
     rotNeck(AX.x, (5 * kh + slam * 3) * D2R);
     rotWorld(B.Head, AX.x, 6 * kh * D2R);
@@ -1500,7 +1507,7 @@ function poseAt(t) {
   for (let k = 0; k < progH.length; k += 2) { const w = progH[k + 1]; if (!w) continue; gp.lerp(GRIP[progH[k]].p, w); gq.slerp(GRIP[progH[k]].q, w); }
   // breaking out: as he rises the right hand carries the axe from in front of him to his right side,
   // the shaft sliding through the grip until the butt rests on the ice; then nothing moves
-  const u = clamp01((t - SEQ.burst) / (SEQ.plant - SEQ.burst));
+  const u = clamp01((t - SEQ.rise) / (SEQ.plant - SEQ.rise));
   const fK = u < 0.72 ? 0.8 * easeOutCubic(u / 0.72) : 0.8 + 0.2 * Math.pow((u - 0.72) / 0.28, 2);   // swung across, then driven down
   if (u > 0) {
     // use the weapon's current local transform in the hand (the key poses turn it slightly), not the rest one
@@ -1524,7 +1531,7 @@ function poseAt(t) {
   const wq = B.Weapon.getWorldQuaternion(new THREE.Quaternion());
   const gripQ = wq.multiply(gq);
   // the left hand lets go of the shaft as he rises and comes down as a fist at the thigh
-  const rel = smooth(SEQ.burst - 0.02, SEQ.burst + 0.62, t);
+  const rel = smooth(SEQ.rise, SEQ.rise + 0.6, t);
   const fkLeft = B.LeftHand.getWorldQuaternion(new THREE.Quaternion());
   if (rel > 0) target.lerp(KING.fist.clone().multiplyScalar(S), rel).add(V(0.5, 0.34, 0.16).multiplyScalar(S * Math.sin(Math.PI * rel) * (1 - smooth(0.85, 1, rel))));   // flung wide, then down to the fist
   twoBoneIK(B.LeftArm, B.LeftForeArm, B.LeftHand, target);
@@ -2181,7 +2188,7 @@ function clothFrame(t, tPrev, dt) {
   if (tPrev < SEQ.shatter && t >= SEQ.shatter) CLOTH.impulse(BURST_C.clone().multiplyScalar(S).add(V(0, 0, 1.2)), 16, 16 * S, 0.25);
   if (tPrev < SEQ.plant && t >= SEQ.plant) CLOTH.impulse(KING.butt.clone().multiplyScalar(S), 5, 9 * S, 0.5);
   if (dt > 0 && tPrev < SEQ.shatter && t >= SEQ.shatter) SHOCK.spawn(BURST_C.clone().multiplyScalar(S), 46, 70, 1.5, false, 4.5);
-  if (dt > 0 && tPrev < SEQ.plant && t >= SEQ.plant) { const b = KING.butt.clone().multiplyScalar(S); SHOCK.spawn(b, 34, 26, 0.8); FLARE.spawn(b.clone().setY(0.5), 5, 0.7, 0.14);
+  if (dt > 0 && tPrev < SEQ.plant && t >= SEQ.plant) { const b = KING.butt.clone().multiplyScalar(S); SHOCK.spawn(b, 34, 26, 0.8); FLARE.spawn(b.clone().setY(0.5), 5, 0.7, 0.14); PILLAR.spawn(b, 16, 1.5);
     SPIKES.ring(b, 1.25, 7, 1.7, { lean: 0.55, life: 4.2, skip: (a) => Math.abs(Math.atan2(Math.sin(a - 1.9), Math.cos(a - 1.9))) < 0.7 }); }
 }
 function endIntro() {
@@ -2211,7 +2218,7 @@ function resetCombat() {
   DUMMY.g.visible = false; DUMMY.frost = 0;
   PUFF.clear(); SPARK.clear(); DEBRIS.clear(); SHARDS.clear();
   Object.assign(COLD, { eye: 0, haze: 0, dim: 0, blastT0: -99, frost: 0, tint: 0, steam: 0, crackle: 0, gather: 0 }); BOLTS.clear(); lensPass.uniforms.uHzK.value = 0;
-  SPIKES.clear(); FLARE.clear(); SHOCK.clear(); DOME.clear();
+  SPIKES.clear(); FLARE.clear(); SHOCK.clear(); DOME.clear(); PILLAR.clear(); WAVE.clear(); smearPass.enabled = false;
   DMG.forEach((d) => d.el.remove()); DMG.length = 0;
   syncAttackButtons();
 }
@@ -2761,6 +2768,17 @@ class FXPass extends Pass {
   }
 }
 composer.insertPass(new FXPass(), composer.passes.indexOf(fogPass) + 1);
+// smear: on a burst the bright parts of the last frames stay on screen (afterimage of the axe, the eyes, the armour glints)
+const smearPass = new AfterimagePass(0); smearPass.enabled = false;
+composer.insertPass(smearPass, composer.passes.indexOf(bloom));
+const SMEAR = { k: 0, stale: true };
+{ const base = smearPass.render.bind(smearPass);          // after a pause its history is old: the first render back only refreshes it
+  smearPass.render = function (r, w, rd, dt, m) { const d = this.uniforms.damp.value; if (SMEAR.stale) this.uniforms.damp.value = 0; base(r, w, rd, dt, m); this.uniforms.damp.value = d; SMEAR.stale = false; }; }
+function updateSmear(target) {
+  SMEAR.k = REDUCED ? 0 : target;
+  if (SMEAR.k < 0.02) { smearPass.enabled = false; SMEAR.stale = true; return; }
+  smearPass.enabled = true; smearPass.uniforms.damp.value = Math.min(0.9, SMEAR.k);
+}
 
 // ---- frost puffs: pooled billboards with analytic motion
 const PUFF = (() => {
@@ -3239,6 +3257,61 @@ void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; float a = 
   return m;
 })();
 
+// ---- light pillar: the column a slam throws up — full height on its first frame, then thinning and tearing away
+const PILLAR = (() => {
+  const mk = () => { const m = new THREE.ShaderMaterial({
+    uniforms: { uT: FXT, uAge: { value: 99 }, uP: { value: V(0, 0, 0) }, uWH: { value: new THREE.Vector2(3, 30) }, uSeed: { value: 0 }, tNoise: U.tNoise, ...SD },
+    vertexShader: `uniform vec3 uP; uniform vec2 uWH; uniform float uAge; varying vec2 vUv; varying float vVZ;
+void main(){ vUv = uv; vec3 tc = cameraPosition - uP; tc.y = 0.0; vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), tc));
+  float w = uWH.x * (1.0 + 2.2 * exp(-uAge * 22.0)) * (1.0 + 2.5 * (1.0 - uv.y) * (1.0 - uv.y) * exp(-uAge * 5.0));
+  vec3 p = uP + right * position.x * w + vec3(0.0, uv.y * uWH.y, 0.0); vec4 mv = viewMatrix * vec4(p, 1.0); vVZ = mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `precision highp sampler3D; uniform sampler3D tNoise; uniform float uT, uAge, uSeed; varying vec2 vUv; varying float vVZ;
+${SOFT_GLSL}
+void main(){ float x = vUv.x * 2.0 - 1.0, k = clamp(uAge / 0.9, 0.0, 1.0);
+  float st = texture(tNoise, vec3(x * 0.35 + uSeed, vUv.y * 0.9 - uT * 1.6, uSeed * 3.0)).r;
+  float core = exp(-x * x * 60.0) * 2.6 + exp(-x * x * 9.0) * 0.7 * (0.5 + st);
+  float tear = smoothstep(k * 1.1 - 0.2, k * 1.1 + 0.15, st * 0.8 + (1.0 - abs(x)) * 0.35);
+  float vert = (1.0 - smoothstep(0.45, 1.0, vUv.y)) * smoothstep(0.0, 0.03, vUv.y);
+  float I = (uAge < 0.05 ? 1.7 : exp(-(uAge - 0.05) * 4.2)) * tear * vert * softVis(vVZ, 1.0);
+  vec3 c = mix(vec3(0.25, 0.6, 1.0), vec3(0.92, 0.98, 1.0), clamp(core * 0.5, 0.0, 1.0)) * core * I;
+  gl_FragColor = vec4(min(c, vec3(24.0)), 1.0); }`,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 12), m); mesh.frustumCulled = false; mesh.visible = false; fxScene.add(mesh); return { mesh, m, t0: -99 }; };
+  const pool = [mk(), mk(), mk()];
+  return {
+    spawn(p, h = 28, w = 2.6) { const o = pool.reduce((a, b) => (a.t0 < b.t0 ? a : b)); o.t0 = FXT.value; o.m.uniforms.uP.value.copy(p).setY(0); o.m.uniforms.uWH.value.set(w, h); o.m.uniforms.uSeed.value = Math.random(); },
+    update() { for (const o of pool) { const age = FXT.value - o.t0; o.mesh.visible = age >= 0 && age < 0.9; o.m.uniforms.uAge.value = age; } },
+    clear() { for (const o of pool) { o.t0 = -99; o.mesh.visible = false; } },
+  };
+})();
+// ---- slash wave: a ground-hugging crescent thrown off a sweep — at full size on its first frame, racing out, torn from behind
+const WAVE = (() => {
+  const geo = new THREE.RingGeometry(0.66, 1.0, 56, 3, Math.PI * 0.5 - 1.25, 2.5); geo.rotateX(-Math.PI / 2);
+  const mk = () => { const m = new THREE.ShaderMaterial({
+    uniforms: { uT: FXT, uAge: { value: 99 }, uLife: { value: 0.55 }, uSeed: { value: 0 }, tNoise: U.tNoise, ...SD },
+    vertexShader: 'varying vec3 vL; varying float vVZ; void main(){ vL = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vVZ = mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `precision highp sampler3D; uniform sampler3D tNoise; uniform float uT, uAge, uLife, uSeed; varying vec3 vL; varying float vVZ;
+${SOFT_GLSL}
+void main(){ float r = length(vL.xz), e = clamp((r - 0.66) / 0.34, 0.0, 1.0), a = atan(vL.x, -vL.z), k = clamp(uAge / uLife, 0.0, 1.0);
+  float n = texture(tNoise, vec3(a * 0.9 + uSeed, r * 2.2 - uT * 0.5, uSeed * 5.0)).r;
+  float ends = smoothstep(1.25, 0.55, abs(a));
+  float tear = smoothstep(k * 1.3 - 0.35, k * 1.3, e * 0.75 + n * 0.5);          // eaten from the inside edge outward
+  float edge = pow(e, 5.0), body = e * e * (0.35 + 0.65 * smoothstep(0.35, 0.7, n));
+  float I = (uAge < 0.04 ? 1.6 : 1.0 - k * k) * ends * tear * softVis(vVZ, 0.8);
+  vec3 c = (vec3(0.14, 0.42, 1.0) * body * 1.4 + vec3(0.9, 0.98, 1.0) * edge * 3.2) * I;
+  gl_FragColor = vec4(min(c, vec3(24.0)), 1.0); }`,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; mesh.visible = false; fxScene.add(mesh); return { mesh, m, t0: -99, o: V(0, 0, 0), d: V(0, 0, 1), r0: 5, r1: 11, travel: 9, life: 0.55 }; };
+  const pool = [mk(), mk(), mk()];
+  return {
+    spawn(origin, dir, r0 = 5.5, r1 = 11, travel = 9, life = 0.55) { const w = pool.reduce((a, b) => (a.t0 < b.t0 ? a : b)); Object.assign(w, { t0: FXT.value, r0, r1, travel, life }); w.o.copy(origin); w.d.copy(dir).setY(0).normalize();
+      w.m.uniforms.uSeed.value = Math.random(); w.m.uniforms.uLife.value = life; w.mesh.rotation.set(0, Math.atan2(-w.d.x, -w.d.z), 0); },
+    update() { for (const w of pool) { const age = FXT.value - w.t0; w.mesh.visible = age >= 0 && age < w.life; if (!w.mesh.visible) continue; const u = 1 - Math.pow(1 - age / w.life, 2.2);
+      w.m.uniforms.uAge.value = age; w.mesh.scale.setScalar(mix(w.r0, w.r1, u)); w.mesh.position.copy(w.o).addScaledVector(w.d, w.travel * u).setY(0.45); } },
+    clear() { for (const w of pool) { w.t0 = -99; w.mesh.visible = false; } },
+  };
+})();
+
 // ---- the player stand-in: neutral mannequin, 5 studs tall, faces the boss
 const DUMMY = (() => {
   const g = new THREE.Group();
@@ -3594,7 +3667,7 @@ function getActions() {
       { t: 0.35, ...tk([-0.04, -0.33, 0.47], [0.55, 0.75, 0.35], [0.3, 0, 1], { yR: -0.8, gap: 0.55 }), hp: [0, -0.12, 0], hr: [0, 6, 0], sp: [2, 12, 0], nk: [6, -8],
         lf: [0.62, 0.42, 15, 0], rf: [-0.6, -0.3, -22, 0], per: [-1, -0.6, -0.3], pel: [1, -0.7, -0.3] },
       { t: 0.58, ...tk([-0.03, 0.33, 0.47], [0.15, 1, -0.25], [0, 0, 1], { yR: -0.85 }), sp: [-8, -16, 0], hr: [-2, -10, 0], hp: [0, -0.1, -0.04], nk: [-4, 10], lf: [0.62, 0.66, 14, 0.12] },
-      { t: 0.78, root: [0, 0, 0.18], ...tk([-0.05, 0.46, 0.36], [0.05, 0.85, -0.53], [0, 0, 1], { yR: -0.85 }), sp: [-16, -22, 0], hr: [-6, -14, 0], hp: [0, -0.08, -0.1], nk: [-10, 14],
+      { t: 0.78, root: [0, 0, 0.18], ...tk([-0.05, 0.46, 0.36], [0.05, 0.85, -0.53], [0, 0, 1], { yR: -0.85 }), sp: [-22, -27, 0], hr: [-8, -16, 0], hp: [0, -0.12, -0.14], nk: [-12, 16],
         lf: [0.62, 1.05, 12, 0], rf: [-0.6, -0.25, -20, 0] },
       { t: 0.9, ...tk([-0.05, 0.41, 0.41], [0.0, 0.8, 0.6], [0, -0.6, 0.8], { yR: -0.8 }), sp: [-4, -8, 0], hr: [0, -4, 0], hp: [0, -0.14, 0.04], nk: [0, 4] },
       { t: 0.97, root: [0, 0, 0.28], ...tk([-0.06, 0.1, 0.57], [0.02, 0.15, 0.99], [0, -1, 0], { yR: -0.6 }), sp: [8, 0, 0], hr: [5, 2, 0], hp: [0, -0.25, 0.1], nk: [6, 0] },
@@ -3606,7 +3679,7 @@ function getActions() {
       { t: 2.117, ...tk([0.0, 0.44, 0.37], [-0.15, 0.98, -0.1], [-1, 0, 0], { gap: 0.14, yR: -0.62 }), sp: [-8, 4, 0], hr: [-2, 2, 0], hp: [0, -0.12, 0], nk: [-6, -2] },
       { t: 2.269, ...tk([-0.1, 0.29, 0.5], [-0.9, 0.3, 0.1], [0, -1, 0], { gap: 0.14, yR: -0.62 }), sp: [-4, -16, 0], hr: [0, -10, 0], nk: [0, 10] },
       { t: 2.453, ...tk([-0.1, -0.2, 0.55], [-0.7, -0.55, -0.2], [0.2, -0.4, -1], { gap: 0.14, yR: -0.62 }), sp: [6, -24, 0], hr: [4, -14, 0], hp: [0, -0.25, 0.04], nk: [4, 14] },
-      { t: 2.88, ...tk([-0.08, -0.39, 0.43], [-0.55, -0.62, 0.55], [0.6, 0.7, 0.2], { gap: 0.14, yR: -0.62 }), sp: [14, -28, 0], hr: [8, -16, 0], hp: [0, -0.42, 0.08], nk: [8, 16] },
+      { t: 2.88, ...tk([-0.08, -0.39, 0.43], [-0.55, -0.62, 0.55], [0.6, 0.7, 0.2], { gap: 0.14, yR: -0.62 }), sp: [18, -37, 0], hr: [10, -20, 0], hp: [0, -0.52, 0.06], nk: [8, 22] },
       { t: 3.037, ...tk([0.0, 0.0, 0.58], [-0.05, 0.1, 1.0], [0.6, 0.75, 0], { gap: 0.14, yR: -0.62 }), sp: [6, -6, 0], hr: [4, -4, 0], hp: [0, -0.3, 0.1], nk: [4, 4] },
       { t: 3.18, ...tk([0.08, 0.33, 0.47], [0.55, 0.7, 0.45], [0.4, 0.8, -0.4], { gap: 0.14, yR: -0.62 }), sp: [-8, 24, 0], hr: [-2, 14, 0], hp: [0, -0.15, 0.06], nk: [-6, -14] },
       { t: 3.368, ...tk([0.08, -0.2, 0.6], [0.55, -0.35, -0.75], [0, -1, -0.3], { gap: 0.14, yR: -0.62 }), sp: [4, 26, 0], hr: [2, 16, 0], hp: [0, -0.28, 0.04], nk: [-2, -16] },
@@ -3633,6 +3706,10 @@ function getActions() {
       { ...idle(7.35, { mode: 'stop' }), aw: 1 },
       { ...idle(7.75), aw: 1 },
     ]),
+    // long rise, a breath at the top, the cut in four frames; flourish, coil, cut; a whirl, cut; up on the toes, the drive
+    warp: [[0, 0, 'lin'], [0.5, 0.35, 'io'], [1.25, 0.78, 'out'], [1.42, 0.88, 'out'], [1.49, 1.04, 'in'], [2.3, 1.5, 'out'], [2.55, 1.72, 'io'], [3.0, 2.453, 'io'], [3.42, 2.88, 'out'],
+      [3.5, 3.08, 'in'], [3.98, 3.368, 'out'], [4.22, 3.5, 'io'], [4.6, 4.6, 'in'], [4.64, 4.72, 'lin'], [5.16, 5.041, 'out'], [5.52, 5.333, 'out'], [5.6, 5.58, 'in3'], [6.85, 6.4, 'out'],
+      [7.5, 6.9, 'io'], [8.1, 7.35, 'io'], [8.5, 7.75, 'lin']],
     hits: [{ t: 1.04, kind: 'slam', r: 7.5, dmg: [240, 300], stop: 0.085 }, { t: 3.08, kind: 'sweep', dmg: [160, 210], stop: 0.045 }, { t: 4.72, kind: 'sweep', dmg: [160, 210], stop: 0.05 },
       { t: 5.58, kind: 'slam', r: 9.0, dmg: [320, 400], stop: 0.11 }, { t: 7.35, kind: 'plant' }],
     cam: [
@@ -3663,6 +3740,7 @@ function getActions() {
       { ...idle(2.75, { lf: LF, rf: RF, mode: 'stop' }), aw: 1 },
       { ...idle(3.2), aw: 1 },
     ]),
+    warp: [[0, 0, 'lin'], [0.45, 0.35, 'io'], [1.2, 0.95, 'out'], [1.38, 1.06, 'out'], [1.45, 1.28, 'in'], [2.5, 1.55, 'out'], [3.1, 2.15, 'io'], [3.7, 2.75, 'io'], [4.1, 3.2, 'lin']],
     hits: [{ t: 1.28, kind: 'shatter', r: 6.5, stop: 0.08 }, { t: 2.75, kind: 'plant' }],
     cam: [
       { t: 0, p: [-13, 3.0, 13], g: [0, 5.5, 4], f: 40 }, { t: 1.0, p: [-12, 3.4, 12], g: [0, 5.6, 5], f: 40 },
@@ -3692,7 +3770,7 @@ function getActions() {
       idle(0),
       { t: 0.3, rh: [-0.8, 2.45, -0.1], wa: [-25, 115, 180], sl: -0.6, lw: 0, lh: [0.6, 2.0, 1.05], sp: [-6, -26, -4], hr: [0, -14, 0], hp: [0, -0.1, -0.06], nk: [-2, 22],
         lf: [LF[0], LF[1] + 0.08, 8, 0], rf: [RF[0], RF[1] - 0.12, -16, 0], per: [-1, -0.4, 0.2], pel: [0.8, -0.6, 0.1] },
-      { t: 0.6, rh: [-0.85, 2.7, -0.45], wa: [0, 158, 180], sl: -1.0, sp: [-14, -34, -6], hr: [0, -20, 0], hp: [0, -0.16, -0.12], nk: [-4, 30], lh: [0.62, 2.1, 1.15], lf: [0.56, 0.78, 10, 0.08] },
+      { t: 0.6, rh: [-0.85, 2.7, -0.45], wa: [0, 158, 180], sl: -1.0, sp: [-18, -43, -8], hr: [0, -24, 0], hp: [0, -0.24, -0.17], nk: [-4, 36], lh: [0.62, 2.1, 1.15], lf: [0.56, 0.78, 10, 0.08] },
       { t: T_REL, root: [0, 0, 0.12], rh: [-0.3, 2.4, 1.15], wa: [0, REL_EPS, 180], sp: [22, 20, 4], hr: [10, 12, 0], hp: [0, -0.3, 0.2], nk: [8, -6], lh: [0.75, 1.75, -0.35],
         lf: [0.58, 0.9, 10, 0], pel: [0.6, -0.6, -0.6] },
       { t: 1.12, rh: [0.1, 1.65, 1.2], sp: [34, 30, 6], hp: [0, -0.36, 0.24], nk: [10, -12] },
@@ -3723,6 +3801,9 @@ function getActions() {
       { t: 6.7, mode: 'stop', ...IDLE, root: [0, 0, L0], ry: 180, wa: KW.slice(), lf: [-0.51, L0 - 0.31, 180, 0], rf: [0.43, L0 + 0.45, 180, 0] },
       { t: 7.25, root: [0, 0, L0], ry: 180, lf: [-0.51, L0 - 0.31, 180, 0], rf: [0.43, L0 + 0.45, 180, 0] },
     ]),
+    // slow deep coil, the throw in four frames; crouch, leap with hang time and a gravity dive; long hold in the crater
+    warp: [[0, 0, 'lin'], [0.4, 0.3, 'io'], [0.95, 0.6, 'out'], [1.02, T_REL, 'in'], [1.5, T_STUCK, 'lin'], [2.1, 1.95, 'out'], [2.16, T_TAKE, 'in'], [2.75, 2.85, 'out'], [3.0, 2.97, 'lin'], [3.22, T_LAND, 'in'],
+      [3.4, 3.7, 'out'], [4.5, 3.95, 'out'], [4.9, 4.3, 'io'], [5.25, T_GRAB, 'io'], [5.6, 4.8, 'out'], [5.66, T_RIP, 'in'], [6.0, 5.25, 'out'], [6.3, 5.55, 'io'], [6.9, 6.4, 'io'], [7.4, 6.7, 'io'], [7.8, 7.25, 'lin']],
     hits: [{ t: T_REL, kind: 'release' }, { t: T_REL + 0.42, kind: 'axepass', dmg: [300, 380] }, { t: T_STUCK, kind: 'axeland' }, { t: T_TAKE, kind: 'takeoff' },
       { t: T_LAND, kind: 'land', stop: 0.09 }, { t: T_RIP, kind: 'rip', stop: 0.04 }, { t: 6.7, kind: 'plant' }],
     rootArc(t) {
@@ -3782,7 +3863,8 @@ function getActions() {
       { t: 3.1, sp: [-2, 6, 0], hp: [0, -0.02, 0], hr: [0, 0, 0], nk: [5, 13] },
       idle(4.4, { mode: 'stop' }), idle(9.6),
     ],
-    hits: [{ t: 2.6, kind: 'burst' }, ...Array.from({ length: 12 }, (_, i) => ({ t: 3.1 + i * 0.5, kind: 'cold' }))],
+    warp: [[0, 0, 'lin'], [2.42, 2.42, 'lin'], [2.6, 2.5, 'out'], [2.65, 2.6, 'in'], [9.65, 9.6, 'lin']],
+    hits: [{ t: 2.6, kind: 'burst', stop: 0.07 }, ...Array.from({ length: 12 }, (_, i) => ({ t: 3.1 + i * 0.5, kind: 'cold' }))],
     cam: [
       { t: 0, p: [-4.5, 3.4, 16], g: [0, 6.4, 0], f: 36 }, { t: 1.62, p: [-2.2, 6.3, 8.4], g: [0, 7.05, 0.5], f: 24 },
       { t: 1.66, cut: true, p: [-5.3, 1.45, 15.8], g: [0, 5.5, 0], f: 37 }, { t: 2.6, p: [-4.8, 1.5, 14.7], g: [0, 5.6, 0], f: 38 },
@@ -3808,14 +3890,29 @@ function homeMatrixAt(P) {
 // ================================================================ controller
 const ATK_UI = { busy: false };
 let IDLE_MODE = false;                                 // after the first attack the boss stands via the solver
+// Rhythm. The keys are authored on an even clock; def.warp maps real time onto it so the action breathes in bursts and
+// floats: a strike crosses its whole arc in a few frames ('in' = accelerating into the hit), what follows drifts out of
+// it ('out' = fast, then nearly still), holds creep. Rows: [real time, authored time, ease into this row].
+const EASE = { lin: (u) => u, in: (u) => u * u, in3: (u) => u * u * u, out: (u) => 1 - (1 - u) * (1 - u), out3: (u) => 1 - Math.pow(1 - u, 3), io: (u) => u * u * (3 - 2 * u) };
+function warpTime(def, r) {
+  const w = def.warp; if (!w) return r;
+  const n = w.length - 1; if (r >= w[n][0]) return w[n][1];
+  let i = 1; while (w[i][0] < r) i++;
+  const u = (r - w[i - 1][0]) / (w[i][0] - w[i - 1][0]);
+  return w[i - 1][1] + (w[i][1] - w[i - 1][1]) * EASE[w[i][2]](u);
+}
+function realDur(def) { return def.warp ? def.warp[def.warp.length - 1][0] : def.dur; }
 function actionTime(def, real) {
   let a = real;
-  for (const h of def.hits) if (h.stop) { const tr = h.t + (h._shift || 0); if (real > tr) a -= Math.min(real - tr, h.stop); }
-  return a;
+  for (const h of def.hits) if (h.stop) { const tr = h._rt + (h._shift || 0); if (real > tr) a -= Math.min(real - tr, h.stop); }
+  return warpTime(def, a);
 }
 function prepHitShifts(def) {
   let acc = 0;
-  for (const h of [...def.hits].sort((x, y) => x.t - y.t)) { h._shift = acc; if (h.stop) acc += h.stop; }
+  for (const h of [...def.hits].sort((x, y) => x.t - y.t)) {
+    let lo = 0, hi = realDur(def); for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (warpTime(def, m) < h.t) lo = m; else hi = m; }
+    h._rt = hi; h._shift = acc; if (h.stop) acc += h.stop;
+  }
 }
 function startAttack(id) {
   if (!model || !finished || (ATK && !ATK.done)) return;
@@ -3825,7 +3922,7 @@ function startAttack(id) {
   const snap = bones.map((b) => [b.quaternion.clone(), b.position.clone(), b.scale.clone()]);
   const mInv = homeMatrixAt({ root: [0, 0, 0], ry: [0] }).invert();
   ATK = {
-    id, def, t: 0, real: 0, snap, modelSnap: [model.position.clone(), model.quaternion.clone()], fired: new Set(), done: false, trauma: 0,
+    id, def, t: 0, real: 0, snap, modelSnap: [model.position.clone(), model.quaternion.clone()], fired: new Set(), done: false, trauma: 0, rate: 1, burst: 0, trailK: 0,
     camRel: { p: camera.position.clone().applyMatrix4(mInv), g: controls.target.clone().applyMatrix4(mInv), f: camera.fov },
     camFrom: { p: camera.position.clone(), g: controls.target.clone(), f: camera.fov },
   };
@@ -3872,6 +3969,7 @@ function attackCamera(realT) {
     const hm = def.endHome ? homeMatrixAt({ root: [0, 0, def.endHome.dz], ry: [def.endHome.yaw] }) : homeMatrixAt({ root: [0, 0, 0], ry: [0] });
     p.lerp(ATK.camRel.p.clone().applyMatrix4(hm), k); g.lerp(ATK.camRel.g.clone().applyMatrix4(hm), k); f = mix(f, ATK.camRel.f, k);
   }
+  { const b = REDUCED ? 0 : ATK.burst; f *= 1 - 0.1 * b; p.lerp(g, 0.07 * b); }           // snap in on the burst, ease back out
   const tr = Math.min(1.2, ATK.trauma) * (REDUCED ? 0 : 1), k2 = tr * tr;
   p.x += sn(realT * 23, 1) * 0.12 * k2; p.y += sn(realT * 27, 2) * 0.1 * k2; p.z += sn(realT * 19, 3) * 0.08 * k2;
   camera.position.copy(p); camera.fov = fitFov(f); camera.updateProjectionMatrix();
@@ -3883,9 +3981,14 @@ function attackStep(dt) {
   const prev = ATK.t;
   ATK.t = Math.min(ATK.def.dur, actionTime(ATK.def, ATK.real));
   ATK.trauma = Math.max(0, ATK.trauma - dt * 1.6);
+  // how fast the authored clock is running: bursts drive the smear, the snap of the camera and the life of the slash
+  const rate = dt > 0 ? (ATK.t - prev) / dt : 1;
+  ATK.rate += (rate - ATK.rate) * Math.min(1, dt * 14);
+  ATK.burst = Math.max(ATK.burst * Math.exp(-dt * 7), smooth(1.8, 3.0, rate));
+  ATK.trailK = Math.max(ATK.trailK * Math.exp(-dt * 3.0), smooth(1.3, 2.4, rate), Math.min(1, ATK.rate) * 0.9);
   for (const h of ATK.def.hits) if (!ATK.fired.has(h) && ATK.t >= h.t) { ATK.fired.add(h); fireHit(h); }
   if (ATK.def === ACTIONS[4]) coldTimeline(ATK.t, dt);
-  if (ATK.real > ATK.def.dur + (ATK.def.hits.reduce((s, h) => s + (h.stop || 0), 0)) + 0.05) finishAttack();
+  if (ATK.real > realDur(ATK.def) + (ATK.def.hits.reduce((s, h) => s + (h.stop || 0), 0)) + 0.05) finishAttack();
 }
 const _ax = { cur: null };
 const SPJ = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
@@ -3895,9 +3998,10 @@ function attackPose() {
   const arc = def.rootArc && def.rootArc(t); if (arc) P.root = arc;
   P.spJ = SPJ; for (let j = 0; j < 4; j++) def.tr.sp.eval(Math.max(0, t - SP_LAG[j]), SPJ[j]);
   P.br = null;
+  { const hold = 1 - smooth(0.15, 0.8, ATK.rate); if (hold > 0.01) lifeLayer(P, ATK.real, hold * 1.6); }      // a hold is never a frozen frame
   for (const h of def.hits) if (h.stop && t > h.t) P.hp[1] -= h.stop * 0.75 * spring(t - h.t, 15, 5.5);   // knees take the blow
   const ax = solveRig(P, t);
-  P.spJ = null;
+  P.spJ = null; P.br = null;
   _ax.cur = ax;
   // hit reactions: a short spring through the spine on impacts
   let jolt = 0; for (const h of def.hits) if (h.stop && t > h.t) jolt += spring(t - h.t, 22, 7) * 1.0;
@@ -3965,9 +4069,11 @@ function fireHit(h) {
     // the floor answers: a crown of lances around the bite and a fan of them thrown forward
     SPIKES.ring(p, 2.2, 10, 2.3, { lean: 0.5, life: 2.4 });
     SPIKES.line(p.clone().addScaledVector(fw, 1.5), p.clone().addScaledVector(fw, 7.5), 6, 1.7, 3.3, 46, { width: 2.4, life: 2.2 });
+    if (h.r >= 9) PILLAR.spawn(p, 30, 2.8);                    // the finisher throws up a column of light
     if (p.distanceTo(DUMMY.g.position) < h.r) damage(dmg(), 'crit');
   } else if (h.kind === 'sweep') {
     damage(dmg(), 'hit');
+    { const o = model.getWorldPosition(new THREE.Vector3()).setY(0); WAVE.spawn(o, towardDummy(o), 5.5, 11.5, 9.5, 0.6); }
     ATK.trauma = Math.min(1.2, ATK.trauma + 0.4);
     const tp = bladeTipWorld();
     if (tp.y < 1.2) for (let i = 0; i < 14; i++) DEBRIS.spawn(tp.clone().setY(0.2), V((Math.random() - 0.5) * 6, 3 + Math.random() * 5, (Math.random() - 0.5) * 6), 0.06 + Math.random() * 0.16, 2.5);
@@ -4021,7 +4127,7 @@ function fireHit(h) {
     // one knee and a fist into the ice: the floor caves around him
     const p = model.getWorldPosition(new THREE.Vector3()).setY(0), fist = B.RightHand.getWorldPosition(new THREE.Vector3()).setY(0);
     impactBurst(fist, 0.6, null, 0.45);
-    spawnDecal(p, 10, 36); SHOCK.spawn(p, 40, 34, 1.2);
+    spawnDecal(p, 10, 36); SHOCK.spawn(p, 40, 34, 1.2); PILLAR.spawn(p, 34, 3.4);
     SPIKES.ring(p, 3.8, 15, 2.8, { lean: 0.6, delay: 0.03, life: 2.6 });
     for (let i = 0; i < 26; i++) {
       const a = Math.random() * 6.283, sp = 6 + Math.random() * 8;
@@ -4065,7 +4171,7 @@ function coldBurst() {
   const base = model.getWorldPosition(new THREE.Vector3()).setY(0);
   COLD.base.copy(base);
   ATK.trauma = 1.25;
-  DOME.spawn(base.clone().setY(0.2), 44, 30); SHOCK.spawn(c, 44, 46, 1.5, false, 3.4); FLARE.spawn(c, 9, 0.6, 0.11);
+  PILLAR.spawn(base, 44, 4.2); DOME.spawn(base.clone().setY(0.2), 44, 30); SHOCK.spawn(c, 44, 46, 1.5, false, 3.4); FLARE.spawn(c, 9, 0.6, 0.11);
   CLOTH.impulse(base.clone().setY(1.5), 15, 16, 0.7);
   { const butt = axeNow(AXE_PTS.butt).setY(0); spawnDecal(butt, 7, 34); }
   // electric discharge: strikes into the ice and forks into the air, out of the armour and the axe
@@ -4113,7 +4219,9 @@ function updateAttackFX(dt, realT) {
     shards.forEach((s) => { s.mesh.scale.multiplyScalar(k); s.mesh.visible = k > 0.002; });
     chips.visible = k > 0.002;
   }
-  SPIKES.update(dt); DOME.update(); SHOCK.update();
+  SPIKES.update(dt); DOME.update(); SHOCK.update(); PILLAR.update(); WAVE.update();
+  { const ds = simT - SEQ.shatter, ib = finished ? 0 : smooth(0.07, 0.1, ds) * (1 - smooth(0.26, 0.4, ds)), ab = ATK && !ATK.done ? ATK.burst : 0, b = Math.max(ib, ab);
+    updateSmear(b * 0.86); lensPass.uniforms.uZoom.value += 0.45 * ab; lensPass.uniforms.uCA.value += 0.006 * ab; }
   GATHER.uniforms.uK.value = COLD.gather; if (COLD.gather > 0.001) GATHER.uniforms.uC.value.copy(B.Spine2.getWorldPosition(_p2));
   DEBRIS.step(dt); SHARDS.step(dt); DEBRIS.sync(); SHARDS.sync();
   DECALS.forEach((d) => { const age = FXT.value - d.t0; d.mesh.material.uniforms.uAge.value = age; d.mesh.visible = age < 6.5; });
@@ -4214,7 +4322,7 @@ function updateTrail() {
     if (SHED.n % 3 === 0) { _p2.lerpVectors(_shB, _shA, 0.5 + Math.random() * 0.5); PUFF.spawn(_p2, _shC.copy(_shV).multiplyScalar(0.35), 0.7 + Math.random() * 0.4, 0.35, 1.3 + Math.random() * 0.6, [0.66, 0.84, 1.0], 0.3, 0, 0.1, 2.4); }
   }
   tm.mesh.geometry.attributes.position.needsUpdate = true; tm.mesh.geometry.attributes.aSpd.needsUpdate = true;
-  tm.m.uniforms.uK.value = 1;
+  tm.m.uniforms.uK.value = ATK.trailK;
 }
 
 // ---------------------------------------------------------------- UI

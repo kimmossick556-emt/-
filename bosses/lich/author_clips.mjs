@@ -148,7 +148,10 @@ function bakeClip(name, clip) {
   const cloak = new Cloak(rig, STRANDS, { wind: makeWind(clip), colliders: [
     { joint: 'body', c: [0, 1.42, -0.03], r: [0.66, 0.5, 0.36] }, { joint: 'spine_1', c: [0, 2.2, -0.02], r: [0.52, 0.42, 0.3] }, { joint: 'chest_1', c: [0, 2.62, 0], r: [0.6, 0.3, 0.28] }] });
   const P = {}; let first = true;
-  const stepTo = (t, dt) => { const tg = target(t + LEAD); for (const k of KEYS) { const s = st.f[k]; P[k] = s ? s.step(dt, tg[k] || 0) : (tg[k] || 0); }
+  const bw = clip.bursts || [], fm0 = clip.fmul || 1;
+  const burstK = (t) => { let k = 0; for (const b of bw) k = Math.max(k, sstep(b[0] - 0.015, b[0], t) * (1 - sstep(b[1], b[1] + 0.1, t)) * (b[2] || 1)); return k; };
+  const stepTo = (t, dt) => { const tg = target(t + LEAD * (1 - 0.8 * burstK(t))), fm = fm0 * (1 + 3.4 * burstK(t));
+    for (const k of KEYS) { const s = st.f[k]; if (s) { s.setF(PARAMS[k][0] * fm); P[k] = s.step(dt, tg[k] || 0); } else P[k] = tg[k] || 0; }
     pose(P, st, dt, clip, t); rig.fk(CORE_LIST);
     if (first) { rig.fk(); cloak.snapToRest(); first = false; }
     cloak.step(dt, t); };
@@ -176,6 +179,13 @@ function bakeClip(name, clip) {
       quat.slerp(q, a, b, e); quat.normalize(q, q);
       for (let c = 0; c < 3; c++) { const tb = k < Nb ? lead.T[i][k * 3 + c] : Tt[c]; Tt[fr * 3 + c] += (tb - Tt[fr * 3 + c]) * e; } }
   }
+  // take the buzz out of the strands: a 3-key binomial filter on cloak joints only
+  const cl = new Set(STRANDS.flat().map((n) => rig.id(n))), tmp = new Float32Array((Fn + 1) * 4);
+  for (const i of cl) { const Rr = rec.R[i]; tmp.set(Rr);
+    for (let fr = 0; fr <= Fn; fr++) { const a = loop ? (fr - 1 + Fn) % Fn : Math.max(0, fr - 1), b = loop ? (fr + 1) % Fn : Math.min(Fn, fr + 1); let x = 0, y = 0, z = 0, w = 0;
+      for (const [j, wt] of [[a, 1], [fr, 2], [b, 1]]) { const sg = tmp[j * 4] * tmp[fr * 4] + tmp[j * 4 + 1] * tmp[fr * 4 + 1] + tmp[j * 4 + 2] * tmp[fr * 4 + 2] + tmp[j * 4 + 3] * tmp[fr * 4 + 3] < 0 ? -wt : wt; x += tmp[j * 4] * sg; y += tmp[j * 4 + 1] * sg; z += tmp[j * 4 + 2] * sg; w += tmp[j * 4 + 3] * sg; }
+      const l = Math.hypot(x, y, z, w) || 1; Rr[fr * 4] = x / l; Rr[fr * 4 + 1] = y / l; Rr[fr * 4 + 2] = z / l; Rr[fr * 4 + 3] = w / l; }
+    if (loop) Rr.set(Rr.subarray(0, 4), Fn * 4); }
   return { name, fps, Fn, D, rec };
 }
 

@@ -15,13 +15,14 @@ const HEADLESS = !!navigator.webdriver;
 
 let lich = null, fx = null, dummy = null, choreo = null;
 let running = true, speed = 1, cycle = false, autoCam = true, stop = { t: 0, scale: 1 };
-const hooks = { hitStop(dur, scale = 0.06) { if (dur > stop.t) { stop.t = dur; stop.scale = scale; } } };
+const hooks = { hitStop(dur, scale = 0.06) { if (dur > stop.t) { stop.t = dur; stop.scale = scale; } }, burst(k) { stage.burst(k); } };
 
 function play(name) {
   if (!lich || !lich.play(name)) return;
   choreo.onPlay(name);
   document.querySelectorAll('[data-clip]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.clip === name)));
   $('clipname').textContent = name; $('badge-clip').textContent = name.replace(/^Attack\d_/, '');
+  stage.setAction(autoCam);
   if (autoCam) stage.setView(choreo.view(name), name === 'Idle' ? 1.6 : 0.7);
 }
 
@@ -91,8 +92,8 @@ async function boot() {
 
 // ---- UI
 $('btn-play').addEventListener('click', () => { running = !running; $('btn-play').textContent = running ? '일시정지' : '재생'; });
-document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { autoCam = b.dataset.view === 'battle'; stage.setView(b.dataset.view, 0.8); }));
-stage.controls.addEventListener('start', () => { autoCam = false; stage.cancelTween(); });
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { autoCam = b.dataset.view === 'battle'; stage.setAction(autoCam); stage.setView(b.dataset.view, 0.8); }));
+stage.controls.addEventListener('start', () => { autoCam = false; stage.setAction(false); stage.cancelTween(); });
 $('btn-cycle').addEventListener('click', () => { cycle = !cycle; $('btn-cycle').setAttribute('aria-pressed', String(cycle)); if (cycle && lich && lich.current === 'Idle') play(ATTACKS[0]); });
 $('btn-skel').addEventListener('click', () => { const on = $('btn-skel').getAttribute('aria-pressed') !== 'true'; $('btn-skel').setAttribute('aria-pressed', String(on)); lich && lich.showSkeleton(on); });
 $('btn-rot').addEventListener('click', () => { const on = !stage.controls.autoRotate; stage.controls.autoRotate = on; $('btn-rot').setAttribute('aria-pressed', String(on)); if (on) { autoCam = false; stage.cancelTween(); } });
@@ -107,8 +108,8 @@ window.__lich = {
   ready: () => !!choreo,
   play: (n) => play(n),
   current: () => lich.current,
-  setView(n) { autoCam = false; stage.setView(n, 0); },
-  setCam(p, t) { autoCam = false; stage.cancelTween(); stage.camera.position.set(...p); stage.controls.target.set(...t); },
+  setView(n) { autoCam = false; stage.setAction(false); stage.setView(n, 0); },
+  setCam(p, t) { autoCam = false; stage.setAction(false); stage.cancelTween(); stage.camera.position.set(...p); stage.controls.target.set(...t); },
   seek(n, t) { if (lich.current !== n) play(n); lich.action.time = t; lich.mixer.update(0); lich.root.updateMatrixWorld(true); choreo.seek(n, t); },
   step(n, dt) { for (let i = 0; i < n; i++) advance(dt); lich.updateSkeleton(); },
   pause() { running = false; }, resume() { running = true; },

@@ -54,7 +54,7 @@ export function createChoreo(stage, lich, fx, dummy, META, hooks) {
         at(o.hit, () => { _a.fromArray(o.to); fx.explosion(_a, big ? 1.55 : 1, { rocks: big ? 16 : 8 }); dummy.hit({ str: big ? 0.95 : 0.5, burn: big ? 0.4 : 0.22, side: big ? 0 : (o.i - 1) * -0.25 }); hooks.hitStop(big ? 0.1 : 0.05, 0.05);
           if (big) { fx.shock(_a, 8, 0.6, 1.3); fx.decal(2, _a.x, _a.z, 7, 0.7, 1.1); stage.flash(0.12); } }); } },
     Attack2_CloakSlash() { const ev = E('Attack2_CloakSlash'); at(0.05, () => castFlare(5.4, 1.1));
-      at(ev.approach[0], () => dummy.walkTo(2.75, 6.6));
+      at(ev.approach[0], () => dummy.walkTo(4.35, 5.2));
       at(ev.slash1[0] - 0.06, () => { bpos('core', _a); fx.flash(_a, 1.6, 1.6, 0.09); });
       at(ev.slash1[0], () => { bpos('body', _a); fx.shock(_a, 7, 0.4, 0.9); stage.addTrauma(0.2); lights.flash(_a, 30, 0.35); clawTrail.L.reset(); clawTrail.R.reset(); });
       at(ev.slash1[1], () => { _a.copy(dummy.chest); fx.flash(_a, 2.6, 1.6, 0.1); fx.sparkBurst(_a, 90, 11, { dir: _b.set(0.9, 0.3, 0.4), cone: 0.7, up: 0 }); fx.fireBall(_a, 6, 0.25, 2.5, { smoke: 0.5 }); dummy.hit({ str: 0.55, burn: 0.25, side: 0.5 }); hooks.hitStop(0.08, 0.04); stage.addTrauma(0.35); lights.flash(_a, 40, 0.4);
@@ -101,7 +101,13 @@ export function createChoreo(stage, lich, fx, dummy, META, hooks) {
       }); },
   };
 
-  function onPlay(name) { clip = name; lastT = -1; list = []; st = { t0: FXU.uTime.value }; (SETUP[name] || SETUP.Idle)(); list.sort((a, b) => a.t - b.t);
+  // every burst frame: afterimage + camera snap, and where the body stops dead a beat later, dust off the floor
+  const arrive = (k) => { bpos('body', _c); const x = _c.x, z = _c.z, low = _c.y < 2.4; fx.decal(2, x, z, 4.5 + 3.5 * k, 0.55, 0.55 + 0.3 * k);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + R(); fx.fire.emit(x + Math.cos(a) * 0.5, 0.12, z + Math.sin(a) * 0.5, Math.cos(a) * rnd(2, 4.5) * k, rnd(0.2, 0.7), Math.sin(a) * rnd(2, 4.5) * k, rnd(0.7, 1.3), 0.35, 1.3, 2.4, -0.25, 0.15, 0, rnd(-0.5, 0.5), 1, 1, 1, low ? 0.7 : 0.4); }
+    fx.emberPuff(_c.set(x, 0.2, z), Math.round(18 * k), 2.2 * k, { spread: 0.8 }); };
+  function onPlay(name) { clip = name; lastT = -1; list = []; st = { t0: FXU.uTime.value }; (SETUP[name] || SETUP.Idle)();
+    for (const [t, k] of (E(name).bursts || [])) { at(t, () => hooks.burst(k)); at(t + 0.075, () => arrive(k)); }
+    list.sort((a, b) => a.t - b.t);
     if (name !== 'Idle' && Math.abs(dummy.z - TARGET.z) > 0.3 && name !== 'Attack2_CloakSlash') dummy.walkTo(TARGET.z, 6);
     [slash, sunShell, sunCorona, column, ...pillars, ...orbShell].forEach((m) => { m.visible = false; }); LU.slash.value = -1; }
   function seek(name, t) { if (name !== clip) onPlay(name); lastT = t; }
@@ -129,9 +135,9 @@ export function createChoreo(stage, lich, fx, dummy, META, hooks) {
 
     // ---------------- Attack 2: slash crescents + talon ribbons
     if (name === 'Attack2_CloakSlash') { const ev = E(name); pw = 0.55 * sstep(0.1, 0.8, t) * (1 - sstep(2.0, 2.8, t)) + 0.3 * (1 - sstep(2, 2.8, t)); let on = false;
-      for (const w of [ev.slash1, ev.slash2]) if (t >= w[0] && t < w[2] + 0.12) { const k = (t - w[0]) / (w[2] - w[0]); on = true;
-        slash.matrix.copy(B.fx_slash.matrixWorld); slash.matrixWorldNeedsUpdate = true; slashMat.uniforms.uProg.value = k; slashMat.uniforms.uHeat.value = 1.25; LU.slash.value = k * 1.4;
-        if (live && k < 0.8) { const ph = -1.75 + 3.5 * Math.min(1, k * 1.35); _b.set(Math.cos(ph) * 3.0, 0, -Math.sin(ph) * 3.0).applyMatrix4(B.fx_slash.matrixWorld); _c.set(-Math.sin(ph), 0.15, -Math.cos(ph)).transformDirection(B.fx_slash.matrixWorld);
+      for (const w of [ev.slash1, ev.slash2]) if (t >= w[0] && t < w[2] + 0.12) { const kr = (t - w[0]) / (w[2] - w[0]), k = kr < 0.16 ? 0.74 * (kr / 0.16) : 0.74 + 0.26 * ((kr - 0.16) / 0.84); on = true;   // whole crescent on the burst frames, then a slow burn-off
+        slash.matrix.copy(B.fx_slash.matrixWorld); slash.matrixWorldNeedsUpdate = true; slashMat.uniforms.uProg.value = k; slashMat.uniforms.uHeat.value = 1.35; LU.slash.value = k * 1.9;
+        if (live && kr < 0.5) { const ph = -1.75 + 3.5 * Math.min(1, kr * 4); _b.set(Math.cos(ph) * 3.0, 0, -Math.sin(ph) * 3.0).applyMatrix4(B.fx_slash.matrixWorld); _c.set(-Math.sin(ph), 0.15, -Math.cos(ph)).transformDirection(B.fx_slash.matrixWorld);
           every('sl', 420, dt, () => fx.sparks.emit(_b.x + rnd(-0.2, 0.2), _b.y + rnd(-0.2, 0.2), _b.z + rnd(-0.2, 0.2), _c.x * rnd(2, 9) + rnd(-1, 1), _c.y * 4 + rnd(-1, 2.5), _c.z * rnd(2, 9) + rnd(-1, 1), rnd(0.25, 0.7), 0.035, 0.012, 2.2, 7, rnd(0.85, 1.2), 0.1));
           every('slh', 30, dt, () => fx.haze(_b, 1.6, 0.4, 0.9, 0.2)); lights.hold(1, _b, 0xff7a30, 26, 8); } }
       slash.visible = on; if (!on) LU.slash.value = -1;

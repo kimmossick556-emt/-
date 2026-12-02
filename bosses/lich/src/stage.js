@@ -91,15 +91,22 @@ export function createStage(canvas, stageEl) {
   // uniforms every FX material shares
   const FXU = { uTime: U.time, uDepth: { value: depthTex }, uRes: { value: size }, uNearFar: { value: new THREE.Vector2(camera.near, camera.far) }, uDistRes: { value: new THREE.Vector2(1, 1) } };
 
+  // afterimage: on a burst bright pixels persist for a few frames (max of this frame and the faded previous one)
+  const rtAcc = [0, 1].map(() => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false }));
+  const accQ = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { tCur: { value: null }, tPrev: { value: null }, uK: { value: 0 } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D tCur, tPrev; uniform float uK; varying vec2 vUv; void main(){ vec3 c = texture2D(tCur, vUv).rgb, p = texture2D(tPrev, vUv).rgb * uK; p *= smoothstep(0.12, 0.6, max(p.r, max(p.g, p.b))); gl_FragColor = vec4(max(c, p), 1.0); }' }));
+  let accI = 0, accLive = false;
+  const act = { smear: 0, zoom: 0, blur: 0, whip: 0, whipV: 0, on: true, fov: 34 };
   const blit = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { tMap: { value: null } }, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: 'uniform sampler2D tMap; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tMap, vUv); }' }));
   const FU = { tColor: { value: null }, tDist: { value: null }, uTime: U.time, uCA: { value: 0.012 }, uExposure: { value: 1.0 }, uFlash: { value: 0 },
-    uRay: { value: new THREE.Vector3(0.5, 0.5, 0) }, uAspect: { value: 1 }, uSat: { value: 1.06 } };
+    uRay: { value: new THREE.Vector3(0.5, 0.5, 0) }, uAspect: { value: 1 }, uSat: { value: 1.06 }, uBlur: { value: 0 } };
   const final = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: FU, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D tColor, tDist; uniform float uTime, uCA, uExposure, uFlash, uAspect, uSat; uniform vec3 uRay; varying vec2 vUv;
+      uniform sampler2D tColor, tDist; uniform float uTime, uCA, uExposure, uFlash, uAspect, uSat, uBlur; uniform vec3 uRay; varying vec2 vUv;
       float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
       vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       void main(){
@@ -108,6 +115,7 @@ export function createStage(canvas, stageEl) {
         vec2 c = uv - 0.5; float r2 = dot(c, c);
         float ca = uCA * (1.0 + 14.0 * length(d)) ;
         vec3 col = vec3(texture2D(tColor, uv + c * r2 * ca).r, texture2D(tColor, uv).g, texture2D(tColor, uv - c * r2 * ca).b);
+        if (uBlur > 0.002) { vec3 acc = col; for (int i = 1; i < 7; i++) acc += texture2D(tColor, mix(uv, vec2(0.5), uBlur * 0.03 * float(i))).rgb; col = acc / 7.0; }   // snap-zoom streaks on a burst
         if (uRay.z > 0.002) {                                       // light shafts from the sun
           vec2 dir = uRay.xy - uv; vec3 acc = vec3(0.0); float w = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           for (int i = 0; i < 16; i++) { vec2 p = uv + dir * ((float(i) + j) / 16.0) * 0.9; acc += min(max(texture2D(tColor, p).rgb - 1.6, 0.0), 6.0) * w; w *= 0.92; }
@@ -128,10 +136,10 @@ export function createStage(canvas, stageEl) {
     const w = Math.max(2, stageEl.clientWidth), h = Math.max(2, stageEl.clientHeight);
     renderer.setPixelRatio(quality); renderer.setSize(w, h, false);
     renderer.getDrawingBufferSize(size);
-    rtScene.setSize(size.x, size.y); rtFx.setSize(size.x, size.y);
+    rtScene.setSize(size.x, size.y); rtFx.setSize(size.x, size.y); rtAcc[0].setSize(size.x, size.y); rtAcc[1].setSize(size.x, size.y);
     const dw = Math.max(2, size.x >> 1), dh = Math.max(2, size.y >> 1); rtDist.setSize(dw, dh); FXU.uDistRes.value.set(dw, dh);
     bloom.setSize(size.x, size.y);
-    camera.aspect = w / h; camera.fov = w / h < 0.9 ? 46 : 34; camera.updateProjectionMatrix(); FU.uAspect.value = w / h;
+    camera.aspect = w / h; act.fov = w / h < 0.9 ? 46 : 34; camera.fov = act.fov; camera.updateProjectionMatrix(); FU.uAspect.value = w / h;
   }
   new ResizeObserver(resize).observe(stageEl); window.addEventListener('resize', resize); resize();
 
@@ -142,6 +150,9 @@ export function createStage(canvas, stageEl) {
   const stage = {
     renderer, scene, camera, controls, lights, U, FXU, FU, bloom, floor, shake, size,
     addTrauma(x) { shake.trauma = Math.min(1, shake.trauma + x); },
+    /** a burst frame: afterimage, snap-zoom and a camera whip that settles (the action camera of the battle view) */
+    burst(k = 1) { act.smear = Math.max(act.smear, 0.9 * Math.min(1, k)); if (act.on) { act.zoom = Math.min(1.4, act.zoom + k); act.blur = Math.max(act.blur, k); act.whipV += 11 * k * (act.whipV >= 0 ? 1 : -1); } },
+    setAction(v) { act.on = !!v; },
     flash(x) { FU.uFlash.value = Math.max(FU.uFlash.value, x); },
     setView(name, dur = 0) {
       const v = VIEWS[name]; if (!v) return;
@@ -155,6 +166,9 @@ export function createStage(canvas, stageEl) {
       if (tween) { tween.t += rdt; const k = Math.min(1, tween.t / tween.dur), e = k * k * k * (k * (k * 6 - 15) + 10);
         camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e); if (k >= 1) tween = null; }
       shake.trauma = Math.max(0, shake.trauma - rdt * 1.5);
+      act.smear *= Math.exp(-rdt * 5.5); act.blur *= Math.exp(-rdt * 12); act.zoom *= Math.exp(-rdt * 4.2);
+      act.whipV += (-150 * act.whip - 13 * act.whipV) * rdt; act.whip += act.whipV * rdt;                     // under-damped spring: whip, overshoot, settle
+      FU.uBlur.value = act.blur; const fov = act.fov * (1 - 0.13 * act.zoom); if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       FU.uFlash.value *= Math.exp(-rdt * 14); if (FU.uFlash.value < 0.002) FU.uFlash.value = 0;
       lights.update(dt);
     },
@@ -163,6 +177,7 @@ export function createStage(canvas, stageEl) {
       _p.copy(camera.position); _q.copy(camera.quaternion);
       const k = shake.trauma * shake.trauma, t = U.time.value * 34;
       if (k > 1e-4) { camera.position.add(_v.set(sn(t, 1), sn(t, 2), sn(t, 3)).multiplyScalar(0.34 * k)); camera.rotateZ(sn(t, 4) * 0.035 * k); camera.rotateX(sn(t, 5) * 0.02 * k); }
+      if (Math.abs(act.whip) > 1e-4) { camera.rotateY(act.whip * 0.05); camera.rotateZ(act.whip * 0.012); }
       camera.updateMatrixWorld();
       renderer.shadowMap.needsUpdate = true;
       camera.layers.set(0); renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
@@ -173,7 +188,10 @@ export function createStage(canvas, stageEl) {
       camera.layers.set(DIST_LAYER); renderer.render(scene, camera);
       scene.background = bg; scene.fog = fog; renderer.autoClear = true; camera.layers.set(0);
       bloom.render(renderer, null, rtFx, dt, false);
-      FU.tColor.value = rtFx.texture; FU.tDist.value = rtDist.texture;
+      if (act.smear > 0.02) { accQ.material.uniforms.tCur.value = rtFx.texture; accQ.material.uniforms.tPrev.value = rtAcc[1 - accI].texture; accQ.material.uniforms.uK.value = accLive ? act.smear : 0;
+        renderer.setRenderTarget(rtAcc[accI]); accQ.render(renderer); FU.tColor.value = rtAcc[accI].texture; accI = 1 - accI; accLive = true; }
+      else { FU.tColor.value = rtFx.texture; accLive = false; }
+      FU.tDist.value = rtDist.texture;
       renderer.setRenderTarget(null); final.render(renderer);
       camera.position.copy(_p); camera.quaternion.copy(_q);
     },

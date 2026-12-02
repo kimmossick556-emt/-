@@ -29,7 +29,9 @@ export function mulberry(seed) { let s = seed >>> 0; return () => { s = (s + 0x6
 
 /** Second-order dynamics (f Hz, zeta damping, r initial response): y follows x with spring feel. */
 export class SOD {
-  constructor(f, z, r, x0 = 0) { this.k1 = z / (Math.PI * f); this.k2 = 1 / ((2 * Math.PI * f) ** 2); this.k3 = (r * z) / (2 * Math.PI * f); this.xp = x0; this.y = x0; this.yd = 0; }
+  constructor(f, z, r, x0 = 0) { this.z = z; this.r = r; this.setF(f); this.xp = x0; this.y = x0; this.yd = 0; }
+  /** retune on the fly: burst windows raise f so a release lands in a few frames, then the float returns */
+  setF(f) { this.k1 = this.z / (Math.PI * f); this.k2 = 1 / ((2 * Math.PI * f) ** 2); this.k3 = (this.r * this.z) / (2 * Math.PI * f); }
   reset(x) { this.xp = x; this.y = x; this.yd = 0; }
   step(T, x) { const xd = (x - this.xp) / T; this.xp = x; const k2 = Math.max(this.k2, (T * T) / 2 + (T * this.k1) / 2, T * this.k1);
     this.y += T * this.yd; this.yd += (T * (x + this.k3 * xd - this.y - this.k1 * this.yd)) / k2; return this.y; }
@@ -107,7 +109,7 @@ export class Cloak {
     // per-particle shrink so the authored rest shape never collides with its own body
     for (const s of this.S) s.cs = s.restX.map((p) => { let k = 1; for (const c of this.colliders) { const d = Math.hypot((p[0] - c.c[0]) / c.r[0], (p[1] - c.c[1]) / c.r[1], (p[2] - c.c[2]) / c.r[2]); k = Math.min(k, d * 0.96); } return Math.min(1, k); });
     this.wind = opts.wind || (() => [0, 0, 0]);
-    this.P = Object.assign({ stiffRoot: 190, stiffTip: 30, drag: 2.0, dragTip: 4.6, gravity: 1.2, damp: 0.9, ground: 0.05 }, opts.params);
+    this.P = Object.assign({ stiffRoot: 200, stiffTip: 58, drag: 2.0, dragTip: 5.2, gravity: 1.2, damp: 1.8, ground: 0.05 }, opts.params);
   }
   snapToRest() { // put every strand on its rest shape under the current pose
     const rig = this.rig, M = mat4.create();
@@ -153,12 +155,15 @@ export class Cloak {
     // neighbours keep their order round the body: push apart when closer than a share of their rest spacing
     for (const pr of this.pairs) { const A = this.S[pr.a], B = this.S[pr.b];
       for (let k = 2; k <= Math.min(A.n, B.n); k++) { const min = Math.min(0.5, pr.d[k] * 0.55); vec3.sub(dir, B.x[k], A.x[k]); const l = vec3.length(dir);
-        if (l < min && l > 1e-5) { const push = (min - l) * 0.5 * 0.5; vec3.scale(dir, dir, push / l); vec3.sub(A.x[k], A.x[k], dir); vec3.add(B.x[k], B.x[k], dir); } } }
+        if (l < min && l > 1e-5) { const push = (min - l) * 0.5 * 0.12; vec3.scale(dir, dir, push / l); vec3.sub(A.x[k], A.x[k], dir); vec3.add(B.x[k], B.x[k], dir); } } }
   }
   /** write the strands' joint rotations into the rig (local) */
   writePose() {
     const rig = this.rig, inv = quat.create();
     for (const s of this.S) { let parentWR = rig.WR[s.rootParent];
-      for (let k = 0; k < s.n; k++) { quat.invert(inv, parentWR); quat.multiply(rig.R[s.ids[k]], inv, s.wr[k]); quat.normalize(rig.R[s.ids[k]], rig.R[s.ids[k]]); parentWR = s.wr[k]; } }
+      for (let k = 0; k < s.n - 1; k++) { quat.invert(inv, parentWR); quat.multiply(rig.R[s.ids[k]], inv, s.wr[k]); quat.normalize(rig.R[s.ids[k]], rig.R[s.ids[k]]); parentWR = s.wr[k]; }
+      // the last joint has only a free tip particle to aim at, which buzzes: let it carry on its parent's curl instead (whip follow-through)
+      const ip = s.ids[s.n - 2], il = s.ids[s.n - 1], d = quat.create(); quat.invert(d, rig.restR[ip]); quat.multiply(d, d, rig.R[ip]); quat.slerp(d, quat.create(), d, 0.8);
+      quat.multiply(rig.R[il], rig.restR[il], d); quat.normalize(rig.R[il], rig.R[il]); }
   }
 }
