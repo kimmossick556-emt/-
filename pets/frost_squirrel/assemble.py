@@ -160,14 +160,15 @@ def assemble(bake_dir: str, rig_prefix: str, out_glb: str, blend: str | None = N
     sv = mesh_data["source_vertex"]
     skin(body, arm, bones, rw["joints"][sv], rw["weights"][sv])
 
+    fx_obj = None
     if fx_data:
         from . import wind_fx
-        wind_fx.add_objects(fx_data, arm, bones, os.path.dirname(textures["basecolor"]))
+        fx_obj = wind_fx.add_objects(fx_data, arm, bones, os.path.dirname(textures["basecolor"]))
 
     clips = []
     if animation:
         from . import motion
-        clips = motion.build_actions(arm, rig, fx_data)
+        clips = motion.build_actions(arm, rig, fx_obj)
 
     if blend:
         bpy.ops.file.pack_all()          # one self-contained file: textures travel inside the .blend
@@ -181,7 +182,8 @@ def assemble(bake_dir: str, rig_prefix: str, out_glb: str, blend: str | None = N
         export_def_bones=False, export_animations=bool(clips), export_animation_mode="ACTIONS",
         export_force_sampling=True, export_frame_step=1, export_optimize_animation_size=True,
         export_optimize_animation_keep_anim_armature=False,
-        export_anim_single_armature=True, export_reset_pose_bones=True, export_morph=False,
+        export_anim_single_armature=True, export_reset_pose_bones=True, export_morph=True,
+        export_morph_normal=False, export_morph_tangent=False, export_merge_animation="ACTION",
         export_cameras=False, export_lights=False, export_extras=False, use_selection=False)
     if fx_data:
         from . import wind_fx

@@ -150,6 +150,8 @@ function setupModel(gltf) {
   lods = findLods(root);
   if (lods.levels.length) { state.lod = lods.levels[0]; showLod(lods, state.lod); }
   morphs = collectMorphTargets(root);
+  // morph targets named fx_* animate effects (driven by the clips); they are not expressions to pick by hand
+  for (const name of [...morphs.keys()]) if (/^fx[_.-]/i.test(name)) morphs.delete(name);
   root.traverse((o) => { if (o.isMesh && o.morphTargetInfluences) morphDefaults.set(o, o.morphTargetInfluences.slice()); });
   mixer = new THREE.AnimationMixer(root);
   for (const clip of clips) actions.set(clip.name, mixer.clipAction(clip));

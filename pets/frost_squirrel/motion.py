@@ -7,7 +7,7 @@ A seamless 6 s loop (every term is periodic in the clip length), sampled per fra
 * fur  : ears, ear fans, cheeks and chest fluff are pressed back and flutter,
 * tail : sways as a whole, its lobes lag behind and flutter,
 * wind ribbons / wisps: lean downwind and carry travelling waves from root to tip,
-* effect bones: wind streaks circle the animal, frost glints ride a rising spiral.
+* effect: wind streams flow around the animal and frost glints drift up (morph targets, see wind_fx).
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def bump(u: float, rise: float = 0.18, fall: float = 0.35) -> float:
     return s(u / rise) * (1.0 - s((u - (1.0 - fall)) / fall))
 
 
-def build_actions(arm_obj, rig: dict, fx: dict | None) -> list:
+def build_actions(arm_obj, rig: dict, fx_obj=None) -> list:
     import bpy
     from mathutils import Quaternion, Vector
     from .assemble import to_bl
@@ -181,31 +181,20 @@ def build_actions(arm_obj, rig: dict, fx: dict | None) -> list:
                 q = q_mul(q_axis(a1, deg(th1)), q_mul(q_axis(a2, deg(th2)), q_axis(direction[name], deg(tw))))
                 key(name, frame, rot=local(name, q))
 
-        # ---- effect -----------------------------------------------------------------------
-        if fx:
-            for k, part in enumerate(fx["streaks"]):
-                name = part["name"]
-                turns = (1, 2, 1, 1, 2, 1, 2, 1)[k % 8]
-                life = (2, 3, 2, 3, 2, 2, 3, 2)[k % 8]
-                u = (life * t / SECONDS + 0.29 * k) % 1.0
-                # always present: the ribbon swells and thins (never to nothing) while it circles
-                thick = 0.40 + 0.60 * bump(u, 0.20, 0.35) * (0.85 + 0.15 * gust(t))
-                radial = 0.92 + 0.14 * np.sin(TAU * u) ** 2
-                axis = direction[name]
-                key(name, frame, rot=local(name, q_axis(axis, TAU * turns * t / SECONDS + 0.9 * k)),
-                    scale=np.array([radial, thick, radial]))
-            for k, part in enumerate(fx["glints"]):
-                name = part["name"]
-                u = (2 * t / SECONDS + k / len(fx["glints"])) % 1.0
-                ang = TAU * (0.65 * u + 0.17 * k) + 0.6 * k
-                radius = 0.40 + 0.10 * np.sin(TAU * u + k)
-                height = 0.12 + 0.56 * u + 0.03 * np.sin(TAU * 2 * u + k)
-                centre = np.array([radius * np.cos(ang), radius * np.sin(ang), height]) + np.array([-0.02, 0.03, 0.0])
-                offset = centre - rest_head[name]
-                size = max(bump(u, 0.15, 0.30) * (0.9 + 0.25 * np.sin(TAU * 5 * u + k)), 0.001)
-                key(name, frame, rot=local(name, q_axis(swirl_axis, TAU * 1.5 * u + k)),
-                    loc=np.array(bones[name].matrix_local.to_3x3().inverted() @ Vector(offset.tolist())),
-                    scale=np.array([size, size, size]))
+    # ---- effect: cross-fade through the baked snapshots of the wind streams ----------------
+    if fx_obj is not None and fx_obj.data.shape_keys:
+        from . import wind_fx
+        keys = fx_obj.data.shape_keys
+        keys.animation_data_create()
+        keys.animation_data.action = action          # same clip: one glTF animation drives bones and streams
+        blocks = keys.key_blocks
+        for frame in range(FRAMES + 1):
+            w = wind_fx.phase_weights((frame % FRAMES) / FRAMES)
+            for k in range(1, wind_fx.PHASES):
+                blocks[k].value = float(w[k])
+                blocks[k].keyframe_insert("value", frame=frame)
+        for k in range(1, wind_fx.PHASES):
+            blocks[k].value = 0.0
 
     # rest pose for the viewport
     for pb in pose:
