@@ -105,3 +105,10 @@ between presents and come out black.
 - Checks: `__hv.bladePath(id)` now also returns the twist angles; `__hv.dbg({ notwist, noclear })` switch the twist
   joints and the torso clearance off for comparison.
 
+## Attack 1 without the opening chop
+
+The first slam into the ice was removed on request. He now steps in while carrying the axe up and over, coils and cuts
+upward; the whirl and the final drive are unchanged. Later keys moved 1.314 s earlier, so the action is 6.436 s of
+authored time (about 6.9 s on screen) with three hits (1.766 sweep, 3.406 sweep, 4.266 slam). The step forward and
+the elbow poles that used to be set during the chop are now set on the carry keys (0.62, 0.803, 0.955).
+
