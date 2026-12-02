@@ -185,11 +185,12 @@ def build_actions(arm_obj, rig: dict, fx: dict | None) -> list:
         if fx:
             for k, part in enumerate(fx["streaks"]):
                 name = part["name"]
-                turns = (1, 1, 2, 1, 2)[k]
-                life = (2, 3, 2, 3, 2)[k]
-                u = (life * t / SECONDS + 0.23 * k) % 1.0
-                thick = max(bump(u, 0.22, 0.45) * (0.75 + 0.25 * gust(t)), 0.001)
-                radial = 0.88 + 0.22 * u
+                turns = (1, 2, 1, 1, 2, 1, 2, 1)[k % 8]
+                life = (2, 3, 2, 3, 2, 2, 3, 2)[k % 8]
+                u = (life * t / SECONDS + 0.29 * k) % 1.0
+                # always present: the ribbon swells and thins (never to nothing) while it circles
+                thick = 0.40 + 0.60 * bump(u, 0.20, 0.35) * (0.85 + 0.15 * gust(t))
+                radial = 0.92 + 0.14 * np.sin(TAU * u) ** 2
                 axis = direction[name]
                 key(name, frame, rot=local(name, q_axis(axis, TAU * turns * t / SECONDS + 0.9 * k)),
                     scale=np.array([radial, thick, radial]))
@@ -201,7 +202,7 @@ def build_actions(arm_obj, rig: dict, fx: dict | None) -> list:
                 height = 0.12 + 0.56 * u + 0.03 * np.sin(TAU * 2 * u + k)
                 centre = np.array([radius * np.cos(ang), radius * np.sin(ang), height]) + np.array([-0.02, 0.03, 0.0])
                 offset = centre - rest_head[name]
-                size = max(bump(u, 0.2, 0.4) * (0.8 + 0.3 * np.sin(TAU * 5 * u + k)), 0.001)
+                size = max(bump(u, 0.15, 0.30) * (0.9 + 0.25 * np.sin(TAU * 5 * u + k)), 0.001)
                 key(name, frame, rot=local(name, q_axis(swirl_axis, TAU * 1.5 * u + k)),
                     loc=np.array(bones[name].matrix_local.to_3x3().inverted() @ Vector(offset.tolist())),
                     scale=np.array([size, size, size]))

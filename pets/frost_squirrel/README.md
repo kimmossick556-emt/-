@@ -12,7 +12,7 @@ Tripo로 만든 `서리다람쥐.glb` (188만 삼각형, 단일 메쉬)를 게�
 | 2b | `bake` | xatlas UV, Blender MikkTSpace 탄젠트, 최근접점 방식으로 색/러프니스/노멀을 새 아틀라스(4096)에 옮긴다. | `bake/` |
 | 2c | `static_glb` | 리깅 전 정적 로우폴리 GLB. | `out/low_static.glb` |
 | 3 | `rig` | 뼈대(구조 38개 + 리본/가닥 체인 65개)와 스킨 가중치(정점당 최대 4개). | `rig.json`, `rig.npz` |
-| 4 | `wind_fx`, `motion`, `assemble` | 바람 이펙트 메쉬(496 삼각형), `Idle_Wind` 6초 루프, Blender 조립과 GLB/.blend 내보내기. | `frost_squirrel.glb`, `.blend` |
+| 4 | `wind_fx`, `motion`, `assemble` | 바람 이펙트 메쉬(512 삼각형), `Idle_Wind` 6초 루프, Blender 조립과 GLB/.blend 내보내기. | `frost_squirrel.glb`, `.blend` |
 
 ## 실행
 
@@ -59,14 +59,28 @@ python3 -m pets.frost_squirrel.static_glb  build/frost/bake build/frost/out/low_
 * `Idle_Wind`: 6초(180프레임, 30 fps) 완전 루프. 모든 항이 클립 길이에 대해 주기적이다.
 * 돌풍 세기는 바람 아래쪽 뼈일수록 늦게 도착한다(`GUST_SPEED`). 리본은 바람 방향으로 눕고 뿌리에서 끝으로
   파동이 흐른다. 귀/볼/가슴 털은 눌리며 떨리고, 꼬리는 전체가 흔들리며 로브가 뒤따른다.
-* 이펙트는 같은 아마추어의 뼈에 강체로 묶인 메쉬다. 바람 줄기 5개는 뼈 회전으로 돌고 뼈의 세로 스케일로
-  나타났다 사라진다. 서리 반짝임 6묶음은 나선으로 올라간다. 셰이더나 파티클 없이 어떤 glTF 뷰어에서도 재생된다.
+* 이펙트는 같은 아마추어의 뼈에 강체로 묶인 메쉬다. 바람 줄기 8개는 기울어진 리본 한 장씩이고, 뼈 회전으로
+  돌면서 뼈의 세로 스케일로 굵어졌다 가늘어진다(완전히 사라지지는 않는다). 서리 반짝임 6묶음은 나선으로
+  올라간다. 셰이더나 파티클 없이 어떤 glTF 뷰어에서도 재생된다.
+* 이펙트 재질은 발광이 아니라 `KHR_materials_unlit` 알파 블렌드다. 흰 심지에 얼음빛 테두리를 그린 스프라이트라서
+  흰 털 위에서도, 어떤 배경에서도 또렷하게 보인다. Blender 내보내기가 unlit 을 쓰지 못해 `wind_fx.mark_unlit` 이
+  내보낸 GLB 의 재질을 고쳐 쓴다.
 
 ## 예산
 
 | 항목 | 값 |
 |---|---|
-| 삼각형 | 본체 19,200 + 이펙트 496 = 19,696 |
+| 삼각형 | 본체 19,200 + 이펙트 512 = 19,712 |
 | 정점 | 본체 15,769 |
-| 뼈 | 114 (구조 38, 체인 65, 이펙트 11) |
+| 뼈 | 117 (구조 38, 체인 65, 이펙트 14) |
 | 텍스처 | basecolor 4096 JPEG, normal 4096 JPEG, ORM 1024 JPEG, 이펙트 스프라이트 2장 |
+
+## 단일 HTML 뷰어
+
+```bash
+node tools/viewer/build.mjs --glb build/frost/frost_squirrel.glb --out build/frost/frost_squirrel.html \
+     --title 서리다람쥐 --front-axis=-40 --no-bloom
+```
+
+`--front-axis=-40` 은 이 모델이 +Z 에서 -X 쪽으로 40도 돌아 서 있다는 뜻이다(정면 버튼이 얼굴을 비춘다).
+`--no-bloom` 은 뷰어에서 발광 옵션을 뺀다.

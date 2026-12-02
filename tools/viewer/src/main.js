@@ -181,7 +181,7 @@ function setupModel(gltf) {
   wireMaterial = new THREE.MeshBasicMaterial({ color: 0x0c1220, wireframe: true, transparent: true, opacity: 0.45, toneMapped: false, depthWrite: false });
 
   hasEmissive = collectMaterials(root).some(isEmissive);
-  if (hasEmissive && EmissiveBloom.supported(renderer)) bloom = new EmissiveBloom(renderer);
+  if (!meta.noBloom && hasEmissive && EmissiveBloom.supported(renderer)) bloom = new EmissiveBloom(renderer);
   else state.bloom = false;
 
   for (const m of collectMaterials(root)) for (const v of Object.values(m)) if (v && v.isTexture) renderer.initTexture(v);
@@ -464,6 +464,7 @@ function buildUi() {
 
   const toggles = [['autoRotate', UI.autoRotate], ['wireframe', UI.wireframe], ['skeleton', UI.skeleton], ['shadow', UI.shadow], ['bloom', UI.bloom]];
   for (const [key, text] of toggles) {
+    if (key === 'bloom' && meta.noBloom) continue; // built without the glow option
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'switch';

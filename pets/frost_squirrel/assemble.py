@@ -183,6 +183,9 @@ def assemble(bake_dir: str, rig_prefix: str, out_glb: str, blend: str | None = N
         export_optimize_animation_keep_anim_armature=False,
         export_anim_single_armature=True, export_reset_pose_bones=True, export_morph=False,
         export_cameras=False, export_lights=False, export_extras=False, use_selection=False)
+    if fx_data:
+        from . import wind_fx
+        wind_fx.mark_unlit(out_glb)
     return {"bones": len(bones), "clips": clips, "glb_bytes": os.path.getsize(out_glb)}
 
 
