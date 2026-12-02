@@ -81,6 +81,8 @@ between presents and come out black.
 - [x] Attack 1 re-timed (long rise → 4-frame cut, flourish, whirl, final drive with light pillar, 1.2 s moving hold)
 - [x] Post-shatter rise re-timed (`simSpeed`: bullet time → burst rise at 1.5× → 0.2× float → full-speed driven plant at 10.8 s)
 - [x] Attacks 2, 3, 4 re-timed (tables in `getActions()`); attack 3 leap has hang time and a gravity dive
+- [x] Attack 4 re-authored as a moving hold: the free fist gathers the cold, coil, rear-up and butt slam, thrown-open
+      recoil, then a slow sweep with `def.life` keeping breath/weight drift on and a body pulse on every cold tick
 - [x] Smear (afterimage pass on bursts), slash wave on sweeps, light pillar on finisher / landing / cold burst / plant
 - [x] Verified: `tools/endcheck.mjs` (all four attacks run to their end, no errors, no non-finite values), stills in `shots/final/`
 - [ ] Not done: new choreography (lunge with afterimages, recall dash), true skinned-mesh afterimages (the smear is a
