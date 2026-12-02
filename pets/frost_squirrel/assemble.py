@@ -26,8 +26,8 @@ def to_bl(v: np.ndarray) -> np.ndarray:
 def export_textures(bake_dir: str, tex_dir: str) -> dict:
     os.makedirs(tex_dir, exist_ok=True)
     out = {}
-    # qualities chosen so the finished GLB stays under 10 MB (upload limit of the shared Drive folder)
-    jobs = {"basecolor": ("basecolor.png", 91, None), "normal": ("normal.png", 94, None), "orm": ("orm.png", 92, 1024)}
+    # full quality: file size is not a constraint for this asset
+    jobs = {"basecolor": ("basecolor.png", 93, None), "normal": ("normal.png", 96, None), "orm": ("orm.png", 92, 1024)}
     for key, (src, quality, size) in jobs.items():
         dst = os.path.join(tex_dir, f"frost_squirrel_{key}.jpg")
         srcp = os.path.join(bake_dir, src)
@@ -170,10 +170,8 @@ def assemble(bake_dir: str, rig_prefix: str, out_glb: str, blend: str | None = N
         clips = motion.build_actions(arm, rig, fx_data)
 
     if blend:
-        # textures stay next to the .blend (relative //tex/ paths) so every file is small enough to share
+        bpy.ops.file.pack_all()          # one self-contained file: textures travel inside the .blend
         bl.save_blend(blend)
-        bpy.ops.file.make_paths_relative()
-        bpy.ops.wm.save_mainfile()
 
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
