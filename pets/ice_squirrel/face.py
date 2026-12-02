@@ -117,9 +117,9 @@ def eye_curves(bp, n: int = 33) -> dict[str, np.ndarray]:
     The origin is the centre of the opening's bounding box, i.e. the point the
     blueprint calls the eye centre.
 
-    Shape: a cat almond.  The upper lid is a long, flat, almost straight arc
-    (the heavy lid); the lower lid a deep round arc; the inner corner is a low
-    sharp point, the outer corner blunt.  The tilt lifts the outer corner.
+    Shape: a calm, open cat almond.  The upper lid is a gentle arch (highest a
+    little outside the middle), the lower lid a round bowl; the inner corner is
+    a soft point, the outer corner blunt.  The tilt lifts the outer corner.
     """
     e = bp.EYE
     w, h, tilt = float(e["width"]), float(e["height"]), float(e["tilt_deg"])
@@ -128,11 +128,11 @@ def eye_curves(bp, n: int = 33) -> dict[str, np.ndarray]:
     t = np.sin(np.linspace(-0.5 * math.pi, 0.5 * math.pi, n))      # denser toward both corners
     at = np.abs(t)
     inner = t < 0.0
-    # upper lid: rises in an almost straight line from the sharp inner corner, stays high
-    # over the outer half and only drops at the blunt outer end
-    upper_v = np.where(inner, 1.0 - at ** 1.45, (1.0 - at ** 3.6) ** 0.55)
-    # lower lid: deep round bowl, pointed toward the inner corner, full under the outer half
-    lower_v = np.where(inner, (1.0 - at ** 1.75) ** 0.80, (1.0 - at ** 2.5) ** 0.52)
+    # upper lid: a gentle arch - it leaves the inner corner as a soft point, is already
+    # high over the inner third (no dive toward the nose) and drops at the blunt outer end
+    upper_v = np.where(inner, (1.0 - at ** 1.8) ** 0.86, (1.0 - at ** 3.2) ** 0.55)
+    # lower lid: round bowl, a little pointed toward the inner corner, full under the outer half
+    lower_v = np.where(inner, (1.0 - at ** 1.9) ** 0.78, (1.0 - at ** 2.5) ** 0.54)
     upper = np.stack([a * t, up_share * h * upper_v], axis=1)
     lower = np.stack([a * t, -(1.0 - up_share) * h * lower_v], axis=1)
     upper, lower = _rot2(upper, tilt), _rot2(lower, tilt)
@@ -297,9 +297,9 @@ def _iris_parts(bp, fr: _Frame, curves: dict) -> dict[str, MeshData]:
 
     rim = float(e.get("iris_rim_width", 0.0008))
     out["iris_rim"] = _patch(fr, clipped(_ellipse(ic[0], ic[1], 0.5 * iw, 0.5 * ih, 40), 24),
-                             _LAYER["rim"], rings=3)
+                             _LAYER["rim"], rings=2)
     inner = _ellipse(ic[0], ic[1], 0.5 * iw - rim, 0.5 * ih - rim, 40)
-    out["iris_top"] = _patch(fr, clipped(inner, 24), _LAYER["iris"], rings=3)
+    out["iris_top"] = _patch(fr, clipped(inner, 24), _LAYER["iris"], rings=2)
     # gradient: everything below a slightly tilted line gets the next lighter blue
     axis_up = _rot2(np.array([[0.0, 1.0]]), 0.5 * tilt)[0]
     for role, layer, frac in (("iris_upper", "band1", 0.24), ("iris_mid", "band2", -0.10),
@@ -353,12 +353,12 @@ def lash_edges(bp, curves: dict, n: int = 20) -> tuple[np.ndarray, np.ndarray]:
     wing_len = float(e["lash_wing_length"])
     rise = math.radians(float(e["lash_wing_rise_deg"]))
     overlap = float(e.get("lash_overlap", 0.0010))
-    t_w = float(e.get("lash_wing_start", 0.80))
+    t_w = float(e.get("lash_wing_start", 0.85))
     q = np.linspace(-1.0, t_w, 25)
     lid = _on_curve(upper, t, q)
-    # thickness along the lid: slow start, full over the outer third
-    k = common.smoothstep(q, -0.95, 0.40)
-    th = th_in + (th_out - th_in) * k ** 1.2
+    # thickness along the lid: a hairline over the inner half, full only over the outer third
+    k = common.smoothstep(q, float(e.get("lash_swell_start", -0.10)), float(e.get("lash_swell_full", 0.60)))
+    th = th_in + (th_out - th_in) * k ** 1.3
     nrm = _rot2(np.array([[0.0, 1.0]]), tilt)[0]            # "up" of the eye's own axis
     lid_lo = lid - nrm * (overlap * common.smoothstep(q, -1.0, -0.4))[:, None]
     lid_hi = lid + nrm * th[:, None]
@@ -398,7 +398,7 @@ def lower_line_edges(bp, curves: dict) -> dict[str, tuple[np.ndarray, np.ndarray
     """
     e = bp.EYE
     upper, lower, t = curves["upper"], curves["lower"], curves["t"]
-    t_w = float(e.get("lash_wing_start", 0.80))
+    t_w = float(e.get("lash_wing_start", 0.85))
     bar_t = 1.0 - 2.0 * float(e["lash_outer_bar_length"])       # lid parameter where the bracket ends
     bw = float(e["lash_outer_bar_thickness"])
     lw = float(e["lower_lid_line"])

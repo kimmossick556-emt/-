@@ -1,120 +1,283 @@
-"""Body fur: chest ruff, shoulder / elbow / haunch tufts and the haunch swirls.
+"""Body fur: chest ruff, fur skirt, haunch fluff and swirls, toes and ankle cuffs.
 
-* ``ruff`` - a big fluffy bib of chunky tufts in three shingled tiers on the
-  ``ruff_pad`` volume under the chin (``RUFF_TIERS``).
-* ``body_tuft`` - a few soft tufts at the shoulders, elbows and haunches
-  (``TUFTS``, explicit control points, tips sticking out).
-* ``haunch_swirl`` - one small flat spiral on the outer face of each thigh
-  (``common.spiral_lock`` on the ``haunch`` volume).
+Almost everything here is *sculpted into the fused body* (``sculpt(bp, base)``,
+see ``body.SCULPT_MODULES``) as soft SDF masses:
 
-All of them are draped on the fused body surface, so nothing floats and the
-body keeps its smooth plush silhouette (no hanging fringes).
+* ``ruff``         - the big fluffy bib under the chin: three tiers of fat, soft
+  teardrop tufts of clearly different sizes on the ``ruff_pad`` volume
+  (``RUFF_TUFTS``; centre tufts on X = 0, the rest mirrored).
+* ``skirt``        - shaggy tufts hanging round the lower edge of the body ball
+  (``SKIRT_TUFTS``), plus shoulder / haunch fluff (``FLUFF_TUFTS``).
+* ``haunch_swirl`` - a fat spiral tube half sunk into the outer face of each
+  haunch (``HAUNCH_SWIRL``).
+* ``foretoes`` / ``hindtoes`` - three toe bumps per paw (``FORE_TOES``, ``HIND_TOES``).
+* ``ankle_cuff``   - a fluffy fur cuff over each hind foot (``ANKLE_CUFF``).
 
-``specs(bp, lod=0)`` returns the ``LockSpec`` list, ``build(bp, lod=0)`` the parts.
+Only a few free accent locks remain at the lower edge of the ruff
+(``RUFF_ACCENTS``, group ``ruff``).
+
+``sculpt(bp, base)`` returns the fused SDF parts, ``specs(bp, lod=0)`` the
+``LockSpec`` list and ``build(bp, lod=0)`` the lock parts.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
-from petforge import locks
+from petforge import locks, sdf
 
 from . import body, common
 from .common import Part
 
-#: centre the ruff tufts radiate from, and the virtual ellipsoid their paths
-#: are laid out on before they are draped onto the real chest surface
-RUFF_CENTER = (0.0, -0.036, 0.080)
-RUFF_RADII = (0.052, 0.050, 0.046)
+# ---------------------------------------------------------------------------
+# fused sculpt: parameters
+# ---------------------------------------------------------------------------
 
-#: ruff tiers, top to bottom.  ``lam``: sideways angles of the tufts on the
-#: creature's left (0 = centre tuft, the others are mirrored); ``phi``: start
-#: and end elevation of a tuft (0 = straight forward, negative = downward);
-#: ``fan``: how much the tuft swings outward toward its tip (factor on lam).
-RUFF_TIERS: list[dict] = [
-    dict(name="ruff_top", lam=(0.0, 30.0, 58.0), phi=(30.0, -10.0), fan=1.10,
-         width=0.040, thickness=0.015, tip_lift=0.007),
-    dict(name="ruff_mid", lam=(15.0, 44.0), phi=(8.0, -34.0), fan=1.12,
-         width=0.040, thickness=0.015, tip_lift=0.008),
-    dict(name="ruff_low", lam=(0.0, 27.0), phi=(-14.0, -56.0), fan=1.15,
-         width=0.038, thickness=0.014, tip_lift=0.009),
+#: the ruff tufts are laid out on this virtual ellipsoid (about the chest front);
+#: the tufts themselves stand 10-16 mm proud of it and make up the bib
+RUFF_CENTER = (0.0, -0.050, 0.073)
+RUFF_RADII = (0.044, 0.027, 0.031)
+
+#: Ruff tufts, top tier first (creature's left; ``lam`` 0 = centre tuft, not mirrored).
+#: ``lam``: sideways angle at root / tip (deg, 0 = straight forward, 90 = left),
+#: ``phi``: elevation at root / tip (deg, 0 = forward, negative = down),
+#: ``r``: fattest radius, ``lift``: how far the tip stands off the bib,
+#: ``tip``: tip radius (>= 3 mm).  Sizes and directions are deliberately uneven.
+RUFF_TUFTS: list[dict] = [
+    # --- tier 1: right under the chin and cheeks -------------------------
+    dict(name="t1_c", lam=(0.0, 0.0), phi=(50.0, 10.0), r=0.0110, lift=0.002, tip=0.0045),
+    dict(name="t1_a", lam=(28.0, 35.0), phi=(48.0, 6.0), r=0.0125, lift=0.003, tip=0.0050),
+    dict(name="t1_b", lam=(58.0, 72.0), phi=(40.0, -2.0), r=0.0100, lift=0.004, tip=0.0042),
+    dict(name="t1_d", lam=(88.0, 108.0), phi=(32.0, -10.0), r=0.0088, lift=0.004, tip=0.0036),
+    # --- tier 2: the widest row ------------------------------------------
+    dict(name="t2_a", lam=(14.0, 19.0), phi=(14.0, -30.0), r=0.0140, lift=0.003, tip=0.0055),
+    dict(name="t2_b", lam=(46.0, 56.0), phi=(8.0, -24.0), r=0.0104, lift=0.003, tip=0.0042),
+    dict(name="t2_c", lam=(74.0, 92.0), phi=(4.0, -34.0), r=0.0126, lift=0.005, tip=0.0048),
+    # --- tier 3: lower edge, one big central tuft pointing down -----------
+    dict(name="t3_c", lam=(0.0, 0.0), phi=(-16.0, -62.0), r=0.0160, lift=0.003, tip=0.0058),
+    dict(name="t3_a", lam=(31.0, 40.0), phi=(-22.0, -58.0), r=0.0114, lift=0.003, tip=0.0045),
+    dict(name="t3_b", lam=(60.0, 77.0), phi=(-26.0, -54.0), r=0.0092, lift=0.004, tip=0.0038),
+]
+RUFF_BLEND = 0.004          # ruff <-> body
+RUFF_INNER_BLEND = 0.0025   # tuft <-> tuft (small: keeps the valleys between tufts)
+
+#: Fur skirt: tufts hanging round the lower edge of the body ball.  ``lam`` is the
+#: azimuth round the body axis at root / tip (deg, 0 = front, 90 = left, 180 = back),
+#: ``z`` the height at root / tip, ``flick`` the extra outward swing of the tip (m).
+SKIRT_AXIS = (0.0, 0.010)
+SKIRT_RADII = (0.068, 0.062)
+SKIRT_TUFTS: list[dict] = [
+    dict(name="s_elbow", lam=(36.0, 41.0), z=(0.050, 0.030), r=0.0090, flick=0.004, tip=0.0038),
+    dict(name="s_front", lam=(59.0, 66.0), z=(0.040, 0.020), r=0.0112, flick=0.006, tip=0.0046),
+    dict(name="s_side", lam=(84.0, 92.0), z=(0.034, 0.015), r=0.0132, flick=0.006, tip=0.0052),
+    dict(name="s_mid", lam=(109.0, 118.0), z=(0.036, 0.019), r=0.0098, flick=0.005, tip=0.0040),
+    dict(name="s_rear", lam=(132.0, 143.0), z=(0.035, 0.015), r=0.0124, flick=0.006, tip=0.0050),
+    dict(name="s_back", lam=(156.0, 162.0), z=(0.040, 0.022), r=0.0094, flick=0.004, tip=0.0038),
 ]
 
-#: small body tufts: explicit control points on the creature's left
-TUFTS: list[dict] = [
-    dict(name="shoulder_tuft", path=[(0.040, -0.034, 0.096), (0.054, -0.022, 0.088), (0.064, -0.008, 0.078),
-                                     (0.070, 0.006, 0.068)], width=0.028, thickness=0.010, bone="chest"),
-    dict(name="elbow_tuft", path=[(0.036, -0.032, 0.054), (0.043, -0.022, 0.046), (0.047, -0.012, 0.038),
-                                  (0.048, -0.004, 0.030)], width=0.018, thickness=0.007, bone="foreleg"),
-    dict(name="haunch_tuft_high", path=[(0.050, 0.030, 0.068), (0.064, 0.046, 0.066), (0.072, 0.060, 0.060),
-                                        (0.074, 0.072, 0.052)], width=0.024, thickness=0.009, bone="thigh",
-         back="light_blue"),
-    dict(name="haunch_tuft_low", path=[(0.056, 0.038, 0.050), (0.068, 0.052, 0.042), (0.074, 0.064, 0.032),
-                                       (0.074, 0.074, 0.022)], width=0.024, thickness=0.009, bone="thigh",
-         back="light_blue"),
+#: Shoulder / haunch fluff: soft tufts lying on the body (explicit root / tip guide
+#: points on the creature's left, projected onto the base surface).
+FLUFF_TUFTS: list[dict] = [
+    dict(name="f_shoulder", root=(0.047, -0.020, 0.093), tip=(0.066, 0.008, 0.078), r=0.0120, lift=0.005, tip_r=0.0048),
+    dict(name="f_haunch_top", root=(0.054, 0.014, 0.078), tip=(0.064, 0.050, 0.072), r=0.0128, lift=0.005, tip_r=0.0050),
+    dict(name="f_haunch_rear", root=(0.058, 0.042, 0.060), tip=(0.054, 0.068, 0.044), r=0.0112, lift=0.005, tip_r=0.0045),
 ]
+SKIRT_BLEND = 0.004
 
-#: haunch swirl: counter-clockwise seen from the creature's left
-HAUNCH_SWIRL = dict(lobe="haunch", axis=(1.0, -0.1, 0.1), psi_start=150.0, turns=1.9, alpha_start=74.0,
-                    decay=0.38, max_width=0.022, thickness_ratio=0.40)
+#: Haunch swirl: fat spiral tube, half sunk.  Seen from the creature's left it winds
+#: counter-clockwise inward; ``start_deg`` is the angle of the outer end (0 = toward
+#: the tail, 90 = up).
+HAUNCH_SWIRL = dict(turns=1.22, start_deg=-80.0, rho_out=0.0172, rho_in=0.0056,
+                    radius=0.0052, radius_in=0.0046, sink=0.30, knob=0.0056)
+SWIRL_BLEND = 0.004
+
+#: toe bumps: (dx, dy, z, radius) relative to the paw centre (left paw; -Y = forward)
+FORE_TOES = [(-0.0108, -0.0105, 0.0066, 0.0063), (0.0, -0.0150, 0.0070, 0.0068), (0.0108, -0.0105, 0.0066, 0.0063)]
+HIND_TOES = [(-0.0110, -0.0150, 0.0068, 0.0065), (0.0, -0.0200, 0.0072, 0.0070), (0.0110, -0.0150, 0.0068, 0.0065)]
+#: clefts between the toes (subtracted): capsule radius and how far they run back over the paw
+TOE_CLEFT = dict(radius=0.0019, back=0.004, z=(0.012, 0.016))
+TOE_BLEND = 0.0030
+
+#: ankle cuff: small fur tufts over the hind foot: (root, tip, root radius, tip radius), left side
+ANKLE_CUFF = [
+    ((0.045, 0.006, 0.025), (0.042, -0.012, 0.0190), 0.0078, 0.0036),
+    ((0.055, 0.004, 0.027), (0.055, -0.017, 0.0225), 0.0090, 0.0042),
+    ((0.066, 0.008, 0.025), (0.070, -0.009, 0.0175), 0.0074, 0.0034),
+]
+CUFF_BLEND = 0.004
+
+
+class _Local(sdf.SDF):
+    """Evaluate ``child`` only near its bounding box (keeps the body field fast).
+
+    Farther than ``pad`` from the box the distance to the box is returned: a
+    lower bound of the true distance that is never below ``pad``, so it cannot
+    change the surface or any blend as long as ``pad`` exceeds the blend radius.
+    """
+
+    def __init__(self, child: sdf.SDF, pad: float = 0.012):
+        self.child = child
+        lo, hi = child.bounds()
+        self.lo, self.hi, self.pad = np.asarray(lo, dtype=np.float64), np.asarray(hi, dtype=np.float64), float(pad)
+
+    def distance(self, p):
+        gap = np.maximum(np.maximum(self.lo - p, p - self.hi), 0.0)
+        out = np.linalg.norm(gap, axis=1)
+        near = np.max(gap, axis=1) <= self.pad
+        if near.any():
+            out[near] = self.child.distance(p[near])
+        return out
+
+    def bounds(self):
+        return self.lo, self.hi
+
+
+_U = np.linspace(0.0, 1.0, 5)
+
+
+def _tuft_radii(r: float, tip: float) -> np.ndarray:
+    """Fat teardrop: fullest at 30 % of the length, soft round tip (>= 3 mm)."""
+    return r * np.interp(_U, [0.0, 0.3, 0.65, 1.0], [0.78, 1.0, 0.86, max(tip, 0.003) / r])
+
+
+def _tuft_offsets(r: float, lift: float) -> np.ndarray:
+    """Centre-line offset from the surface: root sunk, belly proud, tip standing off."""
+    return (r * np.interp(_U, [0.0, 0.3, 0.65, 1.0], [-0.50, -0.05, 0.20, 0.30])
+            + lift * common.smoothstep(_U, 0.3, 1.0) ** 1.3)
+
+
+def _ruff_tuft(t: dict, center: np.ndarray, radii: np.ndarray) -> sdf.SDF:
+    lam = np.radians(t["lam"][0] + (t["lam"][1] - t["lam"][0]) * _U)
+    phi = np.radians(t["phi"][0] + (t["phi"][1] - t["phi"][0]) * _U)
+    d = np.stack([np.sin(lam) * np.cos(phi), -np.cos(lam) * np.cos(phi), np.sin(phi)], axis=1)
+    surf = center + radii * d
+    nrm = d / radii
+    nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
+    rad = _tuft_radii(t["r"], t.get("tip", 0.0035))
+    ctr = surf + _tuft_offsets(t["r"], t.get("lift", 0.004))[:, None] * nrm
+    return sdf.spline_tube(ctr, rad, samples=10)
+
+
+def _surface_tuft(base, root, tip, r: float, *, lift: float = 0.004, tip_r: float = 0.0035,
+                  flick=(0.0, 0.0, 0.0)) -> sdf.SDF:
+    """Tuft lying on the base surface from the ``root`` to the ``tip`` guide point."""
+    root, tip = np.asarray(root, dtype=np.float64), np.asarray(tip, dtype=np.float64)
+    guide = root + _U[:, None] * (tip - root)
+    surf = base.project(guide, iterations=8)
+    nrm = base.normal(surf)
+    rad = _tuft_radii(r, tip_r)
+    ctr = surf + _tuft_offsets(r, lift)[:, None] * nrm
+    ctr = ctr + (common.smoothstep(_U, 0.45, 1.0) ** 1.5)[:, None] * np.asarray(flick, dtype=np.float64)
+    return sdf.spline_tube(ctr, rad, samples=10)
+
+
+def _skirt_point(lam_deg: float, z: float) -> np.ndarray:
+    a = math.radians(lam_deg)
+    return np.array([SKIRT_RADII[0] * math.sin(a), SKIRT_AXIS[1] - SKIRT_RADII[1] * math.cos(a), z])
+
+
+def _group(shapes: list[sdf.SDF], k: float) -> sdf.SDF:
+    return _Local(shapes[0] if len(shapes) == 1 else sdf.blend(*shapes, k=k))
+
+
+def swirl_path(bp, base) -> dict[str, np.ndarray]:
+    """Centre line (N, 3) and radii (N,) of the left haunch swirl tube, outer end first."""
+    h = HAUNCH_SWIRL
+    c = np.asarray(bp.ANCHORS["haunch_swirl_L"], dtype=np.float64)
+    n = 44
+    t = np.linspace(0.0, 1.0, n)
+    ang = math.radians(h["start_deg"]) + 2.0 * math.pi * h["turns"] * t
+    rho = h["rho_out"] + (h["rho_in"] - h["rho_out"]) * t ** 0.9
+    # view from the left: right = +Y (toward the tail), up = +Z
+    guide = c + np.stack([np.full(n, 0.012), rho * np.cos(ang), rho * np.sin(ang)], axis=1)
+    surf = base.project(guide, iterations=10)
+    nrm = base.normal(surf)
+    rad = np.interp(t, [0.0, 0.10, 0.55, 1.0], [0.0034, h["radius"], h["radius"], h["radius_in"]])
+    sink = np.interp(t, [0.0, 0.12, 1.0], [0.85, h["sink"], h["sink"] * 0.8])
+    pts = surf - (sink * rad)[:, None] * nrm
+    return {"points": pts, "radius": rad}
+
+
+def sculpt(bp, base) -> list[dict]:
+    """Fused body fur; called by ``body.sculpt_parts``."""
+    out: list[dict] = []
+    center = np.asarray(RUFF_CENTER, dtype=np.float64)
+    radii = np.asarray(RUFF_RADII, dtype=np.float64)
+
+    # --- chest ruff -------------------------------------------------------
+    mid = [_ruff_tuft(t, center, radii) for t in RUFF_TUFTS if t["lam"][0] == 0.0]
+    side = [_ruff_tuft(t, center, radii) for t in RUFF_TUFTS if t["lam"][0] != 0.0]
+    out.append(dict(name="ruff_c", node=_group(mid, RUFF_INNER_BLEND), group="torso", blend=RUFF_BLEND, mirror=False))
+    out.append(dict(name="ruff_s", node=_group(side, RUFF_INNER_BLEND), group="torso", blend=RUFF_BLEND, mirror=True))
+
+    # --- fur skirt and flank fluff -----------------------------------------
+    tufts = []
+    for t in SKIRT_TUFTS:
+        root, tip = _skirt_point(t["lam"][0], t["z"][0]), _skirt_point(t["lam"][1], t["z"][1])
+        a = math.radians(t["lam"][1])
+        flick = t["flick"] * np.array([math.sin(a), -math.cos(a), -0.35])
+        tufts.append(_surface_tuft(base, root, tip, t["r"], lift=0.003, tip_r=t.get("tip", 0.0035), flick=flick))
+    for t in FLUFF_TUFTS:
+        tufts.append(_surface_tuft(base, t["root"], t["tip"], t["r"], lift=t["lift"], tip_r=t.get("tip_r", 0.0035)))
+    out.append(dict(name="skirt", node=_group(tufts, RUFF_INNER_BLEND), group="torso", blend=SKIRT_BLEND, mirror=True))
+
+    # --- haunch swirl -------------------------------------------------------
+    path = swirl_path(bp, base)
+    tube = sdf.spline_tube(path["points"], path["radius"], samples=64)
+    knob = sdf.sphere(HAUNCH_SWIRL["knob"]).at(tuple(path["points"][-1]))
+    out.append(dict(name="haunch_swirl", node=_group([tube, knob], 0.002), group="torso", blend=SWIRL_BLEND,
+                    mirror=True))
+
+    # --- toes and ankle cuffs ----------------------------------------------
+    for name, anchor, toes in (("foretoes", "forepaw_L", FORE_TOES), ("hindtoes", "hindpaw_L", HIND_TOES)):
+        cx, cy, _cz = bp.ANCHORS[anchor]
+        balls = [sdf.sphere(r).at((cx + dx, cy + dy, z)) for dx, dy, z, r in toes]
+        out.append(dict(name=name, node=_group(balls, 0.0015), group="leg", blend=TOE_BLEND, mirror=True))
+        clefts = []
+        for (dx0, dy0, _z0, _r0), (dx1, dy1, _z1, _r1) in zip(toes[:-1], toes[1:]):
+            mx, my = cx + 0.5 * (dx0 + dx1), cy + 0.5 * (dy0 + dy1)
+            clefts.append(sdf.capsule((mx, my - 0.010, TOE_CLEFT["z"][0]), (mx, my + TOE_CLEFT["back"], TOE_CLEFT["z"][1]),
+                                      TOE_CLEFT["radius"]))
+            clefts.append(sdf.capsule((mx, my - 0.010, TOE_CLEFT["z"][0]), (mx, my - 0.010, -0.002), TOE_CLEFT["radius"]))
+        out.append(dict(name=name + "_cleft", node=_group(clefts, 0.0), group="leg", blend=0.0015, mirror=True,
+                        op="subtract"))
+    cuff = [sdf.round_cone(a, b, r0, r1) for a, b, r0, r1 in ANKLE_CUFF]
+    out.append(dict(name="ankle_cuff", node=_group(cuff, 0.003), group="leg", blend=CUFF_BLEND, mirror=True))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# locks: a few free accent tufts at the lower edge of the ruff
+# ---------------------------------------------------------------------------
+
+#: accent locks (creature's left; mirrored): control points, width, thickness share
+RUFF_ACCENTS: list[dict] = []
 
 _TUFT_PROFILE = locks.leaf_profile(root=0.72, peak=0.30, tip_power=0.9)
 
 
 def ruff_specs(bp, lod: int = 0) -> list[locks.LockSpec]:
-    """Chest ruff tufts (centre tufts single, the rest as mirrored pairs)."""
-    sc = body.field(bp)
+    """Free accent tufts at the lower edge of the fused ruff."""
     out: list[locks.LockSpec] = []
-    for tier in RUFF_TIERS:
-        p0, p1 = tier["phi"]
-        for i, lam in enumerate(tier["lam"]):
-            phis = np.linspace(p0, p1, 4)
-            lams = lam * np.linspace(1.0, tier["fan"], 4)
-            ctrl = common.lobe_path(RUFF_CENTER, RUFF_RADII, list(zip(phis, lams)))
-            spec = common.draped_lock(
-                f"{tier['name']}_{i}", ctrl, sc, width=tier["width"], thickness=tier["thickness"],
-                offset=0.003, tip_lift=tier["tip_lift"], lift_start=0.45, width_profile=_TUFT_PROFILE,
-                ridge=0.15, belly=0.25, edge=1.2, group="ruff", color_role="fur_white",
-                bone="chest", meta={"color_back": "fur_shade"},
-            )
-            out.extend([spec] if lam == 0.0 else common.mirror_pair(spec))
-    return out
-
-
-def tuft_specs(bp, lod: int = 0) -> list[locks.LockSpec]:
-    """Shoulder, elbow and haunch tufts."""
+    if not RUFF_ACCENTS:
+        return out
     sc = body.field(bp)
-    out: list[locks.LockSpec] = []
-    for t in TUFTS:
+    for t in RUFF_ACCENTS:
         spec = common.draped_lock(
-            t["name"], np.asarray(t["path"]), sc, width=t["width"], thickness=t["thickness"],
-            offset=0.002, free=True, width_profile=_TUFT_PROFILE, ridge=0.2, belly=0.3, edge=1.3,
-            group="body_tuft", color_role="fur_white", bone=t["bone"],
-            meta={"color_back": t.get("back", "fur_shade")},
+            t["name"], np.asarray(t["path"]), sc, width=t["width"], thickness=t["width"] * t.get("thick", 0.42),
+            offset=0.001, free=True, width_profile=_TUFT_PROFILE, ridge=0.12, belly=0.40, edge=1.12,
+            group="ruff", color_role="fur_white", bone="chest", meta={"color_back": "fur_shade"},
         )
-        out.extend(common.mirror_pair(spec))
+        out.extend([spec] if t.get("center") else common.mirror_pair(spec))
     return out
-
-
-def swirl_specs(bp, lod: int = 0) -> list[locks.LockSpec]:
-    """The two haunch swirls."""
-    sc = body.field(bp)
-    h = HAUNCH_SWIRL
-    vol = next(v for v in bp.BODY_VOLUMES if v.name == h["lobe"])
-    spec = common.spiral_lock(
-        "haunch_swirl", sc, vol.center, vol.radii, h["axis"], psi_start_deg=h["psi_start"],
-        turns=h["turns"], alpha_start_deg=h["alpha_start"], decay=h["decay"], max_width=h["max_width"],
-        thickness_ratio=h["thickness_ratio"], clockwise=False, center_lift=0.002, root_depth=0.004,
-        group="haunch_swirl", color_role="fur_white", bone="thigh", segments=40,
-        meta={"color_back": "light_blue"},
-    )
-    return common.mirror_pair(spec)
 
 
 def specs(bp, lod: int = 0) -> list[locks.LockSpec]:
-    """All body fur specs."""
-    return ruff_specs(bp, lod) + tuft_specs(bp, lod) + swirl_specs(bp, lod)
+    """All body fur lock specs."""
+    return ruff_specs(bp, lod)
 
 
 def build(bp, lod: int = 0) -> list[Part]:
-    """Chest ruff, body tufts and haunch swirl parts."""
+    """Free body fur parts (the bulk of the body fur is fused, see :func:`sculpt`)."""
     return common.lock_parts(specs(bp, lod), lod)

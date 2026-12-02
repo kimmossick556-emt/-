@@ -9,8 +9,10 @@ Fused (SDF parts, modelled on the creature's left and mirrored):
 * ``cheek_fluff_*``  three overlapping soft pointed tufts per side fanning out of
   one cheek mass, the largest in the middle; they continue the wide curve of the
   lower face outline and end in upturned tips (face span with fluff about 0.19).
-* ``brow_fluff``     low swell from the bridge of the nose up and out to the temple
-  (the white "M" beside the forehead blaze, a soft lid over the eye).
+* ``mane_*``         second, larger tier of soft clumps behind the cheek fluff that
+  wraps the side of the head (span about 0.20).
+* ``brow_fluff``     low, gently arched swell high above the eye (the white "M"
+  beside the forehead blaze); it must never slope down toward the nose (angry look).
 * ``temple_fluff``   swell in front of the ear base that the temple tufts grow from.
 * ``ear_mound``      fluffy socket at the upper-side corner of the head for the ear.
 * ``crest_mound``    soft ridge on top of the forehead for the crest flames.
@@ -18,14 +20,16 @@ Fused (SDF parts, modelled on the creature's left and mirrored):
 Locks (``specs``), all with thickness of roughly 35-50 % of the width, a low
 ridge, a generous belly and soft edges:
 
-* ``ear``       per side one big cupped leaf blade (``ear_main``, blue front that
-  carries the rune) with two white rim rolls, a wing-like fan of four feather
-  clumps behind / outside it (``ear_fan_1`` .. ``ear_fan_4``, 39 to 111 degrees
-  from vertical, swept back) and one thin sickle whose tip is the highest point.
+* ``ear``       per side one cupped leaf blade (``ear_main``, blue front that
+  carries the rune) with two white rim rolls, a wing-like fan of five layered
+  feather clumps behind / outside it (``ear_fan_1`` .. ``ear_fan_5``, 34 to 111
+  degrees from vertical, swept back, down to cheek level) and one thin sickle
+  whose tip is the highest point.
 * ``ear_tuft``  white fluffy tufts at the inner base of the blade and the
   feathery cluster on the temple.
-* ``crest``     three flame tufts between the ears (centre tallest and deepest
-  blue) plus two short ones behind for the side view.
+* ``crest``     three broad flames between the ears (centre clearly the biggest,
+  all leaning back with S-curved tips) plus shorter ones behind for the side view.
+* ``cheek``     the mane feathers: a few clumps growing out of the fused mane.
 
 ``sculpt(bp, base)`` returns the SDF parts, ``specs(bp, lod=0)`` the
 ``LockSpec`` list, ``build(bp, lod=0)`` the lock parts.
@@ -60,6 +64,18 @@ CHEEK_FLUFF: list[dict] = [
     dict(name="cheek_fluff_up", root=(0.057, -0.042, 0.1375), rise=-2.0, sweep=32.0, length=0.040,
          r0=0.0140, sag=0.0010, flick=0.0035, blend=0.009),
 ]
+#: mane: the second, larger tier behind the cheek fluff (same construction).  It wraps
+#: the side and the back of the head so the skull is never a bare ball in the side view,
+#: and its longest clump shows beside the cheek fluff in the front view.  Nothing points
+#: straight back: the tail starts right behind the head (y about +0.04).
+MANE_FLUFF: list[dict] = [
+    dict(name="mane_low", root=(0.043, -0.022, 0.1150), rise=-20.0, sweep=58.0, length=0.050,
+         r0=0.0190, sag=0.0012, flick=0.0045, blend=0.010),
+    dict(name="mane_mid", root=(0.049, -0.020, 0.1390), rise=1.0, sweep=44.0, length=0.071,
+         r0=0.0195, sag=0.0016, flick=0.0060, blend=0.010),
+    dict(name="mane_up", root=(0.048, -0.012, 0.1560), rise=13.0, sweep=57.0, length=0.057,
+         r0=0.0185, sag=0.0012, flick=0.0050, blend=0.010),
+]
 _TUFT_U = (0.0, 0.34, 0.68, 1.0)
 _TUFT_R = (1.0, 0.80, 0.50, None)       # share of r0 (stubby cone); the last one is the tip radius
 TUFT_TIP_RADIUS = 0.0031
@@ -83,8 +99,8 @@ def _fluff_tuft(t: dict) -> tuple[np.ndarray, list[float]]:
 #: far the swell stands out of the base surface at each point (meters)
 FLUFF_SWELLS: list[dict] = [
     dict(name="brow_fluff",
-         pts=[(0.011, -0.093, 0.153), (0.024, -0.090, 0.161), (0.038, -0.082, 0.171), (0.050, -0.066, 0.181)],
-         radii=[0.0065, 0.0100, 0.0100, 0.0060], relief=[0.0012, 0.0036, 0.0046, 0.0046], blend=0.008),
+         pts=[(0.017, -0.092, 0.160), (0.029, -0.089, 0.166), (0.042, -0.081, 0.170), (0.053, -0.067, 0.172)],
+         radii=[0.0070, 0.0095, 0.0095, 0.0065], relief=[0.0006, 0.0020, 0.0030, 0.0034], blend=0.009),
     dict(name="temple_fluff",
          pts=[(0.052, -0.074, 0.150), (0.060, -0.060, 0.159), (0.064, -0.044, 0.169)],
          radii=[0.0080, 0.0100, 0.0075], relief=[0.0028, 0.0048, 0.0050], blend=0.008),
@@ -131,7 +147,7 @@ def sculpt(bp, base) -> list[dict]:
     for m in FLUFF_MOUNDS:
         node = sdf.ellipsoid(m["radii"]).rotated(m["rot"]).at(m["center"])
         out.append(dict(name=m["name"], node=_Local(node), group="head", blend=m["blend"], mirror=m["mirror"]))
-    for t in CHEEK_FLUFF:
+    for t in CHEEK_FLUFF + MANE_FLUFF:
         pts, rad = _fluff_tuft(t)
         out.append(dict(name=t["name"], node=_Local(sdf.spline_tube(pts, rad, samples=9)), group="head",
                         blend=t["blend"], mirror=True))
@@ -152,8 +168,19 @@ def sculpt(bp, base) -> list[dict]:
 
 #: width profiles: all with a soft, rounded-pointed tip
 _P_BLADE = locks.leaf_profile(root=0.46, peak=0.44, tip_power=0.66)      # big ear leaf
-_P_FEATHER = locks.leaf_profile(root=0.52, peak=0.42, tip_power=0.84)    # fan feather clump
-_P_FLAME = locks.leaf_profile(root=0.66, peak=0.30, tip_power=0.80)      # crest flame
+_P_FEATHER = locks.leaf_profile(root=0.46, peak=0.38, tip_power=1.16)    # fan feather clump
+def _table(pairs):
+    """Width profile from ``(s, w)`` pairs (smoothed piecewise linear)."""
+    xs, ys = np.asarray(pairs, dtype=np.float64).T
+    fine = np.linspace(0.0, 1.0, 65)
+    val = np.interp(fine, xs, ys)
+    val[1:-1] = 0.25 * val[:-2] + 0.5 * val[1:-1] + 0.25 * val[2:]
+    return lambda q: np.interp(np.clip(np.asarray(q, dtype=np.float64), 0.0, 1.0), fine, val)
+
+
+#: crest flame: broad base, slightly concave continuous taper to a soft point (candle flame)
+_P_FLAME = _table([(0.0, 0.90), (0.10, 1.0), (0.28, 0.90), (0.48, 0.66), (0.66, 0.43), (0.82, 0.24),
+                   (0.93, 0.11), (1.0, 0.0)])
 _P_TUFT = locks.leaf_profile(root=0.72, peak=0.34, tip_power=0.62)       # short fluffy tuft, round tip
 _P_SICKLE = locks.leaf_profile(root=0.62, peak=0.26, tip_power=1.05)     # long thin crescent
 _P_RIM = locks.leaf_profile(root=0.55, peak=0.42, tip_power=0.90)        # rolled edge of the ear leaf
@@ -205,47 +232,70 @@ def _lock(name: str, group: str, spine: np.ndarray, width: float, *, thick: floa
 
 #: main ear blade: root (inside the ear mound), tilt outward from vertical, lean
 #: back, length, width
-EAR_BLADE = dict(root=(0.051, -0.027, 0.180), out_deg=26.0, back_deg=15.0, length=0.094, width=0.050,
+EAR_BLADE = dict(root=(0.050, -0.027, 0.180), out_deg=20.0, back_deg=15.0, length=0.092, width=0.045,
                  thick=0.30, face=(0.22, -0.95, 0.20))
 
 #: fan feathers behind / outside the blade, layered like a wing: the lower a
 #: feather the shorter it is and the further forward its root (lower ones lie in
 #: front).  ``ang``: degrees from vertical, ``sweep``: degrees swung back.
+#: Uneven steps and sizes on purpose (no comb), tips stay inside x = 0.108.
 EAR_FAN: list[dict] = [
-    dict(name="ear_fan_1", root=(0.051, -0.006, 0.179), ang=39.0, sweep=20.0, length=0.091, width=0.042,
-         front="mid_blue", flick=0.009),
-    dict(name="ear_fan_2", root=(0.052, -0.010, 0.176), ang=63.0, sweep=27.0, length=0.074, width=0.040,
-         front="light_blue", flick=0.008),
-    dict(name="ear_fan_3", root=(0.053, -0.015, 0.172), ang=87.0, sweep=34.0, length=0.063, width=0.036,
-         front="light_blue", flick=0.007),
-    dict(name="ear_fan_4", root=(0.054, -0.021, 0.167), ang=111.0, sweep=40.0, length=0.060, width=0.032,
+    dict(name="ear_fan_1", root=(0.054, -0.004, 0.180), ang=34.0, sweep=24.0, length=0.094, width=0.037,
+         front="mid_blue", flick=0.011),
+    dict(name="ear_fan_2", root=(0.055, -0.008, 0.177), ang=54.0, sweep=28.0, length=0.074, width=0.041,
+         front="light_blue", flick=0.010),
+    dict(name="ear_fan_3", root=(0.056, -0.012, 0.173), ang=71.0, sweep=34.0, length=0.065, width=0.036,
+         front="mid_blue", flick=0.008),
+    dict(name="ear_fan_4", root=(0.056, -0.017, 0.168), ang=92.0, sweep=37.0, length=0.063, width=0.038,
+         front="light_blue", flick=0.009),
+    dict(name="ear_fan_5", root=(0.055, -0.022, 0.162), ang=111.0, sweep=43.0, length=0.054, width=0.030,
          front="fur_white", flick=0.007),
 ]
 
-EAR_SICKLE = dict(pts=[(0.052, -0.010, 0.186), (0.068, -0.002, 0.226), (0.073, 0.006, 0.254),
-                       (0.064, 0.012, 0.273), (0.047, 0.015, 0.2805)], width=0.016, thick=0.40)
+EAR_SICKLE = dict(pts=[(0.054, -0.010, 0.186), (0.071, -0.002, 0.226), (0.077, 0.006, 0.254),
+                       (0.069, 0.012, 0.273), (0.052, 0.015, 0.2805)], width=0.017, thick=0.42)
 
-#: small white tufts: root, direction, length, width (short, plump, round-tipped)
+#: small white tufts: root, direction, length, width (short, plump, round-tipped).
+#: Each cluster grows from nearly ONE root and fans out (big middle clump, a small one
+#: behind, a medium one in front): two fluffy three-pointed tufts, not a row of leaves.
 EAR_BASE_TUFTS: list[dict] = [
-    dict(name="ear_tuft_a", root=(0.041, -0.042, 0.184), dir=(-0.12, -0.30, 0.94), length=0.028, width=0.021),
-    dict(name="ear_tuft_b", root=(0.051, -0.045, 0.181), dir=(0.22, -0.34, 0.91), length=0.033, width=0.023),
-    dict(name="ear_tuft_c", root=(0.060, -0.040, 0.176), dir=(0.60, -0.20, 0.77), length=0.027, width=0.020),
+    dict(name="ear_tuft_a", root=(0.043, -0.043, 0.183), dir=(-0.30, -0.26, 0.92), length=0.028, width=0.021),
+    dict(name="ear_tuft_b", root=(0.047, -0.045, 0.181), dir=(0.10, -0.34, 0.93), length=0.045, width=0.032),
+    dict(name="ear_tuft_c", root=(0.052, -0.042, 0.179), dir=(0.48, -0.24, 0.84), length=0.035, width=0.025),
 ]
 TEMPLE_TUFTS: list[dict] = [
-    dict(name="temple_tuft_a", root=(0.057, -0.058, 0.164), dir=(0.50, 0.30, 0.81), length=0.029, width=0.021),
-    dict(name="temple_tuft_b", root=(0.061, -0.054, 0.156), dir=(0.74, 0.46, 0.49), length=0.031, width=0.023),
-    dict(name="temple_tuft_c", root=(0.062, -0.052, 0.148), dir=(0.82, 0.55, 0.12), length=0.026, width=0.020),
+    dict(name="temple_tuft_a", root=(0.058, -0.053, 0.161), dir=(0.46, 0.34, 0.82), length=0.030, width=0.021),
+    dict(name="temple_tuft_b", root=(0.060, -0.056, 0.157), dir=(0.72, 0.42, 0.55), length=0.043, width=0.031),
+    dict(name="temple_tuft_c", root=(0.062, -0.056, 0.153), dir=(0.89, 0.40, 0.22), length=0.034, width=0.024),
+]
+
+#: mane feathers growing out of the fused mane (group ``cheek``): same angle
+#: convention as the ear fan, they continue it down the side of the head.
+MANE_LOCKS: list[dict] = [
+    dict(name="mane_feather_a", root=(0.061, -0.006, 0.147), ang=95.0, sweep=42.0, length=0.053, width=0.035,
+         front="light_blue", tip="fur_white", flick=0.008),
+    dict(name="mane_feather_b", root=(0.059, -0.010, 0.131), ang=113.0, sweep=49.0, length=0.047, width=0.031,
+         front="fur_white", tip=None, flick=0.006),
+    dict(name="mane_feather_c", root=(0.052, -0.013, 0.119), ang=117.0, sweep=55.0, length=0.036, width=0.027,
+         front="fur_white", tip=None, flick=0.005),
+    dict(name="mane_feather_d", root=(0.046, 0.002, 0.151), ang=82.0, sweep=50.0, length=0.043, width=0.032,
+         front="light_blue", tip="fur_white", flick=0.007),
 ]
 
 # --- crest -----------------------------------------------------------------
 
+#: broad flames: wide base buried in the forehead, long taper to a soft point, leaning
+#: back; ``bow`` pushes the middle, ``flick`` swings the tip (opposite signs = S-curve).
 CREST: list[dict] = [
-    dict(name="crest_center", mirror=False, root=(0.0, -0.052, 0.182), dir=(0.0, 0.36, 0.93), length=0.084,
-         width=0.044, bow=(0.0, 0.011, 0.0), flick=(0.0, -0.014, 0.004), front="crest_blue", back="deep_blue"),
-    dict(name="crest_side", mirror=True, root=(0.016, -0.046, 0.184), dir=(0.15, 0.46, 0.87), length=0.062,
-         width=0.030, bow=(0.002, 0.008, 0.0), flick=(0.003, -0.009, 0.002), front="mid_blue", back="deep_blue"),
-    dict(name="crest_rear", mirror=True, root=(0.010, -0.018, 0.188), dir=(0.12, 0.80, 0.58), length=0.050,
-         width=0.030, bow=(0.0, 0.0, 0.006), flick=(0.002, 0.0, -0.006), front="mid_blue", back="deep_blue"),
+    dict(name="crest_center", mirror=False, root=(0.0, -0.061, 0.174), dir=(0.0, 0.36, 0.93), length=0.092,
+         width=0.052, bow=(-0.007, -0.006, 0.0), flick=(0.013, 0.013, -0.002), front="crest_blue", back="deep_blue"),
+    dict(name="crest_side", mirror=True, root=(0.025, -0.058, 0.175), dir=(0.27, 0.30, 0.92), length=0.073,
+         width=0.040, bow=(-0.006, -0.004, 0.0), flick=(0.012, 0.010, 0.0), front="mid_blue", back="deep_blue",
+         tip="fur_white", tip_start=0.74),
+    dict(name="crest_rear_center", mirror=False, root=(0.0, -0.030, 0.186), dir=(0.0, 0.60, 0.80), length=0.068,
+         width=0.040, bow=(0.002, -0.004, 0.003), flick=(-0.005, 0.006, 0.004), front="mid_blue", back="deep_blue"),
+    dict(name="crest_rear", mirror=True, root=(0.014, -0.016, 0.186), dir=(0.22, 0.78, 0.58), length=0.052,
+         width=0.033, bow=(0.0, 0.0, 0.005), flick=(0.004, 0.0, -0.006), front="mid_blue", back="deep_blue"),
 ]
 
 
@@ -284,25 +334,31 @@ def _ear_rims(blade: locks.LockSpec) -> list[locks.LockSpec]:
     return out
 
 
+def _feather(f: dict, group: str, *, back: str, bone: str, thick: float = 0.35) -> locks.LockSpec:
+    """One layered feather clump of the ear fan / mane (``ang`` / ``sweep`` see :func:`_dir`)."""
+    d = _dir(f["ang"], f["sweep"])
+    # broad face toward the viewer in front, turned a little outward and up so the
+    # clump also shows its face (not its edge) in the side view
+    face0 = common.unit((0.38, -0.89, 0.25))
+    face = common.unit(face0 - np.dot(face0, d) * d)
+    # S-curve: the body of the feather sags down / out, the tip flicks up again
+    droop = common.unit(np.cross(d, face))
+    if droop[2] > 0.0:
+        droop = -droop
+    spine = _spine(f["root"], d, f["length"], bow=0.0080 * droop + 0.003 * face,
+                   flick=-f["flick"] * droop - 0.004 * face)
+    tip = f.get("tip", "fur_white")
+    return _lock(f["name"], group, spine, f["width"], thick=thick, profile=_P_FEATHER, up=face,
+                 front=f["front"], back=back, tip=tip, tip_start=0.76, bone=bone,
+                 ridge=0.30, belly=0.38, plump=0.72, note="layered feather clump")
+
+
 def _ear_fan(bp) -> list[locks.LockSpec]:
-    out = []
-    for i, f in enumerate(EAR_FAN):
-        d = _dir(f["ang"], f["sweep"])
-        # face of the feather: toward the viewer in front and a little up / outward
-        side = common.unit(np.cross(d, (0.0, -1.0, 0.25)))
-        face = common.unit(np.cross(side, d))
-        if face[1] > 0.0:
-            face = -face
-        # S-curve: the body of the feather sags down / back, the tip flicks up and out
-        droop = common.unit(np.cross(d, face))
-        if droop[2] > 0.0:
-            droop = -droop
-        spine = _spine(f["root"], d, f["length"], bow=0.006 * droop + 0.004 * face,
-                       flick=-f["flick"] * droop - 0.004 * face)
-        out.append(_lock(f["name"], "ear", spine, f["width"], thick=0.36, profile=_P_FEATHER, up=face,
-                         front=f["front"], back="ear_back", tip="fur_white", tip_start=0.70, bone="ear",
-                         ridge=0.26, belly=0.36, note="fan feather clump"))
-    return out
+    return [_feather(f, "ear", back="ear_back", bone="ear") for f in EAR_FAN]
+
+
+def _mane(bp) -> list[locks.LockSpec]:
+    return [_feather(f, "cheek", back="fur_shade", bone="head", thick=0.40) for f in MANE_LOCKS]
 
 
 def _ear_sickle(bp) -> locks.LockSpec:
@@ -318,7 +374,7 @@ def _tufts(defs: list[dict], group: str) -> list[locks.LockSpec]:
         d = common.unit(t["dir"])
         face = common.unit(np.array([0.0, -1.0, 0.2]) - np.dot((0.0, -1.0, 0.2), d) * d)
         lift = np.array([0.0, 0.0, 1.0]) - d[2] * d
-        spine = _spine(t["root"], d, t["length"], bow=-0.0020 * lift, flick=0.0040 * lift, n=5)
+        spine = _spine(t["root"], d, t["length"], bow=-0.0030 * lift, flick=0.0060 * lift, n=5)
         out.append(_lock(t["name"], group, spine, t["width"], thick=0.46, profile=_P_TUFT, up=face,
                          front="fur_white", back="fur_shade", bone="head", ridge=0.08, belly=0.45,
                          segments=7, plump=0.5))
@@ -331,9 +387,10 @@ def _crest(bp) -> list[tuple[locks.LockSpec, bool]]:
         d = common.unit(c["dir"])
         face = common.unit(np.array([0.0, -1.0, 0.45]) - np.dot((0.0, -1.0, 0.45), d) * d)
         spine = _spine(c["root"], d, c["length"], bow=c["bow"], flick=c["flick"])
-        spec = _lock(c["name"], "crest", spine, c["width"], thick=0.40, profile=_P_FLAME, up=face,
-                     front=c["front"], back=c["back"], tip="light_blue", tip_start=0.80, bone="head",
-                     ridge=0.18, belly=0.40)
+        spec = _lock(c["name"], "crest", spine, c["width"], thick=0.37, profile=_P_FLAME, up=face,
+                     front=c["front"], back=c["back"], tip=c.get("tip", "light_blue"), tip_start=c.get("tip_start", 0.62),
+                     bone="head",
+                     ridge=0.24, belly=0.42, plump=0.62)
         out.append((spec, c["mirror"]))
     return out
 
@@ -358,6 +415,8 @@ def specs(bp, lod: int = 0) -> list[locks.LockSpec]:
         add(spec, depth=0.006)
     for spec, mirror in _crest(bp):
         add(spec, mirror)
+    for spec in _mane(bp):
+        add(spec)
     return out
 
 

@@ -60,8 +60,8 @@ HEIGHT: float = 0.280
 DIM: dict[str, float] = {
     # --- overall -----------------------------------------------------------
     "height_ear_tips": 0.280,       # ear sickle tips (definition of scale)
-    "height_ear_feathers": 0.258,   # tallest regular ear feather
-    "height_crest": 0.246,          # centre crest lock tip
+    "height_ear_feathers": 0.265,   # tallest regular ear feather (blade / first fan feather)
+    "height_crest": 0.258,          # centre crest flame tip
     "height_tail_core": 0.272,      # top of the fused tail volume
     "height_tail_locks": 0.292,     # flame tip of the top tail lock
     "height_ribbon_tips": 0.304,    # tallest wind ribbon crescent
@@ -75,32 +75,32 @@ DIM: dict[str, float] = {
     "skull_depth": 0.108,           # nose to occiput (0.092 without muzzle)
     "chin_height": 0.0975,          # ground to chin
     "skull_top_height": 0.2025,
-    "cheek_fluff_span": 0.164,      # tuft tip to tuft tip
-    "ear_span": 0.216,              # outermost ear feather tips
-    "ear_main_length": 0.082,       # root to tip of the tallest feather
-    "ear_sickle_length": 0.109,
-    "crest_height_above_skull": 0.043,
+    "cheek_fluff_span": 0.194,      # fused cheek tuft tip to tuft tip (art direction: 0.185-0.20; mane 0.205)
+    "ear_span": 0.211,              # outermost ear feather tips
+    "ear_main_length": 0.094,       # root to tip of the tallest feather
+    "ear_sickle_length": 0.115,
+    "crest_height_above_skull": 0.056,
     # --- face --------------------------------------------------------------
-    "eye_spacing": 0.058,           # centre to centre
+    "eye_spacing": 0.060,           # centre to centre
     "eye_width": 0.034,             # inner corner to outer corner (no wing)
-    "eye_height": 0.025,            # default opening
-    "eye_center_height": 0.131,
-    "iris_width": 0.0225,
-    "iris_height": 0.0245,
-    "nose_width": 0.0075,
-    "nose_height": 0.0048,
+    "eye_height": 0.026,            # default opening (front-view bounding box)
+    "eye_center_height": 0.133,
+    "iris_width": 0.0262,
+    "iris_height": 0.0286,
+    "nose_width": 0.0070,
+    "nose_height": 0.0045,
     "nose_center_height": 0.1175,
     "mouth_width": 0.015,
     "mouth_height_z": 0.1090,
     # --- body --------------------------------------------------------------
-    "torso_width": 0.104,           # trunk without haunches
+    "torso_width": 0.114,           # trunk without haunches
     "hip_width": 0.132,             # across the haunches
     "torso_length": 0.128,          # chest front (no ruff) to rump
     "body_length_with_ruff": 0.145,
     "belly_clearance": 0.010,
-    "ruff_width": 0.106,
+    "ruff_width": 0.115,
     "ruff_height": 0.058,           # chin down to the lowest ruff tip
-    "ruff_protrusion": 0.017,       # in front of the chest volume
+    "ruff_protrusion": 0.020,       # in front of the chest volume
     "foreleg_length": 0.050,        # shoulder to wrist (hidden mostly by fur)
     "foreleg_visible": 0.040,       # below the ruff
     "foreleg_thickness": 0.034,
@@ -111,7 +111,7 @@ DIM: dict[str, float] = {
     "hindpaw_length": 0.039,
     "hindpaw_height": 0.019,
     "haunch_diameter": 0.070,
-    "haunch_swirl_diameter": 0.048,
+    "haunch_swirl_diameter": 0.045,
     # --- tail --------------------------------------------------------------
     "tail_root_height": 0.050,
     "tail_length_behind_rump": 0.155,   # rump (y=0.058) to tail core back
@@ -179,15 +179,15 @@ ANCHORS: dict[str, Vec3] = {
     "ear_root_L": (0.052, -0.024, 0.190),
     "ear_tip_L": (0.064, 0.000, 0.258),
     "ear_sickle_tip_L": (0.040, 0.018, 0.280),
-    "shoulder_L": (0.028, -0.040, 0.068),
-    "elbow_L": (0.027, -0.040, 0.044),
-    "wrist_L": (0.026, -0.042, 0.019),
-    "forepaw_L": (0.026, -0.047, 0.0095),
-    "hip_L": (0.040, 0.018, 0.044),
+    "shoulder_L": (0.030, -0.042, 0.066),
+    "elbow_L": (0.030, -0.043, 0.043),
+    "wrist_L": (0.030, -0.044, 0.018),
+    "forepaw_L": (0.030, -0.049, 0.0100),
+    "hip_L": (0.041, 0.020, 0.046),
     "knee_L": (0.048, -0.002, 0.036),
-    "ankle_L": (0.047, 0.004, 0.014),
-    "hindpaw_L": (0.047, -0.008, 0.0095),
-    "haunch_swirl_L": (0.066, 0.018, 0.044),
+    "ankle_L": (0.052, 0.004, 0.014),
+    "hindpaw_L": (0.054, -0.002, 0.0100),
+    "haunch_swirl_L": (0.067, 0.020, 0.048),
 }
 
 # ---------------------------------------------------------------------------
@@ -246,34 +246,34 @@ BODY_VOLUMES: list[Volume] = [
     # --- torso: short egg leaning forward, head sits directly on it ----------
     _ell("neck", "torso", (0.0, -0.034, 0.104), (0.042, 0.036, 0.024), 0.016,
          note="fills the gap under the head: there is no visible neck"),
-    _ell("chest", "torso", (0.0, -0.030, 0.076), (0.046, 0.040, 0.042), 0.020),
-    _ell("ruff_pad", "torso", (0.0, -0.054, 0.074), (0.044, 0.024, 0.034), 0.020,
-         note="puffy bib volume under the chin that carries the chest ruff tufts"),
-    _ell("belly", "torso", (0.0, 0.008, 0.052), (0.052, 0.050, 0.042), 0.020,
+    _ell("chest", "torso", (0.0, -0.028, 0.075), (0.052, 0.044, 0.044), 0.020),
+    _ell("ruff_pad", "torso", (0.0, -0.052, 0.073), (0.044, 0.024, 0.030), 0.018,
+         note="puffy bib volume under the chin; the fused ruff tufts are sculpted on it (fur_body.sculpt)"),
+    _ell("belly", "torso", (0.0, 0.008, 0.054), (0.057, 0.052, 0.044), 0.020,
          note="round belly, 1 cm ground clearance"),
-    _ell("haunch", "torso", (0.040, 0.018, 0.040), (0.026, 0.036, 0.034), 0.014, True,
+    _ell("haunch", "torso", (0.041, 0.020, 0.044), (0.026, 0.036, 0.034), 0.014, True,
          "round fluffy thigh ball; carries the haunch swirl on its outer face"),
     # --- legs: short and stubby -------------------------------------------
-    _cap("foreleg", "leg", (0.028, -0.040, 0.068), (0.026, -0.042, 0.019), 0.018, 0.0155,
+    _cap("foreleg", "leg", (0.030, -0.042, 0.066), (0.030, -0.044, 0.018), 0.0175, 0.0165,
          0.010, True, "straight short fluffy column under the chest ruff"),
-    _ell("forepaw", "leg", (0.026, -0.047, 0.0095), (0.014, 0.0165, 0.0095), 0.006, True,
+    _ell("forepaw", "leg", (0.030, -0.049, 0.0100), (0.0150, 0.0150, 0.0100), 0.006, True,
          "tiny mitten paw, 3 toe bumps"),
-    _cap("hindleg", "leg", (0.044, 0.012, 0.030), (0.047, 0.002, 0.013), 0.015, 0.012,
+    _cap("hindleg", "leg", (0.046, 0.014, 0.030), (0.052, 0.004, 0.014), 0.015, 0.013,
          0.010, True, "hidden shank between haunch and foot"),
-    _ell("hindfoot", "leg", (0.047, -0.008, 0.0095), (0.0145, 0.0195, 0.0095), 0.006, True,
+    _ell("hindfoot", "leg", (0.054, -0.002, 0.0100), (0.0155, 0.0190, 0.0100), 0.006, True,
          "flat little foot pointing forward, blue toes"),
     # --- tail core: ONE big cloud (exactly X-symmetric) ----------------------
     # A forward-leaning egg, the upper plume dome and two low ground lobes, all
     # fused with large blend radii.  The spiral swirls, their cushions and the
     # plume ridges are sculpted on top of it by ``tail.sculpt`` (see tail.py).
-    _cap("tail_stem", "tail", (0.0, 0.048, 0.050), (0.0, 0.085, 0.120), 0.036, 0.050,
+    _cap("tail_stem", "tail", (0.0, 0.048, 0.050), (0.0, 0.100, 0.120), 0.036, 0.046,
          0.022, note="thick stem from the rump up into the cloud"),
-    Volume("tail_core", "ellipsoid", "tail", center=(0.0, 0.140, 0.135), radii=(0.083, 0.094, 0.113),
-           rot_deg=(12.0, 0.0, 0.0), blend=0.030,
+    Volume("tail_core", "ellipsoid", "tail", center=(0.0, 0.146, 0.116), radii=(0.090, 0.090, 0.100),
+           rot_deg=(10.0, 0.0, 0.0), blend=0.030,
            note="main egg of the cloud; leans forward at the top"),
-    _ell("tail_plume", "tail", (0.0, 0.104, 0.197), (0.068, 0.066, 0.075), 0.032,
+    _ell("tail_plume", "tail", (0.0, 0.094, 0.203), (0.064, 0.060, 0.067), 0.032,
          note="upper plume dome leaning over the back; its head-facing front is the dark blue rune face"),
-    _ell("tail_lobe_low", "tail", (0.038, 0.134, 0.050), (0.042, 0.074, 0.050), 0.026, True,
+    _ell("tail_lobe_low", "tail", (0.042, 0.126, 0.048), (0.046, 0.066, 0.048), 0.026, True,
          "low ground lobe; makes the bottom outline softly scalloped and carries the lower side swirl",
          pair_blend=0.014),
 ]
@@ -287,30 +287,30 @@ BODY_VOLUMES: list[Volume] = [
 EYE: dict[str, object] = {
     "center_L": ANCHORS["eye_L"],        # centre of the opening's bounding box
     "view_yaw_deg": 12.0,                # the eye plane is turned this far outward (0 = pure front design)
-    "front_width": 0.0336,               # width of the opening as measured in the orthographic FRONT view
-    "width": 0.0355,                     # design width, inner to outer corner along the eye's own (tilted) axis
-    "height": 0.0245,                    # lid to lid, perpendicular to that axis
-    "upper_share": 0.27,                 # share of the height above the corner line (flat heavy lid)
-    "tilt_deg": 18.0,                    # outer corner higher than inner corner
+    "front_width": 0.0340,               # width of the opening as measured in the orthographic FRONT view
+    "width": 0.0349,                     # design width, inner to outer corner along the eye's own (tilted) axis
+    "height": 0.0250,                    # lid to lid, perpendicular to that axis
+    "upper_share": 0.36,                 # share of the height above the corner line (gently arched lid)
+    "tilt_deg": 13.0,                    # outer corner higher than inner corner
     "inset": 0.0012,                     # eye shell sits this far below the fur surface
-    "iris_size": (0.0262, 0.0285),       # w, h: slightly taller than wide; its top hides under the lid
-    "iris_center_uv": (0.0006, -0.0012), # relative to the eye centre: iris touches the lower lid
+    "iris_size": (0.0262, 0.0286),       # w, h: nearly round; only its very top hides under the lid
+    "iris_center_uv": (0.0004, 0.0009),  # relative to the eye centre: iris touches the lower lid
     "iris_rim_width": 0.0008,
     "iris_hidden_top": 0.14,             # fraction of the iris height under the upper lid
-    "pupil_size": (0.0082, 0.0128),      # vertical oval, darker blue (not black)
+    "pupil_size": (0.0086, 0.0132),      # vertical oval, darker blue (not black)
     "pupil_center_uv": (0.0, 0.0002),    # relative to the iris centre
-    "highlight_main_size": (0.0066, 0.0052),
+    "highlight_main_size": (0.0092, 0.0072),
     # highlights sit on the VIEWER-LEFT upper side of BOTH irises (not mirrored):
     # viewer-left = creature right = -X.
-    "highlight_main_offset_xz": (-0.0052, 0.0050),
-    "highlight_small_size": (0.0026, 0.0026),
-    "highlight_small_offset_xz": (0.0052, -0.0062),
-    "lash_thickness_inner": 0.0017,
-    "lash_thickness_outer": 0.0052,      # full thickness over the outer third of the lid
-    "lash_overlap": 0.0010,              # the band dips this far into the opening (cuts the iris top)
-    "lash_wing_length": 0.0070,          # beyond the outer corner
-    "lash_wing_rise_deg": 40.0,          # above the horizontal (direction of the wing tip)
-    "lash_outer_bar_length": 0.55,       # share of the lower lid (from the outer corner) drawn as the bracket
+    "highlight_main_offset_xz": (-0.0054, 0.0054),
+    "highlight_small_size": (0.0032, 0.0032),
+    "highlight_small_offset_xz": (0.0056, -0.0066),
+    "lash_thickness_inner": 0.0008,       # hairline at the inner corner
+    "lash_thickness_outer": 0.0043,      # full thickness over the outer third of the lid
+    "lash_overlap": 0.0007,              # the band dips this far into the opening (cuts the iris top)
+    "lash_wing_length": 0.0060,          # beyond the outer corner
+    "lash_wing_rise_deg": 32.0,          # above the horizontal (direction of the wing tip)
+    "lash_outer_bar_length": 0.40,       # share of the lower lid (from the outer corner) drawn as the bracket
     "lash_outer_bar_thickness": 0.0010,
     "lower_lid_line": 0.0006,
     "sclera_sliver": 0.12,               # visible white = slivers at the corners only
@@ -318,8 +318,8 @@ EYE: dict[str, object] = {
 
 NOSE: dict[str, object] = {
     "center": ANCHORS["nose"],
-    "width": 0.0075,
-    "height": 0.0048,
+    "width": 0.0070,
+    "height": 0.0045,
     "protrusion": 0.0025,
     "shape": "rounded inverted triangle (wide top, soft point down)",
 }
@@ -356,8 +356,8 @@ MARKINGS: dict[str, dict[str, object]] = {
 }
 
 PAW_PADS: dict[str, object] = {
-    "main_pad_size": (0.011, 0.009),     # w, l: three-lobed heart/trapezoid
-    "toe_bean_size": (0.0045, 0.0055),
+    "main_pad_size": (0.0135, 0.0105),     # w, l: three-lobed heart/trapezoid
+    "toe_bean_size": (0.0054, 0.0062),
     "toe_bean_count": 4,
     "claw_length": 0.003,                # tiny icy-blue claws, 3 visible per paw, LOD0 only
     "toes_visible": 3,
@@ -438,91 +438,97 @@ def _lk(name: str, group: str, spine: Sequence[Vec3], width: float, thickness: f
                 thickness, profile, up, curl, front, back, bone, mirror, ribbon, "C", note)
 
 
-# --- ears: one feathered wing per side (defined for the left ear) ------------
-# Each ear = dark main blade (rune) + white front blade + four broad fan
-# feathers stepping outward / down + one long thin sickle + two back feathers
-# + a white rosette of small tufts hiding the root.  Feathers are broad
-# (aspect about 2 : 1) and overlap heavily at the root so the ear reads as one
-# wing, not as separate spikes.
+# --- head locks: AS-BUILT RECORD of the free-standing head feathers ----------
+# The art tables and the builder live in ``fur_head.py`` (EAR_BLADE, EAR_FAN,
+# EAR_SICKLE, EAR_BASE_TUFTS, TEMPLE_TUFTS, CREST, MANE_LOCKS); the entries below
+# are sampled from the built locks (4 points on the centre line, left side) so
+# that bounds, rig and texture phases see the real layout.  Cheek fluff, mane
+# swell, brow / temple swells and the ear / crest mounds are NOT locks: they are
+# fused into the body (``fur_head.sculpt``).
+# --- ears: per side a cupped blade (rune) with two white rim rolls, a wing-like
+# fan of five layered feather clumps behind / outside it (34 .. 111 degrees from
+# vertical), one thin inward-curving sickle (highest point) and white tufts at
+# the inner ear base and on the temple.
 EAR_LOCKS: list[Lock] = [
-    _lk("ear_front", "ear", [(0.028, -0.048, 0.186), (0.034, -0.046, 0.216), (0.042, -0.036, 0.246)],
-        0.030, 0.008, "feather", (0.30, -0.92, 0.25), front="fur_white", back="ear_back",
-        bone="ear", mirror=True, note="pale leading blade next to the forehead"),
-    _lk("ear_main", "ear", [(0.038, -0.032, 0.186), (0.050, -0.022, 0.226), (0.060, -0.004, 0.262)],
-        0.046, 0.010, "feather", (0.42, -0.86, 0.28), front="mid_blue", back="ear_back",
-        bone="ear", mirror=True, note="tallest feather; dark blue; carries the ear rune"),
-    _lk("ear_fan_1", "ear", [(0.046, -0.028, 0.184), (0.070, -0.014, 0.220), (0.092, 0.008, 0.246)],
-        0.040, 0.009, "feather", (0.48, -0.80, 0.36), front="light_blue", back="ear_back",
-        bone="ear", mirror=True),
-    _lk("ear_fan_2", "ear", [(0.050, -0.024, 0.178), (0.082, -0.008, 0.200), (0.110, 0.018, 0.216)],
-        0.040, 0.009, "feather", (0.46, -0.76, 0.46), front="fur_white", back="ear_back",
-        bone="ear", mirror=True),
-    _lk("ear_fan_3", "ear", [(0.052, -0.020, 0.170), (0.088, -0.002, 0.176), (0.118, 0.030, 0.180)],
-        0.036, 0.008, "feather", (0.40, -0.70, 0.60), front="light_blue", back="mid_blue",
-        bone="ear", mirror=True),
-    _lk("ear_fan_4", "ear", [(0.052, -0.016, 0.160), (0.086, 0.008, 0.154), (0.112, 0.046, 0.146)],
-        0.030, 0.008, "leaf", (0.30, -0.55, 0.78), front="fur_white", back="deep_blue",
-        bone="ear", mirror=True, note="lowest feather, sweeps outward and back"),
-    _lk("ear_sickle", "ear", [(0.042, -0.022, 0.194), (0.062, -0.008, 0.240),
-                              (0.062, 0.008, 0.268), (0.040, 0.018, 0.282)],
-        0.015, 0.004, "needle", (0.45, -0.85, 0.25), front="light_blue", back="crest_blue",
-        bone="ear", mirror=True, note="long thin crescent curving inward; highest point of the head"),
-    # second layer behind the fan: gives the ear its volume from the side and back
-    _lk("ear_back_high", "ear", [(0.042, -0.018, 0.186), (0.062, 0.006, 0.222), (0.078, 0.030, 0.248)],
-        0.040, 0.009, "feather", (0.85, 0.35, 0.40), front="ear_back", back="mid_blue",
-        bone="ear", mirror=True, note="dark blue back feather, faces outward/back"),
-    _lk("ear_back_low", "ear", [(0.048, -0.010, 0.172), (0.078, 0.016, 0.190), (0.100, 0.046, 0.200)],
-        0.036, 0.009, "feather", (0.75, 0.40, 0.55), front="ear_back", back="mid_blue",
-        bone="ear", mirror=True),
-    # white fluffy inner-ear rosette covering the ear root from the front
-    _lk("ear_tuft_a", "ear_tuft", [(0.046, -0.050, 0.180), (0.062, -0.054, 0.176), (0.076, -0.048, 0.172)],
-        0.018, 0.007, "tuft", (0.30, -0.95, 0.10), front="fur_white", back="fur_shade",
-        bone="head", mirror=True),
-    _lk("ear_tuft_b", "ear_tuft", [(0.042, -0.054, 0.176), (0.054, -0.060, 0.164), (0.064, -0.058, 0.152)],
-        0.018, 0.007, "tuft", (0.30, -0.95, 0.10), front="fur_white", back="fur_shade",
-        bone="head", mirror=True),
-    _lk("ear_tuft_c", "ear_tuft", [(0.044, -0.048, 0.184), (0.056, -0.048, 0.198), (0.066, -0.042, 0.210)],
-        0.016, 0.006, "tuft", (0.30, -0.95, 0.10), front="fur_white", back="fur_shade",
-        bone="head", mirror=True),
+    _lk("ear_main", "ear", [(0.050, -0.024, 0.183), (0.060, -0.013, 0.209), (0.069, -0.009, 0.236), (0.077, -0.010, 0.265)],
+        0.0450, 0.0135, "leaf", (0.21, -0.96, 0.18), front="mid_blue", back="ear_back",
+        bone="ear", mirror=True, note="big cupped ear leaf; its blue front face carries the rune"),
+    _lk("ear_rim_outer", "ear", [(0.063, -0.024, 0.185), (0.079, -0.013, 0.208), (0.083, -0.010, 0.236), (0.077, -0.012, 0.264)],
+        0.0155, 0.0077, "leaf", (-0.29, -0.93, 0.24), front="fur_white", back="light_blue",
+        bone="ear", mirror=True, note="fluffy white border of the ear leaf"),
+    _lk("ear_rim_inner", "ear", [(0.045, -0.026, 0.191), (0.045, -0.018, 0.219), (0.058, -0.014, 0.244), (0.077, -0.012, 0.264)],
+        0.0135, 0.0067, "leaf", (0.62, -0.78, -0.07), front="fur_white", back="light_blue",
+        bone="ear", mirror=True, note="fluffy white border of the ear leaf"),
+    _lk("ear_fan_1", "ear", [(0.052, -0.015, 0.181), (0.075, 0.002, 0.201), (0.089, 0.010, 0.231), (0.092, 0.019, 0.264)],
+        0.0370, 0.0129, "feather", (0.28, -0.95, 0.09), front="mid_blue", back="ear_back",
+        bone="ear", mirror=True, note="layered feather clump; tip fur_white from 0.76"),
+    _lk("ear_fan_2", "ear", [(0.047, -0.020, 0.184), (0.072, -0.002, 0.184), (0.092, 0.009, 0.202), (0.100, 0.023, 0.228)],
+        0.0410, 0.0143, "feather", (0.32, -0.92, 0.20), front="light_blue", back="ear_back",
+        bone="ear", mirror=True, note="layered feather clump; tip fur_white from 0.76"),
+    _lk("ear_fan_3", "ear", [(0.031, -0.018, 0.173), (0.063, -0.009, 0.173), (0.089, 0.006, 0.180), (0.102, 0.026, 0.200)],
+        0.0360, 0.0126, "feather", (0.45, -0.85, 0.28), front="mid_blue", back="ear_back",
+        bone="ear", mirror=True, note="layered feather clump; tip fur_white from 0.76"),
+    _lk("ear_fan_4", "ear", [(0.048, -0.015, 0.162), (0.073, -0.009, 0.163), (0.091, 0.007, 0.163), (0.103, 0.026, 0.174)],
+        0.0380, 0.0133, "feather", (0.59, -0.77, 0.25), front="light_blue", back="ear_back",
+        bone="ear", mirror=True, note="layered feather clump; tip fur_white from 0.76"),
+    _lk("ear_fan_5", "ear", [(0.052, -0.020, 0.160), (0.069, -0.014, 0.150), (0.081, 0.000, 0.146), (0.090, 0.018, 0.149)],
+        0.0300, 0.0105, "feather", (0.71, -0.69, 0.12), front="fur_white", back="ear_back",
+        bone="ear", mirror=True, note="layered feather clump; tip fur_white from 0.76"),
+    _lk("ear_sickle", "ear", [(0.054, -0.010, 0.186), (0.069, -0.003, 0.221), (0.077, 0.007, 0.257), (0.052, 0.015, 0.281)],
+        0.0170, 0.0071, "needle", (0.35, -0.90, 0.25), front="light_blue", back="crest_blue",
+        bone="ear", mirror=True, note="thin crescent curving inward; highest point; tip fur_white from 0.86"),
+    _lk("ear_tuft_a", "ear_tuft", [(0.040, -0.041, 0.179), (0.040, -0.045, 0.189), (0.037, -0.048, 0.199), (0.036, -0.049, 0.210)],
+        0.0210, 0.0097, "tuft", (0.14, -0.96, -0.23), front="fur_white", back="fur_shade",
+        bone="head", mirror=True, note=""),
+    _lk("ear_tuft_b", "ear_tuft", [(0.042, -0.042, 0.176), (0.048, -0.049, 0.191), (0.050, -0.055, 0.207), (0.051, -0.058, 0.224)],
+        0.0320, 0.0147, "tuft", (-0.06, -0.94, -0.34), front="fur_white", back="fur_shade",
+        bone="head", mirror=True, note=""),
+    _lk("ear_tuft_c", "ear_tuft", [(0.045, -0.035, 0.173), (0.055, -0.043, 0.183), (0.062, -0.047, 0.195), (0.066, -0.049, 0.210)],
+        0.0250, 0.0115, "tuft", (-0.21, -0.97, -0.16), front="fur_white", back="fur_shade",
+        bone="head", mirror=True, note=""),
+    _lk("temple_tuft_a", "ear_tuft", [(0.055, -0.052, 0.160), (0.063, -0.049, 0.168), (0.067, -0.046, 0.177), (0.070, -0.044, 0.188)],
+        0.0210, 0.0097, "tuft", (0.08, -0.94, 0.34), front="fur_white", back="fur_shade",
+        bone="head", mirror=True, note=""),
+    _lk("temple_tuft_b", "ear_tuft", [(0.055, -0.055, 0.157), (0.070, -0.050, 0.162), (0.080, -0.044, 0.172), (0.089, -0.039, 0.185)],
+        0.0310, 0.0143, "tuft", (0.23, -0.90, 0.38), front="fur_white", back="fur_shade",
+        bone="head", mirror=True, note=""),
+    _lk("temple_tuft_c", "ear_tuft", [(0.054, -0.054, 0.153), (0.069, -0.053, 0.153), (0.081, -0.047, 0.157), (0.091, -0.043, 0.166)],
+        0.0240, 0.0110, "tuft", (0.33, -0.90, 0.29), front="fur_white", back="fur_shade",
+        bone="head", mirror=True, note=""),
 ]
 
-# --- crest: darker blue tufts between the ears, continuing the forehead blaze
+# --- crest: three broad flames between the ears (centre the biggest), leaning
+# back with S-curved tips, plus shorter ones behind for the side view
 CREST_LOCKS: list[Lock] = [
-    _lk("crest_center", "crest", [(0.0, -0.056, 0.194), (0.0, -0.044, 0.226), (0.0, -0.022, 0.250)],
-        0.034, 0.010, "feather", (0.0, -0.85, 0.50), front="crest_blue", back="deep_blue",
-        bone="head", note="tallest crest lock"),
-    _lk("crest_side", "crest", [(0.014, -0.050, 0.196), (0.019, -0.036, 0.222), (0.024, -0.016, 0.238)],
-        0.024, 0.008, "feather", (0.20, -0.80, 0.55), front="crest_blue", back="deep_blue",
-        bone="head", mirror=True),
-    _lk("crest_rear", "crest", [(0.018, -0.024, 0.200), (0.024, -0.004, 0.216), (0.028, 0.016, 0.224)],
-        0.024, 0.008, "leaf", (0.20, -0.50, 0.85), front="mid_blue", back="deep_blue",
-        bone="head", mirror=True),
-    _lk("crest_rear_center", "crest", [(0.0, -0.022, 0.202), (0.0, 0.000, 0.220), (0.0, 0.022, 0.230)],
-        0.028, 0.009, "leaf", (0.0, -0.50, 0.85), front="mid_blue", back="deep_blue", bone="head"),
-    # white forehead tufts flanking the blaze (the "M" on top of the face)
-    _lk("brow_tuft", "brow", [(0.017, -0.081, 0.166), (0.023, -0.074, 0.186), (0.031, -0.060, 0.206),
-                              (0.036, -0.048, 0.220)],
-        0.024, 0.007, "leaf", (0.20, -0.80, 0.55), front="fur_white", back="fur_shade",
-        bone="head", mirror=True),
+    _lk("crest_center", "crest", [(0.000, -0.061, 0.174), (-0.006, -0.053, 0.207), (0.000, -0.036, 0.235), (0.013, -0.015, 0.258)],
+        0.0520, 0.0192, "feather", (0.00, -0.93, 0.36), front="crest_blue", back="deep_blue",
+        bone="head", mirror=False, note="tip light_blue from 0.62"),
+    _lk("crest_side", "crest", [(0.025, -0.058, 0.175), (0.028, -0.052, 0.203), (0.041, -0.040, 0.224), (0.057, -0.026, 0.242)],
+        0.0400, 0.0148, "feather", (-0.03, -0.95, 0.32), front="mid_blue", back="deep_blue",
+        bone="head", mirror=True, note="tip fur_white from 0.74"),
+    _lk("crest_rear_center", "crest", [(0.000, -0.030, 0.186), (0.002, -0.018, 0.209), (-0.000, -0.002, 0.228), (-0.005, 0.017, 0.244)],
+        0.0400, 0.0148, "feather", (0.00, -0.80, 0.60), front="mid_blue", back="deep_blue",
+        bone="head", mirror=False, note="tip light_blue from 0.62"),
+    _lk("crest_rear", "crest", [(0.013, -0.017, 0.183), (0.017, -0.005, 0.197), (0.021, 0.009, 0.208), (0.029, 0.025, 0.210)],
+        0.0330, 0.0122, "feather", (0.12, -0.61, 0.78), front="mid_blue", back="deep_blue",
+        bone="head", mirror=True, note="tip light_blue from 0.62"),
 ]
 
-# --- cheek fluff: big pointed white tufts making the head wider than the body.
-# Control points run along the cheek and then out past it; the modeler keeps
-# them just above the skin and lets the tips stick out.
+# --- mane feathers (group "cheek"): a few clumps growing out of the fused mane
+# behind the cheek fluff; they continue the ear fan down the side of the head.
 CHEEK_LOCKS: list[Lock] = [
-    _lk("cheek_main", "cheek", [(0.046, -0.072, 0.126), (0.066, -0.058, 0.122), (0.082, -0.042, 0.116),
-                                (0.092, -0.026, 0.110)],
-        0.036, 0.012, "tuft", (0.50, -0.85, 0.10), bone="head", mirror=True, back="fur_shade",
-        note="largest tuft, points outward and slightly down/back"),
-    _lk("cheek_upper", "cheek", [(0.052, -0.064, 0.140), (0.068, -0.050, 0.144), (0.080, -0.036, 0.148),
-                                 (0.088, -0.022, 0.154)],
-        0.030, 0.010, "tuft", (0.50, -0.85, 0.10), bone="head", mirror=True, back="fur_shade"),
-    _lk("cheek_lower", "cheek", [(0.040, -0.072, 0.112), (0.056, -0.064, 0.104), (0.068, -0.052, 0.095),
-                                 (0.076, -0.040, 0.086)],
-        0.032, 0.011, "tuft", (0.40, -0.90, -0.10), bone="head", mirror=True, back="fur_shade"),
-    _lk("cheek_jaw", "cheek", [(0.022, -0.076, 0.106), (0.032, -0.072, 0.098), (0.040, -0.066, 0.090),
-                               (0.046, -0.058, 0.082)],
-        0.026, 0.010, "tuft", (0.20, -0.95, -0.20), bone="head", mirror=True, back="fur_shade"),
+    _lk("mane_feather_a", "cheek", [(0.059, -0.007, 0.144), (0.077, 0.003, 0.140), (0.089, 0.017, 0.141), (0.097, 0.034, 0.149)],
+        0.0350, 0.0140, "feather", (0.67, -0.71, 0.23), front="light_blue", back="fur_shade",
+        bone="head", mirror=True, note="layered feather clump; tip fur_white from 0.76"),
+    _lk("mane_feather_b", "cheek", [(0.059, -0.010, 0.131), (0.070, -0.002, 0.119), (0.079, 0.011, 0.115), (0.085, 0.027, 0.118)],
+        0.0310, 0.0124, "feather", (0.77, -0.63, 0.07), front="fur_white", back="fur_shade",
+        bone="head", mirror=True, note="layered feather clump"),
+    _lk("mane_feather_c", "cheek", [(0.052, -0.013, 0.119), (0.059, -0.008, 0.107), (0.065, 0.004, 0.104), (0.068, 0.017, 0.107)],
+        0.0270, 0.0108, "feather", (0.82, -0.58, -0.01), front="fur_white", back="fur_shade",
+        bone="head", mirror=True, note="layered feather clump"),
+    _lk("mane_feather_d", "cheek", [(0.048, -0.001, 0.153), (0.059, 0.011, 0.148), (0.067, 0.024, 0.153), (0.068, 0.038, 0.162)],
+        0.0320, 0.0128, "feather", (0.69, -0.64, 0.33), front="light_blue", back="fur_shade",
+        bone="head", mirror=True, note="layered feather clump; tip fur_white from 0.76"),
 ]
 
 #: Explicit (free-form) lock definitions kept in this blueprint: the head fur.
@@ -553,11 +559,11 @@ RUNE_GLYPH: dict[str, object] = {
 
 RUNES: list[dict[str, object]] = [
     {"name": "rune_ear_L", "on": "ear_main_L", "s": 0.50,
-     "center": (0.054, -0.020, 0.222), "normal": (0.60, -0.75, 0.25), "up": (0.15, 0.25, 0.95),
-     "size": (0.017, 0.021), "color": "rune_core", "glow": "rune_glow"},
+     "center": (0.0665, -0.021, 0.222), "normal": (0.21, -0.96, 0.16), "up": (0.33, 0.22, 0.92),
+     "size": (0.014, 0.019), "color": "rune_core", "glow": "rune_glow"},
     {"name": "rune_ear_R", "on": "ear_main_R", "s": 0.50,
-     "center": (-0.054, -0.020, 0.222), "normal": (-0.60, -0.75, 0.25), "up": (-0.15, 0.25, 0.95),
-     "size": (0.017, 0.021), "color": "rune_core", "glow": "rune_glow",
+     "center": (-0.0665, -0.021, 0.222), "normal": (-0.21, -0.96, 0.16), "up": (-0.33, 0.22, 0.92),
+     "size": (0.014, 0.019), "color": "rune_core", "glow": "rune_glow",
      "note": "same glyph, NOT mirrored (reads the same way on both ears in the sheets)"},
     {"name": "rune_tail", "on": "tail_upper", "s": None,
      "center": (0.036, 0.063, 0.240), "normal": (0.50, -0.69, 0.52), "up": (-0.20, 0.40, 0.90),
@@ -659,8 +665,8 @@ LOD_LOCK_RULES: dict[str, dict[str, object]] = {
     "LOD3": {"segments_scale": 0.2, "ring": 4,
              "drop_groups": ["ear_tuft", "brow", "body_tuft", "haunch_swirl", "ribbon", "cheek", "ruff"],
              "keep_locks": ["ear_main", "ear_fan_2", "ear_fan_4", "crest_center",
-                            "tail_curl_upper_L", "tail_curl_upper_R", "tail_curl_lower_L",
-                            "tail_curl_lower_R", "tail_curl_back", "tail_top_C", "tail_low_C"]},
+                            "tail_swirl_back", "tail_lotus_C", "tail_lotus_a_L", "tail_lotus_a_R",
+                            "tail_crown_C", "tail_wreath_up_L", "tail_wreath_up_R"]},
 }
 
 # ---------------------------------------------------------------------------

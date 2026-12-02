@@ -220,11 +220,11 @@ def _body_face_roles(bp, mesh: MeshData, faces: np.ndarray) -> list[str]:
 
     # hind feet: periwinkle sock up to the ankle
     sock = float(bp.MARKINGS["hind_socks"]["height"])
-    roles[(base == "hindfoot") & (c[:, 2] < sock)] = "toe_blue"
-    # forepaws: only the toe tips are pale blue
+    roles[((base == "hindfoot") | (base == "hindtoes")) & (c[:, 2] < sock)] = "toe_blue"
+    # forepaws: the sculpted toe bumps and the paw front are pale blue
     paw = bp.ANCHORS["forepaw_L"]
     tips = (base == "forepaw") & (c[:, 1] < paw[1] - 0.006) & (c[:, 2] < float(bp.MARKINGS["fore_toes"]["height"]) + 0.004)
-    roles[tips] = "toe_blue_light"
+    roles[tips | (base == "foretoes")] = "toe_blue_light"
 
     # tail: dark head-facing front of the upper plume, blue grooves between the
     # swirl turns (rules live in tail.body_face_roles)
@@ -243,10 +243,15 @@ def _body_face_roles(bp, mesh: MeshData, faces: np.ndarray) -> list[str]:
     on_blaze = head & (c[:, 2] > z0) & (np.abs(c[:, 0]) < half) & (c[:, 1] < float(bp.ANCHORS["skull_top"][1]) + 0.012)
     roles[on_blaze & (t < 0.55)] = "mid_blue"
     roles[on_blaze & (t >= 0.55)] = "crest_blue"
+    # mane tier behind the cheek fluff: cool pale shade, so it separates from the white cheeks
+    roles[head & np.array([b.startswith("mane") for b in base]) & ~on_blaze] = "fur_shade"
 
     # cool shade under the chin / belly (reads as soft occlusion in the flat preview)
-    belly = np.array([b in ("chest", "belly", "haunch") for b in base])
+    belly = np.array([b in ("chest", "belly", "haunch", "ruff_pad") for b in base])
     roles[belly & (n[:, 2] < -0.6)] = "fur_shade"
+    # undersides of the sculpted ruff / skirt tufts: the same cool shade, so the tiers read
+    fluff = np.array([b in ("ruff_c", "ruff_s", "skirt") for b in base])
+    roles[fluff & (n[:, 2] < -0.5)] = "fur_shade"
     return list(roles)
 
 
@@ -264,10 +269,10 @@ def _pad_parts(bp, sc: sdf.Scene) -> list[Part]:
     fwd = (0.0, -1.0, 0.0)          # decal "up" = toward the toes
     for paw, anchor, scale in (("forepaw", "forepaw_L", 1.0), ("hindpaw", "hindpaw_L", 1.08)):
         cx, cy, cz = bp.ANCHORS[anchor]
-        items = [("main", (0.0, -0.0035 * scale), common.ellipse_outline(0.5 * mw * scale, 0.5 * ml * scale, 14))]
-        for i, ang in enumerate((-48.0, -17.0, 17.0, 48.0)):
+        items = [("main", (0.0, -0.0030 * scale), common.ellipse_outline(0.5 * mw * scale, 0.5 * ml * scale, 14))]
+        for i, ang in enumerate((-47.0, -16.0, 16.0, 47.0)):
             a = np.radians(ang)
-            pos = (0.0105 * scale * np.sin(a), (-0.0035 + 0.0098 * np.cos(a)) * scale)
+            pos = (0.0128 * scale * np.sin(a), (-0.0020 + 0.0124 * np.cos(a)) * scale)
             items.append((f"toe{i}", pos, common.ellipse_outline(0.5 * bw * scale, 0.5 * bl_ * scale, 10,
                                                                   rot_deg=-ang)))
         meshes = []
