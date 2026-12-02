@@ -14,7 +14,7 @@ export const TARGET = new THREE.Vector3(0, 0, 7);           // where the player 
 export const VIEWS = {
   front: [[0, 2.1, 8.4], [0, 1.85, 0]], side: [[8.4, 2.1, 0.01], [0, 1.85, 0]], back: [[0, 2.1, -8.4], [0, 1.85, 0]],
   quarter: [[5.6, 2.8, 6], [0, 1.85, 0]], battle: [[-13.6, 4.8, 10.4], [0, 1.8, 3.5]],
-  melee: [[-8.6, 3.2, 7.4], [0, 1.7, 1.6]], ultimate: [[-17.5, 6.6, 14.2], [0, 3.0, 3.4]], slam: [[-12.2, 3.4, 11.6], [0, 1.4, 3.8]],
+  melee: [[-8.6, 3.2, 7.4], [0, 1.7, 1.6]], ultimate: [[-20.5, 4.6, 20.5], [0, 5.6, 2.6]], slam: [[-12.2, 3.4, 11.6], [0, 1.4, 3.8]],
 };
 
 const sn = (t, s) => Math.sin(t * 1.0 + s * 12.9898) * 0.5 + Math.sin(t * 2.31 + s * 78.233) * 0.3 + Math.sin(t * 4.07 + s * 37.719) * 0.2;
@@ -37,7 +37,7 @@ export function createStage(canvas, stageEl) {
   controls.enableDamping = true; controls.minDistance = 2.2; controls.maxDistance = 30; controls.maxPolarAngle = Math.PI * 0.93; controls.autoRotateSpeed = 0.9;
 
   // ---- lights: dim warm bounce, one shadowed key, ember rims, plus a fixed pool of point lights for FX
-  scene.add(new THREE.HemisphereLight(0xffd0b0, 0x2a0d0a, 0.85));
+  const hemi = new THREE.HemisphereLight(0xffd0b0, 0x2a0d0a, 0.85); scene.add(hemi);
   const key = new THREE.DirectionalLight(0xffe2c8, 1.25);
   key.position.set(-6, 11, 9); key.target.position.set(0, 0.5, 3); scene.add(key, key.target);
   key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.radius = 5;
@@ -102,11 +102,11 @@ export function createStage(canvas, stageEl) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: 'uniform sampler2D tMap; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tMap, vUv); }' }));
   const FU = { tColor: { value: null }, tDist: { value: null }, uTime: U.time, uCA: { value: 0.012 }, uExposure: { value: 1.0 }, uFlash: { value: 0 },
-    uRay: { value: new THREE.Vector3(0.5, 0.5, 0) }, uAspect: { value: 1 }, uSat: { value: 1.06 }, uBlur: { value: 0 } };
+    uRay: { value: new THREE.Vector3(0.5, 0.5, 0) }, uAspect: { value: 1 }, uSat: { value: 1.06 }, uBlur: { value: 0 }, uVig: { value: 0 } };
   const final = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: FU, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D tColor, tDist; uniform float uTime, uCA, uExposure, uFlash, uAspect, uSat, uBlur; uniform vec3 uRay; varying vec2 vUv;
+      uniform sampler2D tColor, tDist; uniform float uTime, uCA, uExposure, uFlash, uAspect, uSat, uBlur, uVig; uniform vec3 uRay; varying vec2 vUv;
       float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
       vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       void main(){
@@ -119,13 +119,13 @@ export function createStage(canvas, stageEl) {
         if (uRay.z > 0.002) {                                       // light shafts from the sun
           vec2 dir = uRay.xy - uv; vec3 acc = vec3(0.0); float w = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           for (int i = 0; i < 16; i++) { vec2 p = uv + dir * ((float(i) + j) / 16.0) * 0.9; acc += min(max(texture2D(tColor, p).rgb - 1.6, 0.0), 6.0) * w; w *= 0.92; }
-          col += acc * (0.012 * uRay.z);
+          col += acc * (0.007 * uRay.z);
         }
         col *= uExposure * (1.0 + 7.0 * uFlash); col += vec3(1.0, 0.72, 0.48) * uFlash * uFlash * 0.22;      // a flash over-exposes, it does not fog
         col = aces(col * 0.92);
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = mix(vec3(l), col, uSat);
         col = mix(col, col * vec3(1.04, 0.98, 0.94), 0.5);        // warm print
-        vec2 v = (vUv - 0.5) * vec2(mix(1.0, uAspect, 0.35), 1.0); col *= 1.0 - smoothstep(0.32, 1.05, dot(v, v) * 1.9) * 0.62;
+        vec2 v = (vUv - 0.5) * vec2(mix(1.0, uAspect, 0.35), 1.0); col *= 1.0 - smoothstep(0.32 - 0.14 * uVig, 1.05 - 0.2 * uVig, dot(v, v) * 1.9) * (0.62 + 0.26 * uVig);
         col = pow(col, vec3(1.0 / 2.2));
         col += (hash(gl_FragCoord.xy + fract(uTime) * 91.7) - 0.5) * 0.018;
         gl_FragColor = vec4(col, 1.0);
@@ -153,6 +153,8 @@ export function createStage(canvas, stageEl) {
     /** a burst frame: afterimage, snap-zoom and a camera whip that settles (the action camera of the battle view) */
     burst(k = 1) { act.smear = Math.max(act.smear, 0.9 * Math.min(1, k)); if (act.on) { act.zoom = Math.min(1.4, act.zoom + k); act.blur = Math.max(act.blur, k); act.whipV += 11 * k * (act.whipV >= 0 ? 1 : -1); } },
     setAction(v) { act.on = !!v; },
+    /** 0..1: a single huge light source takes over — ambient and key dim, the vignette closes in */
+    mood(k) { hemi.intensity = 0.85 * (1 - 0.62 * k); key.intensity = 1.25 * (1 - 0.6 * k); rim.intensity = 1.7 * (1 - 0.5 * k); FU.uVig.value = k; },
     flash(x) { FU.uFlash.value = Math.max(FU.uFlash.value, x); },
     setView(name, dur = 0) {
       const v = VIEWS[name]; if (!v) return;
@@ -166,7 +168,7 @@ export function createStage(canvas, stageEl) {
       if (tween) { tween.t += rdt; const k = Math.min(1, tween.t / tween.dur), e = k * k * k * (k * (k * 6 - 15) + 10);
         camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e); if (k >= 1) tween = null; }
       shake.trauma = Math.max(0, shake.trauma - rdt * 1.5);
-      act.smear *= Math.exp(-rdt * 5.5); act.blur *= Math.exp(-rdt * 12); act.zoom *= Math.exp(-rdt * 4.2);
+      act.smear *= Math.exp(-rdt * 9); act.blur *= Math.exp(-rdt * 12); act.zoom *= Math.exp(-rdt * 4.2);
       act.whipV += (-150 * act.whip - 13 * act.whipV) * rdt; act.whip += act.whipV * rdt;                     // under-damped spring: whip, overshoot, settle
       FU.uBlur.value = act.blur; const fov = act.fov * (1 - 0.13 * act.zoom); if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       FU.uFlash.value *= Math.exp(-rdt * 14); if (FU.uFlash.value < 0.002) FU.uFlash.value = 0;

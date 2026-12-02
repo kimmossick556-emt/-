@@ -239,13 +239,13 @@ const Attack5_DoomSun = {
     { t: 4.34, dur: 1.0, o: [0, 0.6, 7], str: 34, speed: 22, fall: 0.04 }],
   fx(t, { rig, P, state }) {
     const by = P.py || 0, bz = P.pz || 0, S = sunScale(t);
-    const home = [0, 4.75 + by * 0.9 + 0.5 * S, 0.1 + Math.min(bz, 0.2) * 0.5 - 0.4 * sstep(A5.peak, A5.throw - 0.05, t)];
+    const home = [0, 5.75 + by * 0.9 + 0.95 * S, 0.1 + Math.min(bz, 0.2) * 0.5 - 0.5 * sstep(A5.peak, A5.throw - 0.05, t)];     // a 1.8-unit star needs head room
     let sp = home, ss = S; const alive = t >= A5.pulses[0] && t < A5.impact + 0.04;
     if (t < A5.throw) state.p0 = home;
     else { const k = clamp((t - A5.throw) / (A5.impact - A5.throw)), s = Math.pow(k, 1.5); sp = bez(state.p0, [0, state.p0[1] + 0.7, 3.2], A5.to, s); ss = S * (0.92 + 0.32 * s) * (1 - sstep(A5.impact - 0.01, A5.impact + 0.04, t)); }
     if (alive) { rig.place('fx_sun', ...sp); rig.scale('fx_sun', Math.max(HIDE, ss)); rig.rot('fx_sun', qEuler(0, 0.5 * t, 0));
-      rig.place('fx_halo2a', ...sp); rig.rot('fx_halo2a', qEuler(1.9 * t, 0.9 * t, 0.4)); rig.scale('fx_halo2a', Math.max(HIDE, ss * 2.0 * sstep(1.3, 1.9, t)));
-      rig.place('fx_halo2b', ...sp); rig.rot('fx_halo2b', qEuler(0.7 - 1.5 * t, 0.3, 1.6 * t)); rig.scale('fx_halo2b', Math.max(HIDE, ss * 3.0 * sstep(2.1, 2.7, t))); }
+      rig.place('fx_halo2a', ...sp); rig.rot('fx_halo2a', qEuler(1.9 * t, 0.9 * t, 0.4)); rig.scale('fx_halo2a', Math.max(HIDE, ss * 3.4 * sstep(1.3, 1.9, t)));
+      rig.place('fx_halo2b', ...sp); rig.rot('fx_halo2b', qEuler(0.7 - 1.5 * t, 0.3, 1.6 * t)); rig.scale('fx_halo2b', Math.max(HIDE, ss * 4.5 * sstep(2.1, 2.7, t))); }
     const v = back((t - 0.9) / 1.6) * (t > 0.9 ? 1 : 0) * (1 + 0.4 * sstep(A5.throw - 0.1, A5.throw + 0.1, t)) * (1 - sstep(A5.throw + 0.03, A5.throw + 0.3, t));
     if (v > 0.002) { rig.place('fx_vines', 0, 2.2 + by * 0.6, Math.min(bz, 0.3) * 0.6); rig.rot('fx_vines', qEuler(0, 0.9 * t + 5 * sstep(A5.throw - 0.2, A5.throw + 0.3, t), 0)); rig.scale('fx_vines', [v, Math.max(HIDE, v * (0.6 + 0.4 * sstep(0.9, 2.6, t))), v]); }
     const b = back((t - 0.7) / 1.0) * (t > 0.7 ? 1 : 0) * (1 + 0.05 * Math.sin(12 * t)) * (1 - sstep(A5.impact + 0.1, A5.impact + 0.7, t));

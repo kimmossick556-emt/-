@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { FX_LAYER, TARGET } from './stage.js';
 import { shellMaterial, coronaMaterial, pillarMaterial, slashMaterial } from './fx.js';
+import { createDoomSun } from './doomsun.js';
 
 const R = Math.random, rnd = (a, b) => a + R() * (b - a);
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -22,7 +23,8 @@ export function createChoreo(stage, lich, fx, dummy, META, hooks) {
   const orbShell = [0, 1, 2].map(() => fxMesh(ico, shellMaterial(FXU, { heat: 0.7, speed: 1.6, scale: 2.4 })));
   const orbTrail = [0, 1, 2].map(() => new fx.Trail(44, 0.2, 1.5, 0.5));
   const sunShell = fxMesh(ico, shellMaterial(FXU, { heat: 1.1, speed: 0.8, scale: 2.2 }), 13), sunCorona = fxMesh(plane, coronaMaterial(FXU, { heat: 0.9 }), 12);
-  const sunTrail = new fx.Trail(40, 1.0, 1.7, 0.7);
+  const sunTrail = new fx.Trail(44, 2.8, 1.7, 0.8);
+  const sun = createDoomSun(stage, lich, fx, hooks);
   const coreCorona = fxMesh(plane, coronaMaterial(FXU, { heat: 0.8 }), 12); coreCorona.visible = true;
   const ringTrail = [new fx.Trail(30, 0.13, 1.4, 0.3), new fx.Trail(30, 0.13, 1.4, 0.3)];
   const clawTrail = { L: new fx.Trail(26, 0.22, 1.1, 0.3), R: new fx.Trail(26, 0.22, 1.1, 0.3) };
@@ -84,14 +86,15 @@ export function createChoreo(stage, lich, fx, dummy, META, hooks) {
       at(ev.hit, () => { _a.copy(dummy.chest); fx.flash(_a, 4, 1.6, 0.1); fx.sparkBurst(_a, 80, 11, { up: 0.8 }); dummy.hit({ str: 0.9, up: 8.6, burn: 0.4 }); hooks.hitStop(0.12, 0.04); stage.addTrauma(0.45); stage.flash(0.07); });
       ev.spikes.forEach((s, i) => at(ev.sink + i * 0.05 + 0.08, () => { _a.set(s.x, 0.1, s.z); for (let j = 0; j < 5; j++) fx.rock(s.x + rnd(-0.2, 0.2), rnd(0.2, s.h), s.z + rnd(-0.2, 0.2), rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1), rnd(0.04, 0.1), 0.5); fx.smokePuff(_a, 2, 0.45, { rise: 0.5 }); fx.emberPuff(_a, 8, 0.8); })); },
     Attack5_DoomSun() { const ev = E('Attack5_DoomSun'); at(0.05, () => castFlare(7, 2));
-      ev.pulses.forEach((t, i) => at(t, () => { bpos('fx_sun', _a); fx.flash(_a, 3.5 + 2.2 * i, 1.6, 0.14); fx.flash(_a, 8 + 3 * i, 0.8, 0.4, 2); fx.shock(_a, 6 + 3 * i, 0.5, 0.9 + 0.2 * i); fx.sparkBurst(_a, 60, 7 + 2 * i, { up: 0 });
+      ev.pulses.forEach((t, i) => at(t + 0.03, () => sun.pulse(i)));
+      ev.pulses.forEach((t, i) => at(t, () => { bpos('fx_sun', _a); fx.sparkBurst(_a, 90, 9 + 3 * i, { up: 0 });
         fx.decal(3, 0, 0, 7 + i, 1.6, 1); fx.decal(2, 0, 0, 8 + 2 * i, 0.6, 0.9); stage.addTrauma(0.16 + 0.06 * i); }));
-      at(ev.peak + 0.25, () => { bpos('fx_sun', _a); inward(_a, 90, 3.2, 9, 1.2); fx.flash(_a, 2.5, 1.6, 0.2); hooks.hitStop(0.07, 0.25); });
-      at(ev.throw, () => { bpos('fx_sun', _a); fx.shock(_a, 12, 0.5, 1.5); fx.flash(_a, 9, 1.4, 0.14); stage.addTrauma(0.4); sunTrail.reset(); });
+      at(ev.peak + 0.25, () => { bpos('fx_sun', _a); inward(_a, 140, 5.5, 14, 1.2); fx.flash(_a, 8, 1.1, 0.14); fx.shock(_a, 10, 0.35, 1.2); hooks.hitStop(0.07, 0.25); });
+      at(ev.throw, () => { bpos('fx_sun', _a); fx.shock(_a, 20, 0.6, 2); fx.flash(_a, 14, 1.4, 0.14); stage.addTrauma(0.45); sunTrail.reset(); });
       at(ev.impact, () => { const p = _a.fromArray(ev.to); p.y = 0.4;
         stage.flash(0.85); hooks.hitStop(0.2, 0.03); stage.addTrauma(1); exposure = 0.55;
-        fx.flash(p, 18, 1.6, 0.16); fx.flash(p, 30, 1.0, 0.7, 2); fx.shock(p, 12, 0.5, 2.2); lights.flash(_b.copy(p).setY(2), 220, 1.2, 0xffa050, 26);
-        fx.fireBall(p, 46, 1.1, 8, { heat: 1.45, life: [0.7, 1.5], smoke: 0.95, size: 1.2 }); fx.sparkBurst(p, 320, 19, { up: 0.5, heat: 1.3, life: [0.5, 1.5], size: 0.05 }); fx.debris(p, 60, 11, { size: 0.17, spread: 1.2, up: 1.2 });
+        fx.flash(p, 24, 1.6, 0.16); fx.flash(p, 40, 1.0, 0.8, 2); fx.shock(p, 16, 0.5, 2.4); lights.flash(_b.copy(p).setY(2), 220, 1.2, 0xffa050, 26);
+        fx.fireBall(p, 56, 1.5, 10, { heat: 1.45, life: [0.8, 1.7], smoke: 0.95, size: 1.3 }); fx.sparkBurst(p, 320, 19, { up: 0.5, heat: 1.3, life: [0.5, 1.5], size: 0.05 }); fx.debris(p, 60, 11, { size: 0.17, spread: 1.2, up: 1.2 });
         fx.decal(2, p.x, p.z, 16, 0.7, 1.2); fx.decal(1, p.x, p.z, 10, 7, 1.1); fx.decal(0, p.x, p.z, 6.5, 16, 1.1); fx.decal(5, p.x, p.z, 8, 5, 1.1);
         for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.283 + rnd(-0.2, 0.2); fx.decal(4, p.x + Math.cos(a) * 0.8, p.z + Math.sin(a) * 0.8, rnd(3.6, 6.4), rnd(4, 6.5), 1, Math.PI / 2 - a, 0.6, 0.25); }
         dummy.hit({ str: 1.6, up: 10.5, burn: 1 }); st.column = 1; st.after = 0;
@@ -109,7 +112,7 @@ export function createChoreo(stage, lich, fx, dummy, META, hooks) {
     for (const [t, k] of (E(name).bursts || [])) { at(t, () => hooks.burst(k)); at(t + 0.075, () => arrive(k)); }
     list.sort((a, b) => a.t - b.t);
     if (name !== 'Idle' && Math.abs(dummy.z - TARGET.z) > 0.3 && name !== 'Attack2_CloakSlash') dummy.walkTo(TARGET.z, 6);
-    [slash, sunShell, sunCorona, column, ...pillars, ...orbShell].forEach((m) => { m.visible = false; }); LU.slash.value = -1; }
+    [slash, sunShell, sunCorona, column, ...pillars, ...orbShell].forEach((m) => { m.visible = false; }); LU.slash.value = -1; sun.hide(); }
   function seek(name, t) { if (name !== clip) onPlay(name); lastT = t; }
 
   function update(dt, name, t) {
@@ -160,25 +163,18 @@ export function createChoreo(stage, lich, fx, dummy, META, hooks) {
       if (live && t > ev.first && t < ev.sink + 0.4) every('smo', 60, dt, () => { const s = ev.spikes[(R() * 7) | 0]; if (t < s.t) return; fx.embers.emit(s.x + rnd(-0.25, 0.25), rnd(0.1, s.h), s.z + rnd(-0.25, 0.25), rnd(-0.3, 0.3), rnd(0.4, 1.6), rnd(-0.3, 0.3), rnd(0.6, 1.6), 0.04, 0.012, 0.8, -1, 1.0);
         if (R() < 0.12) fx.haze(_b.set(s.x, s.h * 0.7, s.z), 1.3, 0.8, 0.6); if (R() < 0.06) fx.fire.emit(s.x, 0.2, s.z, rnd(-0.2, 0.2), 0.6, rnd(-0.2, 0.2), rnd(0.8, 1.4), 0.3, 0.9, 1, -0.8, 0.5, 0, 0, 1, 1, 1, 1); }); }
 
-    // ---------------- Attack 5: the sun
-    if (name === 'Attack5_DoomSun') { const ev = E(name), s = bscale('fx_sun'), flying = t >= ev.throw && t < ev.impact, charging = t >= ev.pulses[0] && t < ev.throw;
+    // ---------------- Attack 5: the sun (charge layers live in doomsun.js)
+    if (name === 'Attack5_DoomSun') { const ev = E(name), flying = t >= ev.throw && t < ev.impact;
       pw = sstep(0.3, ev.peak, t) * (1 - sstep(ev.impact, ev.impact + 1.2, t)); fh = sstep(0.6, ev.peak, t) * (1 - sstep(ev.impact + 1.5, ev.impact + 3, t)) + 0.6 * (t > ev.impact ? 1 - sstep(ev.impact + 1, ev.impact + 3, t) : 0);
-      const on = s > 0.03 && t < ev.impact + 0.03; sunShell.visible = sunCorona.visible = on;
-      if (on) { bpos('fx_sun', _b); sunShell.position.copy(_b); sunShell.scale.setScalar(s * 0.66); sunCorona.position.copy(_b); sunCorona.scale.setScalar(s * (flying ? 6.4 : 5.2) * (1 + 0.04 * Math.sin(FXU.uTime.value * 23)));
-        sunShell.material.uniforms.uHeat.value = 1.0 + 0.25 * sstep(ev.peak, ev.throw, t); lights.hold(1, _b, 0xffa256, 80 * s * s, 22); rayT = 0.9 * s;
-        _c.copy(_b).project(stage.camera); FU.uRay.value.set(_c.x * 0.5 + 0.5, _c.y * 0.5 + 0.5, FU.uRay.value.z);
-        if (live) { if (charging) { every('gs', 150 * (0.3 + s), dt, () => { const a = R() * 6.283, e = Math.acos(rnd(-0.9, 0.6)), rad = rnd(3, 6.5), x = Math.sin(e) * Math.cos(a), y = Math.cos(e), z = Math.sin(e) * Math.sin(a), sp = rnd(4, 7);
-              fx.sparks.emit(_b.x + x * rad, _b.y + y * rad, _b.z + z * rad, -x * sp, -y * sp, -z * sp, rad / sp, 0.035, 0.012, 0, 0, 1.1, 0.09); });
-            every('sh', 6, dt, () => fx.haze(_c.copy(_b).add(_d.set(rnd(-1, 1), rnd(0, 1.6), rnd(-1, 1))), 2.6 * s + 0.6, 0.9, 0.9 * s, 0.8));
-            every('gr5', 50 * s, dt, () => { const a = R() * 6.283; fx.embers.emit(Math.cos(a) * 2.95, 0.1, Math.sin(a) * 2.95, 0, rnd(2, 5), 0, rnd(0.8, 1.6), 0.05, 0.015, 0.2, 0, 1.1); }); }
-          if (flying) { sunTrail.push(_b); every('st', 380, dt, () => fx.sparks.emit(_b.x + rnd(-0.6, 0.6), _b.y + rnd(-0.6, 0.6), _b.z + rnd(-0.6, 0.6), rnd(-3, 3), rnd(-1, 4), rnd(-6, 0), rnd(0.3, 0.9), 0.045, 0.015, 1.6, 4, rnd(0.9, 1.25), 0.09));
-            every('sf', 70, dt, () => fx.fire.emit(_b.x + rnd(-0.3, 0.3), _b.y + rnd(-0.3, 0.3), _b.z, rnd(-0.6, 0.6), rnd(0, 1.2), rnd(-2, 0), rnd(0.4, 0.8), 0.7, 1.8, 2, -1.2, 1.35, 0, rnd(-1, 1), 1, 1, 1, 0.6)); stage.addTrauma(dt * 1.2); } } }
-      const pil = charging ? sstep(ev.pulses[0], ev.pulses[2] + 0.4, t) * (0.75 + 0.25 * Math.sin(FXU.uTime.value * 17)) : 0; pillarMat.uniforms.uHeat.value = pil * 1.05; pillars.forEach((p) => { p.visible = pil > 0.01; });
-      if (st.column > 0) { if (live) st.column = Math.max(0, st.column - dt / 1.5); columnMat.uniforms.uHeat.value = 1.5 * st.column * st.column; column.visible = st.column > 0.01; column.scale.set(1 + (1 - st.column) * 1.6, 1, 1 + (1 - st.column) * 1.6); }
+      const on = sun.update(dt, t, ev, live); rayT = 0.8 * sun.S; expT = 1 - 0.42 * Math.min(1, sun.S);            // the eye adapts to the star
+      if (on && live && flying) { _b.copy(sun.pos); sunTrail.push(_b); const rs = 1.8 * sun.S;
+        every('st', 460, dt, () => fx.sparks.emit(_b.x + rnd(-rs, rs), _b.y + rnd(-rs, rs), _b.z + rnd(-rs, rs), rnd(-4, 4), rnd(-1, 5), rnd(-8, 0), rnd(0.3, 1.0), 0.05, 0.015, 1.6, 4, rnd(0.9, 1.25), 0.09));
+        every('sf', 90, dt, () => fx.fire.emit(_b.x + rnd(-1, 1), _b.y + rnd(-1, 1), _b.z, rnd(-0.8, 0.8), rnd(0, 1.5), rnd(-3, 0), rnd(0.4, 0.9), 1.4, 3.2, 2, -1.2, 1.35, 0, rnd(-1, 1), 1, 1, 1, 0.6)); stage.addTrauma(dt * 1.4); }
+      if (st.column > 0) { if (live) st.column = Math.max(0, st.column - dt / 1.6); columnMat.uniforms.uHeat.value = 1.5 * st.column * st.column; column.visible = st.column > 0.01; const cs = 1.9 * (1 + (1 - st.column) * 1.6); column.scale.set(cs, 1.25, cs); }
       if (live && t > ev.impact + 0.25 && t < ev.impact + 2.6) { const k = 1 - (t - ev.impact - 0.25) / 2.35, px = ev.to[0], pz = ev.to[2];
-        every('col', 16 * k, dt, () => fx.fire.emit(px + rnd(-0.7, 0.7), rnd(0.3, 4.5), pz + rnd(-0.7, 0.7), rnd(-0.5, 0.5), rnd(1, 3), rnd(-0.5, 0.5), rnd(1.2, 2.2), 0.9, 2.6, 0.8, -0.8, 0.9 * k, 0, rnd(-0.4, 0.4), 1, 1, 1, 1));
-        every('gf', 26 * k, dt, () => { const a = R() * 6.283, r = rnd(0.5, 4.2); fx.fire.emit(px + Math.cos(a) * r, 0.15, pz + Math.sin(a) * r, 0, rnd(0.4, 1.2), 0, rnd(0.5, 1), 0.3, 0.9, 1, -1.4, 1.1 * k + 0.3, 0, 0, 1, 1, 1, 0.5); });
-        every('rain', 70 * k, dt, () => fx.sparks.emit(px + rnd(-6, 6), rnd(3, 8), pz + rnd(-6, 6), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(0.8, 1.8), 0.035, 0.012, 0.6, 5, rnd(0.7, 1.05), 0.05));
+        every('col', 18 * k, dt, () => fx.fire.emit(px + rnd(-1, 1), rnd(0.3, 5.5), pz + rnd(-1, 1), rnd(-0.5, 0.5), rnd(1, 3), rnd(-0.5, 0.5), rnd(1.2, 2.2), 1.1, 3.0, 0.8, -0.8, 0.9 * k, 0, rnd(-0.4, 0.4), 1, 1, 1, 1));
+        every('gf', 28 * k, dt, () => { const a = R() * 6.283, r = rnd(0.5, 5); fx.fire.emit(px + Math.cos(a) * r, 0.15, pz + Math.sin(a) * r, 0, rnd(0.4, 1.2), 0, rnd(0.5, 1), 0.3, 0.9, 1, -1.4, 1.1 * k + 0.3, 0, 0, 1, 1, 1, 0.5); });
+        every('rain', 80 * k, dt, () => fx.sparks.emit(px + rnd(-7, 7), rnd(3, 9), pz + rnd(-7, 7), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(0.8, 1.8), 0.035, 0.012, 0.6, 5, rnd(0.7, 1.05), 0.05));
         every('ah', 5, dt, () => fx.haze(_b.set(px + rnd(-2, 2), rnd(0.5, 3), pz + rnd(-2, 2)), rnd(3, 5), 1.2, 0.9 * k, 0.8)); } }
 
     // ---------------- shared levels

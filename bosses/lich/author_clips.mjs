@@ -121,7 +121,7 @@ function makeWind(clip) {
   const gusts = clip.gusts || [];
   return (x, t, u, s) => {
     // heat rising off the cloak + slow rolling turbulence; all terms periodic over 8 s so the idle loops
-    const a = s.phase, k = (0.35 + 0.65 * u) * 0.42;
+    const a = s.phase * 0.35, k = (0.3 + 0.7 * u) * 0.36;      // neighbouring strands see nearly the same air
     let wx = (0.55 * Math.sin(2 * w8 * t + x[1] * 1.7 + a) + 0.35 * Math.sin(5 * w8 * t - x[2] * 2.3 + a * 2.0)) * k;
     let wy = (0.55 + 0.45 * Math.sin(3 * w8 * t + x[0] * 2.1 + a * 1.3) + 0.3 * Math.sin(7 * w8 * t + a * 3.1)) * k;
     let wz = (0.5 * Math.sin(2 * w8 * t + x[0] * 1.9 + a * 0.7) + 0.35 * Math.sin(6 * w8 * t + x[1] * 2.7 + a)) * k;
@@ -129,7 +129,7 @@ function makeWind(clip) {
     for (const g of gusts) {                      // { t, dur, o:[x,y,z], str, up, speed, swirl }
       const d0 = x[0] - g.o[0], d1 = x[1] - g.o[1], d2 = x[2] - g.o[2], d = Math.hypot(d0, d1, d2) || 1e-3;
       const tt = t - g.t - d / (g.speed || 30); if (tt < 0 || tt > g.dur) continue;
-      const e = Math.sin(Math.PI * Math.pow(tt / g.dur, 0.6)) * g.str * 0.5 / (1 + d * (g.fall ?? 0.25));
+      const e = Math.sin(Math.PI * Math.pow(tt / g.dur, 0.6)) * g.str * 0.3 / (1 + d * (g.fall ?? 0.25));
       wx += (d0 / d) * e; wy += (d1 / d) * e + (g.up || 0) * e; wz += (d2 / d) * e;
       if (g.swirl) { wx += (-d2 / d) * e * g.swirl; wz += (d0 / d) * e * g.swirl; }
     }
@@ -179,11 +179,13 @@ function bakeClip(name, clip) {
       quat.slerp(q, a, b, e); quat.normalize(q, q);
       for (let c = 0; c < 3; c++) { const tb = k < Nb ? lead.T[i][k * 3 + c] : Tt[c]; Tt[fr * 3 + c] += (tb - Tt[fr * 3 + c]) * e; } }
   }
-  // take the buzz out of the strands: a 3-key binomial filter on cloak joints only
-  const cl = new Set(STRANDS.flat().map((n) => rig.id(n))), tmp = new Float32Array((Fn + 1) * 4);
+  // zero-phase low-pass on the strand rotations (symmetric Gaussian, sigma 40 ms): 8 Hz is cut to 13 %, 15 Hz to nothing
+  const cl = new Set(STRANDS.flat().map((n) => rig.id(n))), tmp = new Float32Array((Fn + 1) * 4), sig = 0.040 * fps, rad = Math.max(1, Math.ceil(sig * 3));
+  const kern = []; for (let d = -rad; d <= rad; d++) kern.push([d, Math.exp(-(d * d) / (2 * sig * sig))]);
   for (const i of cl) { const Rr = rec.R[i]; tmp.set(Rr);
-    for (let fr = 0; fr <= Fn; fr++) { const a = loop ? (fr - 1 + Fn) % Fn : Math.max(0, fr - 1), b = loop ? (fr + 1) % Fn : Math.min(Fn, fr + 1); let x = 0, y = 0, z = 0, w = 0;
-      for (const [j, wt] of [[a, 1], [fr, 2], [b, 1]]) { const sg = tmp[j * 4] * tmp[fr * 4] + tmp[j * 4 + 1] * tmp[fr * 4 + 1] + tmp[j * 4 + 2] * tmp[fr * 4 + 2] + tmp[j * 4 + 3] * tmp[fr * 4 + 3] < 0 ? -wt : wt; x += tmp[j * 4] * sg; y += tmp[j * 4 + 1] * sg; z += tmp[j * 4 + 2] * sg; w += tmp[j * 4 + 3] * sg; }
+    for (let fr = 0; fr <= Fn; fr++) { let x = 0, y = 0, z = 0, w = 0;
+      for (const [d, wt0] of kern) { const j = loop ? (((fr + d) % Fn) + Fn) % Fn : Math.min(Fn, Math.max(0, fr + d));
+        const sg = tmp[j * 4] * tmp[fr * 4] + tmp[j * 4 + 1] * tmp[fr * 4 + 1] + tmp[j * 4 + 2] * tmp[fr * 4 + 2] + tmp[j * 4 + 3] * tmp[fr * 4 + 3] < 0 ? -wt0 : wt0; x += tmp[j * 4] * sg; y += tmp[j * 4 + 1] * sg; z += tmp[j * 4 + 2] * sg; w += tmp[j * 4 + 3] * sg; }
       const l = Math.hypot(x, y, z, w) || 1; Rr[fr * 4] = x / l; Rr[fr * 4 + 1] = y / l; Rr[fr * 4 + 2] = z / l; Rr[fr * 4 + 3] = w / l; }
     if (loop) Rr.set(Rr.subarray(0, 4), Fn * 4); }
   return { name, fps, Fn, D, rec };
