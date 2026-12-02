@@ -88,3 +88,19 @@ between presents and come out black.
 - [ ] Not done: new choreography (lunge with afterimages, recall dash), true skinned-mesh afterimages (the smear is a
       screen-space afterimage of bright parts), per-attack camera re-blocking (only the snap-zoom/push was added),
       a real-time playback review on a GPU (only stills and software-GL runs were checked here)
+
+## Arm fix (after first playtest)
+
+- Pose-library positions are offsets from a bone's ORIGINAL parent. They were being applied to bones that the
+  re-division had re-parented under a new joint (twist, chest, neck, cloth), which added the two offsets and stretched
+  every split limb (upper arm 0.455 -> 0.683, forearm 0.346 -> 0.577, legs likewise). `setupModel` now keeps the rest
+  offset for those bones, so limb lengths match the original rig again.
+- Twist joints are stateless and bounded: shortest-form roll, at most a quarter turn shared out, fading toward the
+  180 degree flip (they used to clamp at 160 degrees and flip by up to 179 degrees in one frame).
+- Arms have soft limits in `twoBoneIK` (`ARM_SOFT`): no dead-straight lock (about 166 degrees max) and no flat fold
+  (about 32 degrees min).
+- The elbow pole limiter measures from the previous frame, so the torso clearance can no longer throw the elbow
+  across in a single frame (left elbow jump in attack 1: 1.4 m -> 0.27 m per frame).
+- Checks: `__hv.bladePath(id)` now also returns the twist angles; `__hv.dbg({ notwist, noclear })` switch the twist
+  joints and the torso clearance off for comparison.
+

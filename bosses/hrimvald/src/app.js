@@ -1005,7 +1005,11 @@ function setupModel(gltf, axeGltf) {
   for (const k in POSE_DATA.poses) {
     const lib = POSE_DATA.poses[k];
     PQ[k] = bones.map((b, i) => { const a = lib[b.name]; return a ? new THREE.Quaternion(a[0], a[1], a[2], a[3]) : REST.q[i].clone(); });
-    PP[k] = bones.map((b, i) => { const a = lib[b.name]; return a ? new THREE.Vector3(a[4], a[5], a[6]) : REST.p[i].clone(); });
+    // A library position is the bone's offset from its ORIGINAL parent. Where the re-division put a new joint in
+    // between (twist, chest, neck, cloth segments), the offset from the new parent is the rest one; using the library
+    // value there would add the two and stretch the limb (arms and legs came out 1.5x too long).
+    PP[k] = bones.map((b, i) => { const a = lib[b.name]; const split = b.parent && b.parent.isBone && !lib[b.parent.name];
+      return a && !split ? new THREE.Vector3(a[4], a[5], a[6]) : REST.p[i].clone(); });
     for (let lv = 1; lv <= 5; lv++) {
       const q = (c) => PQ[k][BI[`Cape${c}_0${lv}`]], r = (c) => REST.q[BI[`Cape${c}_0${lv}`]];
       const d = (c) => r(c).clone().invert().multiply(q(c));                                   // pose as an offset from rest
@@ -1356,11 +1360,20 @@ const sn = (t, s) => Math.sin(t * 1.0 + s) * 0.55 + Math.sin(t * 2.31 + s * 1.7)
 function spring(t, w = 26, z = 6.5) { return t <= 0 ? 0 : Math.exp(-z * t) * Math.sin(w * t); }
 const D2R = Math.PI / 180;
 
-function twoBoneIK(a, b, c, target, eps = 1e-4) {
+const ARM_SOFT = { knee: 0.94, max: 0.992, min: 0.3 };
+function twoBoneIK(a, b, c, target, eps = 1e-4, soft = null) {
   const pa = a.getWorldPosition(new THREE.Vector3()), pb = b.getWorldPosition(new THREE.Vector3()), pc = c.getWorldPosition(new THREE.Vector3());
   const qa = a.getWorldQuaternion(new THREE.Quaternion()), qb = b.getWorldQuaternion(new THREE.Quaternion());
   const lab = pa.distanceTo(pb), lcb = pb.distanceTo(pc);
-  const lat = THREE.MathUtils.clamp(pa.distanceTo(target), eps, lab + lcb - eps);
+  let dist = pa.distanceTo(target);
+  if (soft) {
+    // an arm never locks dead straight and never folds flat onto itself: the reach eases into ~166 degrees at the
+    // elbow, and a target closer than a tight fold (~32 degrees) is met from that fold instead
+    const L = lab + lcb, k0 = soft.knee * L, k1 = soft.max * L, lo = soft.min * L, lo1 = lo * 1.6;
+    if (dist > k0) dist = k0 + (k1 - k0) * (1 - Math.exp(-(dist - k0) / (k1 - k0)));
+    else if (dist < lo1) { const u = dist / lo1; dist = lo + (lo1 - lo) * (0.333 * u * u + 0.667 * u * u * u); }
+  }
+  const lat = THREE.MathUtils.clamp(dist, eps, lab + lcb - eps);
   const ac = pc.clone().sub(pa), ab = pb.clone().sub(pa), at = target.clone().sub(pa), ba = pa.clone().sub(pb), bc = pc.clone().sub(pb);
   const ang = (u, v) => Math.acos(THREE.MathUtils.clamp(u.clone().normalize().dot(v.clone().normalize()), -1, 1));
   const ac_ab_0 = ang(ac, ab), ba_bc_0 = ang(ba, bc), ac_at_0 = ang(ac, at);
@@ -1385,35 +1398,41 @@ function setWorldQuat(bone, q) {
 }
 
 // ---- twist joints: spread limb roll over the serial twist segments instead of wringing one joint
-const TWMEM = {};
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tq3 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tv2 = new THREE.Vector3();
-function twistY(q, key) {                                  // signed roll of q about +Y, continuous from frame to frame
-  let a = 2 * Math.atan2(q.y, q.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI;
-  const m = TWMEM[key];
-  if (m !== undefined) { while (a - m > Math.PI) a -= 2 * Math.PI; while (a - m < -Math.PI) a += 2 * Math.PI; }
-  a = THREE.MathUtils.clamp(a, -2.8, 2.8); TWMEM[key] = a; return a;
+let _twRel = 1;
+// Signed roll of q about +Y in its shortest form, (-PI, PI]. No frame-to-frame memory: the value depends on the pose
+// alone, so it cannot wind up or flip between frames. _twRel says how well defined it is: near a 180 degree swing the
+// roll is meaningless and it fades to 0.
+function twistY(q) {
+  const sg = q.w < 0 ? -1 : 1, y = q.y * sg, w = q.w * sg;
+  _twRel = clamp01((y * y + w * w - 0.15) / 0.35);
+  return 2 * Math.atan2(y, w);
 }
-// far end (wrist, ankle): the child's roll about the limb axis is shared out along the twist segments above it
+// Only as much roll as a limb can really take goes to the twist joints (a quarter turn), and the share fades out
+// toward the 180 degree flip so it is continuous there as well.
+function twistShare(a) { const m = Math.abs(a); return Math.sign(a) * Math.min(m, 1.5708) * (1 - smooth(1.92, 3.1, m)); }
+// far end (wrist, ankle): part of the child's roll about the limb axis is shared out along the twist segments above it
 function distalTwist(key, child, segs, fr) {
   _tq.copy(child.quaternion).multiply(_tq2.copy(REST.q[BI[child.name]]).invert());
-  const a = twistY(_tq, key); let acc = 0;
+  const a = twistShare(twistY(_tq)) * _twRel; let acc = 0;
   for (let k = 0; k < segs.length; k++) { segs[k].quaternion.setFromAxisAngle(AX.y, a * fr[k]); acc += fr[k]; }
   child.quaternion.premultiply(_tq2.setFromAxisAngle(AX.y, -a * acc));
 }
-// near end (shoulder, hip): the root segment keeps the swing (measured through `lat`, a mid direction that keeps the
-// decomposition away from its pole) and only a little of the roll; the twist segment carries the rest
+// near end (shoulder, hip): the root segment keeps the swing (shortest arc from the rest direction) and most of what
+// the twist joint cannot take; the twist joint carries its share of the roll. The limb below is left exactly as solved.
 function proximalTwist(key, bone, tw, lat, keep) {
   const q0 = REST.q[BI[bone.name]];
   _tv.set(0, 1, 0).applyQuaternion(q0); _tv2.set(0, 1, 0).applyQuaternion(bone.quaternion);
-  if (lat) { _tq.setFromUnitVectors(_tv, lat); _tq2.setFromUnitVectors(lat, _tv2); _tq2.multiply(_tq); } else _tq2.setFromUnitVectors(_tv, _tv2);
-  _tq2.multiply(q0);                                        // twist-free orientation
+  _tq2.setFromUnitVectors(_tv, _tv2).multiply(q0);          // twist-free orientation
   _tq3.copy(_tq2).invert().multiply(bone.quaternion);
-  const a = twistY(_tq3, key);
-  bone.quaternion.copy(_tq2).multiply(_tq.setFromAxisAngle(AX.y, a * keep));
-  tw.quaternion.setFromAxisAngle(AX.y, a * (1 - keep));
+  const a = twistY(_tq3), give = twistShare(a) * (1 - keep);
+  bone.quaternion.copy(_tq2).multiply(_tq.setFromAxisAngle(AX.y, a - give));
+  tw.quaternion.setFromAxisAngle(AX.y, give);
 }
 const PAULDRON = {};
+const TWIST_NAMES = ['Left', 'Right'].flatMap((s) => ['ForeArmTwist1', 'ForeArmTwist2', 'ArmTwist', 'LegTwist', 'UpLegTwist'].map((n) => s + n));
 function applyTwists() {
+  if (DBG.notwist) { for (const k of TWIST_NAMES) if (B[k]) B[k].quaternion.identity(); return; }
   for (const s of ['Left', 'Right']) {
     distalTwist(s + 'W', B[s + 'Hand'], [B[s + 'ForeArmTwist1'], B[s + 'ForeArmTwist2']], [0.3, 0.38]);
     proximalTwist(s + 'A', B[s + 'Arm'], B[s + 'ArmTwist'], AX.y, 0.22);
@@ -1428,7 +1447,7 @@ function applyTwists() {
     pd.quaternion.premultiply(_tq.setFromAxisAngle(P0.fw, tilt));
   }
 }
-function resetTwistMemory() { for (const k in TWMEM) delete TWMEM[k]; }
+function resetTwistMemory() {}                           // twists are stateless now; kept for the callers
 // fingers: 0 = open hand (bind pose), 1 = the grip of the pose library, a little past 1 = clenched fist
 let FINGER_IDX = null;
 function fingerCurl(side, c) {
@@ -1521,7 +1540,7 @@ function poseAt(t) {
     const qT = qFK.slerp(kq, fK);
     const hq = qT.clone().multiply(WQ.clone().invert());
     const target = hFK.lerp(hk, fK).add(V(-0.34, 0.42, 0.3).multiplyScalar(S * Math.sin(Math.PI * Math.pow(u, 0.85)) * (1 - smooth(0.8, 1, u))));
-    twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, target);
+    twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, target, 1e-4, ARM_SOFT);
     setWorldQuat(B.RightHand, hq);
     B.Weapon.position.copy(WP).addScaledVector(V(0, 1, 0).applyQuaternion(WQ), -slide * WS);
     B.Weapon.updateMatrixWorld(true);
@@ -1534,7 +1553,7 @@ function poseAt(t) {
   const rel = smooth(SEQ.rise, SEQ.rise + 0.6, t);
   const fkLeft = B.LeftHand.getWorldQuaternion(new THREE.Quaternion());
   if (rel > 0) target.lerp(KING.fist.clone().multiplyScalar(S), rel).add(V(0.5, 0.34, 0.16).multiplyScalar(S * Math.sin(Math.PI * rel) * (1 - smooth(0.85, 1, rel))));   // flung wide, then down to the fist
-  twoBoneIK(B.LeftArm, B.LeftForeArm, B.LeftHand, target);
+  twoBoneIK(B.LeftArm, B.LeftForeArm, B.LeftHand, target, 1e-4, ARM_SOFT);
   setWorldQuat(B.LeftHand, gripQ.slerp(fkLeft, rel));
   fingerCurl('Left', 1 + 0.12 * rel);
   applyTwists();
@@ -2370,10 +2389,10 @@ window.__hv = {
     const out = [], r = (v) => v.toArray().map((x) => +x.toFixed(3));
     const W = (b) => b.getWorldPosition(new THREE.Vector3());
     while (ATK && !ATK.done) {
-      attackStep(dt); if (ATK.done) break; attackPose(); giant.updateMatrixWorld(true);
+      FXT.value += dt; attackStep(dt); if (ATK.done) break; attackPose(); giant.updateMatrixWorld(true);   // FX clock runs as in playback (the elbow pole limiter reads it)
       const w = { O: B.Weapon.getWorldPosition(new THREE.Vector3()), Q: B.Weapon.getWorldQuaternion(new THREE.Quaternion()) };
       const pt = (l) => l.clone().multiplyScalar(WS * S).applyQuaternion(w.Q).add(w.O);
-      out.push({ t: +ATK.t.toFixed(3), tip: r(pt(AXE_PTS.tip)), inner: r(pt(AXE_PTS.inner)), back: r(pt(AXE_PTS.back)), butt: r(pt(AXE_PTS.butt)), head_: r(pt(AXE_PTS.head)), rh: r(W(B.RightHand)), lh: r(W(B.LeftHand)), re: r(W(B.RightForeArm)), le: r(W(B.LeftForeArm)), rs: r(W(B.RightArm)), ls: r(W(B.LeftArm)),
+      out.push({ t: +ATK.t.toFixed(3), tw: Object.fromEntries(TWIST_NAMES.filter((k) => B[k]).map((k) => [k.replace('Left', 'L').replace('Right', 'R'), Math.round(2 * Math.atan2(B[k].quaternion.y, B[k].quaternion.w) * 57.3)])), tip: r(pt(AXE_PTS.tip)), inner: r(pt(AXE_PTS.inner)), back: r(pt(AXE_PTS.back)), butt: r(pt(AXE_PTS.butt)), head_: r(pt(AXE_PTS.head)), rh: r(W(B.RightHand)), lh: r(W(B.LeftHand)), re: r(W(B.RightForeArm)), le: r(W(B.LeftForeArm)), rs: r(W(B.RightArm)), ls: r(W(B.LeftArm)),
         hips: r(W(B.Hips)), sp0: r(W(B.Spine)), sp1: r(W(B.Spine1)), sp2: r(W(B.Spine2)), neck: r(W(B.Neck)), head: r(W(B.Head)), lk: r(W(B.LeftLeg)), rk: r(W(B.RightLeg)), lup: r(W(B.LeftUpLeg)), rup: r(W(B.RightUpLeg)) });
       updateAttackFX(dt, ATK.real);
     }
@@ -2435,6 +2454,8 @@ window.__hv = {
   },
   dbg(o) {
     if ('nolens' in o) DBG.nolens = o.nolens;
+    if ('notwist' in o) DBG.notwist = o.notwist;
+    if ('noclear' in o) DBG.noclear = o.noclear;
     if ('rdt' in o) { ribbonMat.depthTest = o.rdt; ribbonMat.needsUpdate = true; }
     if ('rorder' in o) ribbons.renderOrder = o.rorder;
     if ('fog' in o) fogPass.enabled = o.fog;
@@ -2582,16 +2603,20 @@ function poleTwist(a, c, poleW, key = null) {
   if (vb.lengthSq() < 1e-8 || vp.lengthSq() < 1e-8) return;
   vb.normalize(); vp.normalize();
   if (key) {
+    // The elbow may only swing round the limb so fast. The limit is measured from where it ended the PREVIOUS frame:
+    // a second call in the same frame (the torso clearance) refines this frame and is held to the same limit, so the
+    // clearance can no longer throw the elbow across in a single frame.
     const m = POLE_MEM[key], now = FXT.value;
-    if (m && now > m.t && now - m.t < 0.1) {
-      const prev = m.d.clone().addScaledVector(ax, -m.d.dot(ax));
+    const ref = m ? (now > m.t ? m : m.p) : null;
+    if (ref && now > ref.t && now - ref.t < 0.1) {
+      const prev = ref.d.clone().addScaledVector(ax, -ref.d.dot(ax));
       if (prev.lengthSq() > 1e-6) {
         prev.normalize();
-        const ca = Math.acos(THREE.MathUtils.clamp(prev.dot(vp), -1, 1)), maxA = (now - m.t) * 10.5;
+        const ca = Math.acos(THREE.MathUtils.clamp(prev.dot(vp), -1, 1)), maxA = (now - ref.t) * 10.5;
         if (ca > maxA) { const r = new THREE.Vector3().crossVectors(prev, vp); if (r.lengthSq() < 1e-10) r.copy(ax); vp.copy(prev).applyAxisAngle(r.normalize(), maxA); }
       }
     }
-    POLE_MEM[key] = { d: vp.clone(), t: now };
+    POLE_MEM[key] = { d: vp.clone(), t: now, p: m ? (now > m.t ? { d: m.d, t: m.t } : m.p) : null };
   }
   const ang = Math.atan2(new THREE.Vector3().crossVectors(vb, vp).dot(ax), vb.dot(vp));
   rotWorld(a, ax, ang);
@@ -2620,6 +2645,7 @@ function torsoDepth(F, p, pad) {
 }
 // if the elbow or forearm would sink into the torso, swing the elbow out and down (blended by how deep it went)
 function armClear(UA, LA, H, target, pole, side, key) {
+  if (DBG.noclear) return;
   const F = torsoFrame();
   const samp = () => { const a = UA.getWorldPosition(new THREE.Vector3()), e = LA.getWorldPosition(new THREE.Vector3()), h = H.getWorldPosition(new THREE.Vector3());
     return Math.max(torsoDepth(F, e, 0.2), torsoDepth(F, a.clone().lerp(e, 0.6), 0.2), torsoDepth(F, e.clone().lerp(h, 0.5), 0.18)); };
@@ -2627,7 +2653,7 @@ function armClear(UA, LA, H, target, pole, side, key) {
   const out = F.xb.clone().multiplyScalar(side).addScaledVector(F.up, -0.55).addScaledVector(F.fw, -0.15).normalize();
   const w = smooth(0, 0.18, d);
   const pl = pole.clone().normalize().lerp(out, w);
-  twoBoneIK(UA, LA, H, target);
+  twoBoneIK(UA, LA, H, target, 1e-4, ARM_SOFT);
   poleTwist(UA, H, pl, key);
 }
 // weapon placement implied by the parameters (also used by trails / impacts without touching bones)
@@ -2701,7 +2727,7 @@ function solveRig(P, t) {
   // 6) axe + right arm
   const mq = model.getWorldQuaternion(new THREE.Quaternion());
   const ax = axeFromParams(P, model.matrixWorld, mq);
-  twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, ax.H);
+  twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, ax.H, 1e-4, ARM_SOFT);
   poleTwist(B.RightArm, B.RightHand, v3(P.per).applyQuaternion(mq), 'R');
   armClear(B.RightArm, B.RightForeArm, B.RightHand, ax.H, v3(P.per).applyQuaternion(mq), -1, 'R');
   const free = ATK && ATK.def.freeAxe ? ATK.def.freeAxe(t) : null;
@@ -2735,7 +2761,7 @@ function solveRig(P, t) {
   const freeT = M2W(v3(P.lh));
   const ltarget = freeT.lerp(onShaft, lw);
   const fkLeftQ = B.LeftHand.getWorldQuaternion(new THREE.Quaternion());
-  twoBoneIK(B.LeftArm, B.LeftForeArm, B.LeftHand, ltarget);
+  twoBoneIK(B.LeftArm, B.LeftForeArm, B.LeftHand, ltarget, 1e-4, ARM_SOFT);
   poleTwist(B.LeftArm, B.LeftHand, v3(P.pel).applyQuaternion(mq), 'L');
   armClear(B.LeftArm, B.LeftForeArm, B.LeftHand, ltarget, v3(P.pel).applyQuaternion(mq), 1, 'L');
   const wq = B.Weapon.getWorldQuaternion(new THREE.Quaternion());
