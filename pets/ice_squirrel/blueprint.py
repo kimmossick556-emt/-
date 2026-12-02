@@ -104,10 +104,10 @@ DIM: dict[str, float] = {
     "foreleg_length": 0.050,        # shoulder to wrist (hidden mostly by fur)
     "foreleg_visible": 0.040,       # below the ruff
     "foreleg_thickness": 0.034,
-    "forepaw_width": 0.028,
+    "forepaw_width": 0.033,
     "forepaw_length": 0.033,
     "forepaw_height": 0.019,
-    "hindpaw_width": 0.029,
+    "hindpaw_width": 0.033,
     "hindpaw_length": 0.039,
     "hindpaw_height": 0.019,
     "haunch_diameter": 0.070,
@@ -187,7 +187,7 @@ ANCHORS: dict[str, Vec3] = {
     "knee_L": (0.048, -0.002, 0.036),
     "ankle_L": (0.052, 0.004, 0.014),
     "hindpaw_L": (0.054, -0.002, 0.0100),
-    "haunch_swirl_L": (0.067, 0.020, 0.048),
+    "haunch_swirl_L": (0.067, 0.020, 0.050),
 }
 
 # ---------------------------------------------------------------------------
@@ -256,11 +256,11 @@ BODY_VOLUMES: list[Volume] = [
     # --- legs: short and stubby -------------------------------------------
     _cap("foreleg", "leg", (0.030, -0.042, 0.066), (0.030, -0.044, 0.018), 0.0175, 0.0165,
          0.010, True, "straight short fluffy column under the chest ruff"),
-    _ell("forepaw", "leg", (0.030, -0.049, 0.0100), (0.0150, 0.0150, 0.0100), 0.006, True,
+    _ell("forepaw", "leg", (0.030, -0.049, 0.0100), (0.0165, 0.0155, 0.0100), 0.006, True,
          "tiny mitten paw, 3 toe bumps"),
     _cap("hindleg", "leg", (0.046, 0.014, 0.030), (0.052, 0.004, 0.014), 0.015, 0.013,
          0.010, True, "hidden shank between haunch and foot"),
-    _ell("hindfoot", "leg", (0.054, -0.002, 0.0100), (0.0155, 0.0190, 0.0100), 0.006, True,
+    _ell("hindfoot", "leg", (0.054, -0.002, 0.0100), (0.0165, 0.0195, 0.0100), 0.006, True,
          "flat little foot pointing forward, blue toes"),
     # --- tail core: ONE big cloud (exactly X-symmetric) ----------------------
     # A forward-leaning egg, the upper plume dome and two low ground lobes, all

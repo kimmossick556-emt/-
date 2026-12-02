@@ -250,7 +250,7 @@ def _body_face_roles(bp, mesh: MeshData, faces: np.ndarray) -> list[str]:
     belly = np.array([b in ("chest", "belly", "haunch", "ruff_pad") for b in base])
     roles[belly & (n[:, 2] < -0.6)] = "fur_shade"
     # undersides of the sculpted ruff / skirt tufts: the same cool shade, so the tiers read
-    fluff = np.array([b in ("ruff_c", "ruff_s", "skirt") for b in base])
+    fluff = np.array([b in ("ruff_c", "ruff_s", "skirt", "elbow_fluff") for b in base])
     roles[fluff & (n[:, 2] < -0.5)] = "fur_shade"
     return list(roles)
 
