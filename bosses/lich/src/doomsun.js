@@ -44,9 +44,9 @@ export function createDoomSun(stage, lich, fx, hooks) {
         float streak = pow(fbm(vec2(a * 9.0, d * 1.3 - uTime * 0.35)), 1.6) * 0.75 + pow(fbm(vec2(a * 31.0 + 5.0, d * 2.4 - uTime * 0.8)), 2.2) * 0.6;
         float flare = 0.0; for (int i = 0; i < 5; i++) { float fi = float(i); float aa = a - fi * 1.2566 - uTime * (0.05 + 0.02 * fi) * (mod(fi, 2.0) < 0.5 ? 1.0 : -1.0);
           flare += pow(max(cos(aa * 1.0), 0.0), 60.0 + 30.0 * fi) * (1.0 - d * (0.9 - 0.12 * fi)); }
-        float inner = exp(-d * 7.0), glow = exp(-d * 2.6) * 0.5;
+        float inner = exp(-d * 7.0), glow = exp(-d * 1.9) * 0.55;
         float tongues = smoothstep(0.55, 0.95, fbm(vec2(a * 5.0 + uTime * 0.2, uTime * 0.5))) * exp(-d * 9.0) * 1.2;      // flames licking off the limb
-        float h = (inner * 1.05 + glow * (0.45 + 0.9 * streak) + streak * (1.0 - d) * (1.0 - d) * 0.5 + flare * 0.55 + tongues) * (0.3 + 0.26 * uTemp) + uPulse * 0.16 * exp(-d * 3.0);
+        float h = (inner * 1.05 + glow * (0.45 + 0.9 * streak) + streak * (1.0 - d) * (1.0 - d) * 0.5 + flare * 0.6 + tongues) * (0.38 + 0.3 * uTemp) + uPulse * 0.16 * exp(-d * 3.0);
         h *= 1.0 - smoothstep(0.82, 1.0, r); h *= smoothstep(r0 * 0.93, r0 * 1.0, r) * 0.9 + 0.1;
         if (h < 0.012) discard; gl_FragColor = vec4(fireRamp(h) * smoothstep(0.012, 0.2, h) * (0.25 + 0.75 * softFade(vVZ, 2.0)), 1.0); }` })), 8);
   const promMat = mat({ side: THREE.DoubleSide, uniforms: { ...FXU, uTemp: U.uTemp },
@@ -81,12 +81,12 @@ export function createDoomSun(stage, lich, fx, hooks) {
         float on = step(aB.w, uGain * 1.05) * smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.86, 1.0, k));
         if (on < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         vec3 p = path(k), p2 = path(max(k - 0.035, 0.0)); vec4 mv = viewMatrix * vec4(p, 1.0); vec3 vv = (viewMatrix * vec4(p - p2, 0.0)).xyz;
-        float sp = length(vv.xy); vec2 dir = sp > 1e-5 ? vv.xy / sp : vec2(0.0, 1.0); float w = (aA.w > 0.5 ? 0.075 : 0.045) * (0.6 + 0.8 * aB.w);
-        mv.xy += dir * corner.y * (w + sp * 1.5) + vec2(-dir.y, dir.x) * corner.x * w;
+        float sp = length(vv.xy); vec2 dir = sp > 1e-5 ? vv.xy / sp : vec2(0.0, 1.0); float w = (aA.w > 0.5 ? 0.14 : 0.09) * (0.6 + 0.8 * aB.w);
+        mv.xy += dir * corner.y * (w + sp * 2.2) + vec2(-dir.y, dir.x) * corner.x * w;
         gl_Position = projectionMatrix * mv; vUv = corner + 0.5; vK = k; vVZ = -mv.z; vG = on * (aA.w > 0.5 ? 0.8 : 1.0); }`,
     fragmentShader: `uniform float uTime; varying vec2 vUv; varying float vK, vVZ, vG, vSeed;\n${NOISE}\n${DEPTH}
       void main(){ vec2 c = (vUv - 0.5) * 2.0; float core = max(0.0, 1.0 - abs(c.x)) * max(0.0, 1.0 - c.y * c.y); core *= core;
-        float h = (0.42 + 0.6 * vK * vK) * (0.8 + 0.2 * sin(uTime * 37.0 + vSeed * 80.0));              // heats up as it falls in
+        float h = (0.55 + 0.6 * vK * vK) * (0.8 + 0.2 * sin(uTime * 37.0 + vSeed * 80.0));              // heats up as it falls in
         gl_FragColor = vec4(fireRamp(h) * core * vG * softFade(vVZ, 0.2), 1.0); }` })), 13);
 
   // ---- (c2) thick spiral ribbons feeding the star
