@@ -37,7 +37,7 @@ const state = {
   wireframe: flag('wire', false),
   skeleton: flag('skeleton', false),
   shadow: flag('shadow', true),
-  bloom: flag('bloom', false),
+  bloom: flag('bloom', Boolean(meta.bloom)),
   userMoved: false,
 };
 
