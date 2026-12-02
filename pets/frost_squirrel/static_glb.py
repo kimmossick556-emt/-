@@ -46,12 +46,17 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("bake_dir")
     ap.add_argument("output")
+    ap.add_argument("--tex-dir", help="use the final JPEG textures written by assemble.py instead of re-encoding")
     ap.add_argument("--jpeg-quality", type=int, default=93)
     a = ap.parse_args()
     m = load_split(a.bake_dir)
-    images = {"basecolor": encode(os.path.join(a.bake_dir, "basecolor.png"), a.jpeg_quality),
-              "orm": encode(os.path.join(a.bake_dir, "orm.png"), 90),
-              "normal": encode(os.path.join(a.bake_dir, "normal.png"), None)}
+    if a.tex_dir:
+        images = {k: open(os.path.join(a.tex_dir, f"frost_squirrel_{k}.jpg"), "rb").read()
+                  for k in ("basecolor", "orm", "normal")}
+    else:
+        images = {"basecolor": encode(os.path.join(a.bake_dir, "basecolor.png"), a.jpeg_quality),
+                  "orm": encode(os.path.join(a.bake_dir, "orm.png"), 90),
+                  "normal": encode(os.path.join(a.bake_dir, "normal.png"), None)}
     write_textured_glb(a.output, m["positions"], m["normals"], m["uv"], m["faces"], images, m["tangents"],
                        name="frost_squirrel")
     print({k: len(v) for k, v in images.items()}, "vertices", len(m["positions"]), "triangles", len(m["faces"]))
