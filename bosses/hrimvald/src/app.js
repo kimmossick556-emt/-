@@ -910,7 +910,8 @@ function base64Bytes(text) {
   return bytes;
 }
 const POSE_DATA = JSON.parse($('hv-poses').textContent);
-let model, bones = [], B = {}, rootBone;
+let model, bones = [], B = {}, BI = {}, rootBone;
+const REST = { q: [], p: [] };                           // bind-pose local transforms, per bone
 const PQ = {}, PP = {};
 const FOOT = {}, GRIP = {};
 let delays = [], noOvershoot = [];
@@ -949,8 +950,10 @@ function setupModel(gltf, axeGltf) {
     if (o.isSkinnedMesh && !bones.length) bones = o.skeleton.bones;
   });
   giant.add(model);
-  bones.forEach((b, i) => { B[b.name] = b; });
+  bones.forEach((b, i) => { B[b.name] = b; BI[b.name] = i; });
   rootBone = B.Root;
+  REST.q = bones.map((b) => b.quaternion.clone()); REST.p = bones.map((b) => b.position.clone());
+  CLOTH.init();                                             // reads the bind pose
   B.Weapon.scale.setScalar(WS);
   WEAPON_P0.copy(B.Weapon.position); WEAPON_Q0.copy(B.Weapon.quaternion);
   // new axe head: strip the old crescent off the glaive mesh and mount the new head on the Weapon bone
@@ -977,21 +980,28 @@ function setupModel(gltf, axeGltf) {
     sw.needsUpdate = true; si.needsUpdate = true;
   });
   // pose library -> per-bone arrays
+  // (joints added by the re-division are not in the library: they rest at identity in their chain; the cape chains
+  // inserted between / outside the original three take the pose of their neighbours)
   for (const k in POSE_DATA.poses) {
-    PQ[k] = bones.map((b) => { const a = POSE_DATA.poses[k][b.name]; return new THREE.Quaternion(a[0], a[1], a[2], a[3]); });
-    PP[k] = bones.map((b) => { const a = POSE_DATA.poses[k][b.name]; return new THREE.Vector3(a[4], a[5], a[6]); });
+    const lib = POSE_DATA.poses[k];
+    PQ[k] = bones.map((b, i) => { const a = lib[b.name]; return a ? new THREE.Quaternion(a[0], a[1], a[2], a[3]) : REST.q[i].clone(); });
+    PP[k] = bones.map((b, i) => { const a = lib[b.name]; return a ? new THREE.Vector3(a[4], a[5], a[6]) : REST.p[i].clone(); });
+    for (let lv = 1; lv <= 5; lv++) {
+      const q = (c) => PQ[k][BI[`Cape${c}_0${lv}`]], r = (c) => REST.q[BI[`Cape${c}_0${lv}`]];
+      const d = (c) => r(c).clone().invert().multiply(q(c));                                   // pose as an offset from rest
+      q('LM').copy(r('LM')).multiply(d('L').slerp(d('M'), 0.5)); q('MR').copy(r('MR')).multiply(d('M').slerp(d('R'), 0.5));
+      q('LO').copy(r('LO')).multiply(d('L')); q('RO').copy(r('RO')).multiply(d('R'));
+    }
   }
   // overlapping action: how late each bone follows the body
   const depthOf = (b) => { let d = 0; while (b.parent && b.parent.isBone) { d++; b = b.parent; } return d; };
+  // (cloth joints take the plain pose: their follow-through comes from the simulation)
   delays = bones.map((b) => {
     const n = b.name;
-    if (/^(Root|Hips)$|UpLeg|Leg$|Foot|Toe/.test(n)) return 0;
-    if (/^Cape/.test(n)) return 0.09 + (+n.slice(-1)) * 0.035;
-    if (/^Tabard/.test(n)) return 0.07 + (+n.slice(-1)) * 0.03;
-    if (/Tasset/.test(n)) return 0.05;
+    if (/^(Root|Hips)$|UpLeg|Leg|Foot|Toe|^Cape|^Tabard|Tasset/.test(n)) return 0;
     return Math.min(0.13, depthOf(b) * 0.014);
   });
-  noOvershoot = bones.map((b) => /^(Root|Hips)$|UpLeg|Leg$|Foot|Toe|Cape|Tabard|Tasset/.test(b.name));
+  noOvershoot = bones.map((b) => /^(Root|Hips)$|UpLeg|Leg|Foot|Toe|Cape|Tabard|Tasset/.test(b.name));
   // eye glow: rest-pose world positions found from the emissive visor texels, carried by the Head bone
   giant.updateMatrixWorld(true);
   const eyeTex = glowTexture(128, [[0, 'rgba(255,255,255,1)'], [0.18, 'rgba(190,240,255,0.95)'], [0.45, 'rgba(90,190,255,0.28)'], [1, 'rgba(40,120,255,0)']]);
@@ -1037,6 +1047,257 @@ function glowTexture(size, stops) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function applyPose(k) { bones.forEach((b, i) => { b.quaternion.copy(PQ[k][i]); b.position.copy(PP[k][i]); }); }
+
+const GRAV = 9.8;
+// ---------------------------------------------------------------- cloth: cape 7 x 10, tabard 1 x 6, tassets 2 x 2
+// Position-based dynamics on the joints of the cloth chains, in world metres. The body pose gives every chain a pin
+// (its first joint) and a target shape; particles carry their own inertia, fall, catch the wind, collide with body
+// capsules and the floor, and the chain bones are then aimed along the particles. Deterministic: fixed 1/120 s steps.
+const CLOTH = (() => {
+  const SUB = 1 / 120, MAXSUB = 10;
+  const groups = [], colliders = [];
+  const st = { acc: 0, t: 0, frozen: 1, wind: 0, ready: false, yaw: 0, first: true };
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
+  const _q = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3();
+  const windDir = new THREE.Vector3(0, 0, -1), windSide = new THREE.Vector3(1, 0, 0);
+  const basisQ = (lat, dir, out) => {                      // orthonormal frame from (lateral, along) -> quaternion
+    _d.copy(lat).addScaledVector(dir, -lat.dot(dir));
+    if (_d.lengthSq() < 1e-10) _d.set(1, 0, 0).addScaledVector(dir, -dir.x);
+    _d.normalize(); _e.crossVectors(_d, dir);
+    _m.makeBasis(_d, dir, _e); return out.setFromRotationMatrix(_m);
+  };
+  function makeChain(names, leafK) {
+    const bs = names.map((n) => { if (!B[n]) throw new Error('cloth: missing bone ' + n); return B[n]; }), n = bs.length, N = n + 1;
+    const c = { bs, n, parent: bs[0].parent, P: new Float32Array(N * 3), O: new Float32Array(N * 3), T: new Float32Array(N * 3), U0: new Float32Array(N * 3), A: new Float32Array(N * 3),
+      pin: new THREE.Vector3(), pinPrev: new THREE.Vector3(), L: new Float32Array(n), q0rel: [], pq0: new THREE.Quaternion(), leafLocal: new THREE.Vector3(), latLocal: new THREE.Vector3(), R0: new Float32Array(N * 3) };
+    const p = bs.map((b) => b.getWorldPosition(new THREE.Vector3()));
+    const qLast = bs[n - 1].getWorldQuaternion(new THREE.Quaternion());
+    const lastLen = (n > 1 ? p[n - 1].distanceTo(p[n - 2]) : 0.4 * S) * leafK;
+    p.push(p[n - 1].clone().addScaledVector(_a.set(0, 1, 0).applyQuaternion(qLast), lastLen));
+    c.leafLocal.copy(p[n]).sub(p[n - 1]).applyQuaternion(qLast.clone().invert()).multiplyScalar(1 / S);
+    for (let k = 0; k < N; k++) { c.R0[k * 3] = p[k].x; c.R0[k * 3 + 1] = p[k].y; c.R0[k * 3 + 2] = p[k].z; }
+    for (let k = 0; k < n; k++) c.L[k] = p[k + 1].distanceTo(p[k]);
+    c.parent.getWorldQuaternion(c.pq0);
+    c.P.set(c.R0); c.O.set(c.R0); c.T.set(c.R0); c.A.set(c.R0);
+    return c;
+  }
+  // rest frames (need the neighbours, so done per group once all chains exist)
+  function restFrames(g) {
+    const C = g.ch, nc = C.length;
+    C.forEach((c, ci) => {
+      for (let k = 0; k < c.n; k++) {
+        _a.set(c.R0[(k + 1) * 3] - c.R0[k * 3], c.R0[(k + 1) * 3 + 1] - c.R0[k * 3 + 1], c.R0[(k + 1) * 3 + 2] - c.R0[k * 3 + 2]).normalize();
+        latOf(g, ci, k, 'R0', _b);
+        basisQ(_b, _a, _q);
+        c.q0rel.push(_q.clone().invert().multiply(c.bs[k].getWorldQuaternion(new THREE.Quaternion())));
+      }
+    });
+    g.D = [];
+    for (let ci = 0; ci < nc - 1; ci++) { const a = C[ci], b = C[ci + 1], d = new Float32Array(a.n + 1); for (let k = 0; k <= a.n; k++) d[k] = Math.hypot(a.R0[k * 3] - b.R0[k * 3], a.R0[k * 3 + 1] - b.R0[k * 3 + 1], a.R0[k * 3 + 2] - b.R0[k * 3 + 2]); g.D.push(d); }
+  }
+  // lateral direction at segment k of chain ci: across the neighbouring chains, or the pin parent's own side axis
+  function latOf(g, ci, k, arr, out) {
+    const C = g.ch;
+    if (C.length > 1 && g.o.grid) {
+      const a = C[Math.max(0, ci - 1)][arr], b = C[Math.min(C.length - 1, ci + 1)][arr], i = k * 3;
+      return out.set(b[i] + b[i + 3] - a[i] - a[i + 3], b[i + 1] + b[i + 4] - a[i + 1] - a[i + 4], b[i + 2] + b[i + 5] - a[i + 2] - a[i + 5]);
+    }
+    const c = C[ci];
+    if (arr === 'R0') return out.set(1, 0, 0);
+    return out.set(1, 0, 0).applyQuaternion(_q1.copy(c.pq0).invert()).applyQuaternion(c.parent.getWorldQuaternion(_q2));
+  }
+  function addGroup(name, chainNames, o) {
+    const g = { name, ch: chainNames.map((ns) => makeChain(ns, o.leafK ?? 1)), o, rate: null, up: null, col: [] };
+    restFrames(g);
+    const n = g.ch[0].n;
+    g.rate = new Float32Array(n + 1); g.up = new Float32Array(n + 1);
+    for (let k = 0; k <= n; k++) { g.rate[k] = k === 0 ? 1e9 : o.a0 * Math.pow(1 - (k - 1) / n, o.apow) + (o.amin || 0); g.up[k] = o.upright ? smooth(o.upright[0], o.upright[1], k) : 0; }
+    groups.push(g); return g;
+  }
+  function addCollider(a, b, r, groupsOn, oa = null, ob = null) {
+    colliders.push({ a: B[a], b: b ? B[b] : null, r0: r * S, r: {}, on: groupsOn, oa: oa ? oa.clone().multiplyScalar(1) : null, ob, pa: new THREE.Vector3(), pb: new THREE.Vector3(), qa: new THREE.Vector3(), qb: new THREE.Vector3(), fresh: true });
+  }
+  function colliderPoints(c, pa, pb) {
+    pa.setFromMatrixPosition(c.a.matrixWorld); if (c.oa) pa.add(_a.copy(c.oa).transformDirection(c.a.matrixWorld).multiplyScalar(c.oa.length() * S));
+    if (c.b) { pb.setFromMatrixPosition(c.b.matrixWorld); if (c.ob) pb.add(_a.copy(c.ob).transformDirection(c.b.matrixWorld).multiplyScalar(c.ob.length() * S)); } else pb.copy(pa);
+  }
+  function distToSeg(px, py, pz, a, b) {
+    const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, l2 = abx * abx + aby * aby + abz * abz;
+    let t = l2 > 1e-10 ? ((px - a.x) * abx + (py - a.y) * aby + (pz - a.z) * abz) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    _c.set(a.x + abx * t, a.y + aby * t, a.z + abz * t);
+    return Math.hypot(px - _c.x, py - _c.y, pz - _c.z);
+  }
+  function init() {
+    giant.updateMatrixWorld(true);                         // bind pose, model at the origin
+    const CH = ['RO', 'R', 'MR', 'M', 'LM', 'L', 'LO'];
+    addGroup('cape', CH.map((c) => [1, 2, 3, 4, 5].flatMap((k) => [`Cape${c}_0${k}`, `Cape${c}_0${k}b`])),
+      { grid: true, a0: 70, apow: 6, amin: 0.02, upright: [1, 4], grav: 2.0, drag: 1.5, wind: 1, margin: 0.035, bend: 0.25, latK: 0.55, iters: 4, fric: 0.5 });
+    addGroup('tabard', [[1, 2, 3].flatMap((k) => [`Tabard_0${k}`, `Tabard_0${k}b`])],
+      { grid: false, a0: 55, apow: 2.2, amin: 0.6, upright: [0, 3], grav: 2.0, drag: 1.2, wind: 0.5, margin: 0.03, bend: 0.5, iters: 3, fric: 0.3 });
+    for (const s of ['Left', 'Right']) addGroup('tasset' + s[0], [[s + 'Tasset', s + 'Tasset2']],
+      { grid: false, leafK: 1.17, a0: 34, apow: 0.5, amin: 6, grav: 1.6, drag: 0.6, wind: 0, margin: 0.01, bend: 0, iters: 3, fric: 0.2 });
+    // body volumes (model units): capsule between two joints (or a sphere at one), per cloth group
+    const all = ['cape', 'tabard'], cape = ['cape'];
+    addCollider('Hips', 'Spine1', 0.235, all); addCollider('Spine1', 'Spine3', 0.25, all); addCollider('Spine3', 'Neck', 0.25, cape);
+    for (const s of ['Left', 'Right']) {
+      addCollider(s + 'UpLeg', s + 'Leg', 0.2, [...all, 'tasset' + s[0]]); addCollider(s + 'Leg', s + 'Foot', 0.17, all); addCollider(s + 'Foot', s + 'ToeBase', 0.13, cape);
+      addCollider(s + 'Arm', s + 'ForeArm', 0.15, cape); addCollider(s + 'ForeArm', s + 'Hand', 0.13, cape);
+    }
+    // never let a volume touch the cloth where it hangs at rest: shrink it to the rest clearance of each group
+    for (const c of colliders) {
+      colliderPoints(c, c.pa, c.pb);
+      for (const g of groups) {
+        if (!c.on.includes(g.name)) continue;
+        let clear = 1e9;
+        for (const ch of g.ch) for (let k = 1; k <= ch.n; k++) clear = Math.min(clear, distToSeg(ch.R0[k * 3], ch.R0[k * 3 + 1], ch.R0[k * 3 + 2], c.pa, c.pb));
+        c.r[g.name] = Math.max(0.02, Math.min(c.r0, clear - g.o.margin * S - 0.01));
+        g.col.push(c);
+      }
+    }
+    st.ready = true;
+  }
+  // targets from the current body pose: T = the posed shape (rigid with the body), U0 = the rest shape hung upright
+  // under the pin (heading only), A = what the particles are drawn to (posed near the pin, upright further down)
+  function capture() {
+    for (const g of groups) for (const c of g.ch) {
+      const par = c.parent; par.getWorldQuaternion(_q); c.pinPrev.copy(c.pin);
+      c.pin.copy(c.bs[0].position).applyMatrix4(par.matrixWorld);
+      // heading of the pin parent (yaw of its forward axis); falls back to the model's own yaw when it lies flat
+      _a.set(0, 0, 1).applyQuaternion(_q1.copy(c.pq0).invert()).applyQuaternion(_q);
+      const hl = Math.hypot(_a.x, _a.z); const yaw = hl > 0.35 ? Math.atan2(_a.x, _a.z) : st.yaw;
+      _q2.setFromAxisAngle(AX.y, yaw);
+      c.T[0] = c.pin.x; c.T[1] = c.pin.y; c.T[2] = c.pin.z;
+      for (let k = 0; k < c.n; k++) {
+        _q.multiply(c.bs[k].quaternion);
+        _a.copy(k < c.n - 1 ? c.bs[k + 1].position : c.leafLocal).applyQuaternion(_q).multiplyScalar(S);
+        const i = (k + 1) * 3; c.T[i] = c.T[i - 3] + _a.x; c.T[i + 1] = c.T[i - 2] + _a.y; c.T[i + 2] = c.T[i - 1] + _a.z;
+      }
+      for (let k = 0; k <= c.n; k++) {
+        const i = k * 3; _a.set(c.R0[i] - c.R0[0], c.R0[i + 1] - c.R0[1], c.R0[i + 2] - c.R0[2]).applyQuaternion(_q2);
+        c.U0[i] = c.pin.x + _a.x; c.U0[i + 1] = c.pin.y + _a.y; c.U0[i + 2] = c.pin.z + _a.z;
+        const u = g.up[k] * (1 - st.frozen);
+        c.A[i] = c.T[i] + (c.U0[i] - c.T[i]) * u; c.A[i + 1] = c.T[i + 1] + (c.U0[i + 1] - c.T[i + 1]) * u; c.A[i + 2] = c.T[i + 2] + (c.U0[i + 2] - c.T[i + 2]) * u;
+      }
+    }
+    for (const c of colliders) { c.qa.copy(c.pa); c.qb.copy(c.pb); colliderPoints(c, c.pa, c.pb); if (c.fresh) { c.qa.copy(c.pa); c.qb.copy(c.pb); c.fresh = false; } }
+    st.yaw = model.rotation.y;
+    windDir.set(-0.25, 0.04, -1).normalize().applyAxisAngle(AX.y, st.yaw); windSide.set(1, 0, 0).applyAxisAngle(AX.y, st.yaw);
+  }
+  function snap() {                                       // put every particle on its posed target, at rest
+    for (const g of groups) for (const c of g.ch) { c.P.set(st.frozen > 0.5 ? c.T : c.A); c.O.set(c.P); c.pinPrev.copy(c.pin); }
+    for (const c of colliders) { c.qa.copy(c.pa); c.qb.copy(c.pb); }
+    st.acc = 0;
+  }
+  const _pa = new THREE.Vector3(), _pb = new THREE.Vector3();
+  function substep(f) {                                   // f = 0..1 position inside the frame (pins/colliders interpolate)
+    st.t += SUB;
+    const t = st.t, wS = st.wind;
+    const gust = 2.6 + 2.0 * sn(t * 0.37, 1.3) + 1.1 * sn(t * 0.93, 4.1);
+    for (const g of groups) {
+      const o = g.o, dragK = 1 - Math.exp(-o.drag * SUB), gy = GRAV * o.grav * SUB * SUB;
+      g.ch.forEach((c, ci) => {
+        const P = c.P, O = c.O;
+        // pin
+        P[0] = c.pinPrev.x + (c.pin.x - c.pinPrev.x) * f; P[1] = c.pinPrev.y + (c.pin.y - c.pinPrev.y) * f; P[2] = c.pinPrev.z + (c.pin.z - c.pinPrev.z) * f;
+        O[0] = P[0]; O[1] = P[1]; O[2] = P[2];
+        for (let k = 1; k <= c.n; k++) {
+          const i = k * 3;
+          let vx = P[i] - O[i], vy = P[i + 1] - O[i + 1], vz = P[i + 2] - O[i + 2];
+          O[i] = P[i]; O[i + 1] = P[i + 1]; O[i + 2] = P[i + 2];
+          if (o.wind && wS > 0) {                           // air: drag toward the local wind (a gusting stream + travelling ripples)
+            const ph = t * 3.1 - k * 0.62 + ci * 0.9, rip = Math.sin(ph) * 0.9 + Math.sin(ph * 1.71 + ci) * 0.5;
+            const w = wS * o.wind * (gust + rip * (0.35 + 0.65 * k / c.n)), sw = wS * o.wind * 1.3 * sn(t * 0.6 + ci * 0.5, k * 0.37 + 2);
+            vx += ((windDir.x * w + windSide.x * sw) * SUB - vx) * dragK; vy += (windDir.y * w * SUB - vy) * dragK; vz += ((windDir.z * w + windSide.z * sw) * SUB - vz) * dragK;
+          } else { vx -= vx * dragK; vy -= vy * dragK; vz -= vz * dragK; }
+          P[i] += vx; P[i + 1] += vy - gy; P[i + 2] += vz;
+          const r = Math.min(1, g.rate[k] * SUB);           // shape memory: relax toward the target
+          P[i] += (c.A[i] - P[i]) * r; P[i + 1] += (c.A[i + 1] - P[i + 1]) * r; P[i + 2] += (c.A[i + 2] - P[i + 2]) * r;
+        }
+      });
+      for (let it = 0; it < o.iters; it++) {
+        const last = it === o.iters - 1;
+        // along the chain: inextensible (the final pass walks down from the pin so lengths are exact)
+        for (const c of g.ch) { const P = c.P; for (let k = 0; k < c.n; k++) {
+          const i = k * 3, j = i + 3; let dx = P[j] - P[i], dy = P[j + 1] - P[i + 1], dz = P[j + 2] - P[i + 2]; const d = Math.hypot(dx, dy, dz) || 1e-6, e = (d - c.L[k]) / d;
+          if (k === 0 || last) { P[j] -= dx * e; P[j + 1] -= dy * e; P[j + 2] -= dz * e; }
+          else { const h = e * 0.5; P[i] += dx * h; P[i + 1] += dy * h; P[i + 2] += dz * h; P[j] -= dx * h; P[j + 1] -= dy * h; P[j + 2] -= dz * h; }
+        } }
+        if (last) break;
+        // across the chains: keep the weave (no stretch past rest, limited gathering)
+        if (g.D) for (let ci = 0; ci < g.ch.length - 1; ci++) { const A_ = g.ch[ci].P, B_ = g.ch[ci + 1].P, D = g.D[ci]; for (let k = 1; k <= g.ch[ci].n; k++) {
+          const i = k * 3; let dx = B_[i] - A_[i], dy = B_[i + 1] - A_[i + 1], dz = B_[i + 2] - A_[i + 2]; const d = Math.hypot(dx, dy, dz) || 1e-6;
+          const lo = D[k] * 0.72, hi = D[k] * 1.03; if (d > lo && d < hi) continue;
+          const e = ((d - (d < lo ? lo : hi)) / d) * 0.5 * o.latK; A_[i] += dx * e; A_[i + 1] += dy * e; A_[i + 2] += dz * e; B_[i] -= dx * e; B_[i + 1] -= dy * e; B_[i + 2] -= dz * e;
+        } }
+        // bending: neighbours-but-one may not fold closer than a shallow angle allows
+        if (o.bend) for (const c of g.ch) { const P = c.P; for (let k = 0; k < c.n - 1; k++) {
+          const i = k * 3, j = i + 6; let dx = P[j] - P[i], dy = P[j + 1] - P[i + 1], dz = P[j + 2] - P[i + 2]; const d = Math.hypot(dx, dy, dz) || 1e-6, min = (c.L[k] + c.L[k + 1]) * 0.9;
+          if (d >= min) continue; const e = ((d - min) / d) * o.bend * (k === 0 ? 1 : 0.5);
+          if (k > 0) { P[i] += dx * e; P[i + 1] += dy * e; P[i + 2] += dz * e; } P[j] -= dx * e; P[j + 1] -= dy * e; P[j + 2] -= dz * e;
+        } }
+        // body volumes and the floor
+        for (const col of g.col) {
+          _pa.lerpVectors(col.qa, col.pa, f); _pb.lerpVectors(col.qb, col.pb, f);
+          const rr = col.r[g.name] + o.margin * S;
+          for (const c of g.ch) { const P = c.P, O = c.O; for (let k = 1; k <= c.n; k++) {
+            const i = k * 3, d = distToSeg(P[i], P[i + 1], P[i + 2], _pa, _pb); if (d >= rr) continue;
+            const s = (rr - d) / (d || 1e-6); const px = (P[i] - _c.x) * s, py = (P[i + 1] - _c.y) * s, pz = (P[i + 2] - _c.z) * s;
+            P[i] += px; P[i + 1] += py; P[i + 2] += pz;
+            O[i] += (P[i] - O[i]) * o.fric * 0.25; O[i + 1] += (P[i + 1] - O[i + 1]) * o.fric * 0.25; O[i + 2] += (P[i + 2] - O[i + 2]) * o.fric * 0.25;
+          } }
+        }
+        for (const c of g.ch) { const P = c.P, O = c.O; for (let k = 1; k <= c.n; k++) { const i = k * 3; if (P[i + 1] < 0.07) { P[i + 1] = 0.07; O[i] += (P[i] - O[i]) * o.fric; O[i + 2] += (P[i + 2] - O[i + 2]) * o.fric; if (O[i + 1] < 0.07) O[i + 1] = 0.07; } } }
+      }
+      if (st.frozen > 0) for (const c of g.ch) for (let i = 3; i < c.P.length; i++) { const d = (c.T[i] - c.P[i]) * st.frozen; c.P[i] += d; c.O[i] += d; }
+    }
+  }
+  // aim the chain bones along the particles
+  const qw = new THREE.Quaternion(), qp = new THREE.Quaternion();
+  function write() {
+    for (const g of groups) g.ch.forEach((c, ci) => {
+      c.parent.getWorldQuaternion(qp);
+      for (let k = 0; k < c.n; k++) {
+        const i = k * 3; _a.set(c.P[i + 3] - c.P[i], c.P[i + 4] - c.P[i + 1], c.P[i + 5] - c.P[i + 2]).normalize();
+        latOf(g, ci, k, 'P', _b);
+        basisQ(_b, _a, qw).multiply(c.q0rel[k]);
+        c.bs[k].quaternion.copy(qp).invert().multiply(qw);
+        qp.copy(qw);
+      }
+    });
+  }
+  const api = {
+    st, groups, colliders, init,
+    // advance by dt seconds of cloth time after the body has been posed this frame
+    update(dt) {
+      if (!st.ready) return;
+      giant.updateMatrixWorld(true);
+      capture();
+      let jump = st.first;
+      for (const g of groups) for (const c of g.ch) if (c.pin.distanceToSquared(c.pinPrev) > 9) jump = true;
+      if (jump) { snap(); st.first = false; }
+      st.acc = Math.min(st.acc + dt, MAXSUB * SUB);
+      const n = Math.floor(st.acc / SUB + 1e-6);
+      for (let s = 0; s < n; s++) substep((s + 1) / n);
+      st.acc -= n * SUB;
+      if (n === 0 && st.frozen >= 1) snap();
+      write();
+    },
+    reset() { st.first = true; st.acc = 0; for (const c of colliders) c.fresh = true; },
+    // let the cloth come to rest on the current pose (used for still frames and after cuts)
+    settle(steps = 150) { if (!st.ready) return; giant.updateMatrixWorld(true); capture(); snap(); st.first = false; for (const g of groups) for (const c of g.ch) c.pinPrev.copy(c.pin); for (let s = 0; s < steps; s++) substep(1); write(); },
+    // a pressure wave: push the cloth away from a world point (speed in m/s at the centre, fading to the radius)
+    impulse(centre, speed, radius, up = 0) {
+      for (const g of groups) { if (!g.o.wind) continue; for (const c of g.ch) for (let k = 1; k <= c.n; k++) {
+        const i = k * 3; _a.set(c.P[i] - centre.x, c.P[i + 1] - centre.y, c.P[i + 2] - centre.z); const d = _a.length(); if (d >= radius) continue;
+        const v = speed * (1 - d / radius) * (0.35 + 0.65 * k / c.n) * SUB; _a.multiplyScalar(1 / (d || 1)); _a.y += up; 
+        c.O[i] -= _a.x * v; c.O[i + 1] -= _a.y * v; c.O[i + 2] -= _a.z * v;
+      } }
+    },
+    // debug: particle positions (world metres)
+    dump() { return groups.map((g) => ({ name: g.name, ch: g.ch.map((c) => Array.from(c.P).map((v) => +v.toFixed(3))) })); },
+  };
+  return api;
+})();
 
 // ---------------------------------------------------------------- motion: blend program + layers + IK
 const jerk = (x, dur, s = 1.25) => (x <= 0 ? 0 : easeOutBack(x / dur, s));
@@ -1139,25 +1400,6 @@ function poseAt(t) {
     rotWorld(B.Head, AX.x, 6 * king * D2R);
     rotWorld(B.LeftShoulder, AX.z, -3 * king * D2R);
     rotWorld(B.RightShoulder, AX.z, 2 * king * D2R);
-  }
-  // cape + tabard: frozen inside the ice, flare with the blast, then breathe in the wind
-  const blast = spring(t - SEQ.shatter, 7.5, 1.7);
-  const rush = spring(t - SEQ.burst, 11, 3.2);
-  const wind = pre ? 0 : smooth(SEQ.shatter, SEQ.shatter + 1.5, t);
-  for (const [ch, side] of [['L', 1], ['M', 0], ['R', -1]]) {
-    for (let k = 1; k <= 5; k++) {
-      const bn = B[`Cape${ch}_0${k}`]; if (!bn) continue;
-      const lag = (k - 1) * 0.045;
-      const w = wind * (Math.sin(t * 1.25 - k * 0.55 + side) * 0.05 + sn(t * 0.9 - k * 0.4, side * 3 + k) * 0.035);
-      const fl = spring(t - SEQ.shatter - lag, 7.5, 1.7) * 0.32 + spring(t - SEQ.burst - lag, 11, 3.2) * -0.12;
-      rotWorld(bn, AX.x, (fl * (0.6 + k * 0.15) + w) * (k === 1 ? 0.6 : 1));
-      if (side) rotWorld(bn, AX.z, side * (fl * 0.35 + w * 0.4));
-    }
-  }
-  for (let k = 1; k <= 3; k++) {
-    const bn = B[`Tabard_0${k}`]; if (!bn) continue;
-    const w = wind * Math.sin(t * 1.4 - k * 0.6) * 0.045;
-    rotWorld(bn, AX.x, -(blast * 0.22 + rush * 0.1) * (0.5 + k * 0.2) + w);
   }
   // 3) IK: feet stay planted on the blended contacts, left hand stays on the shaft
   rootBone.updateMatrixWorld(true);
@@ -1806,6 +2048,7 @@ function seek(t) {
   simT = t;
   resetShards();
   stepShards(t);
+  CLOTH.reset();
 }
 function setCamera(t, realT) {
   if (finished && controls.enabled) return;
@@ -1821,6 +2064,7 @@ function setCamera(t, realT) {
   controls.target.copy(c.tgt);
 }
 function frame(dt) {
+  const t0 = simT;
   if (playing && !finished) {
     let rem = dt;
     while (rem > 1e-6) { const s = Math.min(rem, 1 / 240); simT += s * simSpeed(simT); rem -= s; }
@@ -1828,11 +2072,13 @@ function frame(dt) {
   } else if (finished) {
     simT += dt;
   }
+  const dtCine = finished ? dt : simT - t0;            // the cloth lives in cinematic time (bullet time slows it too)
   wall += dt;
   stepShards(Math.min(simT, 60));
   if (ATK && !ATK.done) attackStep(dt);
   const atk = ATK && !ATK.done;                      // re-read: the step may have just finished the action and moved HOME
   if (atk) attackPose(); else if (IDLE_MODE) idlePose(wall); else poseAt(simT);
+  clothFrame(simT, t0, dtCine);
   chips.update(simT);
   if (atk) attackCamera(wall); else setCamera(Math.min(simT, SEQ.end), wall);
   cullNearCamera();
@@ -1842,6 +2088,14 @@ function frame(dt) {
   if (finished && !(ATK && !ATK.done)) controls.update();
   composer.render();
   updateUI();
+}
+// cloth state that follows the cinematic: frozen in the ice, blown open by the burst, then in the wind
+function clothFrame(t, tPrev, dt) {
+  const st = CLOTH.st;
+  st.frozen = t < SEQ.shatter ? 1 : 1 - smooth(SEQ.shatter, SEQ.shatter + 0.1, t);
+  st.wind = smooth(SEQ.shatter + 0.2, SEQ.shatter + 2.2, t);
+  CLOTH.update(dt);
+  if (tPrev < SEQ.shatter && t >= SEQ.shatter) CLOTH.impulse(BURST_C.clone().multiplyScalar(S).add(V(0, 0, 1.2)), 16, 16 * S, 0.25);
 }
 function endIntro() {
   if (finished) return;
@@ -1856,7 +2110,7 @@ function endIntro() {
 }
 function startIntro(from = 0) {
   finished = false; controls.enabled = false; playing = true;
-  resetCombat();
+  resetCombat(); CLOTH.reset();
   $('hint').hidden = true; $('btnSkip').disabled = false;
   seek(from);
 }
@@ -1954,10 +2208,24 @@ boot().catch((err) => {
   window.__hvError = String(err && err.stack ? err.stack : err);
   if (!TEST) $('loadText').textContent = '장면을 불러오지 못했습니다: ' + (err && err.message ? err.message : err);
 });
+// debug cameras for still frames: explicit { p, g, f } or a named view that follows the boss ({ view: 'side', dist, f })
+function dbgCam(cam) {
+  if (!cam) return;
+  if (cam.view) {
+    const c = model.getWorldPosition(new THREE.Vector3()); c.y = cam.y ?? 4.2;
+    const d = { side: [-1, 0.12, 0.15], sideR: [1, 0.12, 0.15], front: [0.1, 0.1, 1], back: [0.2, 0.25, -1], '3q': [-0.75, 0.25, 0.8], '3qb': [0.8, 0.3, -0.8], top: [0, 1, 0.05] }[cam.view] || [0, 0, 1];
+    camera.position.copy(c).addScaledVector(V(...d).normalize().applyAxisAngle(AX.y, HOME.yaw), cam.dist || 26);
+    camera.fov = cam.f || 36; camera.updateProjectionMatrix(); camera.lookAt(c);
+  } else { camera.position.set(...cam.p); camera.lookAt(...cam.g); if (cam.f) { camera.fov = cam.f; camera.updateProjectionMatrix(); } }
+}
 // deterministic still frames for checks: __hv.shot(t)
 window.__hv = {
-  shot(t, cam) { simT = t; finished = false; playing = false; resetShards(); stepShards(t); poseAt(t); chips.update(t); setCamera(Math.min(t, SEQ.end), t);
-    if (cam) { camera.position.set(...cam.p); camera.lookAt(...cam.g); if (cam.f) { camera.fov = cam.f; camera.updateProjectionMatrix(); } }
+  shot(t, cam) { simT = t; finished = false; playing = false; resetShards(); stepShards(t);
+    // the cloth has history: replay the pose from a little earlier so it arrives at t in motion
+    { CLOTH.reset(); const from = t <= SEQ.shatter ? t : Math.max(SEQ.shatter - 1 / 60, t - 4), n = Math.round((t - from) * 60); let tp = from;
+      for (let i = 0; i <= n; i++) { const ti = from + (t - from) * (n ? i / n : 1); poseAt(ti); clothFrame(ti, tp, i ? ti - tp : 0); tp = ti; } }
+    poseAt(t); CLOTH.update(0); chips.update(t); setCamera(Math.min(t, SEQ.end), t);
+    dbgCam(cam);
     cullNearCamera();
     U.scale.value = rtSize.y / (2 * Math.tan((camera.fov * Math.PI) / 360));
     look(t, t); composer.render(); return true; },
@@ -2020,17 +2288,32 @@ window.__hv = {
   attack(id, t, cam) {
     if (!finished) { seek(SEQ.end); finished = true; playing = false; simT = SEQ.end + 0.5; }
     if (!ATK || ATK.done || ATK.id !== id || ATK.t > t) {
-      ATK = null; poseAt(simT); giant.updateMatrixWorld(true);
+      ATK = null; resetCombat(); poseAt(simT); giant.updateMatrixWorld(true);
+      CLOTH.st.frozen = 0; CLOTH.st.wind = 1; CLOTH.settle(240);
       startAttack(id);
     }
     const dt = 1 / 60;
-    while (ATK && !ATK.done && ATK.t < t - 1e-6) { attackStep(dt); if (ATK.done) break; attackPose(); updateAttackFX(dt, ATK.real); }
-    if (ATK && !ATK.done) attackPose(); else idlePose(0);
+    while (ATK && !ATK.done && ATK.t < t - 1e-6) { attackStep(dt); if (ATK.done) break; attackPose(); CLOTH.update(dt); updateAttackFX(dt, ATK.real); }
+    if (ATK && !ATK.done) attackPose(); else idlePose(wall);
+    CLOTH.update(0);
     if (ATK && !ATK.done) attackCamera(ATK.real);
-    if (cam) { camera.position.set(...cam.p); camera.lookAt(...cam.g); if (cam.f) { camera.fov = cam.f; camera.updateProjectionMatrix(); } }
+    dbgCam(cam);
     U.scale.value = rtSize.y / (2 * Math.tan((camera.fov * Math.PI) / 360));
     look(simT, simT); updateAttackFX(0, ATK ? ATK.real : 0); composer.render(); return ATK ? +ATK.t.toFixed(3) : -1;
   },
+  // the standing idle after t seconds (solver stance + cloth), for stills
+  idle(t, cam) {
+    if (!finished) { seek(SEQ.end); finished = true; playing = false; simT = SEQ.end + 0.5; }
+    ATK = null; resetCombat(); IDLE_MODE = true; wall = 0;
+    CLOTH.st.frozen = 0; CLOTH.st.wind = 1; idlePose(0); CLOTH.settle(240);
+    const dt = 1 / 60; for (let i = 0; i < Math.round(t * 60); i++) { wall += dt; simT += dt; idlePose(wall); CLOTH.update(dt); updateAttackFX(dt, wall); }
+    idlePose(wall); CLOTH.update(0);
+    setCamera(SEQ.end, wall); dbgCam(cam);
+    U.scale.value = rtSize.y / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    look(simT, simT); updateAttackFX(0, wall); composer.render(); return true;
+  },
+  cloth: () => CLOTH.dump(),
+  bones: () => bones.length,
   probe() {
     applyPose('GUARD'); giant.updateMatrixWorld(true);
     const w = (b) => b.getWorldPosition(new THREE.Vector3()).multiplyScalar(1 / S).toArray().map((v) => +v.toFixed(3));
@@ -2344,36 +2627,6 @@ function solveRig(P, t) {
   return ax;
 }
 
-// cape / tabard: lag behind the body's motion (deterministic, from the parameter tracks)
-function capeFromMotion(tr, t) {
-  const pa = {}, pb = {};
-  for (const f of ['root', 'hp', 'sp', 'ry']) { pa[f] = new Array(FIELDS[f]).fill(0); pb[f] = new Array(FIELDS[f]).fill(0); }
-  let fwd = 0, upv = 0, yaw = 0;
-  for (let i = 0; i < 8; i++) {
-    const ta = t - i * 0.04, tb = ta - 0.04, w = Math.exp(-i * 0.45);
-    for (const f of ['root', 'hp', 'sp', 'ry']) { tr[f].eval(Math.max(0, ta), pa[f]); tr[f].eval(Math.max(0, tb), pb[f]); }
-    fwd += w * ((pa.root[2] - pb.root[2]) + (pa.hp[2] - pb.hp[2]) + (pa.sp[0] - pb.sp[0]) * 0.012) / 0.04;
-    upv += w * ((pa.root[1] - pb.root[1]) + (pa.hp[1] - pb.hp[1])) / 0.04;
-    yaw += w * ((pa.sp[1] - pb.sp[1]) * 0.02 + (pa.ry[0] - pb.ry[0]) * 0.02) / 0.04;
-  }
-  return { fwd: fwd * 0.3, up: upv * 0.3, yaw: yaw * 0.3 };
-}
-function applyCape(c, t, extra = 0) {
-  const wind = Math.sin(t * 1.25) * 0.04;
-  for (const [ch, side] of [['L', 1], ['M', 0], ['R', -1]]) {
-    for (let k = 1; k <= 5; k++) {
-      const bn = B[`Cape${ch}_0${k}`]; if (!bn) continue;
-      const g = 0.35 + k * 0.16;
-      rotBody(bn, AX.x, THREE.MathUtils.clamp((c.fwd * 0.55 + c.up * -0.25 + extra) * g + wind * (k / 5), -0.9, 0.9) * R2D * 0.6);
-      rotBody(bn, AX.z, THREE.MathUtils.clamp(-c.yaw * g * 0.5 + side * Math.abs(c.fwd) * 0.08 * g, -0.6, 0.6) * R2D * 0.6);
-    }
-  }
-  for (let k = 1; k <= 3; k++) {
-    const bn = B[`Tabard_0${k}`]; if (!bn) continue;
-    rotBody(bn, AX.x, THREE.MathUtils.clamp(-(c.fwd * 0.4 + extra * 0.6) * (0.4 + k * 0.2), -0.8, 0.8) * R2D * 0.6);
-  }
-}
-
 // ================================================================ combat FX (world space, metres)
 const FXT = { value: 0 };                                   // FX clock (wall seconds)
 const fxRoot = new THREE.Group(); scene.add(fxRoot);
@@ -2397,7 +2650,6 @@ class FXPass extends Pass {
   }
 }
 composer.insertPass(new FXPass(), composer.passes.indexOf(fogPass) + 1);
-const GRAV = 9.8;
 
 // ---- frost puffs: pooled billboards with analytic motion
 const PUFF = (() => {
@@ -3315,7 +3567,6 @@ function attackPose() {
   // hit reactions: a short spring through the spine on impacts
   let jolt = 0; for (const h of def.hits) if (h.stop && t > h.t) jolt += spring(t - h.t, 22, 7) * 1.0;
   if (jolt) { rotBody(B.Spine1, AX.x, jolt * 3); rotBody(B.Neck, AX.x, jolt * 4); }
-  applyCape(capeFromMotion(def.tr, t), t, def === ACTIONS[4] ? coldBlast(t) : 0);
   // blend in from wherever the body was
   const w = 1 - smooth(0, 0.32, ATK.real);
   if (w > 0) {
@@ -3327,7 +3578,6 @@ function idlePose(t) {
   const A = getActions();
   const P = evalParams(A.idleTr, 0);
   solveRig(P, 0);
-  applyCape({ fwd: 0, up: 0, yaw: 0 }, t, 0);
 }
 
 // ---------------------------------------------------------------- hits & effects

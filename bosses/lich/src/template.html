@@ -1,0 +1,217 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>화염 리치 리그</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: the lich floats in a dark forge chamber (stage first); a scrub deck sits under it; rig facts live in a ledger beside it, stacking below on phones. Single deliberate dark look. */
+:root {
+  --bg: #130b0c;
+  --surface: #1c1213;
+  --surface-2: #251718;
+  --line: #3b2425;
+  --fg: #f2e5e0;
+  --muted: #b89c95;
+  --ember: #ff6a3d;
+  --copper: #cf9478;
+  --glow: #ffb47c;
+  --f-display: "Nanum Myeongjo", "Noto Serif KR", "Apple SD Gothic Neo", serif;
+  --f-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { background: var(--bg); color: var(--fg); }
+body {
+  font-family: var(--f-body);
+  font-size: 15px;
+  line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 32px;
+}
+.wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 18px; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--copper); margin: 0 0 4px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(30px, 5vw, 46px); line-height: 1.1; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 span { color: var(--ember); }
+.spec { font-family: var(--f-mono); font-size: 13px; color: var(--muted); margin: 0; font-variant-numeric: tabular-nums; }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+@media (max-width: 880px) { .main { grid-template-columns: minmax(0, 1fr); } }
+
+.stage-col { display: grid; gap: 10px; min-width: 0; }
+.stage {
+  position: relative; width: 100%; height: min(78vh, 760px); min-height: 420px;
+  border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 85%, #2a1212 0%, var(--bg) 70%);
+}
+@media (max-width: 880px) { .stage { height: auto; aspect-ratio: 4 / 5; max-height: 74vh; min-height: 0; max-width: 100%; } }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.badge {
+  position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap;
+  font-family: var(--f-mono); font-size: 12px; pointer-events: none;
+}
+.badge b { font-weight: 600; background: rgba(19, 11, 12, 0.72); border: 1px solid var(--line); color: var(--glow); padding: 3px 8px; border-radius: 3px; }
+.status { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--f-mono); font-size: 13px; color: var(--muted); pointer-events: none; text-align: center; padding: 16px; }
+.hint { position: absolute; right: 12px; bottom: 12px; font-size: 12px; color: var(--muted); background: rgba(19, 11, 12, 0.6); padding: 2px 8px; border-radius: 3px; pointer-events: none; }
+
+.deck { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+.timeline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.track { position: relative; height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.track i { position: absolute; inset: 0 auto 0 0; width: 0%; background: linear-gradient(90deg, var(--copper), var(--ember)); }
+.time { font-family: var(--f-mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 9.5ch; text-align: right; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row .sep { flex: 1 1 auto; }
+button {
+  font: 500 14px/1 var(--f-body); color: var(--fg); background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 4px; padding: 9px 12px; cursor: pointer; min-height: 38px;
+}
+button:hover { border-color: var(--copper); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+button[aria-pressed="true"] { background: #3a1a14; border-color: var(--ember); color: var(--glow); }
+button.play { min-width: 92px; background: var(--ember); color: #1a0a06; border-color: var(--ember); font-weight: 700; }
+button.play:hover { background: var(--glow); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.speed { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.speed input { width: 120px; accent-color: var(--ember); }
+.speed output { font-family: var(--f-mono); color: var(--fg); min-width: 4.5ch; font-variant-numeric: tabular-nums; }
+
+aside { display: grid; gap: 14px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-family: var(--f-display); font-size: 18px; font-weight: 800; margin: 0 0 10px; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.stats div { background: var(--surface-2); border-radius: 4px; padding: 8px 10px; }
+.stats dt { font-size: 12px; color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--f-mono); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 500; color: var(--muted); font-size: 12px; }
+td.n { font-family: var(--f-mono); text-align: right; padding-left: 8px; font-variant-numeric: tabular-nums; color: var(--glow); }
+td small { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; }
+tfoot td { border-bottom: 0; font-weight: 700; }
+code { font-family: var(--f-mono); font-size: 12px; color: var(--copper); }
+ol { margin: 0; padding-left: 1.2em; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+ol b { color: var(--fg); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .track i { transition: none; } }
+</style>
+<style>
+.moves { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 720px) { .moves { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.moves button { display: grid; gap: 2px; text-align: left; padding: 8px 10px; min-height: 52px; line-height: 1.25; }
+.moves button small { font-family: var(--f-mono); font-size: 11px; color: var(--muted); font-weight: 400; }
+.moves button.atk[aria-pressed="true"] { background: #4a1a10; border-color: var(--ember); color: var(--glow); }
+.moves button.atk[aria-pressed="true"] small { color: var(--glow); }
+.clipname { font-family: var(--f-mono); font-size: 12px; color: var(--glow); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeline { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+@media (max-width: 520px) { .timeline { grid-template-columns: auto minmax(0, 1fr) auto; } .clipname { display: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow">Flame Lich · Rig &amp; Combat</p>
+      <h1>화염 <span>리치</span></h1>
+    </div>
+    <p class="spec" id="spec">Blender 5.0 · 공격 모션 5종 + 대기 · 뼈 110개 · 망토 가닥 22개</p>
+  </header>
+
+  <div class="main">
+    <div class="stage-col">
+      <div class="stage" id="stage">
+        <canvas id="view" aria-label="화염 리치 3D 뷰어. 드래그해서 회전, 휠이나 핀치로 확대"></canvas>
+        <div class="badge"><b id="badge-clip">Idle</b><b id="badge-bones">110 bones</b></div>
+        <div class="status" id="status">모델 불러오는 중…</div>
+        <div class="hint">드래그 회전 · 휠/핀치 확대</div>
+      </div>
+
+      <div class="deck">
+        <div class="moves" role="group" aria-label="모션 선택">
+          <button type="button" class="atk" id="m-idle" data-clip="Idle" aria-pressed="true">대기<small>Idle · 8.0s 루프</small></button>
+          <button type="button" class="atk" id="m-1" data-clip="Attack1_EmberOrbs" aria-pressed="false">① 불씨 구체<small>3.6s</small></button>
+          <button type="button" class="atk" id="m-2" data-clip="Attack2_CloakSlash" aria-pressed="false">② 망토 베기<small>3.2s</small></button>
+          <button type="button" class="atk" id="m-3" data-clip="Attack3_ThornRing" aria-pressed="false">③ 가시 고리<small>3.7s</small></button>
+          <button type="button" class="atk" id="m-4" data-clip="Attack4_HellSpikes" aria-pressed="false">④ 지옥 가시<small>3.7s</small></button>
+          <button type="button" class="atk" id="m-5" data-clip="Attack5_DoomSun" aria-pressed="false">⑤ 멸망의 태양<small>7.5s</small></button>
+        </div>
+        <div class="timeline">
+          <button class="play" id="btn-play" type="button">일시정지</button>
+          <span class="clipname" id="clipname">Idle</span>
+          <div class="track" aria-hidden="true"><i id="bar"></i></div>
+          <span class="time" id="time">0.00 / 8.00s</span>
+        </div>
+        <div class="row">
+          <div class="seg" role="group" aria-label="카메라 시점">
+            <button type="button" id="v-front" data-view="front">정면</button>
+            <button type="button" id="v-side" data-view="side">측면</button>
+            <button type="button" id="v-back" data-view="back">후면</button>
+            <button type="button" id="v-quarter" data-view="quarter">사선</button>
+            <button type="button" id="v-battle" data-view="battle">전투</button>
+          </div>
+          <button type="button" id="btn-cycle" aria-pressed="false">공격 연속 재생</button>
+          <button type="button" id="btn-skel" aria-pressed="false">뼈대 보기</button>
+          <button type="button" id="btn-rot" aria-pressed="false">자동 회전</button>
+          <span class="sep"></span>
+          <label class="speed" for="speed">속도 <input id="speed" type="range" min="0.1" max="2" step="0.05" value="1"><output id="speed-out">1.00×</output></label>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <section class="card">
+        <h2>크기 기준</h2>
+        <p style="margin:0;font-size:13px;color:var(--muted)">회색 블록 더미가 유저(로블록스 기본 아바타 크기)다. 리치 키는 더미의 <b style="color:var(--glow)">2.5배</b>이고, 아바타를 5스터드로 보면 약 12.5스터드다. 더미는 리치 정면 7유닛(아바타 키의 약 4.9배) 거리에 서 있고, 모든 공격이 더미를 향해 날아가 맞는다.</p>
+      </section>
+
+      <section class="card">
+        <h2>공격 모션</h2>
+        <table>
+          <thead><tr><th>모션 · 연출</th><th style="text-align:right">길이</th></tr></thead>
+          <tbody>
+            <tr><td>① 불씨 구체 <code>Attack1_EmberOrbs</code><small>구체 3개를 좌·우·좌로 발사. 불씨 꼬리를 끌고 날아가 유저에게 착탄하며 하나씩 폭발: 백열 핵·화염 구름·달궈진 바위·충격파·그을음</small></td><td class="n">3.6s</td></tr>
+            <tr><td>② 망토 베기 <code>Attack2_CloakSlash</code><small>근접기. 유저가 바로 앞까지 다가오면 몸을 비틀어 가시 망토 자락과 백열 칼선을 몸 주위로 휘두름(발사·이동 없음). 베인 유저는 밀려났다 돌아감</small></td><td class="n">3.2s</td></tr>
+            <tr><td>③ 가시 고리 <code>Attack3_ThornRing</code><small>가시 덩굴 고리를 세로로 세워 던지면 유저 앞에서 회전하며 갈아내고 불똥이 튄 뒤 회수</small></td><td class="n">3.7s</td></tr>
+            <tr><td>④ 지옥 가시 <code>Attack4_HellSpikes</code><small>땅을 내리치면 균열이 유저 쪽으로 번지며 흑요석 결정 7개가 점점 크게 솟고, 마지막 결정이 유저 발밑에서 터짐</small></td><td class="n">3.7s</td></tr>
+            <tr><td>⑤ 멸망의 태양 <code>Attack5_DoomSun</code><small>충전: 궤도 고리를 두른 불타는 태양과 빛기둥 → 투척 → 착탄: 섬광·3중 빛기둥·높이별 충격파 5겹·백열 핵·바위 폭풍·솟는 바위 첨탑 → 여파: 땅을 쓸고 퍼지는 화염 파도와 버섯 구름, 연기, 균열 크레이터</small></td><td class="n">7.5s</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>메시</h2>
+        <dl class="stats">
+          <div><dt>정점</dt><dd id="st-verts">–</dd></div>
+          <div><dt>삼각형</dt><dd id="st-tris">–</dd></div>
+          <div><dt>오브젝트</dt><dd id="st-mats">–</dd></div>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>이펙트 구성</h2>
+        <table>
+          <thead><tr><th>요소</th><th style="text-align:right">뼈</th></tr></thead>
+          <tbody>
+            <tr><td>용암 구체 <code>fx_orb_0~2</code><small>균열 발광 암석 + 붉은 테두리 발광, 가늘게 꼬리를 끄는 불씨 리본, 착탄 시 흑요석 파편</small></td><td class="n">3</td></tr>
+            <tr><td>망토 참격 <code>fx_slash</code><small>갈고리 가시가 돋은 찢긴 망토 자락 5겹 + 백열 칼선 8줄이 휩쓸며 지나감</small></td><td class="n">1</td></tr>
+            <tr><td>가시 덩굴 고리 <code>fx_ring</code><small>세 가닥으로 꼬인 가시 덩굴, 십자형 큰 가시 6곳, 회전하는 쌍둥이 꼬리</small></td><td class="n">1</td></tr>
+            <tr><td>흑요석 결정 <code>fx_spike_0~6</code><small>들쭉날쭉한 결정 군집. 정면은 백열, 가장자리는 검게 타는 결정 셰이더, 바닥 파편</small></td><td class="n">7</td></tr>
+            <tr><td>태양·덩굴·원판 <code>fx_sun · fx_halo2a/b · fx_vines · fx_burst</code><small>가시 덩굴을 두른 태양과 십자 광선, 몸을 감는 덩굴 호 3개, 발광 테·바깥 가시 40개·방사 광선 36줄의 원판</small></td><td class="n">5</td></tr>
+          </tbody>
+          <tfoot><tr><td>캐릭터 93 + 이펙트 17</td><td class="n">110</td></tr></tfoot>
+        </table>
+      </section>
+    </aside>
+  </div>
+</div>
+
+
+<script id="lich-glb" type="application/octet-stream"><!--GLB--></script>
+<script>
+<!--APP-->
+</script>
+
+</body></html>
