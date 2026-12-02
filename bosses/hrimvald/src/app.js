@@ -3879,11 +3879,11 @@ function getActions() {
 
   // ---------- attack 4: the cold burst. The axe stays planted, but the body is never a statue: the free fist gathers
   // the cold to the chest, he coils, rears up and drives the butt down, is thrown open by the burst, then holds the
-  // field with a slow sweep of the head and a heaving chest (def.life keeps breath and weight drift on all the way).
+  // field standing firm: one slow sweep of the head and ordinary breath (def.life), with no rhythmic bobbing.
   const FIST = KING.fist.toArray();
   const a4 = {
     name: '냉기 폭발', dur: 9.6,
-    life: (t) => 0.5 + 1.5 * smooth(2.9, 4.0, t) * (1 - smooth(8.6, 9.5, t)),
+    life: (t) => 0.6 + 0.4 * smooth(2.9, 4.0, t),
     keys: [
       idle(0),
       { t: 0.7, sp: [-3, 2, 0], nk: [16, 8], hp: [0, -0.03, 0], lh: [0.6, 1.72, 0.42] },
@@ -3893,9 +3893,9 @@ function getActions() {
       { t: 2.42, rh: [KH[0] + 0.02, KH[1] + 0.34, KH[2] - 0.03], sp: [-16, 4, 0], hp: [0, 0.05, -0.03], hr: [-3, 0, 0], nk: [-12, 13], lh: [0.95, 2.25, 0.1], mode: 'stop' },
       { t: 2.6, mode: 'hit', rh: KH, sp: [9, 7, 0], hp: [0, -0.16, 0.03], hr: [4, 0, 0], nk: [12, 13], lh: [1.02, 1.2, 0.34] },
       { t: 3.1, sp: [-15, 6, 0], hp: [0, -0.06, -0.01], hr: [-2, 0, 0], nk: [-16, 10], lh: [1.04, 1.98, 0.05] },
-      { t: 4.0, sp: [-10, 14, 3], hp: [0.03, -0.07, 0], hr: [0, 4, 1], nk: [-6, 27], lh: [1.04, 1.72, 0.0] },
-      { t: 5.4, sp: [-3, -8, -2], hp: [-0.03, -0.09, 0.01], hr: [1, -4, -1], nk: [7, -6], lh: [0.98, 1.42, 0.2] },
-      { t: 6.8, sp: [-10, 10, 2], hp: [0.02, -0.06, 0], hr: [-1, 3, 0], nk: [1, 22], lh: [0.9, 1.55, 0.3] },
+      { t: 4.0, sp: [-9, 6, 0], hp: [0, -0.05, 0], hr: [0, 0, 0], nk: [-4, 20], lh: [1.04, 1.72, 0.0] },
+      { t: 5.4, sp: [-8, 4, 0], hp: [0, -0.04, 0], hr: [0, 0, 0], nk: [2, 2], lh: [0.98, 1.42, 0.2] },
+      { t: 6.8, sp: [-7, 6, 0], hp: [0, -0.03, 0], hr: [0, 0, 0], nk: [6, 16], lh: [0.9, 1.4, 0.28] },
       { t: 8.2, sp: [-6.5, 6, 0], hp: [0, -0.01, 0], hr: [0, 0, 0], nk: [9, 13], lh: FIST },
       idle(9.0, { mode: 'stop' }), idle(9.6),
     ],
@@ -4036,8 +4036,6 @@ function attackPose() {
   P.br = null;
   { const hold = Math.max(1 - smooth(0.15, 0.8, ATK.rate), def.life ? def.life(t) / 1.6 : 0); if (hold > 0.01) lifeLayer(P, ATK.real, hold * 1.6); }      // a hold is never a frozen frame
   for (const h of def.hits) if (h.stop && t > h.t) P.hp[1] -= h.stop * 0.75 * spring(t - h.t, 15, 5.5);   // knees take the blow
-  // every wave of the cold field leaves through the body: the chest heaves and the knees give with each tick
-  if (def.life) for (const h of def.hits) if (h.kind === 'cold' && t > h.t && t < h.t + 0.7) { const q = spring(t - h.t, 12, 5.5); P.hp[1] -= 0.03 * q; P.sp[0] += 3.4 * q; P.nk[0] -= 2.6 * q; }
   const ax = solveRig(P, t);
   P.spJ = null; P.br = null;
   _ax.cur = ax;
