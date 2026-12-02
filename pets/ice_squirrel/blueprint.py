@@ -155,15 +155,15 @@ REFERENCE_RATIOS: dict[str, tuple[Optional[float], Optional[float], float]] = {
 
 ANCHORS: dict[str, Vec3] = {
     "ground": (0.0, 0.0, 0.0),
-    "head_center": (0.0, -0.036, 0.150),
-    "skull_top": (0.0, -0.036, 0.2025),
-    "occiput": (0.0, 0.010, 0.153),
-    "chin": (0.0, -0.060, 0.0975),
-    "nose": (0.0, -0.098, 0.1175),
-    "mouth": (0.0, -0.093, 0.1090),
-    "brow_center": (0.0, -0.082, 0.160),      # lower point of the forehead blaze
-    "crest_line_front": (0.0, -0.052, 0.196),  # crest roots run from here ...
-    "crest_line_back": (0.0, -0.016, 0.202),   # ... back to here
+    "head_center": (0.0, -0.038, 0.147),
+    "skull_top": (0.0, -0.038, 0.200),
+    "occiput": (0.0, 0.016, 0.150),
+    "chin": (0.0, -0.070, 0.100),
+    "nose": (0.0, -0.0945, 0.118),
+    "mouth": (0.0, -0.0925, 0.110),
+    "brow_center": (0.0, -0.087, 0.170),      # lower point of the forehead blaze
+    "crest_line_front": (0.0, -0.058, 0.196),  # crest roots run from here ...
+    "crest_line_back": (0.0, -0.018, 0.197),   # ... back to here
     "neck": (0.0, -0.030, 0.104),              # head / chest joint (no visible neck)
     "chest": (0.0, -0.030, 0.076),
     "ruff_root": (0.0, -0.064, 0.100),
@@ -174,9 +174,9 @@ ANCHORS: dict[str, Vec3] = {
     "tail_lower_center": (0.0, 0.122, 0.075),
     "tail_top": (0.0, 0.102, 0.272),
     # paired (left side)
-    "eye_L": (0.030, -0.080, 0.131),
-    "cheek_L": (0.058, -0.050, 0.126),
-    "ear_root_L": (0.044, -0.030, 0.186),
+    "eye_L": (0.030, -0.085, 0.133),
+    "cheek_L": (0.062, -0.050, 0.118),
+    "ear_root_L": (0.052, -0.024, 0.190),
     "ear_tip_L": (0.064, 0.000, 0.258),
     "ear_sickle_tip_L": (0.040, 0.018, 0.280),
     "shoulder_L": (0.028, -0.040, 0.068),
@@ -237,12 +237,12 @@ def _cap(name: str, group: str, p0: Vec3, p1: Vec3, r0: float, r1: float,
 
 BODY_VOLUMES: list[Volume] = [
     # --- head: wide soft "mochi" - widest at cheek level, flat-ish face ------
-    _ell("skull", "head", (0.0, -0.036, 0.154), (0.064, 0.048, 0.050), 0.014,
-         note="cranium; top at z=0.204"),
-    _ell("cheek", "head", (0.034, -0.049, 0.127), (0.036, 0.032, 0.030), 0.014, True,
-         "puffy cheek; makes the lower face the widest part (0.140)"),
-    _ell("muzzle", "head", (0.0, -0.082, 0.121), (0.022, 0.017, 0.015), 0.010,
-         note="tiny short muzzle; nose sits on its front"),
+    _ell("skull", "head", (0.0, -0.038, 0.147), (0.060, 0.054, 0.053), 0.014,
+         note="the face bun: one round ball, top at z=0.200; the eyes wrap round its front"),
+    _ell("cheek", "head", (0.039, -0.048, 0.116), (0.034, 0.036, 0.025), 0.016, True,
+         "puffy jowl: makes the face widest (0.145) at mouth / nose level, below the eyes"),
+    _ell("muzzle", "head", (0.0, -0.077, 0.117), (0.028, 0.017, 0.016), 0.014,
+         note="soft muzzle pad without a snout (about 5 mm proud of the face curve)"),
     # --- torso: short egg leaning forward, head sits directly on it ----------
     _ell("neck", "torso", (0.0, -0.034, 0.104), (0.042, 0.036, 0.024), 0.016,
          note="fills the gap under the head: there is no visible neck"),
@@ -262,20 +262,20 @@ BODY_VOLUMES: list[Volume] = [
          0.010, True, "hidden shank between haunch and foot"),
     _ell("hindfoot", "leg", (0.047, -0.008, 0.0095), (0.0145, 0.0195, 0.0095), 0.006, True,
          "flat little foot pointing forward, blue toes"),
-    # --- tail core: a cumulus of ball lobes (exactly X-symmetric) ------------
-    # The side / back lobes are the "cotton balls" that carry the spiral curls;
-    # the plume is the tall front lobe whose head-facing side is the dark rune face.
-    _cap("tail_stem", "tail", (0.0, 0.048, 0.050), (0.0, 0.080, 0.140), 0.036, 0.044,
-         0.020, note="thick stem from the rump up into the dome"),
-    _ell("tail_plume", "tail", (0.0, 0.118, 0.196), (0.068, 0.074, 0.078), 0.022,
-         note="big upper dome; its head-facing front is the dark blue rune face"),
-    _ell("tail_lobe_low", "tail", (0.044, 0.110, 0.058), (0.046, 0.060, 0.057), 0.016, True,
-         "lower side ball resting on the ground; carries the lower side curl",
-         pair_blend=0.008),
-    _ell("tail_lobe_up", "tail", (0.040, 0.146, 0.170), (0.040, 0.050, 0.050), 0.014, True,
-         "upper side ball on the flank of the dome; carries the upper side curl"),
-    _ell("tail_ball_back", "tail", (0.0, 0.186, 0.118), (0.052, 0.044, 0.054), 0.014,
-         note="ball on the back face carrying the back-facing curl"),
+    # --- tail core: ONE big cloud (exactly X-symmetric) ----------------------
+    # A forward-leaning egg, the upper plume dome and two low ground lobes, all
+    # fused with large blend radii.  The spiral swirls, their cushions and the
+    # plume ridges are sculpted on top of it by ``tail.sculpt`` (see tail.py).
+    _cap("tail_stem", "tail", (0.0, 0.048, 0.050), (0.0, 0.085, 0.120), 0.036, 0.050,
+         0.022, note="thick stem from the rump up into the cloud"),
+    Volume("tail_core", "ellipsoid", "tail", center=(0.0, 0.140, 0.135), radii=(0.083, 0.094, 0.113),
+           rot_deg=(12.0, 0.0, 0.0), blend=0.030,
+           note="main egg of the cloud; leans forward at the top"),
+    _ell("tail_plume", "tail", (0.0, 0.104, 0.197), (0.068, 0.066, 0.075), 0.032,
+         note="upper plume dome leaning over the back; its head-facing front is the dark blue rune face"),
+    _ell("tail_lobe_low", "tail", (0.038, 0.134, 0.050), (0.042, 0.074, 0.050), 0.026, True,
+         "low ground lobe; makes the bottom outline softly scalloped and carries the lower side swirl",
+         pair_blend=0.014),
 ]
 
 # ---------------------------------------------------------------------------
@@ -285,31 +285,35 @@ BODY_VOLUMES: list[Volume] = [
 #: Eye construction numbers (meters / degrees).  2D offsets are in the eye's
 #: own plane: +u toward the creature's left (+X side of the plane), +v up.
 EYE: dict[str, object] = {
-    "center_L": ANCHORS["eye_L"],
-    "normal_L": (0.34, -0.93, 0.10),     # eye plane faces forward, slightly outward/up
-    "width": 0.036,
-    "height": 0.027,
+    "center_L": ANCHORS["eye_L"],        # centre of the opening's bounding box
+    "view_yaw_deg": 12.0,                # the eye plane is turned this far outward (0 = pure front design)
+    "front_width": 0.0336,               # width of the opening as measured in the orthographic FRONT view
+    "width": 0.0355,                     # design width, inner to outer corner along the eye's own (tilted) axis
+    "height": 0.0245,                    # lid to lid, perpendicular to that axis
+    "upper_share": 0.27,                 # share of the height above the corner line (flat heavy lid)
     "tilt_deg": 18.0,                    # outer corner higher than inner corner
     "inset": 0.0012,                     # eye shell sits this far below the fur surface
-    "iris_size": (0.0245, 0.0265),       # w, h: slightly taller than wide
-    "iris_center_uv": (0.0, -0.0012),    # iris sits low in the opening
+    "iris_size": (0.0262, 0.0285),       # w, h: slightly taller than wide; its top hides under the lid
+    "iris_center_uv": (0.0006, -0.0012), # relative to the eye centre: iris touches the lower lid
+    "iris_rim_width": 0.0008,
     "iris_hidden_top": 0.14,             # fraction of the iris height under the upper lid
-    "pupil_size": (0.0085, 0.0125),      # vertical oval, blue (not black)
-    "pupil_center_uv": (0.0, 0.0005),    # relative to the iris centre
-    "highlight_main_size": (0.0062, 0.0050),
+    "pupil_size": (0.0082, 0.0128),      # vertical oval, darker blue (not black)
+    "pupil_center_uv": (0.0, 0.0002),    # relative to the iris centre
+    "highlight_main_size": (0.0066, 0.0052),
     # highlights sit on the VIEWER-LEFT upper side of BOTH irises (not mirrored):
     # viewer-left = creature right = -X.
-    "highlight_main_offset_xz": (-0.0045, 0.0042),
-    "highlight_small_size": (0.0022, 0.0022),
-    "highlight_small_offset_xz": (0.0040, -0.0050),
-    "lash_thickness_inner": 0.0025,
-    "lash_thickness_outer": 0.0056,      # thickest at 70 % of the way to the outer corner
-    "lash_wing_length": 0.0065,          # beyond the outer corner
-    "lash_wing_rise_deg": 35.0,
-    "lash_outer_bar_length": 0.6,        # fraction of eye height the lash turns down the outer edge
-    "lash_outer_bar_thickness": 0.0015,
+    "highlight_main_offset_xz": (-0.0052, 0.0050),
+    "highlight_small_size": (0.0026, 0.0026),
+    "highlight_small_offset_xz": (0.0052, -0.0062),
+    "lash_thickness_inner": 0.0017,
+    "lash_thickness_outer": 0.0052,      # full thickness over the outer third of the lid
+    "lash_overlap": 0.0010,              # the band dips this far into the opening (cuts the iris top)
+    "lash_wing_length": 0.0070,          # beyond the outer corner
+    "lash_wing_rise_deg": 40.0,          # above the horizontal (direction of the wing tip)
+    "lash_outer_bar_length": 0.55,       # share of the lower lid (from the outer corner) drawn as the bracket
+    "lash_outer_bar_thickness": 0.0010,
     "lower_lid_line": 0.0006,
-    "sclera_sliver": 0.18,               # visible white = outer 18 % of the eye width
+    "sclera_sliver": 0.12,               # visible white = slivers at the corners only
 }
 
 NOSE: dict[str, object] = {

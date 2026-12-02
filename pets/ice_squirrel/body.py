@@ -226,14 +226,12 @@ def _body_face_roles(bp, mesh: MeshData, faces: np.ndarray) -> list[str]:
     tips = (base == "forepaw") & (c[:, 1] < paw[1] - 0.006) & (c[:, 2] < float(bp.MARKINGS["fore_toes"]["height"]) + 0.004)
     roles[tips] = "toe_blue_light"
 
-    # tail: head-facing front faces are deep blue, undersides mid blue
+    # tail: dark head-facing front of the upper plume, blue grooves between the
+    # swirl turns (rules live in tail.body_face_roles)
     tail = np.array([b.startswith("tail") for b in base])
-    front = tail & (n[:, 1] < -0.45) & (c[:, 2] > 0.105)
-    roles[front] = "deep_blue"
-    under = tail & (n[:, 2] < -0.55) & (c[:, 2] > 0.02) & ~front
-    roles[under] = "mid_blue"
-    shade = tail & ~front & ~under & (n[:, 1] < -0.15) & (c[:, 2] > 0.09)
-    roles[shade] = "light_blue"
+    if tail.any():
+        from . import tail as _tail
+        roles[tail] = _tail.body_face_roles(bp, c[tail], n[tail])
 
     # forehead blaze: periwinkle flame from between the brows up into the crest
     blaze = bp.MARKINGS["forehead_blaze"]
@@ -241,7 +239,7 @@ def _body_face_roles(bp, mesh: MeshData, faces: np.ndarray) -> list[str]:
     z1 = float(bp.ANCHORS["skull_top"][2]) + 0.004
     t = np.clip((c[:, 2] - z0) / max(z1 - z0, 1e-9), 0.0, 1.0)
     half = 0.5 * float(blaze["width_top"]) * t ** 0.75
-    head = np.array([b in ("skull", "cheek", "muzzle") for b in base])
+    head = np.asarray(mesh.attrs["part_group"])[faces[:, 0]] == _GROUP_ORDER["head"]   # volumes + sculpted head fluff
     on_blaze = head & (c[:, 2] > z0) & (np.abs(c[:, 0]) < half) & (c[:, 1] < float(bp.ANCHORS["skull_top"][1]) + 0.012)
     roles[on_blaze & (t < 0.55)] = "mid_blue"
     roles[on_blaze & (t >= 0.55)] = "crest_blue"
