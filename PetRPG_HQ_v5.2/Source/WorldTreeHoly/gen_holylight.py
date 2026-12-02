@@ -187,12 +187,12 @@ def build_sigil():
         a = 2 * math.pi * (i + 0.5) / 16
         lotus(m, a, 35.05, 41.5, 0.40 * 2 * math.pi / 16, 0.16)
         diamond(m, polar(40.2, 2 * math.pi * i / 16), 2 * math.pi * i / 16, 0.62, 0.30)
-    parts['SigilUpper'] = (m, GOLD, 0.12)
+    parts['SigilUpper'] = (m, GOLD, 0.2)
     # ---- 윗단: 룬 고리 (회전)
     m = Mesh(Y_UPPER)
     ring(m, 44.62, 0.07, 128); ring(m, 42.08, 0.07, 128)        # 가는 테 (경계 상자를 정확히 원형 대칭으로)
     rune_band(m, 44.40, 42.30, 64, 1.55, 0.15, seed=7)
-    parts['RunesUpper'] = (m, PALE, 0.05)
+    parts['RunesUpper'] = (m, PALE, 0.1)
     # ---- 아랫단 안쪽: 연꽃 고리
     m = Mesh(Y_LOWER)
     ring(m, 51.0, 0.22, 192); ring(m, 62.5, 0.34, 224); ring(m, 61.55, 0.12, 224)
@@ -200,7 +200,7 @@ def build_sigil():
         a = 2 * math.pi * (i + 0.5) / 24
         lotus(m, a, 51.2, 60.6, 0.42 * 2 * math.pi / 24, 0.18)
         dot(m, polar(59.2, 2 * math.pi * i / 24), 0.34)
-    parts['SigilInner'] = (m, GOLD, 0.12)
+    parts['SigilInner'] = (m, GOLD, 0.2)
     # ---- 아랫단: 팔각별 (겹친 두 정사각형, 겹선) + 매듭 장식
     m = Mesh(Y_LOWER)
     R = 88.3
@@ -223,19 +223,19 @@ def build_sigil():
         for s in (-1, 1):                          # 매듭에서 바깥 고리 쪽으로 뻗는 잎 두 장
             lotus(m, b + s * 0.085, 72.6, 81.4, 0.036, 0.13, steps=10, inner=False)
         diamond(m, polar(85.6, b), b, 1.5, 0.55)
-    parts['SigilStar'] = (m, GOLD, 0.10)
+    parts['SigilStar'] = (m, GOLD, 0.18)
     # ---- 아랫단: 룬 고리 (회전)
     m = Mesh(Y_LOWER)
     ring(m, 92.62, 0.07, 256); ring(m, 89.78, 0.07, 256)
     rune_band(m, 92.40, 90.00, 144, 1.75, 0.16, seed=19)
-    parts['RunesLower'] = (m, PALE, 0.05)
+    parts['RunesLower'] = (m, PALE, 0.1)
     # ---- 아랫단: 바깥 테두리
     m = Mesh(Y_LOWER)
     ring(m, 94.2, 0.50, 256); ring(m, 93.2, 0.16, 256); ring(m, 89.2, 0.18, 256)
     for i in range(96):
         a = 2 * math.pi * i / 96
         if i % 12 == 0: diamond(m, polar(93.7, a), a, 0.46, 0.30)
-    parts['SigilOuter'] = (m, GOLD, 0.12)
+    parts['SigilOuter'] = (m, GOLD, 0.2)
     return parts
 
 # ---------------------------------------------------------------------------------- GLB 쓰기

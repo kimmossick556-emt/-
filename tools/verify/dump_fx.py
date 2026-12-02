@@ -1,13 +1,15 @@
 """HQ_ZoneFX 가 실제로 만드는 Beam·입자·조명을 가짜 환경에서 뽑아 JSON 으로 저장 (미리보기 렌더용)."""
-import sys, json
-sys.path.insert(0, 'work/mock'); import run_mock
+import os, sys, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import run_mock
+LUA = sys.argv[1] if len(sys.argv) > 1 else 'PetRPG_HQ_v5.2/Source/WorldTreeHoly/lua'
+OUTJ = sys.argv[2] if len(sys.argv) > 2 else 'fx_dump.json'
 L, mock = run_mock.runtime()
 L.execute('''
 local f = Instance.new("Folder"); f.Name = "PetRPG_HQ_FX"; f.Parent = game:GetService("ReplicatedStorage")
 for _, n in ipairs({"ShaftSoft","ShaftStreak","ShaftSoftR","ShaftStreakR","Glow","Spark","Petal","Dapple","Ring"}) do f:SetAttribute(n, "tex:" .. n) end
 local hq = Instance.new("Folder"); hq.Name = "PetRPG_HQ"; hq.Parent = workspace
 ''')
-run_mock.load_chunk(L, open('work/new/HQ_ZoneFX.lua', encoding='utf-8').read(), 'HQ_ZoneFX')()
+run_mock.load_chunk(L, open(os.path.join(LUA, 'HQ_ZoneFX.lua'), encoding='utf-8').read(), 'HQ_ZoneFX')()
 out = L.eval('''function()
     local function v3(v) return { v.X, v.Y, v.Z } end
     local function c3(c) return { c.R, c.G, c.B } end
@@ -42,7 +44,7 @@ def conv(x):
         return {k: conv(v) for k, v in d.items()}
     return x
 data = conv(out)
-json.dump(data, open('work/fx_dump.json', 'w'))
+json.dump(data, open(OUTJ, 'w'))
 print({k: len(v) for k, v in data.items()}, 'warnings:', list(mock.warnings.values()))
 b = data['beams']
 import math

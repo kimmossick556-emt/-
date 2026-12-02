@@ -1,7 +1,11 @@
-"""SetupHQMap(설치 도구) + ZoneLighting 을 가짜 환경에서 실행해 본다."""
-import sys, re
-sys.path.insert(0, 'work/mock'); import run_mock
-S = 'work/scripts/'; N = 'work/new/'
+"""SetupHQMap(설치 도구) + ZoneLighting 을 가짜 로블록스 환경에서 실행해 본다.
+    python extract_scripts.py <플레이스.rbxlx> <스크립트 폴더>      (배치 데이터·WorldConfig 를 꺼냄)
+    python test_setup.py <lua 폴더> <스크립트 폴더>
+"""
+import os, sys, re
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import run_mock
+N = (sys.argv[1] if len(sys.argv) > 1 else 'PetRPG_HQ_v5.2/Source/WorldTreeHoly/lua').rstrip('/') + '/'
+S = (sys.argv[2] if len(sys.argv) > 2 else 'scripts').rstrip('/') + '/'
 rd = lambda p: open(p, encoding='utf-8').read()
 L, mock = run_mock.runtime()
 L.globals().LUAU = lambda s: run_mock.luau_to_lua(s)

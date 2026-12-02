@@ -207,6 +207,7 @@ local HOLY = {
 	heartRays = true,         -- 줄기 심장에서 퍼지는 빛살
 	petals = true,            -- 떨어지는 빛 꽃잎
 	runeSpin = 1.0,           -- 룬 고리 회전 빠르기 배율 (0 = 멈춤)
+	sigilDim = 0.0,           -- 바닥 문양이 너무 밝으면 올림 (0 ~ 0.6, 문양에 더하는 투명도)
 }
 -- 빛줄기가 닿는 자리: { x, z, 바닥 높이(nil = 잔디밭, 지형에서 찾음), 폭, 세기, 등급(1 = 낮은 품질에서도 그림) }
 -- (가지·공중섬에 가리지 않고 바닥이 평평한 자리만 골랐음. 문양의 매듭·별 꼭짓점·수반 위에 맞춤)
@@ -397,21 +398,21 @@ local function buildHoly()
 		local bottom = foot - dir * (len * 0.09)      -- 바닥 밑으로 조금 더 내려서 끝이 바닥에 자연스럽게 잘리게
 		local ph = i * 7.31
 		-- 넓고 옅은 빛 덩어리
-		sway(softBeam(top, bottom, wid * 0.72, wid * 1.1, TEX_SOFT, PALE, GOLD, 0.13 * k, 0.14, 1.2, 8), 1.2, 0.11, ph, 0.30)
+		sway(softBeam(top, bottom, wid * 0.72, wid * 1.1, TEX_SOFT, PALE, GOLD, 0.19 * k, 0.14, 1.2, 8), 1.2, 0.11, ph, 0.30)
 		-- 밝은 속심 (낮은 품질에서는 주인공 빛줄기에만)
 		if tier >= 2 or s[6] == 1 then
-			sway(softBeam(top, bottom, wid * 0.34, wid * 0.52, TEX_STREAK, WHITE, PALE, 0.17 * k, 0.18, 1.3, 8), 1.3, 0.16, ph + 3.1, 0.38)
+			sway(softBeam(top, bottom, wid * 0.36, wid * 0.56, TEX_STREAK, WHITE, PALE, 0.22 * k, 0.18, 1.3, 8), 1.3, 0.16, ph + 3.1, 0.38)
 		end
-		-- 가는 빛 가닥 (빛줄기 안에서 서로 다른 깊이에 있어 걸으면 겹침이 달라짐)
+		-- 옅은 빛 가닥 (빛줄기 안에서 서로 다른 깊이에 있어 걸으면 겹침이 달라짐)
 		local u = dir:Cross(Vector3.yAxis).Unit
 		local v = dir:Cross(u).Unit
 		local nThin = (tier >= 3) and ((s[6] == 1) and 3 or 2) or ((tier == 2) and 1 or 0)
 		if TEX_SOFT == "" then nThin = 0 end
 		for j = 1, nThin do
 			local a = rng:NextNumber(0, math.pi * 2)
-			local off = (u * math.cos(a) + v * math.sin(a)) * (wid * rng:NextNumber(0.12, 0.36))
-			local tw = wid * rng:NextNumber(0.07, 0.15)
-			sway(softBeam(top + off * 0.8, bottom + off, tw * 0.7, tw, TEX_SOFT, WHITE, PALE, rng:NextNumber(0.14, 0.24) * k, 0.2, 1.4, 6),
+			local off = (u * math.cos(a) + v * math.sin(a)) * (wid * rng:NextNumber(0.1, 0.3))
+			local tw = wid * rng:NextNumber(0.14, 0.26)
+			sway(softBeam(top + off * 0.8, bottom + off, tw * 0.7, tw, TEX_SOFT, WHITE, PALE, rng:NextNumber(0.09, 0.15) * k, 0.2, 1.4, 6),
 				1.4, 0.22 + 0.05 * j, ph + j * 11.7, 0.5)
 		end
 		-- 빛 웅덩이: 진짜 조명 (바닥·캐릭터·풀이 실제로 밝아짐)
@@ -434,8 +435,8 @@ local function buildHoly()
 					Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-rot, rot), LockedToPart = true,
 					Orientation = Enum.ParticleOrientation.VelocityPerpendicular, Brightness = 1.4 * K }, 1)
 			end
-			flat(TEX_GLOW, wid * 2.6, 0.5 * k, 0.4, 6, 0)
-			if tier >= 2 and TEX_DAPPLE ~= "" then flat(TEX_DAPPLE, wid * 3.2, 0.42 * k, 0.28, 9, 4) end
+			flat(TEX_GLOW, wid * 2.1, 0.42 * k, 0.4, 6, 0)
+			if tier >= 2 and TEX_DAPPLE ~= "" and onStone then flat(TEX_DAPPLE, wid * 2.4, 0.3 * k, 0.28, 9, 4) end     -- 햇빛 얼룩은 돌바닥에만
 		end
 		-- 빛줄기 속 빛 먼지
 		if tier >= 2 then
@@ -597,7 +598,7 @@ local function buildHoly()
 			if s and s.p.Parent then
 				local w1 = 0.5 + 0.5 * math.sin(t * 0.75 - cfg.r * 0.07)
 				w1 = w1 * w1 * w1
-				s.p.Transparency = math.clamp(s.tr + 0.34 * (1 - w1), 0, 0.9)
+				s.p.Transparency = math.clamp(s.tr + HOLY.sigilDim + 0.34 * (1 - w1), 0, 0.95)
 				s.p.Color = s.col:Lerp(HOT, 0.55 * w1)
 				if cfg.spin ~= 0 and HOLY.runeSpin ~= 0 then
 					s.ang += step * cfg.spin * HOLY.runeSpin

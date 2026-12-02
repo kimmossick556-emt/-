@@ -1,5 +1,9 @@
-import sys, json, math
-sys.path.insert(0, 'work/mock'); import run_mock
+"""HQ_ZoneFX 를 가짜 로블록스 환경에서 실행 (품질 3단계 + 모바일 + 텍스처 없는 경우).
+    python test_zonefx.py <lua 폴더>
+"""
+import os, sys, json, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import run_mock
+LUA = sys.argv[1] if len(sys.argv) > 1 else 'PetRPG_HQ_v5.2/Source/WorldTreeHoly/lua'
 def run(quality, with_tex, touch=False, label=''):
     L, mock = run_mock.runtime()
     G = L.globals()
@@ -34,7 +38,7 @@ def run(quality, with_tex, touch=False, label=''):
         return hq
     end''')
     hq = setup(mock, with_tex, touch)
-    src = open('work/new/HQ_ZoneFX.lua', encoding='utf-8').read()
+    src = open(os.path.join(LUA, 'HQ_ZoneFX.lua'), encoding='utf-8').read()
     chunk = run_mock.load_chunk(L, src, 'HQ_ZoneFX')
     chunk()
     step = L.eval('''function(mock, frames, cx, cy, cz, dt)

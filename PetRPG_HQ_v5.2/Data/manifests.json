@@ -11566,7 +11566,7 @@
      0.9255,
      0.5882
     ],
-    "transparency": 0.12,
+    "transparency": 0.2,
     "lods": [
      {
       "tris": 9344,
@@ -11620,7 +11620,7 @@
      0.949,
      0.7059
     ],
-    "transparency": 0.05,
+    "transparency": 0.1,
     "lods": [
      {
       "tris": 3094,
@@ -11674,7 +11674,7 @@
      0.9255,
      0.5882
     ],
-    "transparency": 0.12,
+    "transparency": 0.2,
     "lods": [
      {
       "tris": 12816,
@@ -11728,7 +11728,7 @@
      0.9255,
      0.5882
     ],
-    "transparency": 0.1,
+    "transparency": 0.18,
     "lods": [
      {
       "tris": 7744,
@@ -11782,7 +11782,7 @@
      0.949,
      0.7059
     ],
-    "transparency": 0.05,
+    "transparency": 0.1,
     "lods": [
      {
       "tris": 6542,
@@ -11836,7 +11836,7 @@
      0.9255,
      0.5882
     ],
-    "transparency": 0.12,
+    "transparency": 0.2,
     "lods": [
      {
       "tris": 4704,

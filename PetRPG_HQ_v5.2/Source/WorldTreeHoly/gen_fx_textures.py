@@ -67,11 +67,11 @@ def shaft_streak(w=512, h=256):
     U, V = _grid(w, h)
     d = np.abs(V - 0.5) * 2.0
     rng = np.random.default_rng(23)
-    P = 0.30 * np.exp(-(d / 0.45) ** 2)
-    for k in range(11):
-        c = rng.uniform(0.16, 0.84)
-        wid = rng.uniform(0.010, 0.040)
-        amp = rng.uniform(0.25, 0.85) * (1.0 - 0.75 * abs(c - 0.5) * 2)
+    P = 0.42 * np.exp(-(d / 0.45) ** 2)
+    for k in range(8):                       # 가닥은 굵고 흐리게 (가늘면 실선 다발처럼 보임)
+        c = rng.uniform(0.18, 0.82)
+        wid = rng.uniform(0.028, 0.075)
+        amp = rng.uniform(0.22, 0.62) * (1.0 - 0.75 * abs(c - 0.5) * 2)
         wob = 0.012 * (_vnoise1(U * 1.7 + k * 3.1, 31 + k) - 0.5)                # 가닥이 아주 살짝 휨
         life = 0.45 + 0.55 * _vnoise1(U * rng.uniform(1.2, 3.0) + k * 7.3, 53 + k)  # 길이 방향으로 밝았다 흐려짐
         P = P + amp * life * np.exp(-((V - c - wob) / wid) ** 2)
