@@ -34,33 +34,28 @@ from .common import Part
 # fused sculpt: parameters
 # ---------------------------------------------------------------------------
 
-#: the ruff tufts are laid out on this virtual ellipsoid (about the chest front);
-#: the tufts themselves stand 10-16 mm proud of it and make up the bib
-RUFF_CENTER = (0.0, -0.050, 0.073)
-RUFF_RADII = (0.044, 0.027, 0.031)
-
-#: Ruff tufts, top tier first (creature's left; ``lam`` 0 = centre tuft, not mirrored).
-#: ``lam``: sideways angle at root / tip (deg, 0 = straight forward, 90 = left),
-#: ``phi``: elevation at root / tip (deg, 0 = forward, negative = down),
-#: ``r``: fattest radius, ``lift``: how far the tip stands off the bib,
-#: ``tip``: tip radius (>= 3 mm).  Sizes and directions are deliberately uneven.
+#: Ruff tufts: fat soft cones standing off the ``ruff_pad`` volume, laid out in the
+#: FRONT VIEW (creature's left half; ``x == 0`` at the root = centre tuft, not mirrored).
+#: ``root`` / ``tip``: (x, z) of the two ends; the depth (y) is taken from the front
+#: face of the ruff pad.  ``r``: fattest radius, ``tip_r``: tip radius (>= 3 mm),
+#: ``out``: how far the tip centre stands in front of the pad, ``side``: extra outward
+#: (x) swing of the tip.  Three tiers, sizes and directions deliberately uneven.
 RUFF_TUFTS: list[dict] = [
-    # --- tier 1: right under the chin and cheeks -------------------------
-    dict(name="t1_c", lam=(0.0, 0.0), phi=(50.0, 10.0), r=0.0110, lift=0.002, tip=0.0045),
-    dict(name="t1_a", lam=(28.0, 35.0), phi=(48.0, 6.0), r=0.0125, lift=0.003, tip=0.0050),
-    dict(name="t1_b", lam=(58.0, 72.0), phi=(40.0, -2.0), r=0.0100, lift=0.004, tip=0.0042),
-    dict(name="t1_d", lam=(88.0, 108.0), phi=(32.0, -10.0), r=0.0088, lift=0.004, tip=0.0036),
-    # --- tier 2: the widest row ------------------------------------------
-    dict(name="t2_a", lam=(14.0, 19.0), phi=(14.0, -30.0), r=0.0140, lift=0.003, tip=0.0055),
-    dict(name="t2_b", lam=(46.0, 56.0), phi=(8.0, -24.0), r=0.0104, lift=0.003, tip=0.0042),
-    dict(name="t2_c", lam=(74.0, 92.0), phi=(4.0, -34.0), r=0.0126, lift=0.005, tip=0.0048),
-    # --- tier 3: lower edge, one big central tuft pointing down -----------
-    dict(name="t3_c", lam=(0.0, 0.0), phi=(-16.0, -62.0), r=0.0160, lift=0.003, tip=0.0058),
-    dict(name="t3_a", lam=(31.0, 40.0), phi=(-22.0, -58.0), r=0.0114, lift=0.003, tip=0.0045),
-    dict(name="t3_b", lam=(60.0, 77.0), phi=(-26.0, -54.0), r=0.0092, lift=0.004, tip=0.0038),
+    # --- tier 1: peeking out from under the chin and cheeks ----------------
+    dict(name="t1_c", root=(0.000, 0.098), tip=(0.000, 0.079), r=0.0105, out=0.0075, tip_r=0.0042),
+    dict(name="t1_a", root=(0.023, 0.097), tip=(0.029, 0.073), r=0.0135, out=0.0095, tip_r=0.0048),
+    dict(name="t1_b", root=(0.042, 0.092), tip=(0.055, 0.073), r=0.0105, out=0.0070, tip_r=0.0040),
+    dict(name="t1_d", root=(0.049, 0.082), tip=(0.066, 0.064), r=0.0090, out=0.0040, tip_r=0.0036),
+    # --- tier 2: the widest row ---------------------------------------------
+    dict(name="t2_a", root=(0.016, 0.081), tip=(0.019, 0.056), r=0.0150, out=0.0105, tip_r=0.0052),
+    dict(name="t2_b", root=(0.036, 0.076), tip=(0.044, 0.057), r=0.0100, out=0.0075, tip_r=0.0040),
+    dict(name="t2_c", root=(0.046, 0.068), tip=(0.060, 0.047), r=0.0120, out=0.0060, tip_r=0.0044),
+    # --- tier 3: lower edge, one big central tuft pointing down --------------
+    dict(name="t3_c", root=(0.000, 0.065), tip=(0.000, 0.037), r=0.0160, out=0.0100, tip_r=0.0055),
+    dict(name="t3_a", root=(0.026, 0.060), tip=(0.031, 0.042), r=0.0100, out=0.0065, tip_r=0.0040),
 ]
-RUFF_BLEND = 0.004          # ruff <-> body
-RUFF_INNER_BLEND = 0.0025   # tuft <-> tuft (small: keeps the valleys between tufts)
+RUFF_BLEND = 0.005          # ruff <-> body
+RUFF_INNER_BLEND = 0.003    # tuft <-> tuft (small: keeps the valleys between tufts)
 
 #: Fur skirt: tufts hanging round the lower edge of the body ball.  ``lam`` is the
 #: azimuth round the body axis at root / tip (deg, 0 = front, 90 = left, 180 = back),
@@ -147,16 +142,40 @@ def _tuft_offsets(r: float, lift: float) -> np.ndarray:
             + lift * common.smoothstep(_U, 0.3, 1.0) ** 1.3)
 
 
-def _ruff_tuft(t: dict, center: np.ndarray, radii: np.ndarray) -> sdf.SDF:
-    lam = np.radians(t["lam"][0] + (t["lam"][1] - t["lam"][0]) * _U)
-    phi = np.radians(t["phi"][0] + (t["phi"][1] - t["phi"][0]) * _U)
-    d = np.stack([np.sin(lam) * np.cos(phi), -np.cos(lam) * np.cos(phi), np.sin(phi)], axis=1)
-    surf = center + radii * d
-    nrm = d / radii
-    nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
-    rad = _tuft_radii(t["r"], t.get("tip", 0.0035))
-    ctr = surf + _tuft_offsets(t["r"], t.get("lift", 0.004))[:, None] * nrm
-    return sdf.spline_tube(ctr, rad, samples=10)
+def _cone_tuft(root, tip, r: float, tip_r: float, *, bow=(0.0, 0.0, 0.0), flick=(0.0, 0.0, 0.0)) -> sdf.SDF:
+    """Fat soft cone from ``root`` to ``tip`` (tube centres): fullest at 30 % of its
+    length, bowed by ``bow`` in the middle, the last third swung by ``flick``."""
+    root, tip = np.asarray(root, dtype=np.float64), np.asarray(tip, dtype=np.float64)
+    u = np.linspace(0.0, 1.0, 6)[:, None]
+    ctrl = 0.5 * (root + tip) + np.asarray(bow, dtype=np.float64)
+    pts = (1.0 - u) ** 2 * root + 2.0 * u * (1.0 - u) * ctrl + u ** 2 * tip
+    pts = pts + common.smoothstep(u, 0.55, 1.0) ** 1.5 * np.asarray(flick, dtype=np.float64)
+    tip_r = max(tip_r, 0.003)
+    rad = r * np.interp(u[:, 0], [0.0, 0.30, 0.64, 1.0], [0.88, 1.0, 0.76, tip_r / r])
+    return sdf.spline_tube(pts, rad, samples=10)
+
+
+def _pad_front(pad, x: float, z: float) -> tuple[np.ndarray, np.ndarray]:
+    """Point on the front face of the ruff pad ellipsoid at front-view (x, z) and its normal."""
+    c, rad = np.asarray(pad.center, dtype=np.float64), np.asarray(pad.radii, dtype=np.float64)
+    q = 1.0 - ((x - c[0]) / rad[0]) ** 2 - ((z - c[2]) / rad[2]) ** 2
+    p = np.array([x, c[1] - rad[1] * math.sqrt(max(q, 0.0)), z])
+    n = (p - c) / rad ** 2
+    if q <= 0.0:                      # outside the outline: point sideways / down, a little forward
+        n[1] = -0.35 * np.linalg.norm(n)
+    return p, n / np.linalg.norm(n)
+
+
+def _ruff_tuft(t: dict, pad) -> sdf.SDF:
+    (x0, z0), (x1, z1) = t["root"], t["tip"]
+    p0, n0 = _pad_front(pad, x0, z0)
+    p1, n1 = _pad_front(pad, x1, z1)
+    r = t["r"]
+    root = p0 - 0.40 * r * n0
+    tip = p1 + t["out"] * n1
+    length = float(np.linalg.norm(tip - root))
+    return _cone_tuft(root, tip, r, t.get("tip_r", 0.004), bow=0.16 * length * n0,
+                      flick=0.10 * length * (n1 + np.array([0.0, -0.4, 0.5])))
 
 
 def _surface_tuft(base, root, tip, r: float, *, lift: float = 0.004, tip_r: float = 0.0035,
@@ -202,12 +221,11 @@ def swirl_path(bp, base) -> dict[str, np.ndarray]:
 def sculpt(bp, base) -> list[dict]:
     """Fused body fur; called by ``body.sculpt_parts``."""
     out: list[dict] = []
-    center = np.asarray(RUFF_CENTER, dtype=np.float64)
-    radii = np.asarray(RUFF_RADII, dtype=np.float64)
+    pad = next(v for v in bp.BODY_VOLUMES if v.name == "ruff_pad")
 
     # --- chest ruff -------------------------------------------------------
-    mid = [_ruff_tuft(t, center, radii) for t in RUFF_TUFTS if t["lam"][0] == 0.0]
-    side = [_ruff_tuft(t, center, radii) for t in RUFF_TUFTS if t["lam"][0] != 0.0]
+    mid = [_ruff_tuft(t, pad) for t in RUFF_TUFTS if t["root"][0] == 0.0]
+    side = [_ruff_tuft(t, pad) for t in RUFF_TUFTS if t["root"][0] != 0.0]
     out.append(dict(name="ruff_c", node=_group(mid, RUFF_INNER_BLEND), group="torso", blend=RUFF_BLEND, mirror=False))
     out.append(dict(name="ruff_s", node=_group(side, RUFF_INNER_BLEND), group="torso", blend=RUFF_BLEND, mirror=True))
 

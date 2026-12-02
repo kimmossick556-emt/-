@@ -54,13 +54,13 @@ from .common import Part
 
 #: soft cushions fused into the cloud.  ``mirror=True``: modelled on +X.
 BILLOWS: list[dict] = [
-    dict(name="tail_puff_top", center=(0.0, 0.160, 0.180), radii=(0.066, 0.056, 0.052), blend=0.028,
+    dict(name="tail_puff_top", center=(0.0, 0.165, 0.160), radii=(0.052, 0.050, 0.046), blend=0.028,
          mirror=False, note="rear-top puff: the top slopes down to a full round rear"),
-    dict(name="tail_lobe_rear", center=(0.036, 0.194, 0.044), radii=(0.042, 0.046, 0.044), blend=0.018,
+    dict(name="tail_lobe_rear", center=(0.036, 0.182, 0.044), radii=(0.042, 0.046, 0.044), blend=0.018,
          mirror=True, note="rear ground lobes: second scallop of the base, notch on the centre line"),
     dict(name="tail_bun_low", center=(0.050, 0.148, 0.062), radii=(0.040, 0.056, 0.056), blend=0.020,
          mirror=True, note="cushion of the big lower side swirl (widest point of the pear)"),
-    dict(name="tail_bun_up", center=(0.030, 0.158, 0.180), radii=(0.036, 0.052, 0.050), blend=0.020,
+    dict(name="tail_bun_up", center=(0.036, 0.166, 0.164), radii=(0.034, 0.050, 0.048), blend=0.020,
          mirror=True, note="cushion of the upper side swirl"),
     dict(name="tail_bun_back", center=(0.0, 0.188, 0.120), radii=(0.060, 0.048, 0.060), blend=0.022,
          mirror=False, note="cushion of the back swirl (the lock spiral lies on it)"),
@@ -75,7 +75,7 @@ SWIRLS: list[dict] = [
          start_deg=165.0, turns=1.44, r_out=0.0168, r_in=0.0078, fill=0.94, sink_out=-0.15, sink_in=-0.22,
          lead=0.070, lead_bend=3.0, fused=True, bone="tail_lower",
          note="the big lower curl of the side view"),
-    dict(name="tail_swirl_up", center=(0.064, 0.158, 0.188), axis=(1.0, 0.10, 0.62), focus=0.060,
+    dict(name="tail_swirl_up", center=(0.074, 0.168, 0.168), axis=(1.0, 0.14, 0.30), focus=0.060,
          start_deg=198.0, turns=1.42, r_out=0.0150, r_in=0.0072, fill=0.94, sink_out=-0.15, sink_in=-0.22,
          lead=0.060, lead_bend=4.0, fused=True, bone="tail_upper",
          note="upper side swirl: the breaking wave of the upper plume"),
@@ -122,7 +122,7 @@ PETALS: list[dict] = []
 
 
 def _petal(name: str, side: str, root, flow, length: float, width: float, peel: float, tip_dir=None,
-           mid_dir=None, yaw: float = 0.0, thick: float = 0.38, front: str = "fur_white",
+           mid_dir=None, yaw: float = 0.0, thick: float = 0.26, front: str = "fur_white",
            back: str = "mid_blue", bone: str = "tail_upper", right: Optional[dict] = None, **extra) -> None:
     PETALS.append(dict(name=name, side=side, root=tuple(root), flow=tuple(flow), length=length, width=width,
                        peel=peel, tip_dir=None if tip_dir is None else tuple(tip_dir),
@@ -146,45 +146,51 @@ def _petal_path(name: str, side: str, path, width: float, peel: float, **kw) -> 
 
 
 # ==== petal list ====
-# ---- lotus fan: rooted under the upper rim of the back swirl, climbing the
-# ---- rear slope; the free flames leave the rear-top shoulder radially (up and
-# ---- back) and hook sideways (ring of the back view)
-_petal("tail_lotus_C", "C", (0.0, 0.238, 0.164), (0.0, -0.5, 1.0), 0.142, 0.066, 0.50,
-       tip_rise=0.060, tip_dir=(0.0, 0.62, 0.78), tip_weight=0.85, hook=-28.0, rise=0.22)
-_petal("tail_lotus_a", "LR", (0.030, 0.236, 0.158), (0.50, -0.5, 1.0), 0.130, 0.058, 0.52, yaw=10.0,
-       tip_rise=0.050, tip_dir=(0.38, 0.55, 0.74), tip_weight=0.85, hook=25.0, rise=0.22,
-       right=dict(length=0.114, width=0.054, tip_dir=(0.25, 0.60, 0.76), hook=14.0))
-_petal("tail_lotus_b", "LR", (0.048, 0.232, 0.138), (1.0, -0.45, 0.50), 0.104, 0.052, 0.50, yaw=14.0,
-       tip_rise=0.040, tip_dir=(0.72, 0.45, 0.52), tip_weight=0.80, hook=-25.0, rise=0.22,
-       right=dict(length=0.094, tip_dir=(0.62, 0.52, 0.58), hook=-35.0))
+# Flow rule: the fur of the giant rolled tail runs clockwise seen from the
+# creature's left: up the front flank, back over the top, down the rear.
+# ---- rear lotus ring: flames radiating from the rim of the back swirl up the
+# ---- rear slope; the free halves leave the rear-top shoulder up and back
+_petal("tail_lotus_C", "C", (0.0, 0.238, 0.164), (0.0, -0.5, 1.0), 0.165, 0.064, 0.44,
+       tip_rise=0.045, tip_dir=(0.0, 0.55, 0.83), tip_weight=0.42, hook=0.0, rise=0.22)
+_petal("tail_lotus_a", "LR", (0.030, 0.236, 0.158), (0.50, -0.5, 1.0), 0.155, 0.058, 0.44, yaw=10.0,
+       tip_rise=0.040, tip_dir=(0.40, 0.52, 0.76), tip_weight=0.42, hook=0.0, rise=0.22,
+       right=dict(length=0.136, width=0.054, tip_dir=(0.28, 0.58, 0.77), hook=0.0))
+_petal("tail_lotus_b", "LR", (0.048, 0.232, 0.138), (1.0, -0.45, 0.50), 0.128, 0.052, 0.44, yaw=14.0,
+       tip_rise=0.034, tip_dir=(0.74, 0.42, 0.52), tip_weight=0.40, hook=0.0, rise=0.22,
+       right=dict(length=0.114, tip_dir=(0.64, 0.50, 0.58), hook=0.0))
 # ---- under layer: narrower flames whose tips show between C / a and a / b
-_petal("tail_lotus_u", "LR", (0.015, 0.240, 0.160), (0.24, -0.5, 1.0), 0.130, 0.046, 0.50, yaw=4.0,
-       lift=-0.004, tip_rise=0.050, tip_dir=(0.18, 0.60, 0.78), tip_weight=0.85, hook=18.0, rise=0.20,
-       back="light_blue", right=dict(length=0.116, tip_dir=(0.10, 0.66, 0.74), hook=-12.0))
-_petal("tail_lotus_v", "LR", (0.040, 0.235, 0.150), (0.78, -0.5, 0.80), 0.118, 0.046, 0.50, yaw=8.0,
-       lift=-0.004, tip_rise=0.045, tip_dir=(0.60, 0.50, 0.63), tip_weight=0.85, hook=-15.0, rise=0.20,
-       back="light_blue", right=dict(length=0.106, hook=-26.0))
+_petal("tail_lotus_u", "LR", (0.015, 0.240, 0.160), (0.24, -0.5, 1.0), 0.150, 0.046, 0.44, yaw=4.0,
+       lift=-0.004, tip_rise=0.040, tip_dir=(0.18, 0.58, 0.80), tip_weight=0.42, hook=0.0, rise=0.20,
+       back="light_blue", right=dict(length=0.134, tip_dir=(0.10, 0.64, 0.76), hook=0.0))
+_petal("tail_lotus_v", "LR", (0.040, 0.235, 0.150), (0.78, -0.5, 0.80), 0.138, 0.046, 0.44, yaw=8.0,
+       lift=-0.004, tip_rise=0.036, tip_dir=(0.60, 0.48, 0.64), tip_weight=0.42, hook=0.0, rise=0.20,
+       back="light_blue", right=dict(length=0.124, hook=0.0))
 # ---- lower ring: out of the lower rim of the back swirl over the rear ground lobes, hooking up
-_petal("tail_lotus_low", "LR", (0.044, 0.234, 0.092), (0.8, -0.2, -1.0), 0.096, 0.048, 0.50, yaw=-30.0,
-       tip_rise=0.035, tip_dir=(0.75, 0.35, 0.55), tip_weight=0.70, hook=-20.0, rise=0.25, bone="tail_lower",
-       back="light_blue", right=dict(length=0.086))
-# ---- flank wreaths: a long crescent over the upper side swirl (from the front
-# ---- of the swirl over its top) and one through the valley over the lower swirl
+_petal("tail_lotus_low", "LR", (0.044, 0.234, 0.092), (0.8, -0.2, -1.0), 0.110, 0.048, 0.44, yaw=-30.0,
+       tip_rise=0.030, tip_dir=(0.75, 0.35, 0.55), tip_weight=0.40, hook=0.0, rise=0.25, bone="tail_lower",
+       back="light_blue", right=dict(length=0.098))
+# ---- flank wreaths: long crescents around the side swirls (clockwise seen from the left)
 _petal_path("tail_wreath_up", "LR", [(0.084, 0.094, 0.176), (0.074, 0.098, 0.208), (0.060, 0.122, 0.246),
-                                     (0.054, 0.148, 0.257), (0.054, 0.170, 0.257)], 0.052, 0.68,
-            tip_rise=0.028, rise=0.22, right=dict(tip_rise=0.022))
-_petal_path("tail_wreath_low", "LR", [(0.092, 0.092, 0.098), (0.100, 0.122, 0.126), (0.100, 0.165, 0.131),
-                                      (0.096, 0.200, 0.128), (0.088, 0.226, 0.132)], 0.044, 0.66,
-            tip_rise=0.024, rise=0.22, bone="tail_lower", back="light_blue",
-            right=dict(tip_rise=0.018))
-# ---- crown: a flame on the summit and two up the rim of the dark rune face;
-# ---- their tips rise above the plume leaning back and outward (seen from the
-# ---- front they fan out behind the head); the front dome itself stays smooth
-_petal("tail_crown_C", "C", (0.0, 0.088, 0.270), (0.0, 1.0, 0.0), 0.094, 0.058, 0.40,
-       tip_rise=0.060, tip_dir=(0.0, 0.50, 0.87), tip_weight=0.85, hook=22.0)
-_petal("tail_crown_a", "LR", (0.046, 0.066, 0.214), (0.05, 0.30, 1.0), 0.092, 0.048, 0.52, yaw=-14.0,
-       tip_rise=0.040, tip_dir=(0.45, 0.72, 0.52), tip_weight=0.80, hook=-40.0,
-       right=dict(length=0.082, tip_dir=(0.35, 0.78, 0.52), hook=-30.0))
+                                     (0.054, 0.148, 0.257), (0.052, 0.176, 0.252), (0.050, 0.204, 0.232),
+                                     (0.048, 0.224, 0.200)], 0.056, 0.70,
+            tip_rise=0.030, rise=0.20, right=dict(tip_rise=0.024, trim=0.9))
+_petal_path("tail_wreath_mid", "LR", [(0.090, 0.074, 0.105), (0.096, 0.119, 0.142), (0.096, 0.177, 0.142),
+                                      (0.090, 0.222, 0.105), (0.080, 0.233, 0.070)], 0.050, 0.70,
+            tip_rise=0.026, rise=0.20, bone="tail_lower", back="light_blue",
+            right=dict(tip_rise=0.020, trim=0.92))
+_petal_path("tail_wreath_low", "LR", [(0.094, 0.087, 0.073), (0.098, 0.108, 0.110), (0.099, 0.148, 0.124),
+                                      (0.097, 0.188, 0.110), (0.090, 0.208, 0.078)], 0.044, 0.74,
+            tip_rise=0.018, rise=0.20, lift=0.003, bone="tail_lower",
+            right=dict(tip_rise=0.014))
+_petal_path("tail_wreath_front", "LR", [(0.088, 0.078, 0.050), (0.094, 0.070, 0.085), (0.090, 0.066, 0.125),
+                                        (0.078, 0.066, 0.165), (0.064, 0.070, 0.200)], 0.046, 0.64,
+            tip_rise=0.032, rise=0.22, back="light_blue", right=dict(tip_rise=0.026, trim=0.93))
+# ---- crown: broad flames lying on the summit, sweeping back, tips lifting off together
+_petal("tail_crown_C", "C", (0.0, 0.092, 0.262), (0.0, 1.0, 0.1), 0.125, 0.062, 0.42,
+       tip_rise=0.034, tip_dir=(0.0, 0.62, 0.78), tip_weight=0.35, hook=0.0)
+_petal("tail_crown_a", "LR", (0.036, 0.092, 0.246), (0.22, 1.0, 0.15), 0.115, 0.050, 0.44, yaw=-6.0,
+       tip_rise=0.028, tip_dir=(0.28, 0.62, 0.73), tip_weight=0.35, hook=0.0,
+       right=dict(length=0.102))
 
 #: lengthwise spans of the back swirl tube lock at LOD0
 _SWIRL_SEGMENTS = 60
@@ -592,7 +598,7 @@ def swirl_lock_specs(bp, lod: int = 0) -> list[locks.LockSpec]:
 # ---------------------------------------------------------------------------
 
 #: width profile of a petal: broad leaf with a soft pointed tip
-_PETAL_PROFILE = locks.leaf_profile(root=0.60, peak=0.42, tip_power=0.72, tip=0.04)
+_PETAL_PROFILE = locks.leaf_profile(root=0.45, peak=0.55, tip_power=0.95, tip=0.0)
 
 
 def _petal_thickness(q):
