@@ -1,0 +1,573 @@
+{
+ "name": "WT_HolyLight",
+ "region": "WorldTree",
+ "parts": [
+  {
+   "name": "SigilUpper",
+   "kind": "neon",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": false,
+   "neon": [
+    1.0,
+    0.9255,
+    0.5882
+   ],
+   "transparency": 0.12,
+   "lods": [
+    {
+     "tris": 9344,
+     "center": [
+      0.0,
+      23.775,
+      0.0
+     ],
+     "size": [
+      92.4001,
+      0.09,
+      92.4001
+     ]
+    },
+    {
+     "tris": 9344,
+     "center": [
+      0.0,
+      23.775,
+      0.0
+     ],
+     "size": [
+      92.4001,
+      0.09,
+      92.4001
+     ]
+    },
+    {
+     "tris": 9344,
+     "center": [
+      0.0,
+      23.775,
+      0.0
+     ],
+     "size": [
+      92.4001,
+      0.09,
+      92.4001
+     ]
+    }
+   ]
+  },
+  {
+   "name": "RunesUpper",
+   "kind": "neon",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": false,
+   "neon": [
+    1.0,
+    0.949,
+    0.7059
+   ],
+   "transparency": 0.05,
+   "lods": [
+    {
+     "tris": 3094,
+     "center": [
+      0.0,
+      23.775,
+      0.0
+     ],
+     "size": [
+      89.31,
+      0.09,
+      89.31
+     ]
+    },
+    {
+     "tris": 3094,
+     "center": [
+      0.0,
+      23.775,
+      0.0
+     ],
+     "size": [
+      89.31,
+      0.09,
+      89.31
+     ]
+    },
+    {
+     "tris": 3094,
+     "center": [
+      0.0,
+      23.775,
+      0.0
+     ],
+     "size": [
+      89.31,
+      0.09,
+      89.31
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SigilInner",
+   "kind": "neon",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": false,
+   "neon": [
+    1.0,
+    0.9255,
+    0.5882
+   ],
+   "transparency": 0.12,
+   "lods": [
+    {
+     "tris": 12816,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      125.34,
+      0.09,
+      125.34
+     ]
+    },
+    {
+     "tris": 12816,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      125.34,
+      0.09,
+      125.34
+     ]
+    },
+    {
+     "tris": 12816,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      125.34,
+      0.09,
+      125.34
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SigilStar",
+   "kind": "neon",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": false,
+   "neon": [
+    1.0,
+    0.9255,
+    0.5882
+   ],
+   "transparency": 0.1,
+   "lods": [
+    {
+     "tris": 7744,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      177.0808,
+      0.09,
+      177.0808
+     ]
+    },
+    {
+     "tris": 7744,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      177.0808,
+      0.09,
+      177.0808
+     ]
+    },
+    {
+     "tris": 7744,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      177.0808,
+      0.09,
+      177.0808
+     ]
+    }
+   ]
+  },
+  {
+   "name": "RunesLower",
+   "kind": "neon",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": false,
+   "neon": [
+    1.0,
+    0.949,
+    0.7059
+   ],
+   "transparency": 0.05,
+   "lods": [
+    {
+     "tris": 6542,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      185.31,
+      0.09,
+      185.31
+     ]
+    },
+    {
+     "tris": 6542,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      185.31,
+      0.09,
+      185.31
+     ]
+    },
+    {
+     "tris": 6542,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      185.31,
+      0.09,
+      185.31
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SigilOuter",
+   "kind": "neon",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": false,
+   "neon": [
+    1.0,
+    0.9255,
+    0.5882
+   ],
+   "transparency": 0.12,
+   "lods": [
+    {
+     "tris": 4704,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      188.9,
+      0.09,
+      188.9
+     ]
+    },
+    {
+     "tris": 4704,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      188.9,
+      0.09,
+      188.9
+     ]
+    },
+    {
+     "tris": 4704,
+     "center": [
+      0.0,
+      13.775,
+      0.0
+     ],
+     "size": [
+      188.9,
+      0.09,
+      188.9
+     ]
+    }
+   ]
+  },
+  {
+   "name": "FXTex_ShaftSoft",
+   "kind": "textured",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": true,
+   "textures": {
+    "BaseColor": "WT_HolyLight_FXTex_ShaftSoft_ColorMap.png"
+   },
+   "high_tris": 2,
+   "lods": [
+    {
+     "tris": 2,
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      2.0,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "FXTex_ShaftStreak",
+   "kind": "textured",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": true,
+   "textures": {
+    "BaseColor": "WT_HolyLight_FXTex_ShaftStreak_ColorMap.png"
+   },
+   "high_tris": 2,
+   "lods": [
+    {
+     "tris": 2,
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      2.0,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "FXTex_ShaftSoftR",
+   "kind": "textured",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": true,
+   "textures": {
+    "BaseColor": "WT_HolyLight_FXTex_ShaftSoftR_ColorMap.png"
+   },
+   "high_tris": 2,
+   "lods": [
+    {
+     "tris": 2,
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      2.0,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "FXTex_ShaftStreakR",
+   "kind": "textured",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": true,
+   "textures": {
+    "BaseColor": "WT_HolyLight_FXTex_ShaftStreakR_ColorMap.png"
+   },
+   "high_tris": 2,
+   "lods": [
+    {
+     "tris": 2,
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      2.0,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "FXTex_Glow",
+   "kind": "textured",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": true,
+   "textures": {
+    "BaseColor": "WT_HolyLight_FXTex_Glow_ColorMap.png"
+   },
+   "high_tris": 2,
+   "lods": [
+    {
+     "tris": 2,
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      2.0,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "FXTex_Spark",
+   "kind": "textured",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": true,
+   "textures": {
+    "BaseColor": "WT_HolyLight_FXTex_Spark_ColorMap.png"
+   },
+   "high_tris": 2,
+   "lods": [
+    {
+     "tris": 2,
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      2.0,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "FXTex_Petal",
+   "kind": "textured",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": true,
+   "textures": {
+    "BaseColor": "WT_HolyLight_FXTex_Petal_ColorMap.png"
+   },
+   "high_tris": 2,
+   "lods": [
+    {
+     "tris": 2,
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      2.0,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "FXTex_Dapple",
+   "kind": "textured",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": true,
+   "textures": {
+    "BaseColor": "WT_HolyLight_FXTex_Dapple_ColorMap.png"
+   },
+   "high_tris": 2,
+   "lods": [
+    {
+     "tris": 2,
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      2.0,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "FXTex_Ring",
+   "kind": "textured",
+   "collide": "none",
+   "castShadow": false,
+   "alpha": true,
+   "textures": {
+    "BaseColor": "WT_HolyLight_FXTex_Ring_ColorMap.png"
+   },
+   "high_tris": 2,
+   "lods": [
+    {
+     "tris": 2,
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      2.0,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  }
+ ],
+ "terrain": null,
+ "lodDistances": [
+  100000,
+  100000,
+  100000
+ ],
+ "cullDistance": 0,
+ "description": "세계수 신성한 빛 v2: 성소 바닥의 신성 문양(연꽃 고리·팔각별·룬 고리, 부품별 애니메이션) + 이펙트 텍스처(FXTex_*: 빛줄기·빛 번짐·반짝임·빛 꽃잎·햇빛 얼룩·빛 고리). 빛줄기 자체는 HQ_ZoneFX 가 Beam 으로 그림",
+ "pivot": "ground-centre; +Y up; asset front = -Z (Roblox LookVector)"
+}

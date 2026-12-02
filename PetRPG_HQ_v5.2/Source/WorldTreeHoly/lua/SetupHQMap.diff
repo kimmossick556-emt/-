@@ -1,0 +1,90 @@
+--- v5.2/SetupHQMap.lua
++++ patch/SetupHQMap.lua
+@@ -4,6 +4,7 @@
+ -- 하는 일
+ --  1) 3D 가져오기로 넣은 GLB 오브젝트들(이름: <에셋>_<부품>_LOD0/1/2)을 찾아 템플릿 보관함으로 옮김
+ --  2) 템플릿 설정: 고정, 충돌 방식, 그림자, 반투명(잎·유리·얼음), 네온(빛나는 부품), 불빛
++--     + 이펙트 텍스처(FXTex_* 부품)를 ReplicatedStorage.PetRPG_HQ_FX 속성에 적어 둠 (HQ_ZoneFX 의 세계수 빛줄기·입자가 씀)
+ --  3) TR_* 재질 견본의 PBR 텍스처로 지형 MaterialVariant(지역별 바닥 셰이더)를 만들고 지형 재질에 덮어씀
+ --  4) 지형이 비어 있으면 지형을 만듦
+ --  5) 배치 데이터대로 모든 오브젝트를 놓음 (LOD0 = Workspace, LOD1/LOD2 = ReplicatedStorage → 플레이어 쪽 LOD 스크립트가 거리마다 바꿈)
+@@ -61,6 +62,15 @@
+ 		for _, d in m:GetDescendants() do if d:IsA("BasePart") then left = true break end end
+ 		if not left then m:Destroy() end
+ 	end
++	-- 목록에서 빠진 옛 템플릿 정리 (예: 옛 세계수 빛줄기 WT_HolyLight 의 Rays / RaysCore / Circle)
++	local nStale = 0
++	for _, d in tplRoot:GetDescendants() do
++		if d:IsA("MeshPart") and not Manifest.parts[d.Name] then
++			found[d.Name] = nil
++			d:Destroy()
++			nStale += 1
++		end
++	end
+ 
+ 	-- ------------------------------------------------------------ 2) 템플릿 설정
+ 	local FID = { box = Enum.CollisionFidelity.Box, hull = Enum.CollisionFidelity.Hull,
+@@ -113,6 +123,43 @@
+ 		W(("SurfaceAppearance 가 없는 템플릿 %d개: 3D 가져오기 창에서 '텍스처 가져오기'를 켜고 GLB 로 다시 넣으세요"):format(noPBR))
+ 	end
+ 
++	-- ------------------------------------------------------------ 2a) 이펙트 텍스처 (FXTex_* 부품) -> ReplicatedStorage.PetRPG_HQ_FX 속성
++	-- 3D 가져오기 때 같이 올라간 텍스처의 주소를 적어 두면 HQ_ZoneFX 가 Beam·입자 텍스처로 씀. 이 부품들은 맵에 배치하지 않음.
++	-- (직접 올린 이미지를 쓰고 싶으면 이 폴더의 속성 값을 rbxassetid://... 로 바꾸면 됨)
++	local fxStore = ReplicatedStorage:FindFirstChild("PetRPG_HQ_FX")
++	if not fxStore then
++		fxStore = Instance.new("Folder")
++		fxStore.Name = "PetRPG_HQ_FX"
++		fxStore.Parent = ReplicatedStorage
++	end
++	local function contentId(inst, prop, contentProp)
++		local id
++		pcall(function() id = inst[prop] end)
++		if type(id) == "string" and id ~= "" then return id end
++		pcall(function() id = inst[contentProp].Uri end)
++		if type(id) == "string" and id ~= "" then return id end
++		return nil
++	end
++	local nFX, nFXMissing = 0, 0
++	for aname, A in Manifest.assets do
++		for _, P in A.parts do
++			if P.n:sub(1, 6) == "FXTex_" then
++				local t = found[aname .. "_" .. P.n .. "_LOD0"]
++				local sa = t and t:FindFirstChildOfClass("SurfaceAppearance")
++				local id = (sa and contentId(sa, "ColorMap", "ColorMapContent")) or (t and contentId(t, "TextureID", "TextureContent"))
++				if id then
++					fxStore:SetAttribute(P.n:sub(7), id)
++					nFX += 1
++				else
++					nFXMissing += 1
++				end
++			end
++		end
++	end
++	if nFXMissing > 0 then
++		W(("이펙트 텍스처 %d개를 찾지 못함: WT_HolyLight.glb 를 '텍스처 가져오기'를 켜고 다시 넣으세요 (없어도 기본 모양으로는 동작)"):format(nFXMissing))
++	end
++
+ 	-- ------------------------------------------------------------ 2b) 인터랙티브 잔디 템플릿 (GR_Tuft_*) -> ReplicatedStorage
+ 	local oldG = ReplicatedStorage:FindFirstChild("PetRPG_HQ_Grass"); if oldG then oldG:Destroy() end
+ 	local grassStore = Instance.new("Folder"); grassStore.Name = "PetRPG_HQ_Grass"
+@@ -236,7 +283,7 @@
+ 				for _, P in A.parts do
+ 					for li = 1, #P.lods do
+ 						local t = found[aname .. "_" .. P.n .. "_LOD" .. (li - 1)]
+-						if t then
++						if t and P.n:sub(1, 6) ~= "FXTex_" then      -- 이펙트 텍스처 운반용 부품은 배치하지 않음
+ 							local L = P.lods[li]
+ 							local m = t:Clone()
+ 							m.Size = Vector3.new(L.s[1], L.s[2], L.s[3]) * s
+@@ -291,8 +338,8 @@
+ 		tr.WaterReflectance = 0.55; tr.WaterWaveSize = 0.14; tr.WaterWaveSpeed = 8
+ 		tr.Decoration = true
+ 	end)
+-	print(("[HQ] 완료: 템플릿 %d개 (없음 %d), 지형 셰이더 %d개, 잔디 종류 %d개, 배치 %d곳 / 메시 파트 %d개, %.1f초")
+-		:format(nTpl, nMissing, nMV, nGrass, placed, parts, os.clock() - t0))
++	print(("[HQ] 완료: 템플릿 %d개 (없음 %d, 옛 템플릿 정리 %d), 지형 셰이더 %d개, 잔디 종류 %d개, 이펙트 텍스처 %d개, 배치 %d곳 / 메시 파트 %d개, %.1f초")
++		:format(nTpl, nMissing, nStale, nMV, nGrass, nFX, placed, parts, os.clock() - t0))
+ 	if #warns > 0 then print("[HQ] 경고 " .. #warns .. "개 — 위 출력 확인") end
+ 	print("[HQ] 이제 저장하세요 (파일 > 저장 / Ctrl+S)")
+ end
