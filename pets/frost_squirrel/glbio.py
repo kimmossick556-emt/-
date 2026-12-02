@@ -136,3 +136,56 @@ def write_simple_glb(path: str, positions, faces, colors=None, normals=None) -> 
         "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": 0}],
     }
     write_glb(path, Glb(js, bytearray(b"".join(chunks))))
+
+
+def write_textured_glb(path: str, positions, normals, uvs, faces, images: dict, tangents=None,
+                       roughness: float = 1.0, metallic: float = 1.0, name: str = "mesh") -> None:
+    """Static textured GLB.  images: {"basecolor": bytes, "orm": bytes, "normal": bytes} (PNG or JPEG)."""
+    chunks, views, accessors = [], [], []
+
+    def blob(raw: bytes, target: int | None = None) -> int:
+        off = sum(len(c) for c in chunks)
+        chunks.append(raw + b"\0" * ((4 - len(raw) % 4) % 4))
+        view = {"buffer": 0, "byteOffset": off, "byteLength": len(raw)}
+        if target:
+            view["target"] = target
+        views.append(view)
+        return len(views) - 1
+
+    def acc(data: np.ndarray, ctype: int, atype: str, target: int, minmax: bool = False) -> int:
+        a = {"bufferView": blob(data.tobytes(), target), "componentType": ctype, "count": len(data), "type": atype}
+        if minmax:
+            a["min"] = [float(v) for v in data.min(axis=0)]
+            a["max"] = [float(v) for v in data.max(axis=0)]
+        accessors.append(a)
+        return len(accessors) - 1
+
+    attrs = {"POSITION": acc(np.ascontiguousarray(positions, np.float32), 5126, "VEC3", 34962, True),
+             "NORMAL": acc(np.ascontiguousarray(normals, np.float32), 5126, "VEC3", 34962),
+             "TEXCOORD_0": acc(np.ascontiguousarray(uvs, np.float32), 5126, "VEC2", 34962)}
+    if tangents is not None:
+        attrs["TANGENT"] = acc(np.ascontiguousarray(tangents, np.float32), 5126, "VEC4", 34962)
+    idx_data = np.ascontiguousarray(faces, np.uint32).reshape(-1)
+    idx = acc(idx_data, 5125, "SCALAR", 34963)
+    accessors[idx]["count"] = int(idx_data.size)
+    imgs, texs = [], {}
+    for key, raw in images.items():
+        mime = "image/png" if raw[:4] == b"\x89PNG" else "image/jpeg"
+        imgs.append({"name": key, "bufferView": blob(raw), "mimeType": mime})
+        texs[key] = len(imgs) - 1
+    material = {"name": name + "_mat", "pbrMetallicRoughness": {"metallicFactor": metallic, "roughnessFactor": roughness}}
+    if "basecolor" in texs:
+        material["pbrMetallicRoughness"]["baseColorTexture"] = {"index": texs["basecolor"]}
+    if "orm" in texs:
+        material["pbrMetallicRoughness"]["metallicRoughnessTexture"] = {"index": texs["orm"]}
+    if "normal" in texs:
+        material["normalTexture"] = {"index": texs["normal"]}
+    js = {
+        "asset": {"version": "2.0", "generator": "petforge"},
+        "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": name}],
+        "meshes": [{"name": name, "primitives": [{"attributes": attrs, "indices": idx, "material": 0, "mode": 4}]}],
+        "materials": [material], "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": 0}],
+        "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}],
+        "images": imgs, "textures": [{"source": i, "sampler": 0} for i in range(len(imgs))],
+    }
+    write_glb(path, Glb(js, bytearray(b"".join(chunks))))

@@ -87,3 +87,137 @@ def bilinear(grid: np.ndarray, x: np.ndarray, y: np.ndarray, x0: float, y0: floa
     ty = fy - iy
     return (grid[iy, ix] * (1 - tx) * (1 - ty) + grid[iy, ix + 1] * tx * (1 - ty)
             + grid[iy + 1, ix] * (1 - tx) * ty + grid[iy + 1, ix + 1] * tx * ty)
+
+
+def vertex_face_table(n_vertices: int, faces: np.ndarray, width: int = 12) -> np.ndarray:
+    """(V, width) table of incident face indices (padded by repeating the first one)."""
+    order = np.argsort(faces.ravel(), kind="stable")
+    vert = faces.ravel()[order]
+    face = order // 3
+    start = np.searchsorted(vert, np.arange(n_vertices))
+    count = np.bincount(vert, minlength=n_vertices)
+    table = np.empty((n_vertices, width), np.int64)
+    for k in range(width):
+        idx = start + np.minimum(k, np.maximum(count - 1, 0))
+        table[:, k] = face[np.minimum(idx, len(face) - 1)]
+    return table
+
+
+def closest_on_triangles(p: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray):
+    """Closest point on triangles (broadcast).  Returns (barycentric (...,3), squared distance)."""
+    ab, ac, ap = b - a, c - a, p - a
+    d1 = np.einsum("...i,...i->...", ab, ap)
+    d2 = np.einsum("...i,...i->...", ac, ap)
+    bp = p - b
+    d3 = np.einsum("...i,...i->...", ab, bp)
+    d4 = np.einsum("...i,...i->...", ac, bp)
+    cp = p - c
+    d5 = np.einsum("...i,...i->...", ab, cp)
+    d6 = np.einsum("...i,...i->...", ac, cp)
+    va = d3 * d6 - d5 * d4
+    vb = d5 * d2 - d1 * d6
+    vc = d1 * d4 - d3 * d2
+    eps = 1e-30
+    # interior
+    denom = 1.0 / np.maximum(va + vb + vc, eps)
+    v = vb * denom
+    w = vc * denom
+    u = 1.0 - v - w
+    # edge / vertex regions (later assignments override earlier ones)
+    def setr(mask, uu, vv, ww):
+        nonlocal u, v, w
+        u = np.where(mask, uu, u)
+        v = np.where(mask, vv, v)
+        w = np.where(mask, ww, w)
+    zero = np.zeros_like(u)
+    one = np.ones_like(u)
+    t_bc = np.clip((d4 - d3) / np.maximum((d4 - d3) + (d5 - d6), eps), 0, 1)
+    setr((va <= 0) & ((d4 - d3) >= 0) & ((d5 - d6) >= 0), zero, 1 - t_bc, t_bc)
+    t_ac = np.clip(d2 / np.maximum(d2 - d6, eps), 0, 1)
+    setr((vb <= 0) & (d2 >= 0) & (d6 <= 0), 1 - t_ac, zero, t_ac)
+    t_ab = np.clip(d1 / np.maximum(d1 - d3, eps), 0, 1)
+    setr((vc <= 0) & (d1 >= 0) & (d3 <= 0), 1 - t_ab, t_ab, zero)
+    setr((d6 >= 0) & (d5 <= d6), zero, zero, one)
+    setr((d3 >= 0) & (d4 <= d3), zero, one, zero)
+    setr((d1 <= 0) & (d2 <= 0), one, zero, zero)
+    q = a * u[..., None] + b * v[..., None] + c * w[..., None]
+    d = p - q
+    return np.stack([u, v, w], -1), np.einsum("...i,...i->...", d, d)
+
+
+class SurfaceLookup:
+    """Closest point queries against a triangle mesh via the nearest vertices' incident faces."""
+
+    def __init__(self, positions: np.ndarray, faces: np.ndarray, normals: np.ndarray | None = None, width: int = 12):
+        from scipy.spatial import cKDTree
+        self.pos = np.asarray(positions, np.float64)
+        self.faces = faces
+        self.normals = normals if normals is not None else vertex_normals(self.pos, faces)
+        self.tree = cKDTree(self.pos)
+        self.table = vertex_face_table(len(self.pos), faces, width)
+
+    def query(self, points: np.ndarray, normals: np.ndarray | None = None, k: int = 6, chunk: int = 150000):
+        """Returns (face index, barycentric, distance) per point.
+
+        With `normals`, vertices whose normal opposes the query normal are skipped, so
+        the two sides of thin ribbons are not mixed up."""
+        n = len(points)
+        out_f = np.empty(n, np.int64)
+        out_b = np.empty((n, 3))
+        out_d = np.empty(n)
+        for s in range(0, n, chunk):
+            p = points[s:s + chunk]
+            _, nn = self.tree.query(p, k=k, workers=-1)
+            nn = nn.reshape(len(p), -1)
+            if normals is not None:
+                agree = np.einsum("nki,ni->nk", self.normals[nn], normals[s:s + chunk]) > 0.15
+                first = np.where(agree.any(1), agree.argmax(1), 0)
+                near = nn[np.arange(len(p)), first]
+            else:
+                near = nn[:, 0]
+            cand = self.table[near]                         # (n, width)
+            tri = self.pos[self.faces[cand]]                # (n, width, 3, 3)
+            bary, d2 = closest_on_triangles(p[:, None, :], tri[:, :, 0], tri[:, :, 1], tri[:, :, 2])
+            best = d2.argmin(1)
+            ar = np.arange(len(p))
+            out_f[s:s + chunk] = cand[ar, best]
+            out_b[s:s + chunk] = bary[ar, best]
+            out_d[s:s + chunk] = np.sqrt(d2[ar, best])
+        return out_f, out_b, out_d
+
+
+def ray_thickness(positions: np.ndarray, faces: np.ndarray, normals: np.ndarray, max_dist: float = 0.25,
+                  chunk: int = 400) -> np.ndarray:
+    """Distance from every vertex to the opposite wall along the inward normal (Moller-Trumbore)."""
+    tri = positions[faces]
+    a = tri[:, 0]
+    e1 = tri[:, 1] - a
+    e2 = tri[:, 2] - a
+    out = np.full(len(positions), max_dist)
+    for s in range(0, len(positions), chunk):
+        o = positions[s:s + chunk] - normals[s:s + chunk] * 1e-4
+        d = -normals[s:s + chunk]
+        pvec = np.cross(d[:, None, :], e2[None])                 # (n, F, 3)
+        det = np.einsum("fi,nfi->nf", e1, pvec)
+        inv = 1.0 / np.where(np.abs(det) < 1e-14, 1e-14, det)
+        tvec = o[:, None, :] - a[None]
+        u = np.einsum("nfi,nfi->nf", tvec, pvec) * inv
+        qvec = np.cross(tvec, e1[None])
+        v = np.einsum("ni,nfi->nf", d, qvec) * inv
+        t = np.einsum("fi,nfi->nf", e2, qvec) * inv
+        hit = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6) & (t > 1e-4) & (np.abs(det) > 1e-14)
+        t = np.where(hit, t, max_dist)
+        out[s:s + chunk] = t.min(1)
+    return out
+
+
+def geodesic(n: int, faces: np.ndarray, positions: np.ndarray, sources, mask: np.ndarray | None = None) -> np.ndarray:
+    """Dijkstra distance along mesh edges from a set of source vertices."""
+    import scipy.sparse.csgraph as csg
+    e = np.unique(np.sort(edges_of(faces), axis=1), axis=0)
+    if mask is not None:
+        e = e[mask[e[:, 0]] & mask[e[:, 1]]]
+    w = np.linalg.norm(positions[e[:, 0]] - positions[e[:, 1]], axis=1)
+    g = sp.coo_matrix((w, (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
+    d = csg.dijkstra(g, directed=False, indices=np.atleast_1d(sources), min_only=True)
+    return d
