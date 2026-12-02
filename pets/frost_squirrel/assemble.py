@@ -26,15 +26,20 @@ def to_bl(v: np.ndarray) -> np.ndarray:
 def export_textures(bake_dir: str, tex_dir: str) -> dict:
     os.makedirs(tex_dir, exist_ok=True)
     out = {}
-    jobs = {"basecolor": ("basecolor.png", 93, None), "normal": ("normal.png", 96, None), "orm": ("orm.png", 92, 1024)}
+    # qualities chosen so the finished GLB stays under 10 MB (upload limit of the shared Drive folder)
+    jobs = {"basecolor": ("basecolor.png", 91, None), "normal": ("normal.png", 94, None), "orm": ("orm.png", 92, 1024)}
     for key, (src, quality, size) in jobs.items():
         dst = os.path.join(tex_dir, f"frost_squirrel_{key}.jpg")
         srcp = os.path.join(bake_dir, src)
-        if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(srcp):
+        stamp = dst + f".q{quality}"
+        if not os.path.exists(dst) or not os.path.exists(stamp) or os.path.getmtime(dst) < os.path.getmtime(srcp):
             img = Image.open(srcp).convert("RGB")
             if size and img.width != size:
                 img = img.resize((size, size), Image.LANCZOS)
             img.save(dst, "JPEG", quality=quality, subsampling=0, optimize=True)
+            for old in [f for f in os.listdir(tex_dir) if f.startswith(os.path.basename(dst) + ".q")]:
+                os.remove(os.path.join(tex_dir, old))
+            open(stamp, "w").close()
         out[key] = os.path.abspath(dst)
     return out
 
@@ -165,8 +170,10 @@ def assemble(bake_dir: str, rig_prefix: str, out_glb: str, blend: str | None = N
         clips = motion.build_actions(arm, rig, fx_data)
 
     if blend:
-        bpy.ops.file.pack_all()
+        # textures stay next to the .blend (relative //tex/ paths) so every file is small enough to share
         bl.save_blend(blend)
+        bpy.ops.file.make_paths_relative()
+        bpy.ops.wm.save_mainfile()
 
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
@@ -174,7 +181,8 @@ def assemble(bake_dir: str, rig_prefix: str, out_glb: str, blend: str | None = N
         export_tangents=True, export_normals=True, export_texcoords=True, export_materials="EXPORT",
         export_image_format="AUTO", export_skins=True, export_all_influences=False,
         export_def_bones=False, export_animations=bool(clips), export_animation_mode="ACTIONS",
-        export_force_sampling=True, export_frame_step=1, export_optimize_animation_size=False,
+        export_force_sampling=True, export_frame_step=1, export_optimize_animation_size=True,
+        export_optimize_animation_keep_anim_armature=False,
         export_anim_single_armature=True, export_reset_pose_bones=True, export_morph=False,
         export_cameras=False, export_lights=False, export_extras=False, use_selection=False)
     return {"bones": len(bones), "clips": clips, "glb_bytes": os.path.getsize(out_glb)}
