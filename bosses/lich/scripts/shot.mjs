@@ -11,6 +11,7 @@ const sharp = (await import('/home/user/-/bosses/tools/node_modules/sharp/lib/in
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf('--' + k); if (i < 0) return false; args.splice(i, 1); return true; };
+const hideRe = opt('hide', null);
 const W = +opt('w', 800), H = +opt('h', 600), cols = +opt('cols', 4), skel = flag('skel'), nosheet = flag('nosheet'), keep = flag('keep');
 const html = path.resolve(args[0]), outDir = args[1], name = args[2], specs = args.slice(3);
 fs.mkdirSync(outDir, { recursive: true });
@@ -25,12 +26,13 @@ try { await page.waitForFunction('window.__lich && window.__lich.ready()', null,
 catch (e) { console.log('NOT READY', logs.join('\n')); await browser.close(); process.exit(1); }
 await page.evaluate(() => window.dispatchEvent(new Event('resize')));
 await page.waitForTimeout(400);
+if (hideRe) await page.evaluate((r) => window.__lich.hide(r), hideRe);
 const files = [];
 for (const sp of specs) {
-  const [clip, ts, cam = 'battle'] = sp.split('@');
+  const [clip, ts, cam = 'battle', sk = ''] = sp.split('@');
   const times = ts.split(',').map(Number);
   await page.evaluate(([clip, cam, skel]) => { const L = window.__lich; L.pause(); L.play(clip); L.seek(clip, 0);
-    if (cam[0] === '[') { const c = JSON.parse('[' + cam + ']'); L.setCam(c[0], c[1]); } else L.setView(cam); L.skeleton(!!skel); }, [clip, cam, skel]);
+    if (cam[0] === '[') { const c = JSON.parse('[' + cam + ']'); L.setCam(c[0], c[1]); } else L.setView(cam); L.skeleton(!!skel); }, [clip, cam, skel || sk === 'skel']);
   let cur = 0; const dt = 1 / 60;
   for (let i = 0; i < times.length; i++) {
     const n = Math.max(0, Math.round((times[i] - cur) / dt));

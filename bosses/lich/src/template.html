@@ -117,14 +117,14 @@ ol b { color: var(--fg); font-weight: 500; }
       <p class="eyebrow">Flame Lich · Rig &amp; Combat</p>
       <h1>화염 <span>리치</span></h1>
     </div>
-    <p class="spec" id="spec">Blender 5.0 · 공격 모션 5종 + 대기 · 뼈 110개 · 망토 가닥 22개</p>
+    <p class="spec" id="spec">뼈 188개 (재분할) · 공격 모션 5종 + 대기 · 60키/초 · 망토 가닥 22개 시뮬레이션</p>
   </header>
 
   <div class="main">
     <div class="stage-col">
       <div class="stage" id="stage">
         <canvas id="view" aria-label="화염 리치 3D 뷰어. 드래그해서 회전, 휠이나 핀치로 확대"></canvas>
-        <div class="badge"><b id="badge-clip">Idle</b><b id="badge-bones">110 bones</b></div>
+        <div class="badge"><b id="badge-clip">Idle</b><b id="badge-bones">188 bones</b></div>
         <div class="status" id="status">모델 불러오는 중…</div>
         <div class="hint">드래그 회전 · 휠/핀치 확대</div>
       </div>
@@ -132,11 +132,11 @@ ol b { color: var(--fg); font-weight: 500; }
       <div class="deck">
         <div class="moves" role="group" aria-label="모션 선택">
           <button type="button" class="atk" id="m-idle" data-clip="Idle" aria-pressed="true">대기<small>Idle · 8.0s 루프</small></button>
-          <button type="button" class="atk" id="m-1" data-clip="Attack1_EmberOrbs" aria-pressed="false">① 불씨 구체<small>3.6s</small></button>
-          <button type="button" class="atk" id="m-2" data-clip="Attack2_CloakSlash" aria-pressed="false">② 망토 베기<small>3.2s</small></button>
-          <button type="button" class="atk" id="m-3" data-clip="Attack3_ThornRing" aria-pressed="false">③ 가시 고리<small>3.7s</small></button>
-          <button type="button" class="atk" id="m-4" data-clip="Attack4_HellSpikes" aria-pressed="false">④ 지옥 가시<small>3.7s</small></button>
-          <button type="button" class="atk" id="m-5" data-clip="Attack5_DoomSun" aria-pressed="false">⑤ 멸망의 태양<small>7.5s</small></button>
+          <button type="button" class="atk" id="m-1" data-clip="Attack1_EmberOrbs" aria-pressed="false">① 불씨 구체<small>3.5s</small></button>
+          <button type="button" class="atk" id="m-2" data-clip="Attack2_CloakSlash" aria-pressed="false">② 망토 베기<small>3.3s</small></button>
+          <button type="button" class="atk" id="m-3" data-clip="Attack3_ThornRing" aria-pressed="false">③ 가시 고리<small>3.8s</small></button>
+          <button type="button" class="atk" id="m-4" data-clip="Attack4_HellSpikes" aria-pressed="false">④ 지옥 가시<small>3.8s</small></button>
+          <button type="button" class="atk" id="m-5" data-clip="Attack5_DoomSun" aria-pressed="false">⑤ 멸망의 태양<small>7.6s</small></button>
         </div>
         <div class="timeline">
           <button class="play" id="btn-play" type="button">일시정지</button>
@@ -164,7 +164,20 @@ ol b { color: var(--fg); font-weight: 500; }
     <aside>
       <section class="card">
         <h2>크기 기준</h2>
-        <p style="margin:0;font-size:13px;color:var(--muted)">회색 블록 더미가 유저(로블록스 기본 아바타 크기)다. 리치 키는 더미의 <b style="color:var(--glow)">2.5배</b>이고, 아바타를 5스터드로 보면 약 12.5스터드다. 더미는 리치 정면 7유닛(아바타 키의 약 4.9배) 거리에 서 있고, 모든 공격이 더미를 향해 날아가 맞는다.</p>
+        <p style="margin:0;font-size:13px;color:var(--muted)">회색 블록 더미가 유저(로블록스 기본 아바타 크기)다. 리치 키는 더미의 <b style="color:var(--glow)">2.5배</b>이고, 아바타를 5스터드로 보면 약 12.5스터드다. 더미는 리치 정면 7유닛 거리에 서 있고, 모든 공격이 더미를 향해 날아가 맞는다. 맞은 더미는 밀리고, 뜨고, 그을렸다가 제자리로 돌아온다.</p>
+      </section>
+
+      <section class="card">
+        <h2>뼈대 재분할</h2>
+        <table>
+          <thead><tr><th>부위 · 바뀐 점</th><th style="text-align:right">뼈</th></tr></thead>
+          <tbody>
+            <tr><td>몸통 <code>spine · chest · neck</code><small>각 뼈를 둘로 나눠 척추가 꺾이지 않고 휘어진다. 정수리 가시도 둘로 나눠 머리 움직임을 뒤따라 떨린다</small></td><td class="n">+4</td></tr>
+            <tr><td>날개 팔 <code>shoulder → arm → claw</code><small>가중치가 0이던 <code>arm</code>·<code>claw</code>에 견갑 바깥쪽과 칼날 뿌리를 다시 실어 팔꿈치와 손목이 생겼다. 칼날은 3마디 갈퀴로 나눠 벌리고 오므린다</small></td><td class="n">+8</td></tr>
+            <tr><td>망토 <code>cloakF/B × 22</code><small>가닥마다 3마디를 6마디로 나누고 천처럼 부드럽게 섞었다. 관성·공기 저항·몸 충돌·가닥 순서를 지키는 시뮬레이션을 구워 넣었다</small></td><td class="n">+66</td></tr>
+          </tbody>
+          <tfoot><tr><td>110 → 188 (캐릭터 171 + 이펙트 17)</td><td class="n">+78</td></tr></tfoot>
+        </table>
       </section>
 
       <section class="card">
@@ -172,11 +185,11 @@ ol b { color: var(--fg); font-weight: 500; }
         <table>
           <thead><tr><th>모션 · 연출</th><th style="text-align:right">길이</th></tr></thead>
           <tbody>
-            <tr><td>① 불씨 구체 <code>Attack1_EmberOrbs</code><small>구체 3개를 좌·우·좌로 발사. 불씨 꼬리를 끌고 날아가 유저에게 착탄하며 하나씩 폭발: 백열 핵·화염 구름·달궈진 바위·충격파·그을음</small></td><td class="n">3.6s</td></tr>
-            <tr><td>② 망토 베기 <code>Attack2_CloakSlash</code><small>근접기. 유저가 바로 앞까지 다가오면 몸을 비틀어 가시 망토 자락과 백열 칼선을 몸 주위로 휘두름(발사·이동 없음). 베인 유저는 밀려났다 돌아감</small></td><td class="n">3.2s</td></tr>
-            <tr><td>③ 가시 고리 <code>Attack3_ThornRing</code><small>가시 덩굴 고리를 세로로 세워 던지면 유저 앞에서 회전하며 갈아내고 불똥이 튄 뒤 회수</small></td><td class="n">3.7s</td></tr>
-            <tr><td>④ 지옥 가시 <code>Attack4_HellSpikes</code><small>땅을 내리치면 균열이 유저 쪽으로 번지며 흑요석 결정 7개가 점점 크게 솟고, 마지막 결정이 유저 발밑에서 터짐</small></td><td class="n">3.7s</td></tr>
-            <tr><td>⑤ 멸망의 태양 <code>Attack5_DoomSun</code><small>충전: 궤도 고리를 두른 불타는 태양과 빛기둥 → 투척 → 착탄: 섬광·3중 빛기둥·높이별 충격파 5겹·백열 핵·바위 폭풍·솟는 바위 첨탑 → 여파: 땅을 쓸고 퍼지는 화염 파도와 버섯 구름, 연기, 균열 크레이터</small></td><td class="n">7.5s</td></tr>
+            <tr><td>① 불씨 구체 <code>Attack1_EmberOrbs</code><small>몸을 틀어 왼 날개, 오른 날개 순으로 구체를 휘어 던지고, 머리 위 큰 구체를 두 날개로 내리꽂는다. 불꼬리 리본, 착탄마다 섬광·화염·파편·연기·그을음</small></td><td class="n" data-dur="Attack1_EmberOrbs">3.5s</td></tr>
+            <tr><td>② 망토 베기 <code>Attack2_CloakSlash</code><small>근접기. 몸을 감았다가 한 바퀴 넘게 돌며 망토를 채찍처럼 휘두르고, 이어서 솟구치며 올려 벤다. 둘째 타격에 더미가 떠서 날아간다</small></td><td class="n" data-dur="Attack2_CloakSlash">3.3s</td></tr>
+            <tr><td>③ 가시 고리 <code>Attack3_ThornRing</code><small>머리 위에서 고리를 불러 세운 뒤 톱날처럼 던진다. 더미를 여덟 번 갈아내며 불똥을 뿜고, 반대편으로 돌아와 왼 갈퀴에 잡힌다</small></td><td class="n" data-dur="Attack3_ThornRing">3.8s</td></tr>
+            <tr><td>④ 지옥 가시 <code>Attack4_HellSpikes</code><small>떠올랐다가 온몸으로 내리찍는다. 균열이 더미 쪽으로 달리고 흑요석 가시 7개가 차례로 솟아 마지막 가시가 더미를 쳐올린다. 가시는 부서지며 가라앉는다</small></td><td class="n" data-dur="Attack4_HellSpikes">3.8s</td></tr>
+            <tr><td>⑤ 멸망의 태양 <code>Attack5_DoomSun</code><small>세 번의 맥동으로 태양을 키우고 빛기둥·덩굴·자이로 고리가 감싼다. 뒤로 젖혔다가 내던지면 백색 섬광, 겹겹의 충격파, 바닥을 쓰는 화염 파도, 불기둥과 버섯 구름, 균열과 불비가 남는다</small></td><td class="n" data-dur="Attack5_DoomSun">7.6s</td></tr>
           </tbody>
         </table>
       </section>
@@ -195,13 +208,14 @@ ol b { color: var(--fg); font-weight: 500; }
         <table>
           <thead><tr><th>요소</th><th style="text-align:right">뼈</th></tr></thead>
           <tbody>
-            <tr><td>용암 구체 <code>fx_orb_0~2</code><small>균열 발광 암석 + 붉은 테두리 발광, 가늘게 꼬리를 끄는 불씨 리본, 착탄 시 흑요석 파편</small></td><td class="n">3</td></tr>
-            <tr><td>망토 참격 <code>fx_slash</code><small>갈고리 가시가 돋은 찢긴 망토 자락 5겹 + 백열 칼선 8줄이 휩쓸며 지나감</small></td><td class="n">1</td></tr>
-            <tr><td>가시 덩굴 고리 <code>fx_ring</code><small>세 가닥으로 꼬인 가시 덩굴, 십자형 큰 가시 6곳, 회전하는 쌍둥이 꼬리</small></td><td class="n">1</td></tr>
-            <tr><td>흑요석 결정 <code>fx_spike_0~6</code><small>들쭉날쭉한 결정 군집. 정면은 백열, 가장자리는 검게 타는 결정 셰이더, 바닥 파편</small></td><td class="n">7</td></tr>
-            <tr><td>태양·덩굴·원판 <code>fx_sun · fx_halo2a/b · fx_vines · fx_burst</code><small>가시 덩굴을 두른 태양과 십자 광선, 몸을 감는 덩굴 호 3개, 발광 테·바깥 가시 40개·방사 광선 36줄의 원판</small></td><td class="n">5</td></tr>
+            <tr><td>용암 구체 <code>fx_orb_0~2</code><small>균열 발광 암석 + 일렁이는 화염 껍질, 소용돌이치며 맺히고 곡선으로 날아간다. 불씨 꼬리와 아지랑이가 따라붙는다</small></td><td class="n">3</td></tr>
+            <tr><td>망토 참격 <code>fx_slash</code><small>찢긴 망토 자락과 백열 칼날 호가 휩쓴다. 호는 머리부터 그려지고 꼬리부터 노이즈로 타서 사라진다</small></td><td class="n">1</td></tr>
+            <tr><td>가시 덩굴 고리 <code>fx_ring</code><small>눕혀 불러 세워 던지는 톱날. 테두리 두 점의 리본, 갈아낼 때 튀는 불똥과 연기</small></td><td class="n">1</td></tr>
+            <tr><td>흑요석 결정 <code>fx_spike_0~6</code><small>튀어 올랐다 자리 잡는 결정. 뿌리는 달아오르고 가장자리는 검게 탄다. 균열·용암 웅덩이·파편이 함께 생긴다</small></td><td class="n">7</td></tr>
+            <tr><td>태양·덩굴·원판 <code>fx_sun · fx_halo2a/b · fx_vines · fx_burst</code><small>플라스마 껍질과 코로나, 빛줄기, 자이로처럼 도는 고리 둘, 몸을 감는 덩굴, 바닥 원판</small></td><td class="n">5</td></tr>
+            <tr><td>화면<small>깊이 기반 소프트 파티클, HDR 블룸, 충격파·열기 굴절, 화면 흔들림과 타격 정지, 비네트. 폭발 빛이 바닥과 리치를 실제로 비춘다</small></td><td class="n">–</td></tr>
           </tbody>
-          <tfoot><tr><td>캐릭터 93 + 이펙트 17</td><td class="n">110</td></tr></tfoot>
+          <tfoot><tr><td>캐릭터 171 + 이펙트 17</td><td class="n">188</td></tr></tfoot>
         </table>
       </section>
     </aside>

@@ -65,7 +65,7 @@ export function createStage(canvas, stageEl) {
     sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = 'uniform float uTime, uHeat; varying vec3 vWP;\n' + NOISE + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec2 fp = vWP.xz; float slab = crack(fp * 0.42 + 3.1); float fine = crack(fp * 1.7 - 7.3);
+        vec2 fp = vWP.xz; float slab = crack(fp * 0.62 + 3.1); float fine = crack(fp * 1.7 - 7.3);
         float grime = fbm(fp * 0.9) * 0.7 + fbm(fp * 4.3) * 0.3;
         float seam = 1.0 - smoothstep(0.0, 0.05, slab); float hair = 1.0 - smoothstep(0.0, 0.035, fine);
         diffuseColor.rgb *= (0.55 + 0.75 * grime) * (1.0 - 0.75 * seam) * (1.0 - 0.3 * hair);
@@ -73,9 +73,9 @@ export function createStage(canvas, stageEl) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(0.5 + 0.45 * grime - 0.2 * seam, 0.25, 1.0);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float breathe = 0.55 + 0.45 * sin(uTime * 0.9 + fbm(fp * 0.35) * 9.0);
-        float vein = seam * smoothstep(0.42, 0.75, fbm(fp * 0.23 + 11.0)) ;
+        float vein = seam * smoothstep(0.5, 0.8, fbm(fp * 0.23 + 11.0));
         float near = exp(-fr * fr / 30.0);
-        totalEmissiveRadiance += vec3(1.0, 0.16, 0.03) * vein * (0.35 + 1.1 * near) * breathe * (1.0 + 2.5 * uHeat);
+        totalEmissiveRadiance += vec3(0.55, 0.07, 0.012) * vein * (0.12 + 0.6 * near) * breathe * (1.0 + 4.0 * uHeat);
         totalEmissiveRadiance += vec3(0.5, 0.05, 0.015) * near * (0.10 + 0.25 * uHeat) * (0.6 + 0.4 * grime);`);
   };
   const floor = new THREE.Mesh(new THREE.CircleGeometry(46, 72), floorMat);
@@ -87,7 +87,7 @@ export function createStage(canvas, stageEl) {
   const rtScene = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4, depthTexture: depthTex });
   const rtFx = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false });
   const rtDist = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false });
-  const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.62, 0.55, 0.92);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.4, 0.45, 1.0);
   // uniforms every FX material shares
   const FXU = { uTime: U.time, uDepth: { value: depthTex }, uRes: { value: size }, uNearFar: { value: new THREE.Vector2(camera.near, camera.far) }, uDistRes: { value: new THREE.Vector2(1, 1) } };
 
@@ -109,11 +109,11 @@ export function createStage(canvas, stageEl) {
         float ca = uCA * (1.0 + 14.0 * length(d)) ;
         vec3 col = vec3(texture2D(tColor, uv + c * r2 * ca).r, texture2D(tColor, uv).g, texture2D(tColor, uv - c * r2 * ca).b);
         if (uRay.z > 0.002) {                                       // light shafts from the sun
-          vec2 dir = uRay.xy - uv; vec3 acc = vec3(0.0); float w = 1.0, j = hash(gl_FragCoord.xy + uTime);
-          for (int i = 0; i < 14; i++) { vec2 p = uv + dir * ((float(i) + j) / 14.0) * 0.92; acc += max(texture2D(tColor, p).rgb - 1.1, 0.0) * w; w *= 0.9; }
-          col += acc * (0.055 * uRay.z);
+          vec2 dir = uRay.xy - uv; vec3 acc = vec3(0.0); float w = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          for (int i = 0; i < 16; i++) { vec2 p = uv + dir * ((float(i) + j) / 16.0) * 0.9; acc += min(max(texture2D(tColor, p).rgb - 1.6, 0.0), 6.0) * w; w *= 0.92; }
+          col += acc * (0.012 * uRay.z);
         }
-        col *= uExposure; col += vec3(1.0, 0.72, 0.48) * uFlash;
+        col *= uExposure * (1.0 + 7.0 * uFlash); col += vec3(1.0, 0.72, 0.48) * uFlash * uFlash * 0.22;      // a flash over-exposes, it does not fog
         col = aces(col * 0.92);
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = mix(vec3(l), col, uSat);
         col = mix(col, col * vec3(1.04, 0.98, 0.94), 0.5);        // warm print

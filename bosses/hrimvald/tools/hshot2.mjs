@@ -29,16 +29,18 @@ const files = [];
 for (const sp0 of specs) {
   const [sp, view] = sp0.split('@');
   const [kind, a, b] = sp.split(':');
-  const c = view ? { view } : camObj;
+  const c = view ? { view: view.split('~')[0], dist: +(view.split('~')[1] || 0) || undefined, y: view.split('~')[2] ? +view.split('~')[2] : undefined } : camObj;
   let r;
   try {
     if (kind === 's') r = await page.evaluate(([t, c]) => window.__hv.shot(t, c), [+a, c]);
     else if (kind === 'i') r = await page.evaluate(([t, c]) => window.__hv.idle(t, c), [+a, c]);
+    else if (kind === 'p') r = await page.evaluate(([n, c]) => window.__hv.pose(n, c), [a, c]);
     else r = await page.evaluate(([id, t, c]) => window.__hv.attack(id, t, c), [+a, +b, c]);
   } catch (e) { console.log('EVAL ERROR', sp0, String(e).slice(0, 600)); break; }
-  const box = await page.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { x: r.x + window.scrollX, y: r.y + window.scrollY, width: r.width, height: r.height }; });
-  const fn = `${out}_${sp0.replace(/[:.@]/g, '_')}.png`;
-  await page.screenshot({ path: fn, clip: box, fullPage: true, timeout: 240000 });
+  // read the drawing buffer itself (a page screenshot can catch the compositor between presents and come out black)
+  const fn = `${out}_${sp0.replace(/[:.@~]/g, '_')}.png`;
+  const url = await page.evaluate(() => document.getElementById('c').toDataURL('image/png'));
+  fs.writeFileSync(fn, Buffer.from(url.split(',')[1], 'base64'));
   files.push(fn);
   if (!sheet) console.log('shot', fn, r);
 }
