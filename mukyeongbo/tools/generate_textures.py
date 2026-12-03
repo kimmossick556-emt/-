@@ -259,8 +259,15 @@ def flick_params(rng, steps=18, curl=0.5):
     return drift + rng.normal(0, curl * 0.35, steps) / math.sqrt(steps)
 
 
+# 가는 삐침(먹 덩이에서 튕겨 나간 실 같은 줄)을 그릴지. 가시처럼 보여서 끈다.
+# 꺼 두어도 난수는 그대로 쓰이므로 나머지 무늬(번짐·점·획)는 한 픽셀도 달라지지 않는다.
+HAIRLINES = False
+
+
 def flick(ink, x0, y0, ang, length, w0, turns, strength=1.0, upto=1.0):
     """가늘어지며 휘는 먹 줄. upto(0~1)만큼만 그린다."""
+    if not HAIRLINES:
+        return
     steps = len(turns)
     seg = length / steps
     x, y, a = x0, y0, ang
@@ -501,15 +508,15 @@ def make_drops(seed=37):
     for ang, dist, r in [(0.6, 0.37, 0.034), (2.5, 0.39, 0.02), (4.3, 0.35, 0.042), (5.4, 0.40, 0.015)]:
         sumi_blot(ink, c + math.cos(ang) * S * dist, c + math.sin(ang) * S * dist, S * r, bank, off=(ang * 200.0, 700.0))
     out.append(downsample(edge_fade(ink.a, 5 * SS)))
-    # B: 날아가는 먹방울(머리는 아래, 꼬리는 위로 가늘게 끌린다)
+    # B: 날아가는 먹방울(머리는 아래, 위로 짧고 뭉툭한 꼬리. 바늘처럼 길게 뽑지 않는다)
     ink = Ink(S, S)
     sumi_blot(ink, c - S * 0.01, S * 0.70, S * 0.17, bank, off=(250.0, 480.0), warp=0.24, cloud=0.28)
     pts = 16
     for k in range(pts):
         s0, s1 = k / pts, (k + 1) / pts
         bend = lambda q: c - S * 0.01 + S * 0.075 * math.sin(q * 2.2) * q
-        w = lambda q: S * (0.07 * (1 - q) ** 2.2 + 0.004)
-        ink.streak(bend(s0), S * (0.64 - 0.54 * s0), bend(s1), S * (0.64 - 0.54 * s1), w(s0), w(s1), strength=0.95 - 0.5 * s0)
+        w = lambda q: S * (0.085 * (1 - q) ** 1.5 + 0.016)
+        ink.streak(bend(s0), S * (0.64 - 0.20 * s0), bend(s1), S * (0.64 - 0.20 * s1), w(s0), w(s1), strength=0.95 - 0.5 * s0)
     speckle(ink, c + S * 0.085, S * 0.065, S * 0.012, rng, 0.8)
     speckle(ink, c - S * 0.17, S * 0.34, S * 0.018, rng, 0.6)
     speckle(ink, c + S * 0.19, S * 0.52, S * 0.011, rng, 0.9)
@@ -586,7 +593,7 @@ def make_ground_directional(seed=43):
     cx, cy = S / 2, S * 0.78
     bank = Bank(rng, 1024)
     ink = Ink(S, S)
-    # 위로 쓸려 올라간 옅은 먹 자국(마른 붓으로 스친 듯)
+    # 위로 쓸려 올라간 옅은 먹 자국(마른 붓으로 스친 듯). HAIRLINES 가 꺼져 있으면 그리지 않는다
     x, y = ink.x, ink.y
     n_long = bank.s("fine", x * 6.0, y * 0.35)
     n_cloud = bank.s("cloud", x * 0.8 + 300, y * 0.8)
@@ -596,8 +603,10 @@ def make_ground_directional(seed=43):
         w = rng.uniform(0.018, 0.045) * S
         ca, sa = math.cos(ang), math.sin(ang)
         smear = Ink(S, S)
-        smear.streak(cx + ca * S * 0.04, cy + sa * S * 0.04, cx + ca * ln, cy + sa * ln, w, w * 0.15, strength=rng.uniform(0.35, 0.6))
-        ink.a = screen(ink.a, smear.a * smoothstep(-0.5, 0.7, n_long + 0.5 * n_cloud))
+        strength = rng.uniform(0.35, 0.6)
+        if HAIRLINES:   # 끝이 뾰족한 줄기라 가시처럼 보인다: 삐침과 함께 끈다(방향은 위로 튄 점과 작은 덩이가 알려 준다)
+            smear.streak(cx + ca * S * 0.04, cy + sa * S * 0.04, cx + ca * ln, cy + sa * ln, w, w * 0.15, strength=strength)
+            ink.a = screen(ink.a, smear.a * smoothstep(-0.5, 0.7, n_long + 0.5 * n_cloud))
     # 박찬 자리의 먹 덩이
     sumi_blot(ink, cx, cy, S * 0.12, bank, off=(70.0, 20.0), squash=0.85, angle=math.pi / 2, warp=0.28, cloud=0.32)
     sumi_blot(ink, cx + S * 0.05, cy - S * 0.06, S * 0.07, bank, off=(480.0, 300.0), warp=0.3, cloud=0.3)
