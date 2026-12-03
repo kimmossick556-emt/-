@@ -37,7 +37,7 @@ const state = {
   wireframe: flag('wire', false),
   skeleton: flag('skeleton', false),
   shadow: flag('shadow', true),
-  bloom: flag('bloom', false),
+  bloom: flag('bloom', Boolean(meta.bloom)),
   userMoved: false,
 };
 
@@ -150,6 +150,8 @@ function setupModel(gltf) {
   lods = findLods(root);
   if (lods.levels.length) { state.lod = lods.levels[0]; showLod(lods, state.lod); }
   morphs = collectMorphTargets(root);
+  // morph targets named fx_* animate effects (driven by the clips); they are not expressions to pick by hand
+  for (const name of [...morphs.keys()]) if (/^fx[_.-]/i.test(name)) morphs.delete(name);
   root.traverse((o) => { if (o.isMesh && o.morphTargetInfluences) morphDefaults.set(o, o.morphTargetInfluences.slice()); });
   mixer = new THREE.AnimationMixer(root);
   for (const clip of clips) actions.set(clip.name, mixer.clipAction(clip));
@@ -181,7 +183,7 @@ function setupModel(gltf) {
   wireMaterial = new THREE.MeshBasicMaterial({ color: 0x0c1220, wireframe: true, transparent: true, opacity: 0.45, toneMapped: false, depthWrite: false });
 
   hasEmissive = collectMaterials(root).some(isEmissive);
-  if (hasEmissive && EmissiveBloom.supported(renderer)) bloom = new EmissiveBloom(renderer);
+  if (!meta.noBloom && hasEmissive && EmissiveBloom.supported(renderer)) bloom = new EmissiveBloom(renderer);
   else state.bloom = false;
 
   for (const m of collectMaterials(root)) for (const v of Object.values(m)) if (v && v.isTexture) renderer.initTexture(v);
@@ -464,6 +466,7 @@ function buildUi() {
 
   const toggles = [['autoRotate', UI.autoRotate], ['wireframe', UI.wireframe], ['skeleton', UI.skeleton], ['shadow', UI.shadow], ['bloom', UI.bloom]];
   for (const [key, text] of toggles) {
+    if (key === 'bloom' && meta.noBloom) continue; // built without the glow option
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'switch';

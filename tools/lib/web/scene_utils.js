@@ -34,7 +34,7 @@ export const FRONT_AXIS_YAW = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-x':
  * the creature's left, elevation above the horizon), e.g. `az30el15`.
  *
  * @param {string} name
- * @param {string} frontAxis one of '+z', '-z', '+x', '-x'
+ * @param {string} frontAxis one of '+z', '-z', '+x', '-x', or a yaw in degrees (from +Z towards +X)
  * @returns {{dir: THREE.Vector3, up: THREE.Vector3}|null}
  */
 export function resolveView(name, frontAxis = '+z') {
@@ -47,7 +47,8 @@ export function resolveView(name, frontAxis = '+z') {
     preset = { dir: [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], up: [0, 1, 0] };
     if (Math.abs(Math.cos(el)) < 1e-4) preset.up = [0, 0, el > 0 ? -1 : 1];
   }
-  const yaw = FRONT_AXIS_YAW[frontAxis] ?? 0;
+  // a number is a yaw in degrees from +Z towards +X, for models that face a diagonal
+  const yaw = FRONT_AXIS_YAW[frontAxis] ?? (Number.isFinite(Number(frontAxis)) ? THREE.MathUtils.degToRad(Number(frontAxis)) : 0);
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   return {
     dir: new THREE.Vector3(...preset.dir).normalize().applyQuaternion(q),
