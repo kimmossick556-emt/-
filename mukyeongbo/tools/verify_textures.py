@@ -76,15 +76,19 @@ def main():
     # 붓획 조각 이음매: 머리 오른쪽 끝 열 = 몸통 왼쪽 끝 열(주기상 이웃), 몸통 오른쪽 = 꼬리 왼쪽
     def col(fname, idx):
         return np.asarray(Image.open(os.path.join(TEX_DIR, fname)).convert("RGBA"))[:, idx, 3].astype(np.int16)
-    try:
-        d1 = int(np.abs(col("02a_brush_stroke_head.png", -1) - col("02b_brush_stroke_body.png", 0)).mean())
-        d2 = int(np.abs(col("02b_brush_stroke_body.png", -1) - col("02c_brush_stroke_tail.png", 0)).mean())
-        d3 = int(np.abs(col("02b_brush_stroke_body.png", -1) - col("02b_brush_stroke_body.png", 0)).mean())
-        ok = max(d1, d2, d3) <= 40
-        failed += (not ok)
-        print(f"붓획 이음매 평균 알파 차이(0~255): 머리→몸통 {d1}, 몸통→꼬리 {d2}, 몸통→몸통 {d3}  {'OK' if ok else 'FAIL'}")
-    except FileNotFoundError:
-        pass
+    for label, head, body, tail in [
+        ("붓획", "02a_brush_stroke_head.png", "02b_brush_stroke_body.png", "02c_brush_stroke_tail.png"),
+        ("흰 바탕", "07a_brush_white_head.png", "07b_brush_white_body.png", "07c_brush_white_tail.png"),
+    ]:
+        try:
+            d1 = int(np.abs(col(head, -1) - col(body, 0)).mean())
+            d2 = int(np.abs(col(body, -1) - col(tail, 0)).mean())
+            d3 = int(np.abs(col(body, -1) - col(body, 0)).mean())
+            ok = max(d1, d2, d3) <= 40
+            failed += (not ok)
+            print(f"{label} 이음매 평균 알파 차이(0~255): 머리→몸통 {d1}, 몸통→꼬리 {d2}, 몸통→몸통 {d3}  {'OK' if ok else 'FAIL'}")
+        except FileNotFoundError:
+            pass
     print(f"\n{len(files)}개 검사, 실패 {failed}개")
     return 1 if failed else 0
 

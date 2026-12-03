@@ -151,8 +151,12 @@ Config.Stroke = {
 	SideStrands = 2,        -- 개수(0~4). 성능 배율에 따라 줄어든다
 	SideStrandWidth = 0.32, -- 본 획 굵기에 대한 비율
 
-	-- 흰 결: 먹 물결을 따라 흐르는 가는 흰 줄(어두운 배경에서 물결이 읽히게 한다)
-	WhiteStreak = true,
+	-- 흰 바탕: 본 획 바로 뒤에 흰 획을 한 겹 깔아, 붓털이 지나가지 않은 빈 줄(飛白)이 흰 결로 비치게 한다.
+	-- Config.Textures 의 BrushWhite... 칸이 비어 있으면 켜 두어도 나오지 않는다.
+	WhiteBacking = true,
+
+	-- 흰 줄: 먹 물결을 따라 흐르는 가는 흰 획 한 가닥(선택). 흰 바탕만으로 부족할 때 켠다
+	WhiteStreak = false,
 	WhiteStreakWidth = 0.09, -- 본 획 굵기에 대한 비율
 }
 
@@ -235,6 +239,10 @@ Config.Textures = {
 	GroundBrushMark = "",   -- 04c_ground_brush_mark.png
 	SmokeFlipbook = "",     -- 05_ink_smoke_flipbook_4x4.png
 	Glint = "",             -- 06_glint_star.png  (흰 반짝임)
+	BrushWhiteFull = "",    -- 07_brush_white_full.png   (붓획 뒤에 까는 흰 바탕. 02 와 짝)
+	BrushWhiteHead = "",    -- 07a_brush_white_head.png  (02a 와 짝)
+	BrushWhiteBody = "",    -- 07b_brush_white_body.png  (02b 와 짝)
+	BrushWhiteTail = "",    -- 07c_brush_white_tail.png  (02c 와 짝)
 }
 
 ------------------------------------------------------------------------------
@@ -266,7 +274,7 @@ Config.Performance = {
 
 	-- 풀 크기 상한(전체 합계). 넘으면 해당 요소만 조용히 생략된다
 	MaxSprites = 260,   -- 먹방울 + 흰 반짝임
-	MaxBeams = 160,     -- 붓획 마디(본 획 + 곁가닥 + 흰 결) + 보일링 획
+	MaxBeams = 160,     -- 붓획 마디(본 획 + 흰 바탕 + 곁가닥) + 보일링 획
 	MaxEmitters = 48,   -- 플립북 파티클
 	MaxGroundMarks = 48, -- 바닥 자국
 	MaxSounds = 8,

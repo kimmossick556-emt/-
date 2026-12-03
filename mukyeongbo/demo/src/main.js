@@ -44,7 +44,8 @@ const Config = {
 		CurveSegments: 12,
 		SideStrands: 2,
 		SideStrandWidth: 0.32,
-		WhiteStreak: true,
+		WhiteBacking: true,
+		WhiteStreak: false,
 		WhiteStreakWidth: 0.09,
 	},
 	Glint: { Enabled: true, DepartCount: 3, TrailCount: 1, ArriveCount: 5, Size: { Min: 1.4, Max: 3.6 }, LifeTicks: { Min: 2, Max: 4 } },
@@ -1212,8 +1213,11 @@ class DashSession {
 		const flip = Math.random() < 0.5 ? 1 : -1;
 		const basePhase = 0; // 먼저 솟았다가 가라앉는다(아래쪽은 바닥 때문에 얕다)
 		const strands = [];
-		const add = (sideSign, phase, amplitude, offset, width, color, renderOrder) => {
+		const ink = { full: textures.brushFull, head: textures.brushHead, body: textures.brushBody, tail: textures.brushTail };
+		const white = { full: textures.brushWhiteFull, head: textures.brushWhiteHead, body: textures.brushWhiteBody, tail: textures.brushWhiteTail };
+		const add = (sideSign, phase, amplitude, offset, width, color, renderOrder, maps = ink, dry = false) => {
 			strands.push({
+				maps, // 이 가닥이 쓰는 텍스처 묶음
 				axis: UP.clone().addScaledVector(side, cfg.WaveTilt * sideSign).normalize(), // 물결이 출렁이는 방향
 				phase,
 				amplitude,
@@ -1221,7 +1225,7 @@ class DashSession {
 				width,
 				color,
 				renderOrder,
-				dry: color === Config.Colors.Paper, // 흰 결은 늘 마른 붓끝 텍스처로(군데군데 끊긴다)
+				dry, // 늘 마른 붓끝 텍스처로(군데군데 끊긴다)
 				segments: [],
 				lastNode: firstNode.clone(),
 				lastS: 0,
@@ -1229,11 +1233,13 @@ class DashSession {
 			});
 		};
 		add(flip, basePhase, 1, 0, 1, Config.Colors.Ink, 20);
+		// 흰 바탕: 본 획과 똑같은 길을 가는 흰 획을 바로 뒤에 깐다(빈 줄이 흰 결로 비친다)
+		if (cfg.WhiteBacking) add(flip, basePhase, 1, 0, 1, Config.Colors.Paper, 19, white);
 		for (let i = 1; i <= cfg.SideStrands; i++) {
 			const sign = i % 2 === 1 ? 1 : -1;
 			add(-flip * sign, basePhase + sign * rand(0.7, 1.4), rand(1.3, 1.9), sign * cfg.Width * rand(0.25, 0.5), cfg.SideStrandWidth * rand(0.8, 1.2), Config.Colors.Ink, 20);
 		}
-		if (cfg.WhiteStreak) add(flip, basePhase + 0.5, 1.15, cfg.Width * 0.12, cfg.WhiteStreakWidth, Config.Colors.Paper, 21);
+		if (cfg.WhiteStreak) add(flip, basePhase + 0.5, 1.15, cfg.Width * 0.12, cfg.WhiteStreakWidth, Config.Colors.Paper, 21, ink, true);
 		return strands;
 	}
 
@@ -1277,11 +1283,11 @@ class DashSession {
 		const count = strand.segments.length;
 		if (count >= 1 && !strand.dry) {
 			const last = strand.segments[count - 1];
-			last.material.map = count === 1 ? textures.brushHead : textures.brushBody;
+			last.material.map = count === 1 ? strand.maps.head : strand.maps.body;
 			last.material.needsUpdate = true;
 		}
 		// 첫 마디 하나뿐일 때는 머리와 꼬리가 다 있는 '한 획' 텍스처를 쓴다
-		const map = count === 0 && !strand.dry ? textures.brushFull : textures.brushTail;
+		const map = count === 0 && !strand.dry ? strand.maps.full : strand.maps.tail;
 		ribbon.set(previous, node, previousWidth, width, strand.color, cfg.FadeStages[0] ?? 0, map, strand.renderOrder);
 		if (this.waveAmplitude > 0.01 && s - fromS > 1e-4) {
 			const t0 = this.waveTangent(strand, fromS);
@@ -1891,6 +1897,10 @@ async function start() {
 		groundBrush: "04c_ground_brush_mark.png",
 		smoke: "05_ink_smoke_flipbook_4x4.png",
 		glint: "06_glint_star.png",
+		brushWhiteFull: "07_brush_white_full.png",
+		brushWhiteHead: "07a_brush_white_head.png",
+		brushWhiteBody: "07b_brush_white_body.png",
+		brushWhiteTail: "07c_brush_white_tail.png",
 	};
 	await Promise.all(
 		Object.entries(names).map(async ([key, file]) => {

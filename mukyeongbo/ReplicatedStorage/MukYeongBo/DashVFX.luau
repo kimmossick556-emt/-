@@ -117,7 +117,7 @@ end
 
 local function resolveTextures()
 	local textures = Config.Textures
-	local resolved = {
+	local resolved: any = {
 		splash = Config.ResolveAsset(textures.SplashFlipbook),
 		smoke = Config.ResolveAsset(textures.SmokeFlipbook),
 		brushFull = Config.ResolveAsset(textures.BrushFull),
@@ -128,8 +128,16 @@ local function resolveTextures()
 		groundDirectional = Config.ResolveAsset(textures.GroundDirectional),
 		groundBrush = Config.ResolveAsset(textures.GroundBrushMark),
 		glint = Config.ResolveAsset(textures.Glint),
+		-- 붓획 뒤에 까는 흰 바탕(먹 획 텍스처와 한 장씩 짝을 이룬다)
+		white = {
+			full = Config.ResolveAsset(textures.BrushWhiteFull),
+			head = Config.ResolveAsset(textures.BrushWhiteHead),
+			body = Config.ResolveAsset(textures.BrushWhiteBody),
+			tail = Config.ResolveAsset(textures.BrushWhiteTail),
+		},
 		drops = {} :: { string },
 	}
+	resolved.brush = { full = resolved.brushFull, head = resolved.brushHead, body = resolved.brushBody, tail = resolved.brushTail }
 	for _, id in { textures.DropA, textures.DropB, textures.DropC } do
 		local drop = Config.ResolveAsset(id)
 		if drop ~= "" then
@@ -407,8 +415,8 @@ end
 ------------------------------------------------------------------------------
 -- 세션: 붓획 (여러 가닥이 굽이치며 흐른다)
 ------------------------------------------------------------------------------
--- 가닥: 본 획 1개 + 곁가닥(가는 먹 줄기) + 흰 결. 가닥마다 물결의 박자와 기울기가 달라 서로 엇갈린다.
-local function buildStrands(direction: Vector3, firstNode: Vector3, quality: number): { any }
+-- 가닥: 본 획 1개 + 흰 바탕(본 획과 같은 길) + 곁가닥(가는 먹 줄기). 곁가닥은 물결의 박자와 기울기가 달라 본 획과 엇갈린다.
+local function buildStrands(direction: Vector3, firstNode: Vector3, quality: number, textures: any, strokeMode: string): { any }
 	local cfg = Config.Stroke
 	local side = direction:Cross(UP)
 	local flip = if rng:NextNumber() < 0.5 then 1 else -1
@@ -416,8 +424,9 @@ local function buildStrands(direction: Vector3, firstNode: Vector3, quality: num
 	local basePhase = 0 -- 먼저 솟았다가 가라앉는다(아래쪽은 바닥 때문에 얕다)
 
 	local strands: { any } = {}
-	local function add(sideSign: number, phase: number, amplitude: number, offset: number, width: number, color: Color3, zOffset: number)
+	local function add(sideSign: number, phase: number, amplitude: number, offset: number, width: number, color: Color3, zOffset: number, set: any?, dry: boolean?)
 		table.insert(strands, {
+			textures = set or textures.brush, -- 이 가닥이 쓰는 텍스처 묶음(full / head / body / tail)
 			axis = (UP + side * (tilt * sideSign)).Unit, -- 물결이 출렁이는 방향
 			phase = phase,
 			amplitude = amplitude, -- 본 획 물결 높이에 대한 배율
@@ -425,7 +434,7 @@ local function buildStrands(direction: Vector3, firstNode: Vector3, quality: num
 			width = width,         -- 본 획 굵기에 대한 비율
 			color = color,
 			zOffset = zOffset,
-			dry = color == Config.Colors.Paper, -- 흰 결은 늘 마른 붓끝 텍스처로 그린다(군데군데 끊긴다)
+			dry = dry == true, -- 늘 마른 붓끝 텍스처로 그린다(군데군데 끊긴다)
 			segments = {},
 			firstNode = firstNode,
 			lastNode = firstNode,
@@ -435,6 +444,14 @@ local function buildStrands(direction: Vector3, firstNode: Vector3, quality: num
 	end
 
 	add(flip, basePhase, 1, 0, 1, Config.Colors.Ink, cfg.ZOffset)
+	if cfg.WhiteBacking then
+		-- 본 획과 똑같은 길을 가는 흰 획을 살짝 뒤에 깐다. 짝이 되는 흰 텍스처가 있을 때만
+		local white = textures.white
+		local ready = if strokeMode == "single" then white.full ~= "" else (white.head ~= "" and white.body ~= "" and white.tail ~= "")
+		if ready then
+			add(flip, basePhase, 1, 0, 1, Config.Colors.Paper, cfg.ZOffset - 0.15, white)
+		end
+	end
 	local sideCount = math.floor(math.clamp(cfg.SideStrands, 0, 4) * math.min(1, quality) + 0.5)
 	for i = 1, sideCount do
 		local sign = if i % 2 == 1 then 1 else -1
@@ -449,8 +466,8 @@ local function buildStrands(direction: Vector3, firstNode: Vector3, quality: num
 		)
 	end
 	if cfg.WhiteStreak then
-		-- 흰 결은 먹 위에 보이도록 카메라 쪽으로 조금 당긴다
-		add(flip, basePhase + 0.5, 1.15, cfg.Width * 0.12, cfg.WhiteStreakWidth, Config.Colors.Paper, cfg.ZOffset + 0.25)
+		-- 흰 줄은 먹 위에 보이도록 카메라 쪽으로 조금 당긴다
+		add(flip, basePhase + 0.5, 1.15, cfg.Width * 0.12, cfg.WhiteStreakWidth, Config.Colors.Paper, cfg.ZOffset + 0.25, nil, true)
 	end
 	return strands
 end
@@ -494,7 +511,7 @@ end
 -- 가닥 하나를 진행도 s까지 한 마디 늘린다
 function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor: number)
 	local cfg = Config.Stroke
-	local textures = self.textures
+	local textures = strand.textures
 	local node = base + self:waveOffset(strand, s)
 	local fromS: number = strand.lastS
 	local transparency = cfg.FadeStages[1] or 0
@@ -515,7 +532,7 @@ function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor
 			segments[1] = segment
 			table.insert(self.strokeSegments, segment)
 		end
-		InkFx.SetBeam(segment.unit, strand.firstNode, node, fullWidth, fullWidth, strand.color, transparency, textures.brushFull, cfg.FaceCamera, strand.zOffset)
+		InkFx.SetBeam(segment.unit, strand.firstNode, node, fullWidth, fullWidth, strand.color, transparency, textures.full, cfg.FaceCamera, strand.zOffset)
 		self:curveBeam(strand, segment.unit, 0, s)
 		return
 	end
@@ -537,7 +554,7 @@ function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor
 		local last = segments[count]
 		if self.strokeTextured then
 			if not strand.dry then
-				InkFx.SetBeamTexture(last.unit, if count == 1 then textures.brushHead else textures.brushBody)
+				InkFx.SetBeamTexture(last.unit, if count == 1 then textures.head else textures.body)
 			end
 		else
 			InkFx.SetBeamWidths(last.unit, last.widthFrom, last.fullWidthTo)
@@ -549,9 +566,9 @@ function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor
 	if self.strokeTextured then
 		-- 첫 마디 하나뿐일 때는 머리와 꼬리가 다 있는 '한 획' 텍스처를 쓴다
 		if strand.dry or count > 0 then
-			texture = textures.brushTail
+			texture = textures.tail
 		else
-			texture = if textures.brushFull ~= "" then textures.brushFull else textures.brushHead
+			texture = if textures.full ~= "" then textures.full else textures.head
 		end
 	else
 		-- 텍스처 없음: 단색 띠. 시작은 가늘게 들어가고 끝은 붓끝처럼 뾰족하게
@@ -1004,7 +1021,7 @@ function DashVFX.Play(character: Model, startPos: Vector3, endPos: Vector3, opti
 		strokeMode = strokeMode,
 		strokeTextured = hasPieces,
 		strokeStage = 1,
-		strands = buildStrands(direction, firstNode, quality),
+		strands = buildStrands(direction, firstNode, quality, textures, strokeMode),
 		strokeLength = strokeLength, -- 계획한 수평 이동 거리(물결의 기준 길이)
 		-- 짧은 대쉬에서는 물결이 획보다 커지지 않게 줄인다
 		waveAmplitude = math.min(math.max(0, Config.Stroke.WaveAmplitude), strokeLength * 0.14),

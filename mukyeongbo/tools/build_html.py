@@ -39,8 +39,12 @@ TEXTURES = [
     ("04a_ground_splat_radial.png", "GroundRadial", "도착 바닥 자국"),
     ("04b_ground_splat_directional.png", "GroundDirectional", "출발 바닥 자국(뒤로 쏠린 튀김)"),
     ("04c_ground_brush_mark.png", "GroundBrushMark", "출발 바닥 붓 자국"),
-    ("05_ink_smoke_flipbook_4x4.png", "SmokeFlipbook", "소멸 순간 먹구름 (4x4, 16프레임)"),
+    ("05_ink_smoke_flipbook_4x4.png", "SmokeFlipbook", "소멸 순간 먹 번짐 (4x4, 16프레임)"),
     ("06_glint_star.png", "Glint", "흰 반짝임 (흰색으로만 쓴다)"),
+    ("07_brush_white_full.png", "BrushWhiteFull", "붓획 뒤 흰 바탕 한 장짜리 (02 와 짝)"),
+    ("07a_brush_white_head.png", "BrushWhiteHead", "붓획 뒤 흰 바탕 머리 (02a 와 짝)"),
+    ("07b_brush_white_body.png", "BrushWhiteBody", "붓획 뒤 흰 바탕 몸통 (02b 와 짝)"),
+    ("07c_brush_white_tail.png", "BrushWhiteTail", "붓획 뒤 흰 바탕 꼬리 (02c 와 짝)"),
 ]
 PREVIEW = "00_preview_sheet.png"
 
@@ -340,7 +344,7 @@ footer {{ border-top: 1px solid var(--line); padding: 1.5rem 1.25rem 3rem; color
 <header class="top">
   <div class="inner">
     <h1>묵영보 <span>墨影步</span></h1>
-    <p>무협 흑백 먹 스타일 대쉬 VFX. 스크립트 9개, 텍스처 13장(+미리보기 1장), 설치 가이드를 이 파일 하나에 담았다. 인터넷 연결 없이 열린다.</p>
+    <p>무협 흑백 먹 스타일 대쉬 VFX. 스크립트 9개, 텍스처 17장(+미리보기 1장), 설치 가이드를 이 파일 하나에 담았다. 인터넷 연결 없이 열린다.</p>
   </div>
 </header>
 
@@ -359,7 +363,7 @@ footer {{ border-top: 1px solid var(--line); padding: 1.5rem 1.25rem 3rem; color
   <ol class="steps">
     <li><strong>폴더 만들기</strong><br>ReplicatedStorage 안에 <code>MukYeongBo</code> 폴더를 만든다.</li>
     <li><strong>스크립트 9개 붙여넣기</strong><br>아래 목록에서 종류와 위치를 보고 같은 이름으로 만든 뒤 코드를 복사해 넣는다.</li>
-    <li><strong>텍스처 올리기</strong><br>13장을 내려받아 직접 업로드하고, 받은 ID를 <code>Config.Textures</code> 칸에 넣는다. 비워 둬도 기본 도형으로 동작한다.</li>
+    <li><strong>텍스처 올리기</strong><br>17장을 내려받아 직접 업로드하고, 받은 ID를 <code>Config.Textures</code> 칸에 넣는다. 비워 둬도 기본 도형으로 동작한다.</li>
     <li><strong>테스트</strong><br>설치 가이드 끝의 체크리스트를 따라 혼자, 그리고 2명 이상으로 확인한다.</li>
   </ol>
   <div class="notice">
