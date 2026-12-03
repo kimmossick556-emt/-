@@ -464,8 +464,10 @@ function Session:onDepart(position: Vector3)
 	Appearance.Hide(self.character, self, Config.Appearance.MaxHideSeconds / StepClock.GetTimeScale())
 	preReveal[self.character] = self
 
+	-- 먹 튀김과 먹방울은 항상 '실제 발 위치'에서 나온다(공중이면 공중에서 터진다).
+	-- 바닥 자국만, 발밑 바로 아래(RayDistance 안)에 바닥이 있을 때 그 바닥에 깐다.
+	local feet = position - UP * self.groundOffset
 	local hit = InkFx.FindGround(position, self.groundOffset + Config.Ground.RayDistance)
-	local feet = if hit then hit.Position else position - UP * self.groundOffset
 
 	if hit and Config.Ground.Enabled then
 		local ground = Config.Ground
@@ -474,7 +476,7 @@ function Session:onDepart(position: Vector3)
 		-- 붓 자국: 텍스처의 오른쪽이 대쉬 방향을 보게 깐다(텍스처 위쪽 = 법선 × 방향)
 		if textures.groundBrush ~= "" then
 			self:addGroundMark(InkFx.PlaceGroundMark(
-				feet + direction * ground.BrushMarkSize * 0.2,
+				hit.Position + direction * ground.BrushMarkSize * 0.2,
 				hit.Normal,
 				hit.Normal:Cross(direction),
 				ground.BrushMarkSize,
@@ -486,7 +488,7 @@ function Session:onDepart(position: Vector3)
 		-- 박차고 나간 반대쪽으로 쏠린 먹 튀김. 방향성 텍스처는 먹 덩어리가 그림 아래쪽에 있어 그만큼 뒤로 민다
 		if textures.groundDirectional ~= "" then
 			self:addGroundMark(InkFx.PlaceGroundMark(
-				feet - direction * ground.DepartSplatSize * 0.3,
+				hit.Position - direction * ground.DepartSplatSize * 0.3,
 				hit.Normal,
 				-direction,
 				ground.DepartSplatSize,
@@ -495,7 +497,7 @@ function Session:onDepart(position: Vector3)
 				textures.groundDirectional
 			))
 		else
-			self:addGroundMark(InkFx.PlaceGroundMark(feet, hit.Normal, -direction, ground.DepartSplatSize, ink, stage, textures.groundRadial))
+			self:addGroundMark(InkFx.PlaceGroundMark(hit.Position, hit.Normal, -direction, ground.DepartSplatSize, ink, stage, textures.groundRadial))
 		end
 	end
 
@@ -525,13 +527,15 @@ end
 function Session:onArrive(position: Vector3)
 	local ink = Config.Colors.Ink
 	local direction: Vector3 = self.direction
+	-- 먹 튀김과 먹방울은 항상 '실제 발 위치'에서 나온다(공중이면 공중에서 터진다).
+	-- 바닥 자국만, 발밑 바로 아래(RayDistance 안)에 바닥이 있을 때 그 바닥에 깐다.
+	local feet = position - UP * self.groundOffset
 	local hit = InkFx.FindGround(position, self.groundOffset + Config.Ground.RayDistance)
-	local feet = if hit then hit.Position else position - UP * self.groundOffset
 
 	if hit and Config.Ground.Enabled then
 		local ground = Config.Ground
 		self:addGroundMark(InkFx.PlaceGroundMark(
-			feet,
+			hit.Position,
 			hit.Normal,
 			direction,
 			ground.ArriveSplatSize,

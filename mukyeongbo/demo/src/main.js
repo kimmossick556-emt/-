@@ -48,7 +48,7 @@ const Config = {
 		DropGravity: 60,
 		WhiteDropRatio: 0.18,
 	},
-	Ground: { BrushMarkSize: 9, DepartSplatSize: 8, ArriveSplatSize: 10, FadeStages: [0.05, 0.3, 0.55, 0.8], RayDistance: 9 },
+	Ground: { BrushMarkSize: 9, DepartSplatSize: 8, ArriveSplatSize: 10, FadeStages: [0.05, 0.3, 0.55, 0.8], RayDistance: 1.5 },
 	Camera: { BaseFov: 65, FovPunch: 4, FovRecover: 0.3 },
 	Colors: { Ink: 0x000000, Paper: 0xffffff },
 };
@@ -1053,7 +1053,7 @@ class DashSession {
 	findGround(root) {
 		const feetY = root.y - ROOT_HEIGHT;
 		const floor = groundHeightAt(root.x, root.z, feetY, 0.3);
-		if (feetY - floor > Config.Ground.RayDistance) return null; // 공중 대쉬: 바닥 자국 생략
+		if (feetY - floor > Config.Ground.RayDistance) return null; // 떠 있다(점프·공중 대쉬): 바닥 자국 생략
 		return new THREE.Vector3(root.x, floor, root.z);
 	}
 
@@ -1166,19 +1166,20 @@ class DashSession {
 		const ground = Config.Ground;
 		this.player.setHidden(true);
 
+		// 먹 튀김과 먹방울은 항상 실제 발 위치에서 나온다. 바닥 자국만 발밑 가까이에 바닥이 있을 때 깐다
+		const feet = new THREE.Vector3(root.x, root.y - ROOT_HEIGHT, root.z);
 		const hit = this.findGround(root);
-		const feet = hit || new THREE.Vector3(root.x, root.y - ROOT_HEIGHT, root.z);
 		if (hit) {
 			const stage = ground.FadeStages[0];
 			// 붓 자국: 텍스처의 오른쪽이 대쉬 방향을 보게 깐다(위쪽 = 법선 × 방향)
 			const brushTop = new THREE.Vector3().crossVectors(UP, direction);
 			this.addGroundMark(
-				placeGroundMark(feet.clone().addScaledVector(direction, ground.BrushMarkSize * 0.2), brushTop, ground.BrushMarkSize, ink, stage, textures.groundBrush)
+				placeGroundMark(hit.clone().addScaledVector(direction, ground.BrushMarkSize * 0.2), brushTop, ground.BrushMarkSize, ink, stage, textures.groundBrush)
 			);
 			// 박차고 나간 반대쪽으로 쏠린 먹 튀김
 			const back = direction.clone().negate();
 			this.addGroundMark(
-				placeGroundMark(feet.clone().addScaledVector(direction, -ground.DepartSplatSize * 0.3), back, ground.DepartSplatSize, ink, stage, textures.groundDirectional)
+				placeGroundMark(hit.clone().addScaledVector(direction, -ground.DepartSplatSize * 0.3), back, ground.DepartSplatSize, ink, stage, textures.groundDirectional)
 			);
 		}
 
@@ -1197,10 +1198,11 @@ class DashSession {
 
 	onArrive(root) {
 		const ground = Config.Ground;
+		// 먹 튀김과 먹방울은 항상 실제 발 위치에서 나온다. 바닥 자국만 발밑 가까이에 바닥이 있을 때 깐다
+		const feet = new THREE.Vector3(root.x, root.y - ROOT_HEIGHT, root.z);
 		const hit = this.findGround(root);
-		const feet = hit || new THREE.Vector3(root.x, root.y - ROOT_HEIGHT, root.z);
 		if (hit) {
-			this.addGroundMark(placeGroundMark(feet, this.direction, ground.ArriveSplatSize, Config.Colors.Ink, ground.FadeStages[0], textures.groundRadial));
+			this.addGroundMark(placeGroundMark(hit, this.direction, ground.ArriveSplatSize, Config.Colors.Ink, ground.FadeStages[0], textures.groundRadial));
 		}
 		const splashSize = Config.Ink.ArriveSplashSize;
 		this.playFlipbook("splash", feet.clone().addScaledVector(UP, splashSize * Config.Ink.SplashLift), splashSize);
