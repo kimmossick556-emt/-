@@ -90,7 +90,13 @@ function DashSolver.Solve(startPos: Vector3, direction: Vector3, groundOffset: n
 
 	local steps = math.max(1, math.ceil(distance / math.max(0.5, cfg.StepLength)))
 	local stepLength = distance / steps
+	-- 벽 검사 높이(루트 파트 기준): 허리, 머리, 그리고 땅에 서 있을 때는 '넘을 수 있는 높이 바로 위'
+	-- 마지막 것은 허리보다 낮은 울타리·턱을 잡아낸다
 	local heights = { 0, cfg.HeadCheckHeight }
+	local lowHeight = cfg.StepUpHeight + 0.2 - hipOffset
+	if grounded and lowHeight < -0.3 then
+		table.insert(heights, lowHeight)
+	end
 	local position = startPos
 
 	for _ = 1, steps do
@@ -117,8 +123,15 @@ function DashSolver.Solve(startPos: Vector3, direction: Vector3, groundOffset: n
 			-- 지면 따라가기: 조금 위에서 아래로 쏴서 바닥 높이를 찾는다. 낭떠러지면 높이를 유지한다
 			local probe = nextPosition + Vector3.new(0, cfg.StepUpHeight, 0)
 			local floorHit = Workspace:Raycast(probe, DOWN * (cfg.StepUpHeight + hipOffset + cfg.StepDownHeight), rayParams)
-			if floorHit and floorHit.Normal.Y >= cfg.WalkableNormalY then
-				nextPosition = Vector3.new(nextPosition.X, floorHit.Position.Y + hipOffset, nextPosition.Z)
+			if floorHit then
+				local rise = floorHit.Position.Y - (position.Y - hipOffset)
+				if rise > cfg.StepUpHeight then
+					-- 한 번에 올라설 수 없는 턱: 실제 캐릭터도 여기서 막히므로 더 나아가지 않는다
+					break
+				end
+				if floorHit.Normal.Y >= cfg.WalkableNormalY then
+					nextPosition = Vector3.new(nextPosition.X, floorHit.Position.Y + hipOffset, nextPosition.Z)
+				end
 			end
 		end
 

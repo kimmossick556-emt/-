@@ -150,6 +150,7 @@ local function clonePart(source: BasePart): BasePart?
 	clone.Material = Config.Afterimage.Material
 	clone.Color = Config.Colors.Ink
 	clone.Transparency = 1
+	clone.LocalTransparencyModifier = 0 -- 1인칭/근접 카메라가 원본에 걸어 둔 값이 따라오지 않게 한다
 	return clone
 end
 
@@ -230,9 +231,17 @@ local function startSweeper()
 				if not character:IsDescendantOf(Workspace) then
 					disposeCache(cache)
 				else
+					-- 오래 쉰 틀을 지우되, 지금 구성과 맞는 틀은 KeepWarmRigs개까지 남겨 둔다
+					local keep = math.max(0, Config.Afterimage.KeepWarmRigs)
 					for i = #cache.free, 1, -1 do
 						local rig = cache.free[i]
-						if now - rig.lastUsed > idleLimit or rig.generation ~= cache.generation then
+						local stale = rig.generation ~= cache.generation or not rig.model.Parent
+						if stale then
+							table.remove(cache.free, i)
+							destroyRig(cache, rig)
+						elseif keep > 0 then
+							keep -= 1
+						elseif now - rig.lastUsed > idleLimit then
 							table.remove(cache.free, i)
 							destroyRig(cache, rig)
 						end
@@ -475,11 +484,28 @@ end
 -- 잔상 틀을 하나 미리 만들어 둔다(첫 대쉬에서 복제하느라 끊기는 것을 줄인다). 화면에는 아무것도 보이지 않는다
 function Afterimage.Prewarm(character: Model)
 	local cache = getCache(character)
-	local rig = acquireRig(cache)
+	-- 쉬고 있는 틀 중 지금 구성과 맞는 것만 센다
+	local ready = 0
+	for _, rig in cache.free do
+		if rig.generation == cache.generation and rig.model.Parent then
+			ready += 1
+		end
+	end
+	local target = math.min(math.max(1, Config.Afterimage.KeepWarmRigs), Config.Afterimage.MaxRigsPerCharacter)
+	if ready >= target or cache.rigCount >= Config.Afterimage.MaxRigsPerCharacter then
+		return
+	end
+	local rig = buildRig(cache)
 	if rig then
-		rig.inUse = false
-		rig.lastUsed = os.clock()
 		table.insert(cache.free, rig)
+	end
+	-- 한 프레임에 하나씩만 만든다
+	if ready + 1 < target then
+		task.delay(0.1, function()
+			if not cache.disposed and character:IsDescendantOf(Workspace) then
+				Afterimage.Prewarm(character)
+			end
+		end)
 	end
 end
 

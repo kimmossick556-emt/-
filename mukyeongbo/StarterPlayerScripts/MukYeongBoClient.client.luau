@@ -71,17 +71,28 @@ local function runMovement(character: Model, humanoid: Humanoid, root: BasePart,
 		velocity.SecondaryTangentAxis = Vector3.zAxis
 	end
 
+	-- 위치 곡선 1-(1-x)^p : 처음에 빠르고 끝에서 멈춘다
 	local power = math.max(1, Config.Dash.EaseOutPower)
-	local function applySpeed(progress: number)
-		-- 위치 곡선 1-(1-x)^p 의 기울기: 처음에 빠르고 끝에서 멈춘다
-		local speed = distance / duration * power * (1 - progress) ^ (power - 1)
+	local function targetDistance(seconds: number): number
+		return distance * (1 - (1 - math.clamp(seconds / duration, 0, 1)) ^ power)
+	end
+	local maxSpeed = distance / duration * power * 2
+
+	-- '다음 프레임 끝에 있어야 할 거리 - 지금까지 명령한 거리'로 속도를 정한다.
+	-- 곡선의 순간 기울기를 그대로 쓰면 프레임마다 조금씩 더 나가 도착점을 지나치기 때문이다.
+	-- (실제 위치가 아니라 명령한 거리를 기준으로 하므로, 벽에 막혔다고 속도가 치솟지 않는다)
+	local commanded = 0
+	local currentSpeed = 0
+	local function setSpeed(speed: number)
+		currentSpeed = math.clamp(speed, 0, maxSpeed)
 		if hover then
-			velocity.VectorVelocity = direction * speed
+			velocity.VectorVelocity = direction * currentSpeed
 		else
-			velocity.PlaneVelocity = Vector2.new(direction.X * speed, direction.Z * speed)
+			velocity.PlaneVelocity = Vector2.new(direction.X * currentSpeed, direction.Z * currentSpeed)
 		end
 	end
-	applySpeed(0)
+	local firstFrame = 1 / 60
+	setSpeed(targetDistance(firstFrame) / firstFrame)
 	velocity.Parent = root
 
 	local elapsed = 0
@@ -105,12 +116,13 @@ local function runMovement(character: Model, humanoid: Humanoid, root: BasePart,
 
 	connection = RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
-		local progress = elapsed / duration
-		if progress >= 1 or humanoid.Health <= 0 or not root.Parent or not character.Parent then
+		commanded += currentSpeed * dt
+		if elapsed >= duration or humanoid.Health <= 0 or not root.Parent or not character.Parent then
 			finish()
 			return
 		end
-		applySpeed(progress)
+		local nextFrame = math.clamp(dt, 1 / 240, 1 / 15)
+		setSpeed((targetDistance(elapsed + nextFrame) - commanded) / nextFrame)
 	end)
 end
 
@@ -148,8 +160,19 @@ local function tryDash()
 
 	-- 서버에 알리고(쿨다운 판정 + 다른 플레이어에게 전달), 기다리지 않고 바로 재생한다
 	remote:FireServer(startPos, direction)
-	DashVFX.Play(character, startPos, endPos, { isLocal = true, direction = direction })
-	runMovement(character, humanoid, root, startPos, endPos, grounded, DashVFX.GetMoveDuration())
+
+	-- 이펙트에서 오류가 나도 이동과 '대쉬 중' 상태가 꼬이지 않게 따로 감싼다
+	local played, playError = pcall(DashVFX.Play, character, startPos, endPos, { isLocal = true, direction = direction })
+	if not played then
+		warn("[MukYeongBo] 이펙트 재생 실패:", playError)
+		pcall(DashVFX.Cancel, character)
+	end
+
+	local moved, moveError = pcall(runMovement, character, humanoid, root, startPos, endPos, grounded, DashVFX.GetMoveDuration())
+	if not moved then
+		warn("[MukYeongBo] 이동 처리 실패:", moveError)
+		dashing = false
+	end
 end
 
 ------------------------------------------------------------------------------
@@ -169,7 +192,11 @@ remote.OnClientEvent:Connect(function(kind: any, a: any, b: any, c: any)
 		end
 		local character = a.Character
 		if character then
-			DashVFX.Play(character, b, c, { isLocal = false })
+			local played, playError = pcall(DashVFX.Play, character, b, c, { isLocal = false })
+			if not played then
+				warn("[MukYeongBo] 이펙트 재생 실패:", playError)
+				pcall(DashVFX.Cancel, character)
+			end
 		end
 	elseif kind == "Reject" then
 		-- 서버가 쿨다운으로 거절: 내 쿨다운 시계를 서버에 맞춘다

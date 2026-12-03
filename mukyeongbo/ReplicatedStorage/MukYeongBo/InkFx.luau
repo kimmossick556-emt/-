@@ -270,7 +270,7 @@ definePool("Flipbook", Config.Performance.MaxEmitters, function()
 	emitter.Parent = attachment
 	attachment.Parent = anchorPart
 
-	return { root = attachment, attachment = attachment, emitter = emitter, inUse = false }
+	return { root = attachment, attachment = attachment, emitter = emitter, fresh = true, inUse = false }
 end)
 
 -- 플립북을 한 번 재생한다. 돌려주는 값: 부품, 재생이 끝나는 데 걸리는 틱 수.
@@ -294,7 +294,17 @@ function InkFx.EmitFlipbook(position: Vector3, texture: string, size: number, co
 	-- 16프레임을 정확히 한 바퀴만: 마지막 프레임 도중에 수명이 끝나 첫 프레임으로 되감기지 않는다
 	emitter.Lifetime = NumberRange.new((FLIPBOOK_FRAMES - 0.5) / fps)
 	emitter.TimeScale = StepClock.GetTimeScale()
-	emitter:Emit(1)
+	if unit.fresh then
+		-- 방금 만든 이미터는 같은 프레임의 Emit이 무시될 수 있어 다음 프레임에 쏜다(Prewarm을 했다면 이 길은 거의 타지 않는다)
+		unit.fresh = false
+		task.delay(0, function()
+			if unit.inUse then
+				emitter:Emit(1)
+			end
+		end)
+	else
+		emitter:Emit(1)
+	end
 	return unit, FLIPBOOK_FRAMES + 1
 end
 
@@ -583,6 +593,28 @@ function InkFx.DebugMarker(from: Vector3, to: Vector3?, seconds: number)
 	task.delay(seconds, function()
 		part:Destroy()
 	end)
+end
+
+-- 자주 쓰는 부품을 미리 만들어 둔다(첫 대쉬에서 한꺼번에 만드느라 끊기는 것을 줄인다)
+function InkFx.Prewarm()
+	local plan = { Flipbook = 4, Sprite = 40, Beam = 24, GroundMark = 4 }
+	for name, count in plan do
+		local pool = pools[name]
+		local made = {}
+		for _ = 1, math.min(count, pool.max) - pool.total do
+			local unit = acquire(name)
+			if not unit then
+				break
+			end
+			table.insert(made, unit)
+		end
+		for _, unit in made do
+			if name == "Flipbook" then
+				unit.fresh = false
+			end
+			release(name, unit)
+		end
+	end
 end
 
 -- 현재 풀 상태(디버그/테스트용): { 이름 = { total = 만든 수, free = 쉬는 수 } }

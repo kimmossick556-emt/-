@@ -67,11 +67,13 @@ local function updateFov()
 		end
 	end
 	-- 더한 만큼만 되돌리는 방식이라, 다른 스크립트가 FOV를 바꿔도 그 값을 덮어쓰지 않는다
+	-- FOV가 한계(1~120)에 걸려 실제로는 덜 바뀐 경우를 대비해, 실제로 바뀐 양만 기록한다
 	local camera = Workspace.CurrentCamera
 	if camera then
-		camera.FieldOfView += target - fovApplied
+		local before = camera.FieldOfView
+		camera.FieldOfView = before + (target - fovApplied)
+		fovApplied += camera.FieldOfView - before
 	end
-	fovApplied = target
 	if #fovPunches == 0 and fovConnection then
 		fovConnection:Disconnect()
 		fovConnection = nil
@@ -97,9 +99,20 @@ end
 ------------------------------------------------------------------------------
 -- 보조
 ------------------------------------------------------------------------------
+local DEFAULT_SILHOUETTE_STAGES = { 0.15, 0.45, 0.75 }
+
 local function ease(x: number): number
 	local power = math.max(1, Config.Dash.EaseOutPower)
 	return 1 - (1 - math.clamp(x, 0, 1)) ^ power
+end
+
+-- Config의 { Min, Max } 범위를 작은 값, 큰 값 순서로 돌려준다(거꾸로 적어도 오류가 나지 않게)
+local function orderedRange(range: { Min: number, Max: number }): (number, number)
+	local low, high = range.Min, range.Max
+	if low > high then
+		low, high = high, low
+	end
+	return low, high
 end
 
 local function resolveTextures()
@@ -188,6 +201,15 @@ end
 function Session:burstDrops(origins: { Vector3 }, count: number, bias: Vector3, originSpread: number)
 	local ink = Config.Ink
 	local textures: { string } = self.textures.drops
+	if #origins == 0 or #textures == 0 then
+		return
+	end
+	-- 범위 값은 스프라이트를 빌리기 전에 미리 정리한다(빌린 뒤 오류가 나면 반납이 빠지므로)
+	local sizeMin, sizeMax = orderedRange(ink.DropSize)
+	local speedMin, speedMax = orderedRange(ink.DropSpeed)
+	local lifeMin, lifeMax = orderedRange(ink.DropLifeTicks)
+	lifeMin = math.max(1, math.round(lifeMin))
+	lifeMax = math.max(lifeMin, math.round(lifeMax))
 	for _ = 1, self:scaleCount(count) do
 		local direction = bias + rng:NextUnitVector() * 0.9
 		if direction.Magnitude < 1e-3 then
@@ -197,7 +219,7 @@ function Session:burstDrops(origins: { Vector3 }, count: number, bias: Vector3, 
 		local color = if rng:NextNumber() < ink.WhiteDropRatio then Config.Colors.Paper else Config.Colors.Ink
 		local sprite = InkFx.AcquireSprite(
 			origin,
-			rng:NextNumber(ink.DropSize.Min, ink.DropSize.Max),
+			rng:NextNumber(sizeMin, sizeMax),
 			color,
 			textures[rng:NextInteger(1, #textures)],
 			rng:NextNumber(0, 360)
@@ -208,9 +230,9 @@ function Session:burstDrops(origins: { Vector3 }, count: number, bias: Vector3, 
 		table.insert(self.drops, {
 			sprite = sprite,
 			position = origin,
-			velocity = direction.Unit * rng:NextNumber(ink.DropSpeed.Min, ink.DropSpeed.Max),
+			velocity = direction.Unit * rng:NextNumber(speedMin, speedMax),
 			bornTick = self.tick,
-			dieTick = self.tick + rng:NextInteger(ink.DropLifeTicks.Min, ink.DropLifeTicks.Max),
+			dieTick = self.tick + rng:NextInteger(lifeMin, lifeMax),
 		})
 	end
 end
@@ -288,6 +310,9 @@ end
 
 function Session:updateSilhouettes(tick: number)
 	local stages = Config.Afterimage.FadeStages
+	if #stages == 0 then
+		stages = DEFAULT_SILHOUETTE_STAGES -- 비워 두면 잔상이 찍히자마자 사라지므로 기본값을 쓴다
+	end
 	local hold = math.max(1, Config.Afterimage.StageHoldTicks)
 	for i = #self.silhouettes, 1, -1 do
 		local entry = self.silhouettes[i]
@@ -553,7 +578,10 @@ function Session:tryReveal(tick: number)
 		local cfg = Config.Afterimage
 		local root: BasePart = self.root
 		local near = root.Parent ~= nil and (root.Position - self.endPos).Magnitude <= cfg.RevealSnapDistance
-		ready = near or tick >= self.timeline.revealTick + cfg.RevealMaxWaitTicks
+		-- 이 시점까지 출발점에서 거의 움직이지 않았다면(막힘, 또는 신호만 보낸 경우) 기다려도 소용없으니 바로 드러낸다
+		local pathLength = (self.endPos - self.startPos).Magnitude
+		local idle = root.Parent ~= nil and (root.Position - self.startPos).Magnitude <= math.min(cfg.RevealSnapDistance, pathLength * 0.25)
+		ready = near or idle or tick >= self.timeline.revealTick + cfg.RevealMaxWaitTicks
 	end
 	if ready then
 		self:reveal(tick, true)
@@ -805,6 +833,8 @@ function DashVFX.Play(character: Model, startPos: Vector3, endPos: Vector3, opti
 		self:destroy()
 	end)
 	if self.ended then
+		-- 0틱 처리 중에 세션이 끝난 경우: 그때는 아직 runner가 없었으므로 여기서 멈춘다
+		StepClock.Stop(self.runner)
 		return nil
 	end
 	return self
@@ -826,6 +856,16 @@ end
 
 -- 텍스처를 미리 불러 둔다(첫 대쉬에서 그림이 늦게 뜨는 것 방지)
 function DashVFX.Preload()
+	if not RunService:IsClient() then
+		return
+	end
+	-- 풀에 들어갈 부품(파티클·스프라이트·빔)도 미리 만들어 둔다
+	task.defer(function()
+		local ok, message = pcall(InkFx.Prewarm)
+		if not ok then
+			warn("[MukYeongBo] 부품 미리 만들기 실패:", message)
+		end
+	end)
 	local list: { string } = {}
 	for _, id in Config.Textures do
 		local resolved = Config.ResolveAsset(id)
