@@ -4,7 +4,7 @@
 
 | 항목 | 값 (`posefield.py` 의 `P`) |
 |---|---|
-| 머리 크기 | `HEAD_S = 0.70` (목 위 접합부 기준, 목은 위쪽으로 자연스럽게 가늘어짐) |
+| 머리 크기 | `HEAD_S = 0.90` (목 위 접합부 기준, 목은 위쪽으로 자연스럽게 가늘어짐) |
 | 가슴 펴기 | 상체 뒤로 `lean_deg = 5.5°`, 흉골 위·앞으로 `chest_lift`, 가슴 폭 `chest_widen` |
 | 어깨 | 뒤·바깥·아래로 `shoulder` (팔과 손은 어깨 관절을 그대로 따라감) |
 | 배 내밀기 | 허리 앞으로 `belly_shift = 1.2cm` + 아랫배 둥글게 `bulge = 0.6cm` |
@@ -29,7 +29,7 @@ python3 <repo>/pets/inshin/repose/normalmap.py <repo>/pets/inshin/repose /tmp/rp
 # 4) 원래와 같은 압축(KHR_mesh_quantization + EXT_meshopt_compression)으로 다시 묶기
 node rebuild.mjs /tmp/rp/orig.glb /tmp/rp/def /tmp/rp/new.glb /tmp/rp/normal.webp
 # 5) HTML 에 넣고 기준점 갱신 (마지막 인자 = HALO_SCALE)
-python3 <repo>/pets/inshin/repose/build_html.py 원본.html /tmp/rp/new.glb inshin.html 0.7
+python3 <repo>/pets/inshin/repose/build_html.py 원본.html /tmp/rp/new.glb inshin.html 0.9
 ```
 
 필요: Python 3 + numpy + Pillow(webp), Node 20+.

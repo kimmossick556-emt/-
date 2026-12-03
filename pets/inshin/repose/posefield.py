@@ -14,7 +14,7 @@ All weights are computed from ORIGINAL positions, so the map is one smooth funct
 import numpy as np
 
 P = dict(
-    HEAD_S=0.70, head_pivot=(0.0, 1.575, -0.025), head_y=(1.53, 1.60), strand_y=(1.50, 1.63), strand_r=(0.055, 0.09),
+    HEAD_S=0.90, head_pivot=(0.0, 1.575, -0.025), head_y=(1.53, 1.60), strand_y=(1.50, 1.63), strand_r=(0.055, 0.09),
     head_r=(0.11, 0.15), head_ry=(1.60, 1.64),
     spine_z=-0.04,
     lean_deg=5.5, lean_y=(1.20, 1.44),          # upper body bends back (chest opens upward)
