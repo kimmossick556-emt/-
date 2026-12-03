@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>묵영보(墨影步) — 3D 시연</title>
+<style>
+:root {
+  --paper: #f3f1ec;
+  --paper-2: #e2dfd7;
+  --ink: #141414;
+  --ink-2: #4a4a4a;
+  --line: #bdb9af;
+  --sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #9b9993; color: var(--ink); font: 14px/1.5 var(--sans); }
+body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: grab; }
+#view:active { cursor: grabbing; }
+
+#loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--paper); font-size: 1rem; padding: 2rem; text-align: center; z-index: 10; }
+
+.card { background: rgba(243, 241, 236, 0.93); border: 1.5px solid var(--ink); }
+
+#title { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; padding: 0.6rem 0.85rem; max-width: min(21rem, calc(100vw - 7.5rem)); }
+#title h1 { margin: 0; font-size: 1.15rem; line-height: 1.2; }
+#title h1 span { font-weight: 400; color: var(--ink-2); }
+#title p { margin: 0.35rem 0 0; color: var(--ink-2); font-size: 0.82rem; }
+kbd { font: 600 0.78rem var(--mono); border: 1px solid var(--ink); border-bottom-width: 2px; border-radius: 3px; padding: 0 0.3em; background: #fff; }
+
+#panel-toggle { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 3; }
+#panel { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 2.9rem); right: 12px; width: min(17.5rem, calc(100vw - 24px)); padding: 0.85rem 0.9rem; max-height: calc(100vh - 11rem); overflow-y: auto; touch-action: pan-y; z-index: 3; }
+#panel.closed { display: none; }
+#panel h2 { margin: 0 0 0.6rem; font-size: 0.95rem; }
+.row { margin-top: 0.75rem; }
+.row > .name { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 0.3rem; }
+.row > .hint { color: var(--ink-2); font-size: 0.78rem; margin-top: 0.25rem; }
+input[type="range"] { width: 100%; accent-color: var(--ink); margin: 0; }
+.seg { display: flex; }
+.seg button { flex: 1; border-radius: 0; margin-left: -1.5px; padding: 0.45rem 0.2rem; }
+.seg button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+.seg button:last-child { border-radius: 0 4px 4px 0; }
+button { font: 600 0.85rem/1 var(--sans); padding: 0.6rem 0.8rem; border: 1.5px solid var(--ink); background: var(--paper); color: var(--ink); border-radius: 4px; cursor: pointer; }
+button:hover { background: var(--paper-2); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+button:disabled { opacity: 0.4; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 5px var(--ink); }
+label.check { display: flex; gap: 0.55rem; align-items: center; margin-top: 0.5rem; cursor: pointer; }
+label.check input { width: 1.05rem; height: 1.05rem; accent-color: var(--ink); margin: 0; flex: none; }
+
+#ticks { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 0.5rem 0.65rem 0.55rem; text-align: center; max-width: calc(100vw - 24px); pointer-events: none; }
+#tick-label { font: 600 0.82rem var(--mono); margin-bottom: 0.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tick-strip { display: flex; gap: 2px; justify-content: center; }
+.cell { width: 1.35rem; height: 1.35rem; font: 600 0.66rem/1.35rem var(--mono); border: 1px solid var(--ink); background: #fff; color: var(--ink); }
+.cell.depart, .cell.arrive { background: var(--line); }
+.cell.reveal { border-width: 2px; line-height: calc(1.35rem - 2px); }
+.cell.linger { border-style: dashed; color: var(--ink-2); }
+.cell.done { opacity: 0.45; }
+.cell.now { background: var(--ink); color: var(--paper); opacity: 1; transform: translateY(-3px); }
+#tick-legend { margin-top: 0.35rem; font-size: 0.72rem; color: var(--ink-2); }
+
+#touch { display: none; }
+#stick { position: fixed; left: 22px; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 4.6rem); width: 124px; height: 124px; border-radius: 50%; border: 1.5px solid var(--ink); background: rgba(243, 241, 236, 0.55); touch-action: none; }
+#stick-knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: var(--ink); pointer-events: none; }
+.pad { position: fixed; right: 22px; width: 84px; height: 84px; border-radius: 50%; font-size: 1rem; overflow: hidden; touch-action: none; background: rgba(243, 241, 236, 0.9); }
+#btn-dash { bottom: calc(max(22px, env(safe-area-inset-bottom)) + 4.6rem); }
+#btn-jump { bottom: calc(max(22px, env(safe-area-inset-bottom)) + 4.6rem + 96px); width: 66px; height: 66px; right: 31px; font-size: 0.85rem; }
+#btn-dash span { position: relative; z-index: 1; }
+#cooldown-fill { position: absolute; inset: 0; background: rgba(20, 20, 20, 0.35); transform-origin: bottom; transform: scaleY(0); }
+@media (pointer: coarse) {
+  #touch { display: block; }
+  #title p.keys { display: none; }
+}
+@media (max-width: 560px) {
+  .cell { width: 1.05rem; height: 1.05rem; font-size: 0.55rem; line-height: 1.05rem; }
+  .cell.reveal { line-height: calc(1.05rem - 2px); }
+  #tick-legend { display: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="묵영보 3D 시연 화면"></canvas>
+
+<div id="title" class="card">
+  <h1>묵영보 <span>墨影步 · 3D 시연</span></h1>
+  <p class="keys"><kbd>Q</kbd> 대쉬 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <kbd>Space</kbd> 점프 · 끌기: 시점 · 휠: 거리</p>
+  <p id="status-line">자동 시연 중이다. 직접 움직이면 자동 시연이 꺼진다.</p>
+</div>
+
+<button type="button" id="panel-toggle" aria-controls="panel" aria-expanded="true">설정 닫기</button>
+<aside id="panel" class="card" aria-label="시연 설정">
+  <h2>시연 설정</h2>
+  <label class="check"><input type="checkbox" id="opt-auto" checked> 자동 시연 (직선 · 벽 앞 · 계단 · 공중)</label>
+
+  <div class="row">
+    <div class="name"><span>끊김 정도 (스텝 클록)</span><span id="opt-fps-value">12fps</span></div>
+    <input type="range" id="opt-fps" min="8" max="15" step="1" value="12" aria-label="스텝 클록 초당 틱 수">
+    <div class="hint">낮을수록 이펙트가 뚝뚝 끊긴다. 이동과 카메라는 그대로 부드럽다.</div>
+  </div>
+
+  <div class="row">
+    <div class="name"><span>느리게 보기</span></div>
+    <div class="seg" role="group" aria-label="재생 속도">
+      <button type="button" data-speed="1" aria-pressed="true">1배</button>
+      <button type="button" data-speed="0.5" aria-pressed="false">½</button>
+      <button type="button" data-speed="0.25" aria-pressed="false">¼</button>
+      <button type="button" data-speed="0.1" aria-pressed="false">1/10</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="name"><span>틱 단위로 보기</span></div>
+    <div class="seg">
+      <button type="button" id="btn-pause" aria-pressed="false">일시정지</button>
+      <button type="button" id="btn-step">한 틱 넘기기</button>
+    </div>
+    <div class="hint">멈춘 상태에서도 대쉬를 누를 수 있다. 한 틱씩 넘기며 장면을 확인한다.</div>
+  </div>
+
+  <div class="row">
+    <div class="name"><span>배경 밝기</span></div>
+    <div class="seg" role="group" aria-label="배경 밝기">
+      <button type="button" data-light="0" aria-pressed="false">밝게</button>
+      <button type="button" data-light="1" aria-pressed="true">중간</button>
+      <button type="button" data-light="2" aria-pressed="false">어둡게</button>
+    </div>
+    <div class="hint">밝은 맵과 어두운 맵에서 먹과 흰 테두리가 어떻게 읽히는지 본다.</div>
+  </div>
+
+  <div class="row">
+    <label class="check"><input type="checkbox" id="opt-invert" checked> 마지막 잔상 흰색 반전</label>
+    <label class="check"><input type="checkbox" id="opt-outline" checked> 잔상 흰 테두리</label>
+    <label class="check"><input type="checkbox" id="opt-path"> 경로 표시 (디버그)</label>
+    <label class="check"><input type="checkbox" id="opt-cooldown"> 쿨다운 끄기 (연속 대쉬 확인)</label>
+  </div>
+</aside>
+
+<div id="ticks" class="card" aria-live="off">
+  <div id="tick-label">대기 중</div>
+  <div id="tick-strip"></div>
+  <div id="tick-legend">회색: 잔상이 찍히는 틱 · 굵은 테두리: 본체 등장 · 점선: 마르는 중</div>
+</div>
+
+<div id="touch">
+  <div id="stick" aria-label="이동 조이스틱"><div id="stick-knob"></div></div>
+  <button type="button" id="btn-jump" class="pad">점프</button>
+  <button type="button" id="btn-dash" class="pad"><div id="cooldown-fill"></div><span>보법</span></button>
+</div>
+
+<div id="loading">불러오는 중…</div>
+
+<script>window.MUK_TEXTURES = /*__TEXTURES__*/{};</script>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>

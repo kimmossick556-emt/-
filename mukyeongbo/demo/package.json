@@ -1,0 +1,12 @@
+{
+  "name": "mukyeongbo-demo",
+  "private": true,
+  "description": "묵영보 3D 시연판(브라우저)을 HTML 한 파일로 묶는다",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "^0.170.0"
+  }
+}
