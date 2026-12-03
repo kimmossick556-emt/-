@@ -16,12 +16,16 @@ const TEXTURE_DATA = window.MUK_TEXTURES || {};
 // ---------------------------------------------------------------------------
 const Config = {
 	Clock: { Fps: 12 },
-	Timeline: { VanishEnd: 0.06, ReappearStart: 0.08, ReappearEnd: 0.16, LingerEnd: 0.9 },
+	Timeline: { ReappearEnd: 0.16, LingerEnd: 0.9 },
+	Impact: { HitStopTicks: 2, FreezeCharacter: true },
+	Pose: { Enabled: true, HoldTicks: 3, BlendOut: 0.18, CancelOnMove: true, Strength: 1 },
 	Dash: { Distance: 24, Cooldown: 0.3, EaseOutPower: 1.5, WallRadius: 1.6, StepLength: 0.5, StepUpHeight: 1.2, StepDownHeight: 4 },
 	Afterimage: {
 		DepartCount: 2,
-		ArriveCount: 2,
-		FadeStages: [0.15, 0.45, 0.75],
+		ArriveCount: 3,
+		TrailGradient: true,
+		CutFinalOnReveal: true,
+		FadeStages: [0.1, 0.35, 0.6],
 		StageHoldTicks: 1,
 		Outline: true,
 		OutlineThickness: 0.14,
@@ -32,17 +36,19 @@ const Config = {
 		BoilSpread: 0.35,
 	},
 	Stroke: {
-		Width: 4,
+		Width: 4.5,
+		HeadAtTip: true,
+		TailWidth: 0.4,
 		WidthJitter: 0.1,
 		HeightOffset: -0.3,
 		MinSegmentLength: 0.3,
 		FadeStages: [0, 0.3, 0.55, 0.8],
 		DryShrink: 0.9,
-		WaveAmplitude: 3.2,
-		WaveCount: 1,
+		WaveAmplitude: 0.6,
+		WaveCount: 0.5,
 		WaveTilt: 0.6,
 		CurveSegments: 12,
-		SideStrands: 2,
+		SideStrands: 0,
 		SideStrandWidth: 0.32,
 		WhiteBacking: true,
 		WhiteStreak: false,
@@ -50,9 +56,9 @@ const Config = {
 	},
 	Glint: { Enabled: true, DepartCount: 3, TrailCount: 1, ArriveCount: 5, Size: { Min: 1.4, Max: 3.6 }, LifeTicks: { Min: 2, Max: 4 } },
 	Ink: {
-		DepartSplashSize: 9,
-		ArriveSplashSize: 10,
-		ScatterSmokeSize: 9,
+		DepartSplashSize: 11,
+		ArriveSplashSize: 13,
+		ScatterSmokeSize: 10,
 		SplashLift: 0.3,
 		DepartDrops: 10,
 		ScatterDrops: 12,
@@ -67,7 +73,17 @@ const Config = {
 		AlignDrops: true,
 	},
 	Ground: { BrushMarkSize: 9, DepartSplatSize: 8, ArriveSplatSize: 10, FadeStages: [0.05, 0.3, 0.55, 0.8], RayDistance: 1.5 },
-	Camera: { BaseFov: 65, FovPunch: 4, FovRecover: 0.3 },
+	Camera: {
+		BaseFov: 65,
+		FovPunch: 9,
+		FovRecover: 0.3,
+		ArriveFovPunch: -7,
+		ArriveFovRecover: 0.28,
+		ArriveKick: 1.4,
+		ArriveShake: 0.45,
+		ShakeDuration: 0.3,
+		ShakeFrequency: 26,
+	},
 	Colors: { Ink: 0x000000, Paper: 0xffffff },
 };
 
@@ -118,8 +134,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9b9993);
-scene.fog = new THREE.Fog(0x9b9993, 90, 330);
+scene.background = new THREE.Color(0xdcdad3);
+scene.fog = new THREE.Fog(0xdcdad3, 90, 330);
 
 const camera = new THREE.PerspectiveCamera(Config.Camera.BaseFov, 1, 0.5, 900);
 
@@ -139,9 +155,11 @@ scene.add(sunLight);
 scene.add(sunLight.target);
 const SUN_OFFSET = new THREE.Vector3(55, 95, 40);
 
+// 먹(순수한 검정)이 배경·소품·그림자와 같은 톤에 묻히지 않게, 밝은 두 단계에서는 장면 전체를 종이 톤으로 올린다.
+// 하늘빛(hemi)을 키우고 햇빛(sun)을 줄이면 그림자가 옅어진다: 가장 어두운 그림자도 먹보다 훨씬 밝다.
 const LIGHTING = [
-	{ name: "밝게", background: 0xd8d6cf, hemi: 1.25, sun: 1.6 },
-	{ name: "중간", background: 0x9b9993, hemi: 0.9, sun: 1.3 },
+	{ name: "밝게", background: 0xf3f1ea, hemi: 2.05, sun: 0.95 },
+	{ name: "중간", background: 0xdcdad3, hemi: 1.7, sun: 0.9 },
 	{ name: "어둡게", background: 0x1c1c1f, hemi: 0.2, sun: 0.38 },
 ];
 function applyLighting(index) {
@@ -158,8 +176,10 @@ function applyLighting(index) {
 // ---------------------------------------------------------------------------
 const colliders = [];
 
+// 소품의 밝기(0~1)를 밝은 회색 범위로 올려 쓴다: 가장 어두운 소품도 먹 검정과는 뚜렷이 다르다
 function gray(value) {
-	return new THREE.MeshLambertMaterial({ color: new THREE.Color(value, value, value) });
+	const lifted = 0.66 + 0.29 * value;
+	return new THREE.MeshLambertMaterial({ color: new THREE.Color(lifted, lifted, lifted) });
 }
 
 function addBox(cx, y0, cz, w, h, d, shade, options = {}) {
@@ -207,7 +227,7 @@ function makeGroundTexture() {
 		context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 	}
 	// 판석 줄눈 (2x2)
-	context.strokeStyle = "rgba(120,120,120,0.85)";
+	context.strokeStyle = "rgba(150,150,150,0.7)";
 	context.lineWidth = 5;
 	context.strokeRect(0, 0, size, size);
 	context.beginPath();
@@ -229,7 +249,7 @@ function buildWorld() {
 	groundTexture.repeat.set(700 / 16, 700 / 16);
 	const ground = new THREE.Mesh(
 		new THREE.PlaneGeometry(700, 700),
-		new THREE.MeshLambertMaterial({ color: 0xc4c2bc, map: groundTexture })
+		new THREE.MeshLambertMaterial({ color: 0xdddbd4, map: groundTexture })
 	);
 	ground.rotation.x = -Math.PI / 2;
 	ground.receiveShadow = true;
@@ -288,7 +308,7 @@ function buildWorld() {
 	scene.add(bambooMesh);
 
 	// 먼 산(안개에 묻히는 실루엣)
-	const mountainMaterial = new THREE.MeshBasicMaterial({ color: 0x555555 });
+	const mountainMaterial = new THREE.MeshBasicMaterial({ color: 0xbfbdb6 });
 	for (let i = 0; i < 16; i++) {
 		const angle = (i / 16) * Math.PI * 2 + rand(-0.12, 0.12);
 		const radius = rand(250, 310);
@@ -431,6 +451,13 @@ function buildPlayerModel() {
 	return { group, parts, torsoPivot, armL, armR, legL, legR };
 }
 
+// 자세 값: [몸통 기울기, 왼다리, 오른다리, 왼팔 x, 왼팔 z, 오른팔 x, 오른팔 z, 몸을 낮추는 양]
+// 모델의 앞은 +Z. 다리·팔의 x 회전은 음수가 앞, 양수가 뒤. 팔은 몸통에 붙어 있어 몸통 기울기만큼 더 돌아간다.
+const POSE_DASH = [0.45, -0.9, 0.7, 0.75, -0.25, 0.75, 0.25, 0.25]; // 돌진: 깊이 숙이고 두 팔을 뒤로
+const POSE_LAND = [0.34, -0.8, 0.65, -1.1, -0.15, 0.7, 0.75, 0.45]; // 결정: 낮게 내딛고 왼팔은 앞, 오른팔은 뒤·바깥
+const lerpPose = (a, b, t) => a.map((value, i) => value + (b[i] - value) * t);
+const scalePose = (pose, strength) => pose.map((value) => value * THREE.MathUtils.clamp(strength, 0, 1.5));
+
 class Player {
 	constructor() {
 		this.model = buildPlayerModel();
@@ -446,6 +473,8 @@ class Player {
 		this.cooldownUntil = 0;
 		this.dash = null;
 		this.session = null;
+		this.pose = { weight: 0, hold: 0, fading: false, values: POSE_LAND }; // 결정 포즈(Pose.luau 에 해당)
+		this.drop = 0; // 자세 때문에 몸이 낮아진 양
 	}
 
 	get facing() {
@@ -462,7 +491,7 @@ class Player {
 	}
 
 	canDash(now) {
-		if (this.state !== "normal") return false;
+		if (this.state !== "normal") return false; // 대쉬 중이거나 히트스톱으로 붙잡혀 있다
 		if (this.session && !this.session.revealed) return false;
 		return settings.noCooldown || now >= this.cooldownUntil;
 	}
@@ -481,8 +510,7 @@ class Player {
 		this.state = "dash";
 		this.cooldownUntil = now + Config.Dash.Cooldown;
 		this.velocityY = 0;
-		this.applyPose(0);
-		this.syncModel();
+		// 0틱의 첫 잔상은 대쉬 직전 자세로 찍힌다(자세는 다음 프레임부터 걸린다 — 로블록스와 같다)
 		this.session = new DashSession(this, path[0], path[path.length - 1], flat, timeline);
 		return true;
 	}
@@ -495,21 +523,53 @@ class Player {
 		return new THREE.Vector3().lerpVectors(path[index], path[index + 1], scaled - index);
 	}
 
+	// 본체 등장: 결정 자세를 몇 틱 유지한 뒤 푼다(그 전에 이동 입력이 오면 바로 풀린다)
+	onReveal(timeline) {
+		if (this.state === "hold") this.state = "normal";
+		this.pose.hold = Math.max(0, Config.Pose.HoldTicks) * timeline.dt;
+	}
+
 	update(dt, moveDirection, wantJump) {
 		if (this.state === "dash") {
 			const dash = this.dash;
 			dash.elapsed += dt;
 			const progress = dash.elapsed / dash.duration;
 			this.position.copy(this.samplePath(ease(progress)));
-			this.applyPose(Math.min(1, progress));
+			// 돌진 자세 → (도착 직전부터) 결정 자세
+			this.pose.weight = 1;
+			this.pose.fading = false;
+			this.pose.hold = Infinity;
+			this.pose.values = lerpPose(POSE_DASH, POSE_LAND, THREE.MathUtils.smoothstep(progress, 0.5, 0.9));
 			if (progress >= 1) {
-				this.state = "normal";
+				// 도착: 히트스톱이 있으면 본체가 등장할 때까지 제자리에 붙잡아 둔다
+				const frozen = Config.Impact.FreezeCharacter && this.session && !this.session.revealed && this.session.timeline.holdTicks > 0;
+				this.state = frozen ? "hold" : "normal";
 				this.velocityY = 0;
 				const floor = groundHeightAt(this.position.x, this.position.z, this.position.y, 0.3);
 				this.grounded = this.position.y - floor < 0.05;
 			}
+			this.applyPose();
 			this.syncModel();
 			return;
+		}
+		if (this.state === "hold") {
+			if (!this.session || this.session.revealed || this.session.ended) this.state = "normal";
+			else {
+				this.applyPose();
+				this.syncModel();
+				return; // 히트스톱: 몸도 제자리에 멈춰 있다(공중이면 그 높이에 떠 있다)
+			}
+		}
+
+		// 결정 자세 유지 → 풀림
+		const pose = this.pose;
+		if (pose.weight > 0) {
+			const moving = moveDirection.lengthSq() > 1e-4 || wantJump;
+			if (!pose.fading) {
+				pose.hold -= dt;
+				if (pose.hold <= 0 || (Config.Pose.CancelOnMove && moving && Number.isFinite(pose.hold))) pose.fading = true;
+			}
+			if (pose.fading) pose.weight = Math.max(0, pose.weight - dt / Math.max(0.03, Config.Pose.BlendOut));
 		}
 
 		// 걷기 (부드럽게, 매 프레임)
@@ -554,41 +614,35 @@ class Player {
 				this.grounded = true;
 			}
 		}
-		this.applyPose(-1);
+		this.applyPose();
 		this.syncModel();
 	}
 
-	// progress < 0 이면 평소 자세, 0~1이면 대쉬 자세(출발 → 도착)
-	applyPose(progress) {
+	// 평소 자세(걷기·공중)에 결정 포즈를 세기만큼 섞어 관절에 넣는다
+	applyPose() {
 		const m = this.model;
-		if (progress >= 0) {
-			const out = 1 - progress;
-			const slash = THREE.MathUtils.smoothstep(progress, 0.55, 1);
-			m.torsoPivot.rotation.set(0.2 + 0.4 * out, 0, 0);
-			m.legL.rotation.set(-0.2 - 0.65 * out, 0, 0);
-			m.legR.rotation.set(0.15 + 0.65 * out, 0, 0);
-			m.armL.rotation.set(0.9 * out + 0.15, 0, -0.2);
-			m.armR.rotation.set(THREE.MathUtils.lerp(0.95, -1.3, slash), 0, 0.2 + 0.4 * slash);
-			return;
+		let base;
+		if (!this.grounded && this.state === "normal") {
+			base = [0.12, -0.5, 0.35, -0.4, -0.7, -0.4, 0.7, 0];
+		} else {
+			const swing = Math.sin(this.walkPhase) * 0.6 * this.moveAmount;
+			base = [0.1 * this.moveAmount, swing, -swing, -swing * 0.8, -0.06, swing * 0.8, 0.06, 0];
 		}
-		if (!this.grounded) {
-			m.torsoPivot.rotation.set(0.12, 0, 0);
-			m.legL.rotation.set(-0.5, 0, 0);
-			m.legR.rotation.set(0.35, 0, 0);
-			m.armL.rotation.set(-0.4, 0, -0.7);
-			m.armR.rotation.set(-0.4, 0, 0.7);
-			return;
-		}
-		const swing = Math.sin(this.walkPhase) * 0.6 * this.moveAmount;
-		m.torsoPivot.rotation.set(0.1 * this.moveAmount, 0, 0);
-		m.legL.rotation.set(swing, 0, 0);
-		m.legR.rotation.set(-swing, 0, 0);
-		m.armL.rotation.set(-swing * 0.8, 0, -0.06);
-		m.armR.rotation.set(swing * 0.8, 0, 0.06);
+		const enabled = Config.Pose.Enabled ? 1 : 0;
+		const w = this.pose.weight * enabled;
+		const eased = w * w * (3 - 2 * w);
+		const v = lerpPose(base, scalePose(this.pose.values, Config.Pose.Strength), eased);
+		m.torsoPivot.rotation.set(v[0], 0, 0);
+		m.legL.rotation.set(v[1], 0, 0);
+		m.legR.rotation.set(v[2], 0, 0);
+		m.armL.rotation.set(v[3], 0, v[4]);
+		m.armR.rotation.set(v[5], 0, v[6]);
+		this.drop = v[7];
 	}
 
 	syncModel() {
 		this.model.group.position.copy(this.position);
+		this.model.group.position.y -= this.drop;
 		this.model.group.rotation.y = this.yaw;
 		this.model.group.updateMatrixWorld(true);
 	}
@@ -601,21 +655,13 @@ function buildTimeline() {
 	const fps = THREE.MathUtils.clamp(Config.Clock.Fps, 8, 15);
 	const dt = 1 / fps;
 	const timeline = Config.Timeline;
-	const afterimage = Config.Afterimage;
 	const reappearEnd = Math.max(timeline.ReappearEnd, 2 * dt);
-	const toTick = (seconds) => Math.floor(seconds * fps + 0.5);
-
-	const arriveTick = Math.max(2, toTick(reappearEnd));
-	const departCap = THREE.MathUtils.clamp(Math.round(afterimage.DepartCount), 1, 3);
-	const departWindow = Math.max(1, Math.ceil(timeline.VanishEnd * fps - 1e-4));
-	const departFrames = Math.min(departCap, departWindow, arriveTick - 1);
-	const arriveCap = THREE.MathUtils.clamp(Math.round(afterimage.ArriveCount), 1, 3);
-	let firstArriveTick = Math.max(toTick(timeline.ReappearStart), arriveTick - arriveCap + 1);
-	firstArriveTick = THREE.MathUtils.clamp(firstArriveTick, departFrames, arriveTick);
-	const revealTick = arriveTick + 1;
+	const arriveTick = Math.max(2, Math.floor(reappearEnd * fps + 0.5));
+	const holdTicks = THREE.MathUtils.clamp(Math.round(Config.Impact.HitStopTicks), 0, 6); // 도착 틱에서 화면을 멈춰 두는 틱 수
+	const revealTick = arriveTick + 1; // 세션 틱 기준(멈춘 틱은 세지 않는다)
 	const lingerSeconds = Math.max(0, timeline.LingerEnd - timeline.ReappearEnd);
 	const lingerEndTick = Math.max(revealTick + 2, arriveTick + Math.floor(lingerSeconds * fps + 0.5));
-	return { fps, dt, departFrames, firstArriveTick, arriveTick, revealTick, lingerEndTick, moveDuration: arriveTick * dt };
+	return { fps, dt, arriveTick, holdTicks, revealTick, lingerEndTick, moveDuration: arriveTick * dt };
 }
 
 // ---------------------------------------------------------------------------
@@ -838,7 +884,8 @@ class Silhouette {
 		this.strokeColor = 0;
 	}
 
-	capture(direction, inverted, strokeCount) {
+	// offset: 지금 자세를 이만큼 옮긴 자리에 찍는다(지나온 길 위의 잔상)
+	capture(direction, inverted, strokeCount, offset) {
 		const cfg = Config.Afterimage;
 		const bodyColor = inverted ? Config.Colors.Paper : Config.Colors.Ink;
 		const lineColor = inverted ? Config.Colors.Ink : Config.Colors.Paper;
@@ -848,6 +895,11 @@ class Silhouette {
 		this.direction.copy(direction);
 		for (const entry of this.entries) {
 			entry.matrix.copy(entry.source.mesh.matrixWorld);
+			if (offset) {
+				entry.matrix.elements[12] += offset.x;
+				entry.matrix.elements[13] += offset.y;
+				entry.matrix.elements[14] += offset.z;
+			}
 			entry.depth.matrix.copy(entry.matrix);
 			entry.fill.matrix.copy(entry.matrix);
 			entry.line.matrix.multiplyMatrices(entry.matrix, entry.grow);
@@ -909,15 +961,15 @@ let silhouettePool = null;
 // 카메라 FOV 펀치 (부드럽게 복귀)
 // ---------------------------------------------------------------------------
 const fovPunches = [];
-function punchFov() {
-	if (Config.Camera.FovPunch !== 0) fovPunches.push({ age: 0, amount: Config.Camera.FovPunch });
+function punchFov(amount, recover) {
+	if (amount !== 0) fovPunches.push({ age: 0, amount, recover: Math.max(0.05, recover) });
 }
 function updateFov(dt) {
 	let extra = 0;
 	for (let i = fovPunches.length - 1; i >= 0; i--) {
 		const punch = fovPunches[i];
 		punch.age += dt;
-		const x = punch.age / Math.max(0.05, Config.Camera.FovRecover);
+		const x = punch.age / punch.recover;
 		if (x >= 1) fovPunches.splice(i, 1);
 		else extra += punch.amount * (1 - x) * (1 - x);
 	}
@@ -925,6 +977,43 @@ function updateFov(dt) {
 	if (Math.abs(camera.fov - fov) > 1e-4) {
 		camera.fov = fov;
 		camera.updateProjectionMatrix();
+	}
+}
+
+// 도착 펀치: 카메라가 대쉬 방향으로 확 밀렸다가 돌아오며 흔들린다(매 프레임 부드럽게 가라앉는다)
+const cameraShakes = [];
+const cameraShakeOffset = new THREE.Vector3();
+function punchCamera(direction) {
+	const cfg = Config.Camera;
+	if (cfg.ArriveKick === 0 && cfg.ArriveShake === 0) return;
+	cameraShakes.push({
+		age: 0,
+		duration: Math.max(0.05, cfg.ShakeDuration),
+		kick: direction.clone().multiplyScalar(cfg.ArriveKick),
+		amplitude: cfg.ArriveShake,
+		frequency: Math.max(1, cfg.ShakeFrequency),
+		phaseX: rand(0, Math.PI * 2),
+		phaseY: rand(0, Math.PI * 2),
+	});
+}
+function updateCameraShake(dt) {
+	cameraShakeOffset.set(0, 0, 0);
+	for (let i = cameraShakes.length - 1; i >= 0; i--) {
+		const shake = cameraShakes[i];
+		shake.age += dt;
+		const x = shake.age / shake.duration;
+		if (x >= 1) {
+			cameraShakes.splice(i, 1);
+			continue;
+		}
+		const falloff = (1 - x) * (1 - x);
+		const angle = shake.age * shake.frequency * Math.PI * 2;
+		cameraShakeOffset.addScaledVector(shake.kick, falloff * (1 - x));
+		// 화면의 가로·세로로 흔든다
+		_a.setFromMatrixColumn(camera.matrixWorld, 0);
+		cameraShakeOffset.addScaledVector(_a, Math.sin(angle + shake.phaseX) * shake.amplitude * falloff);
+		_a.setFromMatrixColumn(camera.matrixWorld, 1);
+		cameraShakeOffset.addScaledVector(_a, Math.sin(angle * 1.37 + shake.phaseY) * shake.amplitude * falloff);
 	}
 }
 
@@ -987,7 +1076,10 @@ class DashSession {
 		this.player = player;
 		this.direction = direction.clone();
 		this.timeline = timeline;
-		this.tick = 0;
+		this.tick = 0; // 세션 틱(타임라인 기준). 히트스톱으로 멈춘 틱은 세지 않는다
+		this.clockTick = 0; // 스텝 클록 틱(실제로 흐른 틱)
+		this.holdLeft = 0;
+		this.heldTicks = 0;
 		this.accumulator = 0;
 		this.revealed = false;
 		this.ended = false;
@@ -1009,6 +1101,12 @@ class DashSession {
 		this.strands = this.buildStrands(firstNode);
 		this.lastStrokeBase = firstNode.clone();
 		this.lastStrokeS = 0;
+		// 잔상은 거리 간격으로 찍는다: (출발 쪽 + 도착 쪽)장을 경로에 같은 간격으로 놓는다
+		this.departCount = THREE.MathUtils.clamp(Math.round(Config.Afterimage.DepartCount), 1, 4);
+		this.silhouetteTotal = this.departCount + THREE.MathUtils.clamp(Math.round(Config.Afterimage.ArriveCount), 1, 4);
+		this.nextSilhouette = 0;
+		this.lastTickRoot = this.startRoot.clone();
+		this.lastTickS = 0;
 		this.stage = "출발";
 
 		if (settings.showPath) {
@@ -1026,9 +1124,9 @@ class DashSession {
 		let steps = 0;
 		while (this.accumulator >= this.timeline.dt && steps < 5 && !this.ended) {
 			this.accumulator -= this.timeline.dt;
-			this.tick += 1;
+			this.clockTick += 1;
 			steps += 1;
-			this.step(this.tick);
+			this.step(this.clockTick);
 		}
 	}
 
@@ -1176,13 +1274,51 @@ class DashSession {
 	}
 
 	// ---- 잔상
-	spawnSilhouette(tick, isFinal) {
+	// lag: 처음부터 몇 단계 옅게 시작할지(같은 틱에 찍힌 잔상 중 뒤쪽 장)
+	spawnSilhouette(position, root, tick, isFinal, lag) {
 		const silhouette = silhouettePool.acquire();
 		if (!silhouette) return null;
 		this.player.model.group.updateMatrixWorld(true);
-		silhouette.capture(this.direction, isFinal && Config.Afterimage.InvertLastFrame, Config.Afterimage.BoilStrokes);
-		this.silhouettes.push({ silhouette, born: tick, stage: 1, frozen: isFinal }); // 마지막 잔상은 본체가 드러날 때까지 첫 단계에 머문다
+		const offset = position.clone().sub(root);
+		silhouette.capture(this.direction, isFinal && Config.Afterimage.InvertLastFrame, Config.Afterimage.BoilStrokes, offset);
+		const hold = Math.max(1, Config.Afterimage.StageHoldTicks);
+		// 마지막 잔상(반전 컷)은 본체가 드러날 때까지 첫 단계에 머문다
+		this.silhouettes.push({ silhouette, born: tick - lag * hold, stage: 1, frozen: isFinal });
 		return silhouette;
+	}
+
+	// 계획한 경로 가운데 어디까지 왔는가(0~1). 뒤로 가지는 않는다
+	progressAt(root) {
+		const progress = _a.subVectors(root, this.startRoot).dot(this.direction) / this.strokeLength;
+		return THREE.MathUtils.clamp(progress, this.lastTickS, 1);
+	}
+
+	// 잔상을 거리 간격으로 찍는다. 이번 틱에 지나온 구간에 걸린 칸은 한꺼번에 찍는다
+	stampSilhouettes(tick, root, s) {
+		const last = this.silhouetteTotal - 1;
+		const isArrive = tick === this.timeline.arriveTick;
+		const pending = [];
+		while (this.nextSilhouette < last && this.nextSilhouette / last <= s + 1e-3) pending.push(this.nextSilhouette++);
+		if (isArrive) {
+			// 도착: 벽에 막혀 못 간 구간의 잔상은 건너뛰고, 마지막 장은 실제 도착 위치에 찍는다
+			this.nextSilhouette = this.silhouetteTotal;
+			pending.push(last);
+		}
+		const span = s - this.lastTickS;
+		pending.forEach((index, order) => {
+			const isFinal = isArrive && index === last;
+			const where = root.clone();
+			if (!isFinal && span > 1e-4) {
+				where.lerpVectors(this.lastTickRoot, root, THREE.MathUtils.clamp((index / last - this.lastTickS) / span, 0, 1));
+			}
+			const lag = Config.Afterimage.TrailGradient && !isFinal && order < pending.length - 1 ? 1 : 0;
+			const silhouette = this.spawnSilhouette(where, root, tick, isFinal, lag);
+			if (index < this.departCount) {
+				if (index === this.departCount - 1) this.onVanish(where, silhouette); // 출발 쪽 마지막 장이 먹으로 흩어진다
+			} else {
+				this.burstDrops([where], Config.Ink.StampDrops, new THREE.Vector3(0, 0.4, 0), 1.0);
+			}
+		});
 	}
 
 	updateSilhouettes(tick) {
@@ -1205,8 +1341,8 @@ class DashSession {
 		}
 	}
 
-	// ---- 붓획: 여러 가닥이 굽이치며 흐른다. 틱마다 한 마디씩 늘린다
-	// 가닥: 본 획 1개 + 곁가닥(가는 먹 줄기) + 흰 결
+	// ---- 붓획: 굵은 일획. 머리는 캐릭터 쪽, 갈라지는 꼬리는 출발점 쪽. 틱마다 한 마디씩 늘린다
+	// 가닥: 본 획 1개 + 흰 바탕 + (선택) 곁가닥
 	buildStrands(firstNode) {
 		const cfg = Config.Stroke;
 		const side = new THREE.Vector3().crossVectors(this.direction, UP);
@@ -1229,7 +1365,7 @@ class DashSession {
 				segments: [],
 				lastNode: firstNode.clone(),
 				lastS: 0,
-				lastWidth: cfg.Width * width,
+				lastWidth: cfg.Width * width * (cfg.HeadAtTip ? THREE.MathUtils.clamp(cfg.TailWidth, 0.1, 1) : 1),
 			});
 		};
 		add(flip, basePhase, 1, 0, 1, Config.Colors.Ink, 20);
@@ -1266,11 +1402,20 @@ class DashSession {
 		return delta.addScaledVector(this.direction, this.strokeLength);
 	}
 
+	// 진행도 s에서의 굵기 비율: 출발점은 가늘고 캐릭터 쪽으로 갈수록 굵어진다(혜성 모양)
+	taperAt(s) {
+		const cfg = Config.Stroke;
+		if (!cfg.HeadAtTip) return 1;
+		const tail = THREE.MathUtils.clamp(cfg.TailWidth, 0.1, 1);
+		return tail + (1 - tail) * Math.pow(THREE.MathUtils.clamp(s, 0, 1), 0.7);
+	}
+
 	extendStrand(strand, base, s, widthFactor) {
 		const cfg = Config.Stroke;
+		const headAtTip = cfg.HeadAtTip;
 		const node = base.clone().add(this.waveOffset(strand, s));
 		const fromS = strand.lastS;
-		const width = cfg.Width * strand.width * widthFactor;
+		const width = cfg.Width * strand.width * widthFactor * this.taperAt(s);
 		const previous = strand.lastNode;
 		const previousWidth = strand.lastWidth;
 		strand.lastNode = node;
@@ -1279,34 +1424,49 @@ class DashSession {
 		const ribbon = ribbonPool.acquire();
 		if (!ribbon) return;
 
-		// 직전 마디는 더 이상 붓끝이 아니다: 꼬리 → 몸통(첫 마디면 머리)
+		// 직전 마디는 더 이상 붓끝이 아니다.
+		//   머리가 붓끝(HeadAtTip): 머리 → 몸통(첫 마디면 꼬리) / 머리가 출발점: 꼬리 → 몸통(첫 마디면 머리)
 		const count = strand.segments.length;
 		if (count >= 1 && !strand.dry) {
 			const last = strand.segments[count - 1];
-			last.material.map = count === 1 ? strand.maps.head : strand.maps.body;
+			const ending = headAtTip ? strand.maps.tail : strand.maps.head;
+			last.material.map = count === 1 ? ending : strand.maps.body;
 			last.material.needsUpdate = true;
 		}
 		// 첫 마디 하나뿐일 때는 머리와 꼬리가 다 있는 '한 획' 텍스처를 쓴다
-		const map = count === 0 && !strand.dry ? strand.maps.full : strand.maps.tail;
-		ribbon.set(previous, node, previousWidth, width, strand.color, cfg.FadeStages[0] ?? 0, map, strand.renderOrder);
-		if (this.waveAmplitude > 0.01 && s - fromS > 1e-4) {
-			const t0 = this.waveTangent(strand, fromS);
-			const t1 = this.waveTangent(strand, s);
-			const third = (s - fromS) / 3;
-			const c0 = t0.length() * third;
-			const c1 = t1.length() * third;
-			ribbon.setCurve(t0.normalize(), t1.normalize(), c0, c1);
+		let map = headAtTip ? strand.maps.head : strand.maps.tail;
+		if (strand.dry) map = strand.maps.tail;
+		else if (count === 0) map = strand.maps.full;
+		const curved = this.waveAmplitude > 0.01 && s - fromS > 1e-4;
+		const t0 = curved ? this.waveTangent(strand, fromS) : null;
+		const t1 = curved ? this.waveTangent(strand, s) : null;
+		const third = (s - fromS) / 3;
+		const transparency = cfg.FadeStages[0] ?? 0;
+		if (headAtTip) {
+			// 띠는 첫 번째 점에 텍스처의 머리(왼쪽)를 놓으므로, 양 끝을 바꿔 넘긴다(나아가는 방향도 거꾸로)
+			ribbon.set(node, previous, width, previousWidth, strand.color, transparency, map, strand.renderOrder);
+			if (curved) {
+				const c0 = t0.length() * third;
+				const c1 = t1.length() * third;
+				ribbon.setCurve(t1.normalize().negate(), t0.normalize().negate(), c1, c0);
+			}
+		} else {
+			ribbon.set(previous, node, previousWidth, width, strand.color, transparency, map, strand.renderOrder);
+			if (curved) {
+				const c0 = t0.length() * third;
+				const c1 = t1.length() * third;
+				ribbon.setCurve(t0.normalize(), t1.normalize(), c0, c1);
+			}
 		}
 		strand.segments.push(ribbon);
 		this.strokeSegments.push(ribbon);
 	}
 
-	extendStroke(root) {
+	extendStroke(root, progress) {
 		const cfg = Config.Stroke;
 		const base = new THREE.Vector3(root.x, root.y + cfg.HeightOffset, root.z);
 		if (base.distanceTo(this.lastStrokeBase) < cfg.MinSegmentLength) return; // 거의 안 움직였다(벽 앞 등)
 		// 경로 진행도: 계획한 길이 가운데 어디까지 왔는가(뒤로 가지는 않는다)
-		const progress = _a.subVectors(root, this.startRoot).dot(this.direction) / this.strokeLength;
 		const s = THREE.MathUtils.clamp(progress, Math.min(1, this.lastStrokeS + 1e-3), 1);
 		const widthFactor = 1 + rand(-cfg.WidthJitter, cfg.WidthJitter);
 		for (const strand of this.strands) this.extendStrand(strand, base, s, widthFactor);
@@ -1389,7 +1549,7 @@ class DashSession {
 		this.playFlipbook("splash", feet.clone().addScaledVector(UP, splashSize * Config.Ink.SplashLift), splashSize);
 		this.burstDrops([feet.clone().addScaledVector(UP, 0.5)], Config.Ink.DepartDrops, new THREE.Vector3(0, 0.8, 0).addScaledVector(direction, -0.9), 0.8);
 		this.spawnGlints(root, Config.Glint.DepartCount, 3);
-		punchFov();
+		punchFov(Config.Camera.FovPunch, Config.Camera.FovRecover);
 	}
 
 	// 마지막 소멸 잔상이 먹 입자로 흩어진다
@@ -1411,51 +1571,72 @@ class DashSession {
 		this.playFlipbook("splash", feet.clone().addScaledVector(UP, splashSize * Config.Ink.SplashLift), splashSize);
 		this.burstDrops([feet.clone().addScaledVector(UP, 0.5)], Config.Ink.ArriveDrops, new THREE.Vector3(0, 0.9, 0).addScaledVector(this.direction, 0.6), 0.8);
 		this.spawnGlints(root, Config.Glint.ArriveCount, 3.5);
+		// 도착 펀치: 화면은 멈추지만 카메라는 부드럽게 조였다 풀린다
+		punchFov(Config.Camera.ArriveFovPunch, Config.Camera.ArriveFovRecover);
+		punchCamera(this.direction);
 	}
 
-	// 본체를 드러낸다. 머물러 있던 마지막 잔상이 이 틱부터 걷히기 시작한다
+	// 본체를 드러낸다(결정 자세 그대로). 반전 컷은 겹쳐 두지 않고 바로 치운다
 	reveal(tick) {
 		if (this.revealed) return;
 		this.revealed = true;
 		this.lingerStart = tick;
+		this.holdLeft = 0;
 		this.player.setHidden(false);
+		this.player.onReveal(this.timeline);
 		const hold = Math.max(1, Config.Afterimage.StageHoldTicks);
-		for (const entry of this.silhouettes) {
-			if (entry.frozen) {
+		for (let i = this.silhouettes.length - 1; i >= 0; i--) {
+			const entry = this.silhouettes[i];
+			if (!entry.frozen) continue;
+			if (Config.Afterimage.CutFinalOnReveal) {
+				entry.silhouette.release();
+				silhouettePool.release(entry.silhouette);
+				this.silhouettes.splice(i, 1);
+			} else {
+				// 머물러 있던 마지막 잔상이 이 틱부터 걷히기 시작한다
 				entry.frozen = false;
 				entry.born = tick - hold;
 			}
 		}
 	}
 
-	step(tick) {
+	// clockTick: 스텝 클록의 틱. 히트스톱으로 멈춘 틱을 뺀 것이 세션 틱이다(타임라인은 세션 틱 기준)
+	step(clockTick) {
 		if (this.ended) return;
+		if (this.holdLeft > 0) {
+			// 히트스톱: 이 틱에는 아무것도 바꾸지 않는다(화면이 그대로 멈춰 있다)
+			this.holdLeft -= 1;
+			this.heldTicks += 1;
+			this.stage = "히트스톱 · 멈춤";
+			onSessionTick(this);
+			return;
+		}
+		const tick = clockTick - this.heldTicks;
 		this.tick = tick;
 		const timeline = this.timeline;
 
 		if (tick <= timeline.arriveTick) {
 			const root = this.player.rootPosition(); // 내 캐릭터: 실제 위치를 틱마다 읽는다
+			const s = this.progressAt(root);
 			if (settings.showPath) debugMarker(root, 4);
 
 			if (tick === 0) {
 				this.onDepart(root);
+				this.stage = "출발";
 			} else {
-				this.extendStroke(root);
+				this.extendStroke(root, s);
 				this.burstDrops([root], Config.Ink.TrailDrops, new THREE.Vector3(0, 0.5, 0), 1.2);
-				this.stage = "붓획";
+				this.stage = "붓획 · 잔상";
 			}
 
-			if (tick < timeline.departFrames) {
-				const silhouette = this.spawnSilhouette(tick, false);
-				this.stage = tick === 0 ? "출발 · 소멸 잔상" : "소멸 잔상";
-				if (tick === timeline.departFrames - 1) this.onVanish(root, silhouette);
-			} else if (tick >= timeline.firstArriveTick) {
-				this.spawnSilhouette(tick, tick === timeline.arriveTick);
-				this.burstDrops([root], Config.Ink.StampDrops, new THREE.Vector3(0, 0.4, 0), 1.0);
-				this.stage = tick === timeline.arriveTick ? "도착 · 재등장 잔상" : "재등장 잔상";
-			}
+			this.stampSilhouettes(tick, root, s);
+			this.lastTickRoot.copy(root);
+			this.lastTickS = s;
 
-			if (tick === timeline.arriveTick) this.onArrive(root);
+			if (tick === timeline.arriveTick) {
+				this.onArrive(root);
+				this.stage = "도착 · 반전 컷";
+			}
 		}
 
 		if (!this.revealed && tick >= timeline.revealTick) {
@@ -1473,6 +1654,9 @@ class DashSession {
 
 		if ((this.revealed && this.isEmpty()) || tick >= timeline.lingerEndTick + HARD_END_EXTRA_TICKS) {
 			this.destroy();
+		} else if (!this.revealed && tick === timeline.arriveTick && timeline.holdTicks > 0) {
+			// 도착 틱의 화면을 그대로 붙잡아 둔다(반전 컷 + 터진 먹 + 공중의 먹방울)
+			this.holdLeft = timeline.holdTicks;
 		}
 		onSessionTick(this);
 	}
@@ -1481,7 +1665,10 @@ class DashSession {
 	destroy() {
 		if (this.ended) return;
 		this.ended = true;
-		if (!this.revealed) this.player.setHidden(false);
+		if (!this.revealed) {
+			this.player.setHidden(false);
+			this.player.onReveal(this.timeline);
+		}
 		for (const entry of this.silhouettes) {
 			entry.silhouette.release();
 			silhouettePool.release(entry.silhouette);
@@ -1521,17 +1708,18 @@ const tickStrip = document.getElementById("tick-strip");
 const tickLabel = document.getElementById("tick-label");
 let stripFor = null;
 
+// 눈금 한 칸 = 스텝 클록 한 틱. 히트스톱으로 멈춘 틱도 한 칸씩 차지한다
 function buildTickStrip(timeline) {
 	tickStrip.textContent = "";
-	for (let tick = 0; tick <= timeline.lingerEndTick; tick++) {
+	const total = timeline.lingerEndTick + timeline.holdTicks;
+	for (let clock = 0; clock <= total; clock++) {
 		const cell = document.createElement("span");
 		let kind = "linger";
-		if (tick < timeline.departFrames) kind = "depart";
-		else if (tick < timeline.firstArriveTick) kind = "stroke";
-		else if (tick <= timeline.arriveTick) kind = "arrive";
-		else if (tick === timeline.revealTick) kind = "reveal";
+		if (clock <= timeline.arriveTick) kind = "arrive";
+		else if (clock <= timeline.arriveTick + timeline.holdTicks) kind = "hold";
+		else if (clock === timeline.revealTick + timeline.holdTicks) kind = "reveal";
 		cell.className = "cell " + kind;
-		cell.textContent = String(tick);
+		cell.textContent = String(clock);
 		tickStrip.appendChild(cell);
 	}
 }
@@ -1543,11 +1731,11 @@ function onSessionTick(session) {
 	}
 	const cells = tickStrip.children;
 	for (let i = 0; i < cells.length; i++) {
-		cells[i].classList.toggle("now", i === session.tick);
-		cells[i].classList.toggle("done", i < session.tick);
+		cells[i].classList.toggle("now", i === session.clockTick);
+		cells[i].classList.toggle("done", i < session.clockTick);
 	}
-	const seconds = (session.tick * session.timeline.dt).toFixed(3);
-	tickLabel.textContent = session.ended ? "대기 중" : `${session.tick}틱 · ${seconds}초 · ${session.stage}`;
+	const seconds = (session.clockTick * session.timeline.dt).toFixed(3);
+	tickLabel.textContent = session.ended ? "대기 중" : `${session.clockTick}틱 · ${seconds}초 · ${session.stage}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1833,6 +2021,7 @@ function updateCamera(realDt) {
 		cameraRig.target.z + Math.cos(cameraRig.yaw) * cosPitch * cameraRig.distance
 	);
 	camera.lookAt(cameraRig.target);
+	camera.position.add(cameraShakeOffset); // 밀림·흔들림은 보는 방향을 유지한 채 위치만 옮긴다
 	sunLight.position.copy(cameraRig.target).add(SUN_OFFSET);
 	sunLight.target.position.copy(cameraRig.target);
 }
@@ -1871,6 +2060,7 @@ function frame(now) {
 	}
 
 	updateFov(dt);
+	updateCameraShake(dt);
 	updateDebug(dt);
 	updateCamera(realDt);
 	for (const ribbon of activeRibbons) ribbon.face(camera.position); // 띠의 방향만 매 프레임 카메라에 맞춘다
@@ -1914,7 +2104,7 @@ async function start() {
 	buildWorld();
 	player = new Player();
 	player.syncModel();
-	silhouettePool = new Pool(() => new Silhouette(player.model.parts), 8);
+	silhouettePool = new Pool(() => new Silhouette(player.model.parts), 14);
 	applyLighting(1);
 	setupPanel();
 	buildTickStrip(buildTimeline());

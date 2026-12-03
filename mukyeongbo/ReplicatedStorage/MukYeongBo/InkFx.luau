@@ -317,6 +317,14 @@ function InkFx.EmitFlipbook(position: Vector3, texture: string, size: number, co
 	return unit, FLIPBOOK_FRAMES + 1
 end
 
+-- 재생 중인 플립북을 멈추거나 다시 흐르게 한다(히트스톱).
+-- ParticleEmitter.TimeScale: 0이면 그 자리에서 멈추고, 1이면 보통 빠르기(공식 문서).
+function InkFx.SetFlipbookPaused(unit: any, paused: boolean)
+	if unit and unit.inUse then
+		unit.emitter.TimeScale = if paused then 0 else StepClock.GetTimeScale()
+	end
+end
+
 function InkFx.ReleaseFlipbook(unit: any)
 	if unit and unit.inUse then
 		unit.emitter:Clear()

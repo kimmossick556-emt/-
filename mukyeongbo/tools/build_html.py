@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""묵영보 결과물 전체(스크립트 9개, 텍스처 13장, 설치 가이드)를 HTML 한 파일로 묶는다.
+"""묵영보 결과물 전체(스크립트 10개, 텍스처 17장, 설치 가이드)를 HTML 한 파일로 묶는다.
 
 사용법:  python3 tools/build_html.py
 결과물:  묵영보_전체.html  (외부 파일·인터넷 연결 없이 열린다)
@@ -21,6 +21,7 @@ SCRIPTS = [
     ("ReplicatedStorage/MukYeongBo/Appearance.luau", "Appearance", "ModuleScript", "ReplicatedStorage > MukYeongBo", "캐릭터 숨김과 원래 모습 복원"),
     ("ReplicatedStorage/MukYeongBo/InkFx.luau", "InkFx", "ModuleScript", "ReplicatedStorage > MukYeongBo", "먹방울·붓획·바닥 자국 부품과 풀링"),
     ("ReplicatedStorage/MukYeongBo/Afterimage.luau", "Afterimage", "ModuleScript", "ReplicatedStorage > MukYeongBo", "포즈 스냅샷 잔상"),
+    ("ReplicatedStorage/MukYeongBo/Pose.luau", "Pose", "ModuleScript", "ReplicatedStorage > MukYeongBo", "돌진 자세·결정 포즈(관절에 직접 건다)"),
     ("ReplicatedStorage/MukYeongBo/DashVFX.luau", "DashVFX", "ModuleScript", "ReplicatedStorage > MukYeongBo", "연출 전체 진행(타임라인)"),
     ("ServerScriptService/MukYeongBoServer.server.luau", "MukYeongBoServer", "Script", "ServerScriptService", "쿨다운 판정, 다른 플레이어에게 신호 전달"),
     ("StarterPlayerScripts/MukYeongBoClient.client.luau", "MukYeongBoClient", "LocalScript", "StarterPlayer > StarterPlayerScripts", "입력, 실제 이동, 이펙트 재생"),
@@ -344,7 +345,7 @@ footer {{ border-top: 1px solid var(--line); padding: 1.5rem 1.25rem 3rem; color
 <header class="top">
   <div class="inner">
     <h1>묵영보 <span>墨影步</span></h1>
-    <p>무협 흑백 먹 스타일 대쉬 VFX. 스크립트 9개, 텍스처 17장(+미리보기 1장), 설치 가이드를 이 파일 하나에 담았다. 인터넷 연결 없이 열린다.</p>
+    <p>무협 흑백 먹 스타일 대쉬 VFX. 스크립트 10개, 텍스처 17장(+미리보기 1장), 설치 가이드를 이 파일 하나에 담았다. 인터넷 연결 없이 열린다.</p>
   </div>
 </header>
 
@@ -362,7 +363,7 @@ footer {{ border-top: 1px solid var(--line); padding: 1.5rem 1.25rem 3rem; color
   <h2>시작</h2>
   <ol class="steps">
     <li><strong>폴더 만들기</strong><br>ReplicatedStorage 안에 <code>MukYeongBo</code> 폴더를 만든다.</li>
-    <li><strong>스크립트 9개 붙여넣기</strong><br>아래 목록에서 종류와 위치를 보고 같은 이름으로 만든 뒤 코드를 복사해 넣는다.</li>
+    <li><strong>스크립트 10개 붙여넣기</strong><br>아래 목록에서 종류와 위치를 보고 같은 이름으로 만든 뒤 코드를 복사해 넣는다.</li>
     <li><strong>텍스처 올리기</strong><br>17장을 내려받아 직접 업로드하고, 받은 ID를 <code>Config.Textures</code> 칸에 넣는다. 비워 둬도 기본 도형으로 동작한다.</li>
     <li><strong>테스트</strong><br>설치 가이드 끝의 체크리스트를 따라 혼자, 그리고 2명 이상으로 확인한다.</li>
   </ol>

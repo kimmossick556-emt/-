@@ -55,6 +55,7 @@ label.check input { width: 1.05rem; height: 1.05rem; accent-color: var(--ink); m
 #tick-strip { display: flex; gap: 2px; justify-content: center; }
 .cell { width: 1.35rem; height: 1.35rem; font: 600 0.66rem/1.35rem var(--mono); border: 1px solid var(--ink); background: #fff; color: var(--ink); }
 .cell.depart, .cell.arrive { background: var(--line); }
+.cell.hold { background: var(--ink-2); color: var(--paper); }
 .cell.reveal { border-width: 2px; line-height: calc(1.35rem - 2px); }
 .cell.linger { border-style: dashed; color: var(--ink-2); }
 .cell.done { opacity: 0.45; }
@@ -140,7 +141,7 @@ label.check input { width: 1.05rem; height: 1.05rem; accent-color: var(--ink); m
 <div id="ticks" class="card" aria-live="off">
   <div id="tick-label">대기 중</div>
   <div id="tick-strip"></div>
-  <div id="tick-legend">회색: 잔상이 찍히는 틱 · 굵은 테두리: 본체 등장 · 점선: 마르는 중</div>
+  <div id="tick-legend">연회색: 이동 · 진회색: 히트스톱(멈춤) · 굵은 테두리: 본체 등장 · 점선: 마르는 중</div>
 </div>
 
 <div id="touch">

@@ -116,39 +116,27 @@ end
 	설정된 초 단위 타임라인을 틱 번호로 바꾼다.
 	duration을 주면(외부 대쉬의 이동 시간) 전체 구간을 그 길이에 맞춰 비례 조정한다.
 
-	돌려주는 값
+	돌려주는 값 (틱 번호는 '세션 틱' 기준. 히트스톱으로 멈춘 틱은 세지 않는다)
 	  fps, dt          : 초당 틱 수, 틱 간격
-	  departFrames     : 소멸 잔상 장수(0틱부터 연속)
-	  firstArriveTick  : 첫 재등장 잔상 틱
-	  arriveTick       : 도착 틱(마지막 잔상)
+	  arriveTick       : 도착 틱(흰 반전 컷)
+	  holdTicks        : 도착 틱에서 화면을 멈춰 두는 틱 수(히트스톱)
 	  revealTick       : 본체가 드러나는 틱
 	  lingerEndTick    : 붓획·자국이 모두 사라지는 틱
 	  moveDuration     : 실제 이동에 써야 하는 시간(초) = 도착 틱의 시각
+	  holdDuration     : 히트스톱 길이(초)
 ]]
 function StepClock.BuildTimeline(duration: number?)
 	local fps = StepClock.GetFps()
 	local dt = 1 / fps
 	local timeline = Config.Timeline
-	local afterimage = Config.Afterimage
 
 	local reappearEnd = math.max(timeline.ReappearEnd, 2 * dt)
 	local scale = 1
 	if duration and duration > 0 then
 		scale = duration / reappearEnd
 	end
-	local function toTick(seconds: number): number
-		return math.floor(seconds * scale * fps + 0.5)
-	end
-
-	local arriveTick = math.max(2, toTick(reappearEnd))
-
-	local departCap = math.clamp(math.floor(afterimage.DepartCount + 0.5), 1, 3)
-	local departWindow = math.max(1, math.ceil(timeline.VanishEnd * scale * fps - 1e-4))
-	local departFrames = math.min(departCap, departWindow, arriveTick - 1)
-
-	local arriveCap = math.clamp(math.floor(afterimage.ArriveCount + 0.5), 1, 3)
-	local firstArriveTick = math.max(toTick(timeline.ReappearStart), arriveTick - arriveCap + 1)
-	firstArriveTick = math.clamp(firstArriveTick, departFrames, arriveTick)
+	local arriveTick = math.max(2, math.floor(reappearEnd * scale * fps + 0.5))
+	local holdTicks = math.clamp(math.floor((tonumber(Config.Impact.HitStopTicks) or 0) + 0.5), 0, 6)
 
 	local revealTick = arriveTick + 1
 	local lingerSeconds = math.max(0, timeline.LingerEnd - timeline.ReappearEnd)
@@ -157,12 +145,12 @@ function StepClock.BuildTimeline(duration: number?)
 	return {
 		fps = fps,
 		dt = dt,
-		departFrames = departFrames,
-		firstArriveTick = firstArriveTick,
 		arriveTick = arriveTick,
+		holdTicks = holdTicks,
 		revealTick = revealTick,
 		lingerEndTick = lingerEndTick,
 		moveDuration = arriveTick * dt,
+		holdDuration = holdTicks * dt,
 	}
 end
 

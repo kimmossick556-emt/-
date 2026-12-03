@@ -14,14 +14,15 @@
 	              direction = 이동 거리가 0에 가까울 때 쓸 방향(수평 단위 벡터)
 
 	한 번의 대쉬 = 세션 1개. 세션은 스텝 클럭의 틱에서만 화면을 바꾼다.
-	  0틱            출발: 캐릭터 숨김, 먹 튀김, 바닥 붓 자국, FOV 펀치, 첫 소멸 잔상
-	  소멸 구간      틱마다 잔상 1장. 마지막 장에서 먹 입자로 흩어짐
-	  이동 구간      틱마다 붓획 한 마디 + 먹방울
-	  재등장 구간    틱마다 잔상 1장이 찍히며 도착점으로 모임
-	  도착 다음 틱   본체 복원. 남은 잔상은 단계적으로 걷힘
+	  0틱            출발: 캐릭터 숨김, 먹 튀김(첫 칸부터 크게), 바닥 붓 자국, FOV 펀치, 첫 잔상
+	  이동 구간      틱마다 붓획 한 마디 + 먹방울. 잔상은 거리 간격으로(한 틱에 여러 장도) 찍힌다
+	  도착 틱        흰 반전 컷 + 먹 튀김 + 카메라 펀치(조임·밀림·흔들림)
+	  히트스톱       Config.Impact.HitStopTicks 틱 동안 이 대쉬의 화면이 그대로 멈춘다
+	  그 다음 틱     본체가 결정 포즈로 등장(반전 컷은 바로 치운다). 남은 잔상은 단계적으로 걷힘
 	  잔향 구간      붓획과 바닥 자국이 계단식으로 마름
 
-	이 모듈에서 매 프레임 부드럽게 움직이는 것은 카메라 FOV 펀치 하나뿐이다(카메라는 끊기면 안 되므로).
+	이 모듈에서 매 프레임 부드럽게 움직이는 것은 카메라(FOV·밀림·흔들림)뿐이다(카메라는 끊기면 안 되므로).
+	몸의 자세(결정 포즈)는 Pose 모듈이 맡는다.
 ]]
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -34,6 +35,7 @@ local DashSolver = require(script.Parent.DashSolver)
 local Appearance = require(script.Parent.Appearance)
 local Afterimage = require(script.Parent.Afterimage)
 local InkFx = require(script.Parent.InkFx)
+local Pose = require(script.Parent.Pose)
 
 local DashVFX = {}
 
@@ -80,20 +82,89 @@ local function updateFov()
 	end
 end
 
-local function punchFov()
-	local amount = Config.Camera.FovPunch
+local function punchFov(amount: number, recover: number)
 	if amount == 0 then
 		return
 	end
 	table.insert(fovPunches, {
 		start = os.clock(),
-		duration = math.max(0.05, Config.Camera.FovRecover) / StepClock.GetTimeScale(),
+		duration = math.max(0.05, recover) / StepClock.GetTimeScale(),
 		amount = amount,
 	})
 	if not fovConnection then
 		fovConnection = RunService.RenderStepped:Connect(updateFov)
 	end
 	updateFov()
+end
+
+------------------------------------------------------------------------------
+-- 카메라 밀림·흔들림 (본인 전용, 부드럽게 가라앉는다)
+-- Humanoid.CameraOffset 을 쓴다: 카메라 대상이 이 휴머노이드일 때 대상 위치에 더해지는 값이고,
+-- HumanoidRootPart 의 방향을 기준으로 한 물체 공간 값이다(공식 문서).
+-- FOV와 같은 방식으로 '더한 만큼만' 되돌리므로 다른 스크립트가 넣어 둔 CameraOffset 을 덮어쓰지 않는다.
+------------------------------------------------------------------------------
+local shakes: { { start: number, duration: number, kick: Vector3, amplitude: number, frequency: number, phaseX: number, phaseY: number } } = {}
+local shakeHumanoid: Humanoid? = nil
+local shakeApplied = Vector3.zero
+local shakeConnection: RBXScriptConnection? = nil
+
+local function updateShake()
+	local humanoid = shakeHumanoid
+	if not humanoid or not humanoid.Parent then
+		-- 캐릭터가 사라졌다: 되돌릴 대상이 없으므로 기록만 지운다
+		table.clear(shakes)
+		shakeHumanoid = nil
+		shakeApplied = Vector3.zero
+	else
+		local now = os.clock()
+		local target = Vector3.zero
+		for i = #shakes, 1, -1 do
+			local shake = shakes[i]
+			local x = (now - shake.start) / shake.duration
+			if x >= 1 then
+				table.remove(shakes, i)
+			else
+				local falloff = (1 - x) * (1 - x)
+				local angle = (now - shake.start) * shake.frequency * 2 * math.pi
+				target += shake.kick * (falloff * (1 - x)) -- 한 번 확 밀렸다가 돌아온다
+				target += Vector3.new(math.sin(angle + shake.phaseX), math.sin(angle * 1.37 + shake.phaseY), 0) * (shake.amplitude * falloff)
+			end
+		end
+		humanoid.CameraOffset += target - shakeApplied
+		shakeApplied = target
+	end
+	if #shakes == 0 and shakeConnection then
+		shakeConnection:Disconnect()
+		shakeConnection = nil
+	end
+end
+
+-- direction: 대쉬 방향(월드). 카메라가 그쪽으로 밀렸다가 돌아오며 흔들린다
+local function punchCamera(humanoid: Humanoid, root: BasePart, direction: Vector3)
+	local cfg = Config.Camera
+	local timeScale = StepClock.GetTimeScale()
+	if cfg.ArriveKick == 0 and cfg.ArriveShake == 0 then
+		return
+	end
+	if shakeHumanoid ~= humanoid then
+		-- 캐릭터가 바뀌었다(리스폰): 이전 기록은 버린다
+		table.clear(shakes)
+		shakeHumanoid = humanoid
+		shakeApplied = Vector3.zero
+	end
+	table.insert(shakes, {
+		start = os.clock(),
+		duration = math.max(0.05, cfg.ShakeDuration) / timeScale,
+		kick = root.CFrame:VectorToObjectSpace(direction) * cfg.ArriveKick,
+		amplitude = cfg.ArriveShake,
+		frequency = math.max(1, cfg.ShakeFrequency) * timeScale,
+		phaseX = rng:NextNumber(0, 2 * math.pi),
+		phaseY = rng:NextNumber(0, 2 * math.pi),
+	})
+	if not shakeConnection then
+		shakeConnection = RunService.RenderStepped:Connect(updateShake)
+	end
+	updateShake()
 end
 
 ------------------------------------------------------------------------------
@@ -363,12 +434,14 @@ end
 ------------------------------------------------------------------------------
 -- 세션: 잔상
 ------------------------------------------------------------------------------
-function Session:spawnSilhouette(position: Vector3, tick: number, isFinal: boolean): any
+-- lag: 처음부터 몇 단계 옅게 시작할지(같은 틱에 찍힌 잔상 중 뒤쪽 장)
+function Session:spawnSilhouette(position: Vector3, tick: number, isFinal: boolean, lag: number): any
 	local root: BasePart = self.root
 	if not root.Parent then
 		return nil
 	end
-	local offset = if self.isLocal then Vector3.zero else position - root.Position
+	-- 잔상은 '지금 자세'를 원하는 위치로 옮겨서 찍는다(지나온 길 위의 잔상도 같은 방법)
+	local offset = position - root.Position
 	local inverted = isFinal and Config.Afterimage.InvertLastFrame
 	local handle = Afterimage.Capture(
 		self.character,
@@ -378,14 +451,57 @@ function Session:spawnSilhouette(position: Vector3, tick: number, isFinal: boole
 		self:scaleCount(Config.Afterimage.BoilStrokes)
 	)
 	if handle then
+		local hold = math.max(1, Config.Afterimage.StageHoldTicks)
 		table.insert(self.silhouettes, {
 			handle = handle,
-			born = tick,
+			born = tick - lag * hold,
 			stage = 1,
-			frozen = isFinal, -- 마지막 잔상은 본체가 드러날 때까지 첫 단계에 머문다
+			frozen = isFinal, -- 마지막 잔상(반전 컷)은 본체가 드러날 때까지 첫 단계에 머문다
 		})
 	end
 	return handle
+end
+
+-- 계획한 경로 가운데 어디까지 왔는가(0~1). 뒤로 가지는 않는다
+function Session:progressAt(position: Vector3): number
+	local progress = (position - self.startPos):Dot(self.direction) / self.strokeLength
+	return math.clamp(progress, self.lastTickS, 1)
+end
+
+-- 잔상을 거리 간격으로 찍는다. 이번 틱에 지나온 구간에 걸린 칸은 한꺼번에 찍는다.
+function Session:stampSilhouettes(tick: number, position: Vector3, s: number)
+	local last: number = self.silhouetteTotal - 1
+	local isArrive = tick == self.timeline.arriveTick
+	local pending: { number } = {}
+	while self.nextSilhouette < last and self.nextSilhouette / last <= s + 1e-3 do
+		table.insert(pending, self.nextSilhouette)
+		self.nextSilhouette += 1
+	end
+	if isArrive then
+		-- 도착: 벽에 막혀 못 간 구간의 잔상은 건너뛰고, 마지막 장은 실제 도착 위치에 찍는다
+		self.nextSilhouette = self.silhouetteTotal
+		table.insert(pending, last)
+	end
+
+	local count = #pending
+	local span = s - self.lastTickS
+	local previous: Vector3 = self.lastTickPosition
+	for order, index in pending do
+		local isFinal = isArrive and index == last
+		local where = position
+		if not isFinal and span > 1e-4 then
+			where = previous:Lerp(position, math.clamp((index / last - self.lastTickS) / span, 0, 1))
+		end
+		local lag = if Config.Afterimage.TrailGradient and not isFinal and order < count then 1 else 0
+		local handle = self:spawnSilhouette(where, tick, isFinal, lag)
+		if index < self.departCount then
+			if index == self.departCount - 1 then
+				self:onVanish(where, handle) -- 출발 쪽 마지막 장이 먹으로 흩어진다
+			end
+		else
+			self:burstDrops({ where }, Config.Ink.StampDrops, UP * 0.4, 1.0)
+		end
+	end
 end
 
 function Session:updateSilhouettes(tick: number)
@@ -413,15 +529,16 @@ function Session:updateSilhouettes(tick: number)
 end
 
 ------------------------------------------------------------------------------
--- 세션: 붓획 (여러 가닥이 굽이치며 흐른다)
+-- 세션: 붓획 (굵은 일획. 머리는 캐릭터 쪽, 갈라지는 꼬리는 출발점 쪽)
 ------------------------------------------------------------------------------
--- 가닥: 본 획 1개 + 흰 바탕(본 획과 같은 길) + 곁가닥(가는 먹 줄기). 곁가닥은 물결의 박자와 기울기가 달라 본 획과 엇갈린다.
+-- 가닥: 본 획 1개 + 흰 바탕(본 획과 같은 길) + (선택) 곁가닥. 곁가닥은 휘는 박자와 기울기가 달라 본 획과 엇갈린다.
 local function buildStrands(direction: Vector3, firstNode: Vector3, quality: number, textures: any, strokeMode: string): { any }
 	local cfg = Config.Stroke
 	local side = direction:Cross(UP)
 	local flip = if rng:NextNumber() < 0.5 then 1 else -1
 	local tilt = math.clamp(cfg.WaveTilt, 0, 1)
 	local basePhase = 0 -- 먼저 솟았다가 가라앉는다(아래쪽은 바닥 때문에 얕다)
+	local startRatio = if cfg.HeadAtTip then math.clamp(cfg.TailWidth, 0.1, 1) else 1 -- 출발점 쪽 굵기 비율
 
 	local strands: { any } = {}
 	local function add(sideSign: number, phase: number, amplitude: number, offset: number, width: number, color: Color3, zOffset: number, set: any?, dry: boolean?)
@@ -439,7 +556,7 @@ local function buildStrands(direction: Vector3, firstNode: Vector3, quality: num
 			firstNode = firstNode,
 			lastNode = firstNode,
 			lastS = 0,
-			lastWidth = cfg.Width * width,
+			lastWidth = cfg.Width * width * startRatio,
 		})
 	end
 
@@ -497,24 +614,48 @@ function Session:waveTangent(strand: any, s: number): Vector3
 	return self.direction * self.strokeLength + (self:waveOffset(strand, b) - self:waveOffset(strand, a)) / (b - a)
 end
 
--- 진행도 fromS → toS 구간을 맡은 빔을 물결 모양으로 휜다
-function Session:curveBeam(strand: any, unit: any, fromS: number, toS: number)
+-- 진행도 s에서의 굵기 비율: 출발점은 가늘고(TailWidth) 캐릭터 쪽으로 갈수록 굵어진다(혜성 모양)
+local function taperAt(s: number): number
+	local cfg = Config.Stroke
+	if not cfg.HeadAtTip then
+		return 1
+	end
+	local tail = math.clamp(cfg.TailWidth, 0.1, 1)
+	return tail + (1 - tail) * math.clamp(s, 0, 1) ^ 0.7
+end
+
+-- 획 마디 하나를 배치한다. from → to 가 나아가는 방향(출발점 쪽 → 붓끝 쪽).
+-- InkFx.SetBeam 은 첫 번째 점에 텍스처의 머리(왼쪽)를 놓으므로, 머리가 붓끝에 오는 설정이면 양 끝을 바꿔 넘긴다.
+function Session:placeSegment(strand: any, unit: any, from: Vector3, to: Vector3, widthFrom: number, widthTo: number, texture: string, fromS: number, toS: number)
+	local cfg = Config.Stroke
+	local reversed: boolean = cfg.HeadAtTip
+	local transparency = cfg.FadeStages[1] or 0
+	if reversed then
+		InkFx.SetBeam(unit, to, from, widthTo, widthFrom, strand.color, transparency, texture, cfg.FaceCamera, strand.zOffset)
+	else
+		InkFx.SetBeam(unit, from, to, widthFrom, widthTo, strand.color, transparency, texture, cfg.FaceCamera, strand.zOffset)
+	end
 	if self.waveAmplitude <= 0.01 or toS - fromS < 1e-4 then
 		return -- 곧은 획
 	end
+	-- 구간을 휜다(3차 베지어). 양 끝을 바꿔 넘겼으면 나아가는 방향도 거꾸로 준다
 	local t0 = self:waveTangent(strand, fromS)
 	local t1 = self:waveTangent(strand, toS)
 	local third = (toS - fromS) / 3
-	InkFx.SetBeamCurve(unit, t0.Unit, t1.Unit, t0.Magnitude * third, t1.Magnitude * third, Config.Stroke.CurveSegments)
+	if reversed then
+		InkFx.SetBeamCurve(unit, -t1.Unit, -t0.Unit, t1.Magnitude * third, t0.Magnitude * third, cfg.CurveSegments)
+	else
+		InkFx.SetBeamCurve(unit, t0.Unit, t1.Unit, t0.Magnitude * third, t1.Magnitude * third, cfg.CurveSegments)
+	end
 end
 
 -- 가닥 하나를 진행도 s까지 한 마디 늘린다
 function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor: number)
 	local cfg = Config.Stroke
 	local textures = strand.textures
+	local headAtTip: boolean = cfg.HeadAtTip
 	local node = base + self:waveOffset(strand, s)
 	local fromS: number = strand.lastS
-	local transparency = cfg.FadeStages[1] or 0
 	local fullWidth = cfg.Width * strand.width
 	local segments: { any } = strand.segments
 
@@ -528,16 +669,15 @@ function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor
 			if not unit then
 				return
 			end
-			segment = { unit = unit, widthFrom = fullWidth, fullWidthTo = fullWidth }
+			segment = { unit = unit }
 			segments[1] = segment
 			table.insert(self.strokeSegments, segment)
 		end
-		InkFx.SetBeam(segment.unit, strand.firstNode, node, fullWidth, fullWidth, strand.color, transparency, textures.full, cfg.FaceCamera, strand.zOffset)
-		self:curveBeam(strand, segment.unit, 0, s)
+		self:placeSegment(strand, segment.unit, strand.firstNode, node, fullWidth * taperAt(0), fullWidth * taperAt(s), textures.full, 0, s)
 		return
 	end
 
-	local width = fullWidth * widthFactor
+	local width = fullWidth * widthFactor * taperAt(s)
 	local previous: Vector3 = strand.lastNode
 	local previousWidth: number = strand.lastWidth
 	strand.lastNode = node
@@ -548,15 +688,18 @@ function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor
 		return
 	end
 
-	-- 직전 마디는 더 이상 붓끝이 아니다: 꼬리 → 몸통(첫 마디면 머리)
+	-- 직전 마디는 더 이상 붓끝이 아니다.
+	--   머리가 붓끝(HeadAtTip): 머리 → 몸통(첫 마디면 꼬리)
+	--   머리가 출발점:           꼬리 → 몸통(첫 마디면 머리)
 	local count = #segments
 	if count >= 1 then
 		local last = segments[count]
 		if self.strokeTextured then
 			if not strand.dry then
-				InkFx.SetBeamTexture(last.unit, if count == 1 then textures.head else textures.body)
+				local ending = if headAtTip then textures.tail else textures.head
+				InkFx.SetBeamTexture(last.unit, if count == 1 then ending else textures.body)
 			end
-		else
+		elseif not headAtTip then
 			InkFx.SetBeamWidths(last.unit, last.widthFrom, last.fullWidthTo)
 		end
 	end
@@ -564,11 +707,18 @@ function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor
 	local texture = ""
 	local widthFrom, widthTo = previousWidth, width
 	if self.strokeTextured then
-		-- 첫 마디 하나뿐일 때는 머리와 꼬리가 다 있는 '한 획' 텍스처를 쓴다
-		if strand.dry or count > 0 then
+		if strand.dry then
 			texture = textures.tail
-		else
+		elseif count == 0 then
+			-- 첫 마디 하나뿐일 때는 머리와 꼬리가 다 있는 '한 획' 텍스처를 쓴다
 			texture = if textures.full ~= "" then textures.full else textures.head
+		else
+			texture = if headAtTip then textures.head else textures.tail
+		end
+	elseif headAtTip then
+		-- 텍스처 없음: 단색 띠. 출발점은 뾰족하게 시작해 캐릭터 쪽으로 굵어진다
+		if count == 0 then
+			widthFrom = previousWidth * 0.2
 		end
 	else
 		-- 텍스처 없음: 단색 띠. 시작은 가늘게 들어가고 끝은 붓끝처럼 뾰족하게
@@ -577,22 +727,20 @@ function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor
 		end
 		widthTo = width * 0.12
 	end
-	InkFx.SetBeam(unit, previous, node, widthFrom, widthTo, strand.color, transparency, texture, cfg.FaceCamera, strand.zOffset)
-	self:curveBeam(strand, unit, fromS, s)
+	self:placeSegment(strand, unit, previous, node, widthFrom, widthTo, texture, fromS, s)
 	local segment = { unit = unit, widthFrom = widthFrom, fullWidthTo = width }
 	table.insert(segments, segment)
 	table.insert(self.strokeSegments, segment)
 end
 
 -- 경로를 따라 붓획(모든 가닥)을 한 마디 늘린다
-function Session:extendStroke(position: Vector3)
+function Session:extendStroke(position: Vector3, progress: number)
 	local cfg = Config.Stroke
 	local base = position + UP * cfg.HeightOffset
 	if (base - self.lastStrokeBase).Magnitude < cfg.MinSegmentLength then
 		return -- 거의 안 움직였다(벽 앞 등): 긋지 않는다
 	end
 	-- 경로 진행도: 계획한 길이 가운데 어디까지 왔는가(뒤로 가지는 않는다)
-	local progress = (position - self.startPos):Dot(self.direction) / self.strokeLength
 	local s = math.clamp(progress, math.min(1, self.lastStrokeS + 1e-3), 1)
 	local jitter = math.clamp(cfg.WidthJitter, 0, 0.5)
 	local widthFactor = 1 + rng:NextNumber(-jitter, jitter)
@@ -712,8 +860,9 @@ function Session:onDepart(position: Vector3)
 	self:spawnGlints(position, Config.Glint.DepartCount, 3)
 
 	InkFx.PlaySound(Config.Sounds.Depart, position)
+	Pose.Set(self.character, "Dash", self) -- 몸을 숙인 돌진 자세(이후의 잔상이 이 자세로 찍힌다)
 	if self.isLocal then
-		punchFov()
+		punchFov(Config.Camera.FovPunch, Config.Camera.FovRecover)
 	end
 end
 
@@ -755,27 +904,51 @@ function Session:onArrive(position: Vector3)
 	self:burstDrops({ feet + UP * 0.5 }, Config.Ink.ArriveDrops, UP * 0.9 + direction * 0.6, 0.8)
 	self:spawnGlints(position, Config.Glint.ArriveCount, 3.5)
 	InkFx.PlaySound(Config.Sounds.Arrive, position)
+	if self.isLocal then
+		-- 도착 펀치: 화면은 멈추지만 카메라는 부드럽게 조였다 풀린다
+		punchFov(Config.Camera.ArriveFovPunch, Config.Camera.ArriveFovRecover)
+		punchCamera(self.humanoid, self.root, direction)
+	end
 end
 
--- 본체를 드러낸다. restore가 false면(다음 대쉬에 넘겨줄 때) 외형은 건드리지 않는다
+-- 이 세션의 플립북을 멈추거나 다시 흐르게 한다(히트스톱)
+function Session:setPaused(paused: boolean)
+	self.paused = paused
+	for _, entry in self.flipbooks do
+		InkFx.SetFlipbookPaused(entry.unit, paused)
+	end
+end
+
+-- 본체를 드러낸다. restore가 false면(다음 대쉬에 넘겨줄 때) 외형과 자세는 건드리지 않는다
 function Session:reveal(tick: number, restore: boolean)
 	if self.revealed then
 		return
 	end
 	self.revealed = true
 	self.lingerStart = tick
+	self.holdLeft = 0
 	if restore then
 		Appearance.Restore(self.character, self)
+		-- 결정 자세를 몇 틱 유지한 뒤 푼다(그 전에 이동 입력이 오면 바로 풀린다)
+		self.poseReleaseTick = tick + math.max(0, math.floor(Config.Pose.HoldTicks + 0.5))
+		Pose.ArmCancel(self.character, self)
 	end
 	if preReveal[self.character] == self then
 		preReveal[self.character] = nil
 	end
-	-- 머물러 있던 마지막 잔상이 이 틱부터 걷히기 시작한다
 	local hold = math.max(1, Config.Afterimage.StageHoldTicks)
-	for _, entry in self.silhouettes do
+	for i = #self.silhouettes, 1, -1 do
+		local entry = self.silhouettes[i]
 		if entry.frozen then
-			entry.frozen = false
-			entry.born = tick - hold
+			if Config.Afterimage.CutFinalOnReveal then
+				-- 컷 전환: 반전 컷을 본체 위에 겹쳐 두지 않고 바로 치운다
+				Afterimage.Release(entry.handle)
+				table.remove(self.silhouettes, i)
+			else
+				-- 머물러 있던 마지막 잔상이 이 틱부터 걷히기 시작한다
+				entry.frozen = false
+				entry.born = tick - hold
+			end
 		end
 	end
 	self:disconnect()
@@ -805,6 +978,8 @@ function Session:abort()
 	end
 	self.aborted = true
 	self:reveal(self.tick, true)
+	self.poseReleaseTick = nil
+	Pose.Release(self.character, self, 0) -- 사망·제거: 자세도 즉시 푼다
 end
 
 -- 같은 캐릭터가 본체 등장 전에 다시 대쉬함: 외형 복원은 새 세션에 맡기고 물러난다
@@ -819,10 +994,23 @@ end
 ------------------------------------------------------------------------------
 -- 세션: 틱 처리 / 정리
 ------------------------------------------------------------------------------
-function Session:step(tick: number)
+-- clockTick: 스텝 클럭의 틱. 히트스톱으로 멈춘 틱을 뺀 것이 세션 틱이다(타임라인은 세션 틱 기준)
+function Session:step(clockTick: number)
 	if self.ended then
 		return
 	end
+	if self.holdLeft > 0 then
+		self.holdLeft -= 1
+		self.heldTicks += 1
+		if not self.aborted and self:isCharacterAlive() then
+			return -- 히트스톱: 이 틱에는 아무것도 바꾸지 않는다(화면이 그대로 멈춰 있다)
+		end
+		self.holdLeft = 0
+	end
+	if self.paused then
+		self:setPaused(false)
+	end
+	local tick = clockTick - self.heldTicks
 	self.tick = tick
 	local timeline = self.timeline
 
@@ -833,6 +1021,7 @@ function Session:step(tick: number)
 	if not self.aborted then
 		if tick <= timeline.arriveTick then
 			local position = self:positionAt(tick)
+			local s = self:progressAt(position)
 			if Config.Debug.ShowPath then
 				InkFx.DebugMarker(position, nil, 4 / StepClock.GetTimeScale())
 			end
@@ -840,20 +1029,17 @@ function Session:step(tick: number)
 			if tick == 0 then
 				self:onDepart(position)
 			else
-				self:extendStroke(position)
+				self:extendStroke(position, s)
 				self:burstDrops({ position }, Config.Ink.TrailDrops, UP * 0.5, 1.2)
 			end
 
-			if tick < timeline.departFrames then
-				-- 소멸 잔상
-				local handle = self:spawnSilhouette(position, tick, false)
-				if tick == timeline.departFrames - 1 then
-					self:onVanish(position, handle)
-				end
-			elseif tick >= timeline.firstArriveTick then
-				-- 재등장 잔상(도착점으로 모이며 찍힌다)
-				self:spawnSilhouette(position, tick, tick == timeline.arriveTick)
-				self:burstDrops({ position }, Config.Ink.StampDrops, UP * 0.4, 1.0)
+			self:stampSilhouettes(tick, position, s)
+			self.lastTickPosition = position
+			self.lastTickS = s
+			if tick == timeline.arriveTick - 1 then
+				-- 결정 자세는 도착 한 틱 전에 건다: 자세는 다음 프레임부터 몸에 걸리므로,
+				-- 이렇게 해야 도착 틱의 반전 컷이 결정 자세로 찍히고 본체도 같은 자세로 등장한다
+				Pose.Set(self.character, "Land", self)
 			end
 
 			if tick == timeline.arriveTick then
@@ -866,6 +1052,11 @@ function Session:step(tick: number)
 		end
 	end
 
+	if self.poseReleaseTick and tick >= self.poseReleaseTick then
+		self.poseReleaseTick = nil
+		Pose.Release(self.character, self, Config.Pose.BlendOut / StepClock.GetTimeScale())
+	end
+
 	self:updateSilhouettes(tick)
 	self:updateDrops(tick)
 	self:updateGlints(tick)
@@ -874,6 +1065,13 @@ function Session:step(tick: number)
 
 	if (self.revealed and self:isEmpty()) or tick >= timeline.lingerEndTick + HARD_END_EXTRA_TICKS then
 		self:destroy()
+		return
+	end
+
+	-- 도착 틱의 화면을 그대로 붙잡아 둔다(반전 컷 + 터진 먹 + 공중의 먹방울)
+	if not self.aborted and not self.revealed and tick == timeline.arriveTick and timeline.holdTicks > 0 then
+		self.holdLeft = timeline.holdTicks
+		self:setPaused(true)
 	end
 end
 
@@ -888,6 +1086,7 @@ function Session:destroy()
 
 	-- 안전장치: 아직 이 세션이 숨김의 주인이라면 반드시 복원한다
 	Appearance.Restore(self.character, self)
+	Pose.Release(self.character, self, Config.Pose.BlendOut / StepClock.GetTimeScale()) -- 이 세션이 건 자세가 남아 있으면 푼다
 	if preReveal[self.character] == self then
 		preReveal[self.character] = nil
 	end
@@ -989,6 +1188,8 @@ function DashVFX.Play(character: Model, startPos: Vector3, endPos: Vector3, opti
 	local firstNode = startPos + UP * Config.Stroke.HeightOffset
 	local travel = endPos - startPos
 	local strokeLength = math.max(1, Vector3.new(travel.X, 0, travel.Z).Magnitude)
+	local departCount = math.clamp(math.floor(Config.Afterimage.DepartCount + 0.5), 1, 4)
+	local arriveCount = math.clamp(math.floor(Config.Afterimage.ArriveCount + 0.5), 1, 4)
 
 	local self = setmetatable({
 		character = character,
@@ -1009,8 +1210,17 @@ function DashVFX.Play(character: Model, startPos: Vector3, endPos: Vector3, opti
 		aborted = false,
 		ended = false,
 		lingerStart = nil,
+		holdLeft = 0,    -- 남은 히트스톱 틱
+		heldTicks = 0,   -- 지금까지 멈춰 있던 틱 수(스텝 클럭 틱 - 이 값 = 세션 틱)
+		paused = false,
+		poseReleaseTick = nil,
 
 		silhouettes = {},
+		silhouetteTotal = departCount + arriveCount, -- 경로에 같은 간격으로 놓을 잔상 장수
+		departCount = departCount,
+		nextSilhouette = 0, -- 다음에 찍을 잔상 번호(0부터)
+		lastTickPosition = startPos,
+		lastTickS = 0,
 		drops = {},
 		glints = {},
 		flipbooks = {},
@@ -1023,7 +1233,7 @@ function DashVFX.Play(character: Model, startPos: Vector3, endPos: Vector3, opti
 		strokeStage = 1,
 		strands = buildStrands(direction, firstNode, quality, textures, strokeMode),
 		strokeLength = strokeLength, -- 계획한 수평 이동 거리(물결의 기준 길이)
-		-- 짧은 대쉬에서는 물결이 획보다 커지지 않게 줄인다
+		-- 짧은 대쉬에서는 휨이 획보다 커지지 않게 줄인다
 		waveAmplitude = math.min(math.max(0, Config.Stroke.WaveAmplitude), strokeLength * 0.14),
 		waveCount = math.max(0, Config.Stroke.WaveCount),
 		lastStrokeBase = firstNode,
@@ -1076,6 +1286,15 @@ function DashVFX.GetMoveDuration(): number
 	return StepClock.BuildTimeline().moveDuration / StepClock.GetTimeScale()
 end
 
+-- 도착 뒤 캐릭터를 제자리에 붙잡아 둘 시간(초). 히트스톱이 끝나고 본체가 등장하는 틱까지다(슬로모션 반영)
+function DashVFX.GetHoldDuration(): number
+	local timeline = StepClock.BuildTimeline()
+	if timeline.holdTicks <= 0 or not Config.Impact.FreezeCharacter then
+		return 0
+	end
+	return (timeline.holdTicks + 1) * timeline.dt / StepClock.GetTimeScale()
+end
+
 -- 텍스처를 미리 불러 둔다(첫 대쉬에서 그림이 늦게 뜨는 것 방지)
 function DashVFX.Preload()
 	if not RunService:IsClient() then
@@ -1118,6 +1337,7 @@ function DashVFX.GetStats()
 		sessions = #activeSessions,
 		pools = InkFx.GetPoolStats(),
 		afterimages = Afterimage.GetStats(),
+		poses = Pose.GetCount(),
 	}
 end
 

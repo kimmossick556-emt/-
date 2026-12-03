@@ -304,7 +304,8 @@ def speckle(ink, cx, cy, r, rng, strength=1.0):
 
 
 # ----------------------------------------------------------------------------
-# 1) 먹 튀김 플립북 4x4 (먹 번짐이 터짐 → 가장자리가 번지며 퍼짐 → 마르며 옅어짐)
+# 1) 먹 튀김 플립북 4x4 (첫 칸에서 이미 크게 터져 있다 → 가장자리가 번지며 퍼짐 → 마르며 옅어짐)
+#    임팩트는 0번 칸이 맡는다: 점에서 자라나는 칸이 없어야 출발·도착 순간에 '팡' 하고 읽힌다.
 # ----------------------------------------------------------------------------
 def make_splash_flipbook(seed=11):
     rng = np.random.default_rng(seed)
@@ -343,7 +344,7 @@ def make_splash_flipbook(seed=11):
         wash = 0.40 * (1.0 - 0.88 * smoothstep(0.62, 1.0, t))
         mid = wash + 0.34 * (1.0 - smoothstep(0.42, 0.9, t))
         core = mid + 0.24 * (1.0 - smoothstep(0.25, 0.7, t))
-        spread = ease_out(t * 3.0, 2.4)
+        spread = ease_out(0.46 + t * 4.2, 2.4)             # 0번 칸에서 이미 4분의 3쯤 퍼져 있다
         radius = F * (0.055 + 0.150 * spread + 0.035 * t)   # 빠르게 퍼진 뒤 천천히 번진다
         tone = dict(wash=wash, mid=mid, core=core, warp=0.18 + 0.20 * t, cloud=0.24 + 0.14 * t)
         sumi_blot(ink, c, c, radius, bank, off=(40.0, 70.0), **tone)
@@ -352,14 +353,14 @@ def make_splash_flipbook(seed=11):
                       radius * size, bank, off=(ang * 90.0, 310.0), **tone)
         # 옆으로 튄 작은 먹 덩이
         for i in range(n_sat):
-            tt = t - sat_delay[i]
+            tt = t + 0.05 - sat_delay[i] * 0.5
             if tt <= 0:
                 continue
-            d = radius * 0.5 + (sat_dist[i] - radius * 0.5) * ease_out(tt * 2.6 + 0.1, 2.2)
+            d = radius * 0.5 + (sat_dist[i] - radius * 0.5) * ease_out(tt * 3.0 + 0.35, 2.2)
             sumi_blot(ink, c + math.cos(sat_ang[i]) * d, c + math.sin(sat_ang[i]) * d, sat_r[i] * (0.8 + 0.5 * t),
                       bank, off=tuple(sat_off[i]), **tone)
         # 가늘게 튕겨 나간 먹 줄
-        grow = ease_out(t * 3.4, 1.8)
+        grow = ease_out(0.5 + t * 4.0, 1.8)
         for i in range(n_flick):
             fade = 1.0 - smoothstep(fl_die[i] - 0.25, fl_die[i], t)
             if fade <= 0.02:
@@ -369,13 +370,13 @@ def make_splash_flipbook(seed=11):
                   fl_len[i], fl_w[i], fl_turn[i], strength=0.9 * fade, upto=grow)
         # 잔 먹 점
         for i in range(n_dot):
-            tt = t - dot_delay[i]
+            tt = t + 0.04 - dot_delay[i] * 0.4
             if tt <= 0:
                 continue
             fade = 1.0 - smoothstep(dot_die[i] - 0.3, dot_die[i], t)
             if fade <= 0.02:
                 continue
-            d = dot_dist[i] * ease_out(tt * 2.6 + 0.1, 2.0)
+            d = dot_dist[i] * ease_out(tt * 3.0 + 0.4, 2.0)
             speckle(ink, c + math.cos(dot_ang[i]) * d, c + math.sin(dot_ang[i]) * d, dot_r[i],
                     np.random.default_rng(seed * 1000 + i), strength=dot_tone[i] * fade)
         # 마르면서 군데군데 먼저 빠진다
@@ -388,13 +389,13 @@ def make_splash_flipbook(seed=11):
 
 
 # ----------------------------------------------------------------------------
-# 2) 굽이치는 갈필 붓획 (머리 / 몸통(가로 타일) / 꼬리 + 전체 한 획) + 흰 바탕
+# 2) 굵은 일획 갈필 붓획 (머리 / 몸통(가로 타일) / 꼬리 + 전체 한 획) + 흰 바탕
 # ----------------------------------------------------------------------------
 def make_brush_strip(seed=23):
     """3조각(머리|몸통|꼬리)이 이어진 긴 띠를 만든다. 돌려주는 값: (먹 획, 흰 바탕, 조각 폭, 조각 높이)
-    획의 윤곽은 여러 가닥의 먹 줄기가 흐르며 붙었다 떨어지는 모양이고, 속은 붓털이 머금은 먹 양에 따라
-    짙은 줄 / 옅은 줄 / 빈 줄(飛白)로 채운다. 가닥의 굽이와 결 노이즈가 조각 폭을 주기로 반복되므로
-    조각 경계에서 정확히 이어진다."""
+    획의 윤곽은 굵고 곧은 한 획이고, 속은 붓털이 머금은 먹 양에 따라 짙은 줄 / 옅은 줄 / 빈 줄(飛白)로 채운다.
+    몸통은 거의 다 짙게 차 있고(빈 줄은 몇 가닥만), 꼬리에서만 마른 붓처럼 갈라진다.
+    굵기 변화와 결 노이즈가 조각 폭을 주기로 반복되므로 조각 경계에서 정확히 이어진다."""
     rng = np.random.default_rng(seed)
     PW, PH = 512 * SS, 256 * SS       # 조각 하나의 작업 해상도
     W = PW * 3
@@ -407,35 +408,26 @@ def make_brush_strip(seed=23):
     x, y = grid(PH, W)
     u = x / PW                        # 0..3 (0~1 머리, 1~2 몸통, 2~3 꼬리)
     conv = smoothstep(0.10, 0.95, u)  # 머리에서는 가닥이 한 덩어리, 몸통으로 가며 풀린다
-    meander = PH * (0.026 * np.sin(two_pi * u + 0.6) + 0.012 * np.sin(2 * two_pi * u + 2.1)) * conv
+    meander = PH * (0.010 * np.sin(two_pi * u + 0.6) + 0.005 * np.sin(2 * two_pi * u + 2.1)) * conv
     mid = PH * 0.5 + meander
-    K = 8
-    base = np.linspace(-0.265, 0.265, K) + rng.normal(0, 0.010, K)
-    depth = np.full((PH, W), -1e9)
-    for i in range(K):
-        k1, k2 = int(rng.integers(1, 3)), int(rng.integers(1, 4))
-        p1, p2, p3 = rng.uniform(0, two_pi, 3)
-        cen = base[i] * PH * (0.72 + 0.28 * conv)
-        cen = cen + PH * (0.022 * np.sin(two_pi * k1 * u + p1) + 0.009 * np.sin(two_pi * 3 * u + p2)) * conv
-        half = rng.uniform(0.044, 0.074) * PH * (1.0 + 0.32 * np.sin(two_pi * k2 * u + p3))
-        half = half * (1.0 + 0.9 * (1.0 - conv))
-        # 꼬리: 가닥마다 다른 길이에서 가늘게 끝나고, 살짝 부챗살로 벌어진다
-        end = rng.uniform(2.30, 2.95)
-        tt = np.clip((u - 2.0) / (end - 2.0), 0.0, 1.0)
-        half = half * np.where(u > 2.0, (1.0 - tt) ** rng.uniform(0.7, 1.3), 1.0)
-        cen = cen + np.where(u > 2.0, np.sign(base[i]) * rng.uniform(0.0, 0.07) * PH * (u - 2.0) ** 2, 0.0)
-        depth = np.maximum(depth, np.where(half > 1.0, half - np.abs(y - (mid + cen)), -1e9))
+    # 윤곽: 굵은 한 획(곧은 띠). 굵기가 아주 조금 숨 쉬고, 꼬리로 가며 좁아진다.
+    # 꼬리가 갈라지는 것은 윤곽이 아니라 아래의 '마른 붓' 계산이 맡는다(붓털 사이가 벌어져 갈래가 된다).
+    p1, p2 = rng.uniform(0, two_pi, 2)
+    half = PH * 0.42 * (1.0 + (0.045 * np.sin(two_pi * u + p1) + 0.025 * np.sin(2 * two_pi * u + p2)) * conv)
+    tt = np.clip(u - 2.0, 0.0, 1.0)
+    half = half * (1.0 - 0.45 * tt ** 1.4)
+    depth = half - np.abs(y - mid)
     # 머리(起筆): 둥글게 눌러 찍은 시작
     rise = np.clip((u - 0.07) / 0.24, 0.0, 1.0)
-    env = PH * 0.41 * np.sqrt(np.clip(rise * (2.0 - rise), 0.0, 1.0))
+    env = PH * 0.44 * np.sqrt(np.clip(rise * (2.0 - rise), 0.0, 1.0))
     depth = np.minimum(depth, env - np.abs(y - mid))
     depth = depth + PH * 0.012 * n_edge                      # 가장자리가 반듯하지 않게
     inside = smoothstep(-PH * 0.008, PH * 0.010, depth)      # 가장자리는 살짝 번진 듯 부드럽게
     # 먹 머금은 정도: 머리는 흥건, 몸통은 飛白이 군데군데, 꼬리는 마른 붓
-    vn = (y - mid) / (PH * 0.40)
-    dry = np.interp(u, [0.0, 0.2, 0.45, 1.0, 2.0, 2.45, 3.0], [-3.0, -2.6, -1.55, -1.3, -1.3, -0.35, 1.6])
+    vn = (y - mid) / (PH * 0.46)
+    dry = np.interp(u, [0.0, 0.2, 0.5, 1.0, 2.0, 2.4, 3.0], [-3.2, -3.0, -2.1, -1.75, -1.75, -0.3, 1.9])
     # 붓털(가로줄)마다 먹 양이 달라, 마른 붓털이 지나간 자리는 길게 이어진 빈 줄이 된다
-    grain = 1.25 * bristle + 0.72 * n_long + 0.36 * n_fine + 0.16 * n_spec
+    grain = 1.0 * bristle + 0.65 * n_long + 0.32 * n_fine + 0.14 * n_spec
     near_edge = smoothstep(PH * 0.04, 0.0, depth)             # 가닥 가장자리일수록 1
     load = grain - dry - 1.2 * np.abs(vn) ** 5 - 0.8 * near_edge
     # 농담: 먹을 조금 머금은 붓털은 옅은 줄, 많이 머금은 붓털은 짙은 줄
@@ -453,7 +445,7 @@ def make_brush_strip(seed=23):
     sumi_blot(ink, PW * 0.13, PH * 0.44, PH * 0.13, bank, off=(600.0, 220.0), warp=0.3)
     for _ in range(26):
         px = rng.uniform(0.03, 0.40) * PW
-        py = PH * 0.5 + rng.choice([-1, 1]) * PH * rng.uniform(0.34, 0.45)
+        py = PH * 0.5 + rng.choice([-1, 1]) * PH * rng.uniform(0.40, 0.47)
         speckle(ink, px, py, float(np.clip(rng.pareto(2.2) * 1.2 + 0.8, 0.8, 4.5)) * SS, rng, strength=rng.uniform(0.45, 1.0))
     for _ in range(5):
         ang = math.pi + rng.normal(0, 0.9)
@@ -710,7 +702,7 @@ def make_smoke_flipbook(seed=53):
     for f in range(16):
         t = f / 15.0
         # 번짐이 바깥으로 퍼지며 결이 늘어난다(좌표를 중심 기준으로 축소 샘플 = 무늬 확대)
-        zoom = 1.0 / (0.55 + 0.75 * ease_out(t, 1.6))
+        zoom = 1.0 / (0.72 + 0.58 * ease_out(t * 1.6, 1.6))
         bx = (dx * zoom + 0.5) * F + 37.0
         by = (dy * zoom + 0.5) * F + 91.0 - t * F * 0.10  # 살짝 위로 피어오름
         warp = 46.0 * SS * (0.45 + 1.1 * t)                # 좌표를 크게 흔들어 실오라기 결을 만든다
@@ -719,7 +711,7 @@ def make_smoke_flipbook(seed=53):
         n = (1.0 - t) * sample(na, qx, qy) + t * sample(nb, qx + 300, qy + 170)
         n = n / math.sqrt((1 - t) ** 2 + t ** 2)
         ridge = 1.0 - np.abs(sample(nr, qx * 1.6 + 90, qy * 1.6 + 40))     # 가는 먹 줄기
-        radius = 0.20 + 0.33 * ease_out(t * 1.3, 2.0)
+        radius = 0.29 + 0.17 * ease_out(t * 2.4, 2.0)
         edge = radius * (1.0 + 0.24 * lob)
         body = smoothstep(edge, edge * 0.25, r)                 # 중심 1 → 가장자리 0
         dens = body * (0.66 + 0.30 * n + 0.22 * (ridge - 0.45))
@@ -730,6 +722,7 @@ def make_smoke_flipbook(seed=53):
         a = a + 0.28 * smoothstep(thr + 0.26, thr + 0.50, dens) * (1.0 - smoothstep(0.35, 0.85, t))
         a = a * (1.0 - 0.20 * smoothstep(-0.2, 1.4, sample(ng, bx * 2.0, by * 2.0)))   # 종이 결
         a = a * (1.0 - 0.45 * smoothstep(0.55, 1.0, t))
+        a = a * smoothstep(0.49, 0.40, r)                       # 칸 가장자리에 닿기 전에 반드시 사라진다(네모나게 잘려 보이지 않게)
         a = blur(a, 0.7 * SS)
         if f == 15:
             a = a * 0.6

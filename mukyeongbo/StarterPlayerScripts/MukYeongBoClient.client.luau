@@ -34,7 +34,8 @@ DashVFX.Preload()
 ------------------------------------------------------------------------------
 -- 실제 이동 (부드럽게, 물리 기반이라 벽을 뚫지 않는다)
 ------------------------------------------------------------------------------
-local function runMovement(character: Model, humanoid: Humanoid, root: BasePart, startPos: Vector3, endPos: Vector3, grounded: boolean, duration: number)
+-- hold: 도착 뒤 제자리에 붙잡아 두는 시간(초). 히트스톱 동안 숨겨진 몸이 걸어 나가지 않게 한다
+local function runMovement(character: Model, humanoid: Humanoid, root: BasePart, startPos: Vector3, endPos: Vector3, grounded: boolean, duration: number, hold: number)
 	moveToken += 1
 	local token = moveToken
 
@@ -43,7 +44,7 @@ local function runMovement(character: Model, humanoid: Humanoid, root: BasePart,
 	local distance = flat.Magnitude
 	if distance < 0.5 then
 		-- 벽에 바짝 붙어 있음: 제자리에서 연출만 한다
-		task.delay(duration, function()
+		task.delay(duration + hold, function()
 			if moveToken == token then
 				dashing = false
 			end
@@ -96,11 +97,16 @@ local function runMovement(character: Model, humanoid: Humanoid, root: BasePart,
 	velocity.Parent = root
 
 	local elapsed = 0
+	local holding = false
+	local lockedRotation = false
 	local connection: RBXScriptConnection? = nil
 	local function finish()
 		if connection then
 			connection:Disconnect()
 			connection = nil
+		end
+		if lockedRotation and humanoid.Parent then
+			humanoid.AutoRotate = true
 		end
 		velocity:Destroy()
 		attachment:Destroy()
@@ -117,8 +123,20 @@ local function runMovement(character: Model, humanoid: Humanoid, root: BasePart,
 	connection = RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
 		commanded += currentSpeed * dt
-		if elapsed >= duration or humanoid.Health <= 0 or not root.Parent or not character.Parent then
+		if elapsed >= duration + hold or humanoid.Health <= 0 or not root.Parent or not character.Parent then
 			finish()
+			return
+		end
+		if elapsed >= duration then
+			-- 히트스톱: 속도를 0으로 묶어 제자리에 세워 둔다(공중 대쉬면 그 높이에 떠 있다)
+			if not holding then
+				holding = true
+				setSpeed(0)
+				if humanoid.AutoRotate then
+					humanoid.AutoRotate = false -- 반전 컷과 본체의 방향이 어긋나지 않게 잠깐 회전도 막는다
+					lockedRotation = true
+				end
+			end
 			return
 		end
 		local nextFrame = math.clamp(dt, 1 / 240, 1 / 15)
@@ -168,7 +186,7 @@ local function tryDash()
 		pcall(DashVFX.Cancel, character)
 	end
 
-	local moved, moveError = pcall(runMovement, character, humanoid, root, startPos, endPos, grounded, DashVFX.GetMoveDuration())
+	local moved, moveError = pcall(runMovement, character, humanoid, root, startPos, endPos, grounded, DashVFX.GetMoveDuration(), DashVFX.GetHoldDuration())
 	if not moved then
 		warn("[MukYeongBo] 이동 처리 실패:", moveError)
 		dashing = false
