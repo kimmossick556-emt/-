@@ -127,6 +127,7 @@ local function resolveTextures()
 		groundRadial = Config.ResolveAsset(textures.GroundRadial),
 		groundDirectional = Config.ResolveAsset(textures.GroundDirectional),
 		groundBrush = Config.ResolveAsset(textures.GroundBrushMark),
+		glint = Config.ResolveAsset(textures.Glint),
 		drops = {} :: { string },
 	}
 	for _, id in { textures.DropA, textures.DropB, textures.DropC } do
@@ -189,6 +190,7 @@ end
 function Session:isEmpty(): boolean
 	return #self.silhouettes == 0
 		and #self.drops == 0
+		and #self.glints == 0
 		and #self.strokeSegments == 0
 		and #self.groundMarks == 0
 		and #self.flipbooks == 0
@@ -197,6 +199,26 @@ end
 ------------------------------------------------------------------------------
 -- 세션: 먹방울 / 플립북 / 바닥 자국
 ------------------------------------------------------------------------------
+-- 먹방울 그림(머리가 아래쪽)을 화면에서 몇 도 돌려야 날아가는 쪽을 보는지 계산한다.
+-- 카메라 뒤에 있거나 화면에서 거의 움직이지 않으면 nil.
+local function dropScreenRotation(position: Vector3, velocity: Vector3): number?
+	local camera = Workspace.CurrentCamera
+	if not camera or velocity.Magnitude < 1e-3 then
+		return nil
+	end
+	local a = camera:WorldToViewportPoint(position)
+	local b = camera:WorldToViewportPoint(position + velocity.Unit)
+	if a.Z <= 0 or b.Z <= 0 then
+		return nil
+	end
+	local dx, dy = b.X - a.X, b.Y - a.Y
+	if dx * dx + dy * dy < 1e-4 then
+		return nil
+	end
+	-- 화면 좌표는 아래쪽이 +Y. 그림의 '아래'가 (dx, dy)를 보게 하는 시계 방향 각도
+	return math.deg(math.atan2(-dx, dy)) + Config.Ink.DropRotationOffset
+end
+
 -- origins 중 임의 지점에서 먹방울을 count개 튀긴다. bias 방향으로 쏠린다.
 function Session:burstDrops(origins: { Vector3 }, count: number, bias: Vector3, originSpread: number)
 	local ink = Config.Ink
@@ -217,12 +239,14 @@ function Session:burstDrops(origins: { Vector3 }, count: number, bias: Vector3, 
 		end
 		local origin = origins[rng:NextInteger(1, #origins)] + rng:NextUnitVector() * originSpread
 		local color = if rng:NextNumber() < ink.WhiteDropRatio then Config.Colors.Paper else Config.Colors.Ink
+		local velocity = direction.Unit * rng:NextNumber(speedMin, speedMax)
+		local rotation = if ink.AlignDrops then dropScreenRotation(origin, velocity) else nil
 		local sprite = InkFx.AcquireSprite(
 			origin,
 			rng:NextNumber(sizeMin, sizeMax),
 			color,
 			textures[rng:NextInteger(1, #textures)],
-			rng:NextNumber(0, 360)
+			rotation or rng:NextNumber(0, 360)
 		)
 		if not sprite then
 			break -- 풀이 가득 참
@@ -230,7 +254,7 @@ function Session:burstDrops(origins: { Vector3 }, count: number, bias: Vector3, 
 		table.insert(self.drops, {
 			sprite = sprite,
 			position = origin,
-			velocity = direction.Unit * rng:NextNumber(speedMin, speedMax),
+			velocity = velocity,
 			bornTick = self.tick,
 			dieTick = self.tick + rng:NextInteger(lifeMin, lifeMax),
 		})
@@ -241,6 +265,7 @@ end
 function Session:updateDrops(tick: number)
 	local dt: number = self.timeline.dt
 	local gravity = Vector3.new(0, -Config.Ink.DropGravity, 0)
+	local align = Config.Ink.AlignDrops
 	for i = #self.drops, 1, -1 do
 		local drop = self.drops[i]
 		if tick >= drop.dieTick then
@@ -250,6 +275,53 @@ function Session:updateDrops(tick: number)
 			drop.velocity += gravity * dt
 			drop.position += drop.velocity * dt
 			InkFx.MoveSprite(drop.sprite, drop.position)
+			if align then
+				local rotation = dropScreenRotation(drop.position, drop.velocity)
+				if rotation then
+					InkFx.SetSpriteRotation(drop.sprite, rotation)
+				end
+			end
+		end
+	end
+end
+
+-- 흰 반짝임을 origin 둘레에 count개 찍는다(제자리에서 틱마다 작아지며 깜빡인다)
+function Session:spawnGlints(origin: Vector3, count: number, spread: number)
+	local cfg = Config.Glint
+	local texture: string = self.textures.glint
+	if not cfg.Enabled or texture == "" then
+		return
+	end
+	local sizeMin, sizeMax = orderedRange(cfg.Size)
+	local lifeMin, lifeMax = orderedRange(cfg.LifeTicks)
+	lifeMin = math.max(1, math.round(lifeMin))
+	lifeMax = math.max(lifeMin, math.round(lifeMax))
+	for _ = 1, self:scaleCount(count) do
+		local size = rng:NextNumber(sizeMin, sizeMax)
+		local position = origin + rng:NextUnitVector() * spread * rng:NextNumber(0.3, 1)
+		local sprite = InkFx.AcquireSprite(position, size, Config.Colors.Paper, texture, 0)
+		if not sprite then
+			break -- 풀이 가득 참
+		end
+		table.insert(self.glints, {
+			sprite = sprite,
+			size = size,
+			bornTick = self.tick,
+			dieTick = self.tick + rng:NextInteger(lifeMin, lifeMax),
+		})
+	end
+end
+
+function Session:updateGlints(tick: number)
+	for i = #self.glints, 1, -1 do
+		local glint = self.glints[i]
+		if tick >= glint.dieTick then
+			InkFx.ReleaseSprite(glint.sprite)
+			table.remove(self.glints, i)
+		elseif tick > glint.bornTick then
+			local age = (tick - glint.bornTick) / (glint.dieTick - glint.bornTick)
+			InkFx.SetSpriteSize(glint.sprite, glint.size * (1 - 0.75 * age))
+			InkFx.SetSpriteRotation(glint.sprite, if (tick - glint.bornTick) % 2 == 1 then 45 else 0)
 		end
 	end
 end
@@ -333,43 +405,128 @@ function Session:updateSilhouettes(tick: number)
 end
 
 ------------------------------------------------------------------------------
--- 세션: 붓획
+-- 세션: 붓획 (여러 가닥이 굽이치며 흐른다)
 ------------------------------------------------------------------------------
--- 경로를 따라 붓획을 한 마디 늘린다
-function Session:extendStroke(position: Vector3)
+-- 가닥: 본 획 1개 + 곁가닥(가는 먹 줄기) + 흰 결. 가닥마다 물결의 박자와 기울기가 달라 서로 엇갈린다.
+local function buildStrands(direction: Vector3, firstNode: Vector3, quality: number): { any }
+	local cfg = Config.Stroke
+	local side = direction:Cross(UP)
+	local flip = if rng:NextNumber() < 0.5 then 1 else -1
+	local tilt = math.clamp(cfg.WaveTilt, 0, 1)
+	local basePhase = 0 -- 먼저 솟았다가 가라앉는다(아래쪽은 바닥 때문에 얕다)
+
+	local strands: { any } = {}
+	local function add(sideSign: number, phase: number, amplitude: number, offset: number, width: number, color: Color3, zOffset: number)
+		table.insert(strands, {
+			axis = (UP + side * (tilt * sideSign)).Unit, -- 물결이 출렁이는 방향
+			phase = phase,
+			amplitude = amplitude, -- 본 획 물결 높이에 대한 배율
+			offset = offset,       -- 경로에서 늘 벗어나 있는 거리(스터드). 양 끝에서는 0으로 모인다
+			width = width,         -- 본 획 굵기에 대한 비율
+			color = color,
+			zOffset = zOffset,
+			dry = color == Config.Colors.Paper, -- 흰 결은 늘 마른 붓끝 텍스처로 그린다(군데군데 끊긴다)
+			segments = {},
+			firstNode = firstNode,
+			lastNode = firstNode,
+			lastS = 0,
+			lastWidth = cfg.Width * width,
+		})
+	end
+
+	add(flip, basePhase, 1, 0, 1, Config.Colors.Ink, cfg.ZOffset)
+	local sideCount = math.floor(math.clamp(cfg.SideStrands, 0, 4) * math.min(1, quality) + 0.5)
+	for i = 1, sideCount do
+		local sign = if i % 2 == 1 then 1 else -1
+		add(
+			-flip * sign,
+			basePhase + sign * rng:NextNumber(0.7, 1.4),
+			rng:NextNumber(1.3, 1.9),
+			sign * cfg.Width * rng:NextNumber(0.25, 0.5),
+			cfg.SideStrandWidth * rng:NextNumber(0.8, 1.2),
+			Config.Colors.Ink,
+			cfg.ZOffset
+		)
+	end
+	if cfg.WhiteStreak then
+		-- 흰 결은 먹 위에 보이도록 카메라 쪽으로 조금 당긴다
+		add(flip, basePhase + 0.5, 1.15, cfg.Width * 0.12, cfg.WhiteStreakWidth, Config.Colors.Paper, cfg.ZOffset + 0.25)
+	end
+	return strands
+end
+
+local function smooth01(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- 가닥이 경로 진행도 s(0~1)에서 경로로부터 벗어나는 양
+function Session:waveOffset(strand: any, s: number): Vector3
+	local envelope = smooth01(s * 6) * smooth01((1 - s) * 6) -- 양 끝에서는 경로에 붙는다
+	local swing = math.sin(2 * math.pi * self.waveCount * s + strand.phase)
+	local offset: Vector3 = strand.axis * ((self.waveAmplitude * strand.amplitude * swing + strand.offset) * envelope)
+	if offset.Y < 0 then
+		-- 바닥 밑으로 파고들지 않게: 아래쪽으로는 발 높이 근처에서 부드럽게 멈춘다
+		local limit = math.max(0.5, self.groundOffset + Config.Stroke.HeightOffset - 0.5)
+		offset = Vector3.new(offset.X, -limit * math.tanh(-offset.Y / limit), offset.Z)
+	end
+	return offset
+end
+
+-- 가닥이 진행도 s에서 나아가는 방향과 빠르기(s에 대한 미분, 정규화하지 않음)
+function Session:waveTangent(strand: any, s: number): Vector3
+	local a = math.max(0, s - 0.01)
+	local b = math.min(1, s + 0.01)
+	return self.direction * self.strokeLength + (self:waveOffset(strand, b) - self:waveOffset(strand, a)) / (b - a)
+end
+
+-- 진행도 fromS → toS 구간을 맡은 빔을 물결 모양으로 휜다
+function Session:curveBeam(strand: any, unit: any, fromS: number, toS: number)
+	if self.waveAmplitude <= 0.01 or toS - fromS < 1e-4 then
+		return -- 곧은 획
+	end
+	local t0 = self:waveTangent(strand, fromS)
+	local t1 = self:waveTangent(strand, toS)
+	local third = (toS - fromS) / 3
+	InkFx.SetBeamCurve(unit, t0.Unit, t1.Unit, t0.Magnitude * third, t1.Magnitude * third, Config.Stroke.CurveSegments)
+end
+
+-- 가닥 하나를 진행도 s까지 한 마디 늘린다
+function Session:extendStrand(strand: any, base: Vector3, s: number, widthFactor: number)
 	local cfg = Config.Stroke
 	local textures = self.textures
-	local node = position + UP * cfg.HeightOffset
-	local previous: Vector3 = self.lastNode
-	if (node - previous).Magnitude < cfg.MinSegmentLength then
-		return -- 거의 안 움직였다(벽 앞 등): 긋지 않는다
-	end
-	local ink = Config.Colors.Ink
+	local node = base + self:waveOffset(strand, s)
+	local fromS: number = strand.lastS
 	local transparency = cfg.FadeStages[1] or 0
-	local segments: { any } = self.strokeSegments
+	local fullWidth = cfg.Width * strand.width
+	local segments: { any } = strand.segments
 
 	if self.strokeMode == "single" then
 		-- 한 장짜리 붓획 텍스처: 시작점에서 현재 위치까지 한 획을 틱마다 늘린다
+		strand.lastNode = node
+		strand.lastS = s
 		local segment = segments[1]
 		if not segment then
 			local unit = InkFx.AcquireBeam()
 			if not unit then
 				return
 			end
-			segment = { unit = unit }
+			segment = { unit = unit, widthFrom = fullWidth, fullWidthTo = fullWidth }
 			segments[1] = segment
+			table.insert(self.strokeSegments, segment)
 		end
-		InkFx.SetBeam(segment.unit, self.firstNode, node, cfg.Width, cfg.Width, ink, transparency, textures.brushFull, cfg.FaceCamera, cfg.ZOffset)
-		self.lastNode = node
+		InkFx.SetBeam(segment.unit, strand.firstNode, node, fullWidth, fullWidth, strand.color, transparency, textures.brushFull, cfg.FaceCamera, strand.zOffset)
+		self:curveBeam(strand, segment.unit, 0, s)
 		return
 	end
 
-	local jitter = math.clamp(cfg.WidthJitter, 0, 0.5)
-	local width = cfg.Width * (1 + rng:NextNumber(-jitter, jitter))
-	local previousWidth: number = self.lastWidth
+	local width = fullWidth * widthFactor
+	local previous: Vector3 = strand.lastNode
+	local previousWidth: number = strand.lastWidth
+	strand.lastNode = node
+	strand.lastS = s
+	strand.lastWidth = width
 	local unit = InkFx.AcquireBeam()
-	self.lastNode = node
-	self.lastWidth = width
 	if not unit then
 		return
 	end
@@ -379,7 +536,9 @@ function Session:extendStroke(position: Vector3)
 	if count >= 1 then
 		local last = segments[count]
 		if self.strokeTextured then
-			InkFx.SetBeamTexture(last.unit, if count == 1 then textures.brushHead else textures.brushBody)
+			if not strand.dry then
+				InkFx.SetBeamTexture(last.unit, if count == 1 then textures.brushHead else textures.brushBody)
+			end
 		else
 			InkFx.SetBeamWidths(last.unit, last.widthFrom, last.fullWidthTo)
 		end
@@ -389,7 +548,11 @@ function Session:extendStroke(position: Vector3)
 	local widthFrom, widthTo = previousWidth, width
 	if self.strokeTextured then
 		-- 첫 마디 하나뿐일 때는 머리와 꼬리가 다 있는 '한 획' 텍스처를 쓴다
-		texture = if count == 0 then (if textures.brushFull ~= "" then textures.brushFull else textures.brushHead) else textures.brushTail
+		if strand.dry or count > 0 then
+			texture = textures.brushTail
+		else
+			texture = if textures.brushFull ~= "" then textures.brushFull else textures.brushHead
+		end
 	else
 		-- 텍스처 없음: 단색 띠. 시작은 가늘게 들어가고 끝은 붓끝처럼 뾰족하게
 		if count == 0 then
@@ -397,8 +560,32 @@ function Session:extendStroke(position: Vector3)
 		end
 		widthTo = width * 0.12
 	end
-	InkFx.SetBeam(unit, previous, node, widthFrom, widthTo, ink, transparency, texture, cfg.FaceCamera, cfg.ZOffset)
-	table.insert(segments, { unit = unit, widthFrom = widthFrom, fullWidthTo = width })
+	InkFx.SetBeam(unit, previous, node, widthFrom, widthTo, strand.color, transparency, texture, cfg.FaceCamera, strand.zOffset)
+	self:curveBeam(strand, unit, fromS, s)
+	local segment = { unit = unit, widthFrom = widthFrom, fullWidthTo = width }
+	table.insert(segments, segment)
+	table.insert(self.strokeSegments, segment)
+end
+
+-- 경로를 따라 붓획(모든 가닥)을 한 마디 늘린다
+function Session:extendStroke(position: Vector3)
+	local cfg = Config.Stroke
+	local base = position + UP * cfg.HeightOffset
+	if (base - self.lastStrokeBase).Magnitude < cfg.MinSegmentLength then
+		return -- 거의 안 움직였다(벽 앞 등): 긋지 않는다
+	end
+	-- 경로 진행도: 계획한 길이 가운데 어디까지 왔는가(뒤로 가지는 않는다)
+	local progress = (position - self.startPos):Dot(self.direction) / self.strokeLength
+	local s = math.clamp(progress, math.min(1, self.lastStrokeS + 1e-3), 1)
+	local jitter = math.clamp(cfg.WidthJitter, 0, 0.5)
+	local widthFactor = 1 + rng:NextNumber(-jitter, jitter)
+	for _, strand in self.strands do
+		self:extendStrand(strand, base, s, widthFactor)
+	end
+	self.lastStrokeBase = base
+	self.lastStrokeS = s
+	-- 붓끝에서 반짝임
+	self:spawnGlints(base + self:waveOffset(self.strands[1], s), Config.Glint.TrailCount, cfg.Width * 0.6)
 end
 
 ------------------------------------------------------------------------------
@@ -505,6 +692,7 @@ function Session:onDepart(position: Vector3)
 	local splashSize = Config.Ink.DepartSplashSize
 	self:playFlipbook(self.textures.splash, feet + UP * splashSize * Config.Ink.SplashLift, splashSize, 6, UP - direction)
 	self:burstDrops({ feet + UP * 0.5 }, Config.Ink.DepartDrops, UP * 0.8 - direction * 0.9, 0.8)
+	self:spawnGlints(position, Config.Glint.DepartCount, 3)
 
 	InkFx.PlaySound(Config.Sounds.Depart, position)
 	if self.isLocal then
@@ -548,6 +736,7 @@ function Session:onArrive(position: Vector3)
 	local splashSize = Config.Ink.ArriveSplashSize
 	self:playFlipbook(self.textures.splash, feet + UP * splashSize * Config.Ink.SplashLift, splashSize, 6, UP + direction * 0.5)
 	self:burstDrops({ feet + UP * 0.5 }, Config.Ink.ArriveDrops, UP * 0.9 + direction * 0.6, 0.8)
+	self:spawnGlints(position, Config.Glint.ArriveCount, 3.5)
 	InkFx.PlaySound(Config.Sounds.Arrive, position)
 end
 
@@ -662,6 +851,7 @@ function Session:step(tick: number)
 
 	self:updateSilhouettes(tick)
 	self:updateDrops(tick)
+	self:updateGlints(tick)
 	self:updateLinger(tick)
 	self:releaseFinishedFlipbooks(tick)
 
@@ -693,6 +883,10 @@ function Session:destroy()
 		InkFx.ReleaseSprite(drop.sprite)
 	end
 	table.clear(self.drops)
+	for _, glint in self.glints do
+		InkFx.ReleaseSprite(glint.sprite)
+	end
+	table.clear(self.glints)
 	for _, segment in self.strokeSegments do
 		InkFx.ReleaseBeam(segment.unit)
 	end
@@ -776,6 +970,8 @@ function DashVFX.Play(character: Model, startPos: Vector3, endPos: Vector3, opti
 	local hasPieces = textures.brushHead ~= "" and textures.brushBody ~= "" and textures.brushTail ~= ""
 	local strokeMode = if not hasPieces and textures.brushFull ~= "" then "single" else "pieces"
 	local firstNode = startPos + UP * Config.Stroke.HeightOffset
+	local travel = endPos - startPos
+	local strokeLength = math.max(1, Vector3.new(travel.X, 0, travel.Z).Magnitude)
 
 	local self = setmetatable({
 		character = character,
@@ -799,6 +995,7 @@ function DashVFX.Play(character: Model, startPos: Vector3, endPos: Vector3, opti
 
 		silhouettes = {},
 		drops = {},
+		glints = {},
 		flipbooks = {},
 		groundMarks = {},
 		groundStage = 1,
@@ -807,9 +1004,13 @@ function DashVFX.Play(character: Model, startPos: Vector3, endPos: Vector3, opti
 		strokeMode = strokeMode,
 		strokeTextured = hasPieces,
 		strokeStage = 1,
-		firstNode = firstNode,
-		lastNode = firstNode,
-		lastWidth = Config.Stroke.Width,
+		strands = buildStrands(direction, firstNode, quality),
+		strokeLength = strokeLength, -- 계획한 수평 이동 거리(물결의 기준 길이)
+		-- 짧은 대쉬에서는 물결이 획보다 커지지 않게 줄인다
+		waveAmplitude = math.min(math.max(0, Config.Stroke.WaveAmplitude), strokeLength * 0.14),
+		waveCount = math.max(0, Config.Stroke.WaveCount),
+		lastStrokeBase = firstNode,
+		lastStrokeS = 0,
 
 		connections = {},
 		runner = nil,

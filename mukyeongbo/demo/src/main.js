@@ -31,7 +31,23 @@ const Config = {
 		BoilWidth: { Min: 0.18, Max: 0.42 },
 		BoilSpread: 0.35,
 	},
-	Stroke: { Width: 4.5, WidthJitter: 0.1, HeightOffset: -0.3, MinSegmentLength: 0.3, FadeStages: [0, 0.3, 0.55, 0.8], DryShrink: 0.9 },
+	Stroke: {
+		Width: 4,
+		WidthJitter: 0.1,
+		HeightOffset: -0.3,
+		MinSegmentLength: 0.3,
+		FadeStages: [0, 0.3, 0.55, 0.8],
+		DryShrink: 0.9,
+		WaveAmplitude: 3.2,
+		WaveCount: 1,
+		WaveTilt: 0.6,
+		CurveSegments: 12,
+		SideStrands: 2,
+		SideStrandWidth: 0.32,
+		WhiteStreak: true,
+		WhiteStreakWidth: 0.09,
+	},
+	Glint: { Enabled: true, DepartCount: 3, TrailCount: 1, ArriveCount: 5, Size: { Min: 1.4, Max: 3.6 }, LifeTicks: { Min: 2, Max: 4 } },
 	Ink: {
 		DepartSplashSize: 9,
 		ArriveSplashSize: 10,
@@ -47,6 +63,7 @@ const Config = {
 		DropLifeTicks: { Min: 3, Max: 6 },
 		DropGravity: 60,
 		WhiteDropRatio: 0.18,
+		AlignDrops: true,
 	},
 	Ground: { BrushMarkSize: 9, DepartSplatSize: 8, ArriveSplatSize: 10, FadeStages: [0.05, 0.3, 0.55, 0.8], RayDistance: 1.5 },
 	Camera: { BaseFov: 65, FovPunch: 4, FovRecover: 0.3 },
@@ -660,18 +677,29 @@ function setFlipbookFrame(unit, frame) {
 	unit.map.offset.set((index % 4) / 4, 1 - (Math.floor(index / 4) + 1) / 4);
 }
 
-// 붓획 한 마디 / 보일링 획: 두 점을 잇는, 카메라를 보는 띠
+// 붓획 한 마디 / 보일링 획: 두 점을 잇는, 카메라를 보는 띠.
+// 3차 베지어로 휠 수 있다(로블록스 Beam의 CurveSize0/1 과 같은 방식).
+const RIBBON_SEGMENTS = 12;
 const activeRibbons = new Set();
 class Ribbon {
 	constructor() {
-		this.from = new THREE.Vector3();
-		this.to = new THREE.Vector3();
+		this.p0 = new THREE.Vector3();
+		this.p1 = new THREE.Vector3();
+		this.p2 = new THREE.Vector3();
+		this.p3 = new THREE.Vector3();
 		this.widthFrom = 1;
 		this.widthTo = 1;
+		const count = (RIBBON_SEGMENTS + 1) * 2;
+		const uv = new Float32Array(count * 2);
+		const index = [];
+		for (let i = 0; i <= RIBBON_SEGMENTS; i++) {
+			uv.set([i / RIBBON_SEGMENTS, 0, i / RIBBON_SEGMENTS, 1], i * 4);
+			if (i < RIBBON_SEGMENTS) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 2, i * 2 + 3, i * 2 + 1);
+		}
 		this.geometry = new THREE.BufferGeometry();
-		this.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12), 3));
-		this.geometry.setAttribute("uv", new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 1, 0, 1, 1]), 2));
-		this.geometry.setIndex([0, 2, 1, 2, 3, 1]);
+		this.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+		this.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+		this.geometry.setIndex(index);
 		this.material = new THREE.MeshBasicMaterial({ ...inkMaterialOptions(), side: THREE.DoubleSide });
 		this.mesh = new THREE.Mesh(this.geometry, this.material);
 		this.mesh.frustumCulled = false;
@@ -679,9 +707,12 @@ class Ribbon {
 		this.mesh.visible = false;
 		fxRoot.add(this.mesh);
 	}
-	set(from, to, widthFrom, widthTo, color, transparency, map) {
-		this.from.copy(from);
-		this.to.copy(to);
+	set(from, to, widthFrom, widthTo, color, transparency, map, renderOrder = 20) {
+		this.p0.copy(from);
+		this.p3.copy(to);
+		// 기본은 곧은 띠. 휘게 하려면 이어서 setCurve 를 부른다
+		this.p1.lerpVectors(from, to, 1 / 3);
+		this.p2.lerpVectors(from, to, 2 / 3);
 		this.widthFrom = widthFrom;
 		this.widthTo = widthTo;
 		this.material.color.setHex(color);
@@ -690,24 +721,43 @@ class Ribbon {
 			this.material.map = map;
 			this.material.needsUpdate = true;
 		}
+		this.mesh.renderOrder = renderOrder;
 		this.mesh.visible = true;
 		activeRibbons.add(this);
 		this.face(camera.position);
 	}
+	// 양 끝에서 나아가는 방향(단위 벡터)과 제어점까지의 거리로 휜다
+	setCurve(tangentFrom, tangentTo, curveFrom, curveTo) {
+		this.p1.copy(this.p0).addScaledVector(tangentFrom, curveFrom);
+		this.p2.copy(this.p3).addScaledVector(tangentTo, -curveTo);
+		this.face(camera.position);
+	}
 	face(cameraPosition) {
-		const along = _a.subVectors(this.to, this.from);
-		const view = _b.addVectors(this.from, this.to).multiplyScalar(0.5).sub(cameraPosition);
-		const side = _c.crossVectors(along, view);
-		if (side.lengthSq() < 1e-8) side.crossVectors(along, UP);
-		if (side.lengthSq() < 1e-8) side.set(1, 0, 0);
-		side.normalize();
 		const p = this.geometry.attributes.position;
-		const hf = this.widthFrom / 2;
-		const ht = this.widthTo / 2;
-		p.setXYZ(0, this.from.x - side.x * hf, this.from.y - side.y * hf, this.from.z - side.z * hf);
-		p.setXYZ(1, this.from.x + side.x * hf, this.from.y + side.y * hf, this.from.z + side.z * hf);
-		p.setXYZ(2, this.to.x - side.x * ht, this.to.y - side.y * ht, this.to.z - side.z * ht);
-		p.setXYZ(3, this.to.x + side.x * ht, this.to.y + side.y * ht, this.to.z + side.z * ht);
+		const { p0, p1, p2, p3 } = this;
+		for (let i = 0; i <= RIBBON_SEGMENTS; i++) {
+			const t = i / RIBBON_SEGMENTS;
+			const m = 1 - t;
+			const point = _a
+				.copy(p0)
+				.multiplyScalar(m * m * m)
+				.addScaledVector(p1, 3 * m * m * t)
+				.addScaledVector(p2, 3 * m * t * t)
+				.addScaledVector(p3, t * t * t);
+			const along = _b
+				.subVectors(p1, p0)
+				.multiplyScalar(3 * m * m)
+				.addScaledVector(_d.subVectors(p2, p1), 6 * m * t)
+				.addScaledVector(_d.subVectors(p3, p2), 3 * t * t);
+			if (along.lengthSq() < 1e-10) along.subVectors(p3, p0);
+			const side = _c.crossVectors(along, _d.subVectors(point, cameraPosition));
+			if (side.lengthSq() < 1e-8) side.crossVectors(along, UP);
+			if (side.lengthSq() < 1e-8) side.set(1, 0, 0);
+			side.normalize();
+			const half = (this.widthFrom + (this.widthTo - this.widthFrom) * t) / 2;
+			p.setXYZ(i * 2, point.x - side.x * half, point.y - side.y * half, point.z - side.z * half);
+			p.setXYZ(i * 2 + 1, point.x + side.x * half, point.y + side.y * half, point.z + side.z * half);
+		}
 		p.needsUpdate = true;
 	}
 	hide() {
@@ -718,6 +768,7 @@ class Ribbon {
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
+const _d = new THREE.Vector3();
 const ribbonPool = new Pool(() => new Ribbon(), 140);
 
 // 바닥 자국: 바닥에 눕힌 그림. 텍스처의 위쪽이 지정한 방향을 보게 돌린다
@@ -916,6 +967,20 @@ function updateDebug(dt) {
 // ---------------------------------------------------------------------------
 const activeSessions = [];
 
+// 먹방울 그림(머리가 아래쪽)을 화면에서 얼마나 돌려야 날아가는 쪽을 보는지(라디안, 반시계). 알 수 없으면 null
+const _pa = new THREE.Vector3();
+const _pb = new THREE.Vector3();
+function dropScreenRotation(position, velocity) {
+	if (velocity.lengthSq() < 1e-6) return null;
+	_pa.copy(position).project(camera);
+	_pb.copy(velocity).normalize().add(position).project(camera);
+	if (_pa.z > 1 || _pb.z > 1) return null; // 카메라 뒤
+	const dx = (_pb.x - _pa.x) * camera.aspect;
+	const dy = _pb.y - _pa.y;
+	if (dx * dx + dy * dy < 1e-10) return null;
+	return Math.atan2(dx, -dy);
+}
+
 class DashSession {
 	constructor(player, startFeet, endFeet, direction, timeline) {
 		this.player = player;
@@ -933,8 +998,16 @@ class DashSession {
 		this.flipbooks = [];
 		this.groundMarks = [];
 		this.strokeSegments = [];
-		this.lastNode = new THREE.Vector3(startFeet.x, startFeet.y + ROOT_HEIGHT + Config.Stroke.HeightOffset, startFeet.z);
-		this.lastWidth = Config.Stroke.Width;
+		this.glints = [];
+		this.startRoot = new THREE.Vector3(startFeet.x, startFeet.y + ROOT_HEIGHT, startFeet.z);
+		const firstNode = this.startRoot.clone().addScaledVector(UP, Config.Stroke.HeightOffset);
+		this.strokeLength = Math.max(1, Math.hypot(endFeet.x - startFeet.x, endFeet.z - startFeet.z)); // 계획한 수평 이동 거리
+		// 짧은 대쉬에서는 물결이 획보다 커지지 않게 줄인다
+		this.waveAmplitude = Math.min(Math.max(0, Config.Stroke.WaveAmplitude), this.strokeLength * 0.14);
+		this.waveCount = Math.max(0, Config.Stroke.WaveCount);
+		this.strands = this.buildStrands(firstNode);
+		this.lastStrokeBase = firstNode.clone();
+		this.lastStrokeS = 0;
 		this.stage = "출발";
 
 		if (settings.showPath) {
@@ -962,6 +1035,7 @@ class DashSession {
 		return (
 			this.silhouettes.length === 0 &&
 			this.drops.length === 0 &&
+			this.glints.length === 0 &&
 			this.strokeSegments.length === 0 &&
 			this.groundMarks.length === 0 &&
 			this.flipbooks.length === 0
@@ -986,7 +1060,8 @@ class DashSession {
 				sprite.material.needsUpdate = true;
 			}
 			sprite.material.color.setHex(Math.random() < ink.WhiteDropRatio ? Config.Colors.Paper : Config.Colors.Ink);
-			sprite.material.rotation = rand(0, Math.PI * 2);
+			const velocity = direction.multiplyScalar(rand(ink.DropSpeed.Min, ink.DropSpeed.Max));
+			sprite.material.rotation = (ink.AlignDrops ? dropScreenRotation(origin, velocity) : null) ?? rand(0, Math.PI * 2);
 			sprite.material.opacity = 1;
 			sprite.scale.set(size, size, 1);
 			sprite.position.copy(origin);
@@ -994,7 +1069,7 @@ class DashSession {
 			this.drops.push({
 				sprite,
 				position: origin,
-				velocity: direction.multiplyScalar(rand(ink.DropSpeed.Min, ink.DropSpeed.Max)),
+				velocity,
 				bornTick: this.tick,
 				dieTick: this.tick + randInt(ink.DropLifeTicks.Min, ink.DropLifeTicks.Max),
 			});
@@ -1013,6 +1088,48 @@ class DashSession {
 				drop.velocity.y -= Config.Ink.DropGravity * dt;
 				drop.position.addScaledVector(drop.velocity, dt);
 				drop.sprite.position.copy(drop.position); // 틱 사이에는 멈춰 있다
+				if (Config.Ink.AlignDrops) {
+					const rotation = dropScreenRotation(drop.position, drop.velocity);
+					if (rotation !== null) drop.sprite.material.rotation = rotation;
+				}
+			}
+		}
+	}
+
+	// 흰 반짝임: 제자리에서 틱마다 작아지며 깜빡인다
+	spawnGlints(origin, count, spread) {
+		const cfg = Config.Glint;
+		if (!cfg.Enabled || !textures.glint) return;
+		for (let i = 0; i < count; i++) {
+			const sprite = spritePool.acquire();
+			if (!sprite) break;
+			const size = rand(cfg.Size.Min, cfg.Size.Max);
+			if (sprite.material.map !== textures.glint) {
+				sprite.material.map = textures.glint;
+				sprite.material.needsUpdate = true;
+			}
+			sprite.material.color.setHex(Config.Colors.Paper);
+			sprite.material.rotation = 0;
+			sprite.material.opacity = 1;
+			sprite.scale.set(size, size, 1);
+			sprite.position.copy(origin).add(randUnit().multiplyScalar(spread * rand(0.3, 1)));
+			sprite.visible = true;
+			this.glints.push({ sprite, size, bornTick: this.tick, dieTick: this.tick + randInt(cfg.LifeTicks.Min, cfg.LifeTicks.Max) });
+		}
+	}
+
+	updateGlints(tick) {
+		for (let i = this.glints.length - 1; i >= 0; i--) {
+			const glint = this.glints[i];
+			if (tick >= glint.dieTick) {
+				glint.sprite.visible = false;
+				spritePool.release(glint.sprite);
+				this.glints.splice(i, 1);
+			} else if (tick > glint.bornTick) {
+				const age = (tick - glint.bornTick) / (glint.dieTick - glint.bornTick);
+				const size = glint.size * (1 - 0.75 * age);
+				glint.sprite.scale.set(size, size, 1);
+				glint.sprite.material.rotation = (tick - glint.bornTick) % 2 === 1 ? Math.PI / 4 : 0;
 			}
 		}
 	}
@@ -1087,31 +1204,110 @@ class DashSession {
 		}
 	}
 
-	// ---- 붓획: 틱마다 한 마디씩 늘린다
-	extendStroke(root) {
+	// ---- 붓획: 여러 가닥이 굽이치며 흐른다. 틱마다 한 마디씩 늘린다
+	// 가닥: 본 획 1개 + 곁가닥(가는 먹 줄기) + 흰 결
+	buildStrands(firstNode) {
 		const cfg = Config.Stroke;
-		const node = new THREE.Vector3(root.x, root.y + cfg.HeightOffset, root.z);
-		const previous = this.lastNode;
-		if (node.distanceTo(previous) < cfg.MinSegmentLength) return; // 거의 안 움직였다(벽 앞 등)
-		const width = cfg.Width * (1 + rand(-cfg.WidthJitter, cfg.WidthJitter));
-		const previousWidth = this.lastWidth;
+		const side = new THREE.Vector3().crossVectors(this.direction, UP);
+		const flip = Math.random() < 0.5 ? 1 : -1;
+		const basePhase = 0; // 먼저 솟았다가 가라앉는다(아래쪽은 바닥 때문에 얕다)
+		const strands = [];
+		const add = (sideSign, phase, amplitude, offset, width, color, renderOrder) => {
+			strands.push({
+				axis: UP.clone().addScaledVector(side, cfg.WaveTilt * sideSign).normalize(), // 물결이 출렁이는 방향
+				phase,
+				amplitude,
+				offset,
+				width,
+				color,
+				renderOrder,
+				dry: color === Config.Colors.Paper, // 흰 결은 늘 마른 붓끝 텍스처로(군데군데 끊긴다)
+				segments: [],
+				lastNode: firstNode.clone(),
+				lastS: 0,
+				lastWidth: cfg.Width * width,
+			});
+		};
+		add(flip, basePhase, 1, 0, 1, Config.Colors.Ink, 20);
+		for (let i = 1; i <= cfg.SideStrands; i++) {
+			const sign = i % 2 === 1 ? 1 : -1;
+			add(-flip * sign, basePhase + sign * rand(0.7, 1.4), rand(1.3, 1.9), sign * cfg.Width * rand(0.25, 0.5), cfg.SideStrandWidth * rand(0.8, 1.2), Config.Colors.Ink, 20);
+		}
+		if (cfg.WhiteStreak) add(flip, basePhase + 0.5, 1.15, cfg.Width * 0.12, cfg.WhiteStreakWidth, Config.Colors.Paper, 21);
+		return strands;
+	}
+
+	// 가닥이 경로 진행도 s(0~1)에서 경로로부터 벗어나는 양
+	waveOffset(strand, s, target = new THREE.Vector3()) {
+		const smooth = (x) => {
+			const c = THREE.MathUtils.clamp(x, 0, 1);
+			return c * c * (3 - 2 * c);
+		};
+		const envelope = smooth(s * 6) * smooth((1 - s) * 6); // 양 끝에서는 경로에 붙는다
+		const swing = Math.sin(2 * Math.PI * this.waveCount * s + strand.phase);
+		target.copy(strand.axis).multiplyScalar((this.waveAmplitude * strand.amplitude * swing + strand.offset) * envelope);
+		// 바닥 밑으로 파고들지 않게: 아래쪽으로는 발 높이 근처에서 부드럽게 멈춘다
+		const limit = Math.max(0.5, ROOT_HEIGHT + Config.Stroke.HeightOffset - 0.5);
+		if (target.y < 0) target.y = -limit * Math.tanh(-target.y / limit);
+		return target;
+	}
+
+	// 가닥이 진행도 s에서 나아가는 방향과 빠르기(정규화하지 않음)
+	waveTangent(strand, s) {
+		const a = Math.max(0, s - 0.01);
+		const b = Math.min(1, s + 0.01);
+		const delta = this.waveOffset(strand, b).sub(this.waveOffset(strand, a)).divideScalar(b - a);
+		return delta.addScaledVector(this.direction, this.strokeLength);
+	}
+
+	extendStrand(strand, base, s, widthFactor) {
+		const cfg = Config.Stroke;
+		const node = base.clone().add(this.waveOffset(strand, s));
+		const fromS = strand.lastS;
+		const width = cfg.Width * strand.width * widthFactor;
+		const previous = strand.lastNode;
+		const previousWidth = strand.lastWidth;
+		strand.lastNode = node;
+		strand.lastS = s;
+		strand.lastWidth = width;
 		const ribbon = ribbonPool.acquire();
-		this.lastNode = node;
-		this.lastWidth = width;
 		if (!ribbon) return;
 
 		// 직전 마디는 더 이상 붓끝이 아니다: 꼬리 → 몸통(첫 마디면 머리)
-		const count = this.strokeSegments.length;
-		if (count >= 1) {
-			const last = this.strokeSegments[count - 1];
-			const map = count === 1 ? textures.brushHead : textures.brushBody;
-			last.material.map = map;
+		const count = strand.segments.length;
+		if (count >= 1 && !strand.dry) {
+			const last = strand.segments[count - 1];
+			last.material.map = count === 1 ? textures.brushHead : textures.brushBody;
 			last.material.needsUpdate = true;
 		}
 		// 첫 마디 하나뿐일 때는 머리와 꼬리가 다 있는 '한 획' 텍스처를 쓴다
-		const map = count === 0 ? textures.brushFull : textures.brushTail;
-		ribbon.set(previous, node, previousWidth, width, Config.Colors.Ink, cfg.FadeStages[0] ?? 0, map);
+		const map = count === 0 && !strand.dry ? textures.brushFull : textures.brushTail;
+		ribbon.set(previous, node, previousWidth, width, strand.color, cfg.FadeStages[0] ?? 0, map, strand.renderOrder);
+		if (this.waveAmplitude > 0.01 && s - fromS > 1e-4) {
+			const t0 = this.waveTangent(strand, fromS);
+			const t1 = this.waveTangent(strand, s);
+			const third = (s - fromS) / 3;
+			const c0 = t0.length() * third;
+			const c1 = t1.length() * third;
+			ribbon.setCurve(t0.normalize(), t1.normalize(), c0, c1);
+		}
+		strand.segments.push(ribbon);
 		this.strokeSegments.push(ribbon);
+	}
+
+	extendStroke(root) {
+		const cfg = Config.Stroke;
+		const base = new THREE.Vector3(root.x, root.y + cfg.HeightOffset, root.z);
+		if (base.distanceTo(this.lastStrokeBase) < cfg.MinSegmentLength) return; // 거의 안 움직였다(벽 앞 등)
+		// 경로 진행도: 계획한 길이 가운데 어디까지 왔는가(뒤로 가지는 않는다)
+		const progress = _a.subVectors(root, this.startRoot).dot(this.direction) / this.strokeLength;
+		const s = THREE.MathUtils.clamp(progress, Math.min(1, this.lastStrokeS + 1e-3), 1);
+		const widthFactor = 1 + rand(-cfg.WidthJitter, cfg.WidthJitter);
+		for (const strand of this.strands) this.extendStrand(strand, base, s, widthFactor);
+		this.lastStrokeBase.copy(base);
+		this.lastStrokeS = s;
+		// 붓끝에서 반짝임
+		this.spawnGlints(base.clone().add(this.waveOffset(this.strands[0], s)), Config.Glint.TrailCount, cfg.Width * 0.6);
 	}
 
 	// ---- 마르면서 사라짐
@@ -1186,6 +1382,7 @@ class DashSession {
 		const splashSize = Config.Ink.DepartSplashSize;
 		this.playFlipbook("splash", feet.clone().addScaledVector(UP, splashSize * Config.Ink.SplashLift), splashSize);
 		this.burstDrops([feet.clone().addScaledVector(UP, 0.5)], Config.Ink.DepartDrops, new THREE.Vector3(0, 0.8, 0).addScaledVector(direction, -0.9), 0.8);
+		this.spawnGlints(root, Config.Glint.DepartCount, 3);
 		punchFov();
 	}
 
@@ -1207,6 +1404,7 @@ class DashSession {
 		const splashSize = Config.Ink.ArriveSplashSize;
 		this.playFlipbook("splash", feet.clone().addScaledVector(UP, splashSize * Config.Ink.SplashLift), splashSize);
 		this.burstDrops([feet.clone().addScaledVector(UP, 0.5)], Config.Ink.ArriveDrops, new THREE.Vector3(0, 0.9, 0).addScaledVector(this.direction, 0.6), 0.8);
+		this.spawnGlints(root, Config.Glint.ArriveCount, 3.5);
 	}
 
 	// 본체를 드러낸다. 머물러 있던 마지막 잔상이 이 틱부터 걷히기 시작한다
@@ -1263,6 +1461,7 @@ class DashSession {
 
 		this.updateSilhouettes(tick);
 		this.updateDrops(tick);
+		this.updateGlints(tick);
 		this.updateLinger(tick);
 		this.updateFlipbooks(tick);
 
@@ -1285,6 +1484,11 @@ class DashSession {
 			drop.sprite.visible = false;
 			spritePool.release(drop.sprite);
 		}
+		for (const glint of this.glints) {
+			glint.sprite.visible = false;
+			spritePool.release(glint.sprite);
+		}
+		this.glints.length = 0;
 		for (const ribbon of this.strokeSegments) {
 			ribbon.hide();
 			ribbonPool.release(ribbon);
@@ -1686,6 +1890,7 @@ async function start() {
 		groundDirectional: "04b_ground_splat_directional.png",
 		groundBrush: "04c_ground_brush_mark.png",
 		smoke: "05_ink_smoke_flipbook_4x4.png",
+		glint: "06_glint_star.png",
 	};
 	await Promise.all(
 		Object.entries(names).map(async ([key, file]) => {

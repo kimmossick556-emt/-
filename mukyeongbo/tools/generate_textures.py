@@ -6,7 +6,9 @@
 - 난수 시드가 고정되어 있어 다시 실행해도 같은 결과가 나온다.
 - 먹(墨) 느낌을 내는 방법: 알파에 농담(濃淡: 짙은 먹 / 중간 먹 / 옅은 먹물)을 주고,
   윤곽은 물에 번진 것처럼 구름결로 흐트러뜨리고, 가장자리에 먹이 고인 테와 종이 결을 넣는다.
-  딱딱한 윤곽과 방사형 줄기(물감 튄 모양)는 쓰지 않는다.
+  딱딱한 윤곽과 곧은 방사형 줄기(물감 튄 모양)는 쓰지 않는다.
+- 전체 인상은 '굵게 굽이치는 붓 물결'이다: 짙은 먹 가닥이 흐르며 붙었다 떨어지고(사이가 흰 결),
+  끝은 가닥가닥 갈라져 마르고, 먹방울은 눈물방울 모양으로 날아간다.
 
 사용법:  python3 tools/generate_textures.py            (출력: ./textures)
 검사:    python3 tools/verify_textures.py
@@ -281,7 +283,52 @@ def speckle(ink, cx, cy, r, rng, strength=1.0):
 
 
 # ----------------------------------------------------------------------------
-# 1) 먹 튀김 플립북 4x4 (떨어져 번짐 → 옅어지며 마름)
+# 굵은 붓 표현 도구 (물결치는 먹 줄기 / 눈물방울 먹방울 / 갈필 결)
+# ----------------------------------------------------------------------------
+BOLD = dict(wash=0.50, mid=0.86, core=1.0, halo=0.05, grain=0.06, warp=0.18, cloud=0.22, fine=0.04)
+
+
+def tongue(ink, x0, y0, ang, length, w0, curl=0.0, upto=1.0, strength=1.0, belly=0.25, steps=22, turns=None):
+    """굵게 시작해 뾰족하게 끝나며 한쪽으로 말리는 먹 줄기(파도 끝처럼).
+    curl: 전체 길이 동안 꺾이는 각(rad). upto(0~1)만큼만 자라난 상태로 그린다(끝은 항상 뾰족하다)."""
+    n = int(round(steps * min(max(upto, 0.0), 1.0)))
+    if n < 1 or w0 <= 0.2:
+        return x0, y0
+    seg = length / steps
+    x, y, a = x0, y0, ang
+
+    def width(s):
+        return w0 * (1.0 - s) ** 0.85 * (1.0 + belly * math.sin(math.pi * min(1.0, s * 1.6))) + 0.25
+
+    for k in range(n):
+        s0, s1 = k / n, (k + 1) / n
+        a += curl / steps + (turns[k] if turns is not None else 0.0)
+        nx, ny = x + math.cos(a) * seg, y + math.sin(a) * seg
+        ink.streak(x, y, nx, ny, width(s0), width(s1), strength)
+        x, y = nx, ny
+    return x, y
+
+
+def teardrop(ink, cx, cy, r, ang, tail=3.0, curl=0.0, strength=1.0):
+    """눈물방울 먹방울. ang 방향으로 날아가는 모양(머리가 앞, 가는 꼬리가 뒤)."""
+    if r < 0.4:
+        return
+    ink.disk(cx, cy, r, strength=strength)
+    tongue(ink, cx, cy, ang + math.pi, r * tail, r * 0.93, curl=curl, strength=strength, belly=0.0, steps=14)
+
+
+def polar_streaks(x, y, cx, cy, rng, n_theta=1024, n_r=256, r_max=1.0):
+    """중심에서 바깥으로 뻗는 갈필 결(각도 방향으로 잘고, 반지름 방향으로 길다)."""
+    n = fft_noise(n_theta, n_r, rng, beta=1.5, ax=14.0, ay=1.0)
+    th = np.arctan2(y - cy, x - cx)
+    rr = np.hypot(x - cx, y - cy) / r_max
+    ti = ((th + math.pi) / (2 * math.pi) * n_theta).astype(int) % n_theta
+    ri = np.clip(rr * 0.5 * n_r, 0, n_r - 1).astype(int)
+    return n[ti, ri], rr
+
+
+# ----------------------------------------------------------------------------
+# 1) 먹 튀김 플립북 4x4 (터짐 → 줄기가 말려 나감 → 갈라지며 마름)
 # ----------------------------------------------------------------------------
 def make_splash_flipbook(seed=11):
     rng = np.random.default_rng(seed)
@@ -289,75 +336,69 @@ def make_splash_flipbook(seed=11):
     c = F / 2.0
     bank = Bank(rng, 1024)
     x, y = grid(F, F)
+    streaks, rr = polar_streaks(x, y, c, c, rng, r_max=F * 0.5)
 
     lobes = [(rng.uniform(0, 2 * math.pi), rng.uniform(0.25, 0.55), rng.uniform(0.45, 0.7)) for _ in range(3)]
-    n_sat = 8
-    sat_ang = rng.uniform(0, 2 * math.pi, n_sat)
-    sat_dist = rng.uniform(0.20, 0.37, n_sat) * F
-    sat_r = rng.uniform(0.016, 0.046, n_sat) * F
-    sat_delay = rng.uniform(0.0, 0.10, n_sat)
-    sat_off = rng.uniform(0, 900, (n_sat, 2))
-    n_flick = 10
-    fl_ang = rng.uniform(0, 2 * math.pi, n_flick)
-    fl_len = rng.uniform(0.10, 0.34, n_flick) * F
-    fl_w = rng.uniform(0.35, 0.95, n_flick) * SS
-    fl_turn = [flick_params(rng, curl=0.9) for _ in range(n_flick)]
-    fl_die = rng.uniform(0.35, 0.75, n_flick)
-    n_dot = 90
+    n_t = 8
+    t_ang = np.sort(rng.uniform(0, 2 * math.pi, n_t)) + rng.normal(0, 0.2, n_t)
+    t_len = rng.uniform(0.14, 0.36, n_t) * F
+    t_w = rng.uniform(0.008, 0.024, n_t) * F
+    t_curl = np.where(rng.uniform(0, 1, n_t) < 0.8, 1.0, -1.0) * rng.uniform(0.9, 2.2, n_t)   # 대부분 같은 쪽으로 말린다
+    t_die = rng.uniform(0.5, 0.9, n_t)
+    n_d = 11
+    d_ang = rng.uniform(0, 2 * math.pi, n_d)
+    d_dist = rng.uniform(0.24, 0.42, n_d) * F
+    d_r = rng.uniform(0.007, 0.020, n_d) * F
+    d_die = rng.uniform(0.45, 0.95, n_d)
+    d_curl = rng.normal(0, 0.5, n_d)
+    n_dot = 60
     dot_ang = rng.uniform(0, 2 * math.pi, n_dot)
-    dot_dist = (rng.uniform(0.10, 1.0, n_dot) ** 0.8) * F * 0.43
-    dot_r = (rng.pareto(2.4, n_dot) * 0.003 + 0.002).clip(0.002, 0.013) * F
-    dot_tone = rng.uniform(0.45, 1.0, n_dot)
+    dot_dist = (rng.uniform(0.12, 1.0, n_dot) ** 0.8) * F * 0.43
+    dot_r = (rng.pareto(2.4, n_dot) * 0.003 + 0.002).clip(0.002, 0.011) * F
     dot_die = rng.uniform(0.35, 1.0, n_dot)
-    dot_delay = rng.uniform(0.0, 0.12, n_dot)
-    dry_noise = bank.s("cloud", x * 1.3 + 400, y * 1.3 + 150) + 0.35 * bank.s("fine", x * 1.2, y * 1.2)
+    dry_noise = bank.s("cloud", x * 1.3 + 400, y * 1.3 + 150) + 0.3 * bank.s("fine", x * 1.2, y * 1.2)
 
     sheet = np.zeros((1024, 1024))
     for f in range(16):
         t = f / 15.0
         ink = Ink(F, F)
-        # 농담이 시간에 따라 빠진다: 짙은 먹 → 중간 먹 → 옅은 먹물 → 거의 안 보임
-        wash = 0.40 * (1.0 - 0.88 * smoothstep(0.62, 1.0, t))
-        mid = wash + 0.34 * (1.0 - smoothstep(0.42, 0.9, t))
-        core = mid + 0.24 * (1.0 - smoothstep(0.25, 0.7, t))
         spread = ease_out(t * 3.0, 2.4)
-        radius = F * (0.055 + 0.150 * spread + 0.035 * t)   # 빠르게 퍼진 뒤 천천히 번진다
-        tone = dict(wash=wash, mid=mid, core=core, warp=0.18 + 0.20 * t, cloud=0.24 + 0.14 * t)
+        radius = F * (0.05 + 0.115 * spread + 0.02 * t)
+        tone = dict(BOLD)
+        tone["mid"] = 0.50 + 0.36 * (1.0 - smoothstep(0.55, 0.95, t))
+        tone["core"] = tone["mid"] + 0.14 * (1.0 - smoothstep(0.35, 0.8, t))
         sumi_blot(ink, c, c, radius, bank, off=(40.0, 70.0), **tone)
-        for ang, dist, size in lobes:   # 한쪽으로 불거진 덩이(동그랗지 않게)
+        for ang, dist, size in lobes:
             sumi_blot(ink, c + math.cos(ang) * radius * dist, c + math.sin(ang) * radius * dist,
                       radius * size, bank, off=(ang * 90.0, 310.0), **tone)
-        # 옆으로 튄 작은 먹 덩이
-        for i in range(n_sat):
-            tt = t - sat_delay[i]
-            if tt <= 0:
+        # 말려 나가는 먹 줄기
+        grow = ease_out(t * 3.0 + 0.05, 2.0)
+        for i in range(n_t):
+            thin = 1.0 - smoothstep(t_die[i] - 0.4, t_die[i], t)
+            if thin <= 0.03:
                 continue
-            d = radius * 0.5 + (sat_dist[i] - radius * 0.5) * ease_out(tt * 2.6 + 0.1, 2.2)
-            sumi_blot(ink, c + math.cos(sat_ang[i]) * d, c + math.sin(sat_ang[i]) * d, sat_r[i] * (0.8 + 0.5 * t),
-                      bank, off=tuple(sat_off[i]), **tone)
-        # 가늘게 튕겨 나간 먹 줄
-        grow = ease_out(t * 3.4, 1.8)
-        for i in range(n_flick):
-            fade = 1.0 - smoothstep(fl_die[i] - 0.25, fl_die[i], t)
-            if fade <= 0.02:
+            start = radius * 0.45
+            tongue(ink, c + math.cos(t_ang[i]) * start, c + math.sin(t_ang[i]) * start, t_ang[i] - 0.35 * t_curl[i],
+                   t_len[i], t_w[i] * thin, curl=t_curl[i], upto=grow, belly=0.5)
+        # 날아가는 눈물방울 먹방울(머리가 바깥쪽)
+        for i in range(n_d):
+            life = 1.0 - smoothstep(d_die[i] - 0.3, d_die[i], t)
+            if life <= 0.05 or t <= 0.0:
                 continue
-            start = radius * 0.55
-            flick(ink, c + math.cos(fl_ang[i]) * start, c + math.sin(fl_ang[i]) * start, fl_ang[i],
-                  fl_len[i], fl_w[i], fl_turn[i], strength=0.9 * fade, upto=grow)
-        # 잔 먹 점
+            e = ease_out(t * 2.4, 2.0)
+            d = radius * 0.6 + (d_dist[i] - radius * 0.6) * e
+            teardrop(ink, c + math.cos(d_ang[i]) * d, c + math.sin(d_ang[i]) * d, d_r[i] * life, d_ang[i],
+                     tail=1.4 + 3.2 * (1.0 - e), curl=d_curl[i])
         for i in range(n_dot):
-            tt = t - dot_delay[i]
-            if tt <= 0:
-                continue
             fade = 1.0 - smoothstep(dot_die[i] - 0.3, dot_die[i], t)
-            if fade <= 0.02:
+            if fade <= 0.05 or t <= 0.0:
                 continue
-            d = dot_dist[i] * ease_out(tt * 2.6 + 0.1, 2.0)
-            speckle(ink, c + math.cos(dot_ang[i]) * d, c + math.sin(dot_ang[i]) * d, dot_r[i],
-                    np.random.default_rng(seed * 1000 + i), strength=dot_tone[i] * fade)
-        # 마르면서 군데군데 먼저 빠진다
-        thr = -3.0 + 3.6 * smoothstep(0.35, 1.0, t)
-        a = ink.a * smoothstep(thr - 0.55, thr + 0.55, dry_noise)
+            d = dot_dist[i] * ease_out(t * 2.6 + 0.1, 2.0)
+            ink.disk(c + math.cos(dot_ang[i]) * d, c + math.sin(dot_ang[i]) * d, dot_r[i] * (0.5 + 0.5 * fade))
+        # 갈필: 바깥쪽일수록, 시간이 갈수록 붓결대로 갈라지며 빠진다
+        thr = -3.2 + 3.9 * smoothstep(0.3, 1.0, t)
+        keep = smoothstep(thr - 0.45, thr + 0.45, dry_noise + 0.75 * streaks + 1.1 * (1.0 - np.clip(rr, 0, 1)) - 0.6)
+        a = ink.a * keep * (1.0 - 0.45 * smoothstep(0.75, 1.0, t))
         frame = downsample(edge_fade(a, 6 * SS))
         r, col = divmod(f, 4)
         sheet[r * 256:(r + 1) * 256, col * 256:(col + 1) * 256] = frame
@@ -365,65 +406,77 @@ def make_splash_flipbook(seed=11):
 
 
 # ----------------------------------------------------------------------------
-# 2) 갈필 붓획 (머리 / 몸통(가로 타일) / 꼬리 + 전체 한 획)
+# 2) 물결치는 붓획 (머리 / 몸통(가로 타일) / 꼬리 + 전체 한 획)
 # ----------------------------------------------------------------------------
 def make_brush_strip(seed=23):
     """3조각(머리|몸통|꼬리)이 이어진 긴 띠를 만든다.
-    결 노이즈가 조각 폭을 주기로 반복되므로 조각 경계에서 결이 정확히 이어진다."""
+    획은 여러 가닥의 먹 줄기가 흐르며 붙었다 떨어졌다 하는 모양이다(가닥 사이가 흰 결로 남는다).
+    가닥의 굽이와 결 노이즈가 조각 폭을 주기로 반복되므로 조각 경계에서 정확히 이어진다."""
     rng = np.random.default_rng(seed)
     PW, PH = 512 * SS, 256 * SS       # 조각 하나의 작업 해상도
     W = PW * 3
-    # 가로로 긴 결(붓털 자국) 노이즈 — 가로 주기 = PW
-    n_long = np.tile(fft_noise(PH, PW, rng, beta=2.0, ax=26.0, ay=1.0), (1, 3))
-    n_fine = np.tile(fft_noise(PH, PW, rng, beta=1.4, ax=9.0, ay=1.0), (1, 3))
-    n_spec = np.tile(fft_noise(PH, PW, rng, beta=0.6, ax=2.5, ay=1.0), (1, 3))
-    n_edge = np.tile(fft_noise(PH, PW, rng, beta=2.2, ax=3.0, ay=1.0), (1, 3))
-    bristle = noise1d(PH, rng, beta=1.3)[:, None]   # 붓털별 먹 머금은 정도(세로 방향)
+    two_pi = 2.0 * math.pi
+    n_long = np.tile(fft_noise(PH, PW, rng, beta=2.0, ax=34.0, ay=1.0), (1, 3))
+    n_fine = np.tile(fft_noise(PH, PW, rng, beta=1.4, ax=12.0, ay=1.0), (1, 3))
+    n_edge = np.tile(fft_noise(PH, PW, rng, beta=2.0, ax=6.0, ay=1.0), (1, 3))
+    bristle = noise1d(PH, rng, beta=1.3)[:, None]
     x, y = grid(PH, W)
     u = x / PW                        # 0..3 (0~1 머리, 1~2 몸통, 2~3 꼬리)
-    # 중심선과 반폭: 몸통 구간은 주기 1 이라 이음매 값이 같다
-    wob = 0.035 * np.sin(2 * math.pi * u) + 0.02 * np.sin(4 * math.pi * u + 1.3)
-    center = PH * (0.5 + wob * 0.6)
-    half = PH * 0.36 * (1.0 + 0.05 * np.sin(2 * math.pi * u + 0.7))
-    # 머리(起筆): 눌러 찍어 둥글고 살짝 두툼하게 시작
-    head_in = 0.075
-    rise = np.clip((u - head_in) / 0.20, 0.0, 1.0)
-    half = half * np.where(u < 1.0, np.sqrt(np.clip(rise * (2.0 - rise), 0, 1)) * (1.0 + 0.10 * np.exp(-((u - 0.32) / 0.14) ** 2)), 1.0)
-    # 꼬리(收筆): 붓끝처럼 가늘어짐
-    tail = np.clip((u - 2.0) / 0.93, 0.0, 1.0)
-    half = half * np.where(u > 2.0, (1.0 - tail) ** 0.85, 1.0)
-    v = (y - center) / np.maximum(half, 1e-3)        # -1..1 가 획 내부
-    # 획 가장자리는 반듯하지 않고 먹이 스민 만큼 들쭉날쭉하다
-    inside = smoothstep(1.0, 0.90, np.abs(v) + 0.07 * n_edge) * (half > 1.5)
-    # 마름 정도: 머리는 먹이 흥건, 몸통은 飛白이 보이고, 꼬리는 거의 마른 붓
-    dry = np.interp(u, [0.0, 0.25, 0.8, 1.0, 2.0, 2.45, 3.0], [-2.6, -2.2, -0.75, -0.55, -0.55, 0.25, 1.9])
-    edge_dry = 1.5 * np.abs(v) ** 5                   # 획 가장자리는 더 말라 있다
-    load = 0.95 * bristle + 0.85 * n_long + 0.38 * n_fine + 0.16 * n_spec - dry - edge_dry
-    # 농담: 먹을 조금 머금은 붓털은 옅은 회색 줄, 많이 머금은 붓털은 짙은 줄
-    tone = 0.30 * smoothstep(-0.35, 0.05, load) + 0.32 * smoothstep(0.0, 0.95, load) + 0.36 * smoothstep(0.8, 2.3, load)
-    a = inside * tone
-    a = a * (0.90 + 0.10 * smoothstep(-1.0, 1.0, n_spec))     # 종이 결
-    # 머리 쪽은 젖어 있어 획 밖으로 먹물이 옅게 번진다(이음매 전에 사라진다)
-    wet = 1.0 - smoothstep(0.30, 0.85, u)
-    halo = blur(a, 7.0 * SS) * wet * smoothstep(-1.2, 0.6, n_edge)
-    a = np.maximum(a, 0.55 * halo)
-    a = np.clip(a, 0, 1)
-    # 붓을 처음 댄 자리: 먹이 고여 번진 덩이, 잔 점, 가는 삐침
+    conv = smoothstep(0.10, 0.95, u)  # 머리에서는 가닥이 한 덩어리, 몸통으로 가며 풀린다
+    meander = PH * (0.026 * np.sin(two_pi * u + 0.6) + 0.012 * np.sin(2 * two_pi * u + 2.1)) * conv
+    mid = PH * 0.5 + meander
+    K = 8
+    base = np.linspace(-0.265, 0.265, K) + rng.normal(0, 0.010, K)
+    depth = np.full((PH, W), -1e9)
+    for i in range(K):
+        k1, k2 = int(rng.integers(1, 3)), int(rng.integers(1, 4))
+        p1, p2, p3 = rng.uniform(0, two_pi, 3)
+        cen = base[i] * PH * (0.72 + 0.28 * conv)
+        cen = cen + PH * (0.022 * np.sin(two_pi * k1 * u + p1) + 0.009 * np.sin(two_pi * 3 * u + p2)) * conv
+        half = rng.uniform(0.044, 0.074) * PH * (1.0 + 0.32 * np.sin(two_pi * k2 * u + p3))
+        half = half * (1.0 + 0.9 * (1.0 - conv))
+        # 꼬리: 가닥마다 다른 길이에서 뾰족하게 끝나고, 살짝 부챗살로 벌어진다
+        end = rng.uniform(2.30, 2.95)
+        tt = np.clip((u - 2.0) / (end - 2.0), 0.0, 1.0)
+        half = half * np.where(u > 2.0, (1.0 - tt) ** rng.uniform(0.7, 1.3), 1.0)
+        cen = cen + np.where(u > 2.0, np.sign(base[i]) * rng.uniform(0.0, 0.07) * PH * (u - 2.0) ** 2, 0.0)
+        depth = np.maximum(depth, np.where(half > 1.0, half - np.abs(y - (mid + cen)), -1e9))
+    # 머리(起筆): 둥글게 눌러 찍은 시작
+    rise = np.clip((u - 0.07) / 0.24, 0.0, 1.0)
+    env = PH * 0.41 * np.sqrt(np.clip(rise * (2.0 - rise), 0.0, 1.0))
+    depth = np.minimum(depth, env - np.abs(y - mid))
+    depth = depth + PH * 0.010 * n_edge                      # 가장자리가 반듯하지 않게
+    alpha = smoothstep(-1.3, 1.3, depth)
+    # 갈필: 머리는 먹이 흥건, 몸통은 긴 흰 결이 조금, 꼬리는 마른 붓
+    vn = (y - mid) / (PH * 0.40)
+    dry = np.interp(u, [0.0, 0.3, 0.9, 1.0, 2.0, 2.4, 3.0], [-3.4, -3.0, -1.8, -1.75, -1.75, -0.75, 0.9])
+    field = 0.9 * n_long + 0.45 * n_fine + 0.5 * bristle - dry - 1.1 * np.abs(vn) ** 4
+    field = field - 0.9 * smoothstep(PH * 0.03, 0.0, depth)   # 가닥 가장자리는 더 말라 있다
+    keep = smoothstep(-0.12, 0.12, field)
+    tone = 0.80 + 0.20 * smoothstep(-0.3, 0.9, field)
+    a = np.clip(alpha * keep * tone, 0, 1)
+    # 흐름을 따라 길게 난 가는 흰 결(붓털이 갈라진 자리). 몸통 폭을 주기로 반복된다
+    slit = np.zeros((PH, W))
+    for j in range(5):
+        q1, q2, q3 = rng.uniform(0, two_pi, 3)
+        line = PH * (rng.uniform(-0.22, 0.22) + 0.030 * np.sin(two_pi * u + q1) + 0.012 * np.sin(two_pi * 2 * u + q2))
+        gate = smoothstep(-0.15, 0.55, np.sin(two_pi * int(rng.integers(1, 3)) * u + q3)) * conv
+        thick = PH * rng.uniform(0.004, 0.009) * gate
+        slit = np.maximum(slit, smoothstep(thick + 1.2, thick - 0.6, np.abs(y - (mid + line))) * (gate > 0.05))
+    a = a * (1.0 - 0.92 * slit)
+    # 붓을 댄 자리에서 뒤로 튄 먹방울
     ink = Ink(PH, W)
-    bank = Bank(rng, 1024)
-    sumi_blot(ink, PW * 0.20, PH * 0.50, PH * 0.27, bank, off=(120.0, 40.0), squash=0.82, warp=0.24, cloud=0.28)
-    sumi_blot(ink, PW * 0.13, PH * 0.44, PH * 0.14, bank, off=(600.0, 220.0), warp=0.3, cloud=0.3)
-    for _ in range(26):
-        px = rng.uniform(0.03, 0.40) * PW
+    for _ in range(9):
+        px = rng.uniform(0.035, 0.30) * PW
         side = rng.choice([-1, 1])
-        py = PH * 0.5 + side * PH * rng.uniform(0.34, 0.45)
-        speckle(ink, px, py, float(np.clip(rng.pareto(2.2) * 1.2 + 0.8, 0.8, 4.5)) * SS, rng, strength=rng.uniform(0.45, 1.0))
-    for _ in range(5):
-        ang = math.pi + rng.normal(0, 0.9)
-        flick(ink, PW * 0.14, PH * (0.5 + rng.uniform(-0.18, 0.18)), ang, PH * rng.uniform(0.18, 0.32),
-              rng.uniform(0.5, 1.1) * SS, flick_params(rng, curl=0.9), strength=0.8)
-    a = screen(a, ink.a)
-    # 위아래 테두리 여백 보장
+        py = PH * 0.5 + side * PH * rng.uniform(0.30, 0.42)
+        teardrop(ink, px, py, rng.uniform(1.6, 4.6) * SS, math.pi + side * rng.uniform(0.1, 0.7), tail=rng.uniform(2.0, 3.6),
+                 curl=rng.normal(0, 0.4))
+    for _ in range(22):
+        px = rng.uniform(0.03, 0.42) * PW
+        py = PH * 0.5 + rng.choice([-1, 1]) * PH * rng.uniform(0.33, 0.45)
+        ink.disk(px, py, float(np.clip(rng.pareto(2.2) * 1.0 + 0.7, 0.7, 3.2)) * SS)
+    a = np.maximum(a, ink.a)
     yy = np.minimum(y, PH - y)
     a = a * smoothstep(1.0 * SS, 6.0 * SS, yy)
     return a, PW, PH
@@ -446,54 +499,38 @@ def make_brush_textures():
 
 
 # ----------------------------------------------------------------------------
-# 3) 먹방울 3종
+# 3) 먹방울 3종 (눈물방울 모양. 머리가 그림 '아래쪽', 꼬리가 '위쪽')
+#    코드가 먹방울을 날아가는 방향으로 돌려 주므로 방향을 바꾸지 말 것.
 # ----------------------------------------------------------------------------
 def make_drops(seed=37):
     rng = np.random.default_rng(seed)
     S = 256 * SS
     c = S / 2
-    bank = Bank(rng, 1024)
+    down = math.pi / 2          # 그림 좌표에서 아래쪽
     out = []
-    # A: 번진 먹 한 방울 + 곁방울
+    # A: 통통한 눈물방울
     ink = Ink(S, S)
-    sumi_blot(ink, c, c, S * 0.25, bank, off=(10.0, 30.0), warp=0.26, cloud=0.30)
-    sumi_blot(ink, c + S * 0.09, c - S * 0.07, S * 0.14, bank, off=(500.0, 90.0), warp=0.3)
-    for ang, dist, r in [(0.6, 0.37, 0.034), (2.5, 0.39, 0.02), (4.3, 0.35, 0.042), (5.4, 0.40, 0.015)]:
-        sumi_blot(ink, c + math.cos(ang) * S * dist, c + math.sin(ang) * S * dist, S * r, bank, off=(ang * 200.0, 700.0))
+    teardrop(ink, c, S * 0.66, S * 0.150, down, tail=3.3, curl=0.28)
+    ink.disk(c + S * 0.20, S * 0.36, S * 0.022)
+    ink.disk(c - S * 0.17, S * 0.50, S * 0.013)
     out.append(downsample(edge_fade(ink.a, 5 * SS)))
-    # B: 날아가는 먹방울(머리는 아래, 꼬리는 위로 가늘게 끌린다)
+    # B: 길게 끌리는 가는 먹방울
     ink = Ink(S, S)
-    sumi_blot(ink, c - S * 0.01, S * 0.70, S * 0.17, bank, off=(250.0, 480.0), warp=0.24, cloud=0.28)
-    pts = 16
-    for k in range(pts):
-        s0, s1 = k / pts, (k + 1) / pts
-        bend = lambda q: c - S * 0.01 + S * 0.075 * math.sin(q * 2.2) * q
-        w = lambda q: S * (0.07 * (1 - q) ** 2.2 + 0.004)
-        ink.streak(bend(s0), S * (0.64 - 0.54 * s0), bend(s1), S * (0.64 - 0.54 * s1), w(s0), w(s1), strength=0.95 - 0.5 * s0)
-    speckle(ink, c + S * 0.085, S * 0.065, S * 0.012, rng, 0.8)
-    speckle(ink, c - S * 0.17, S * 0.34, S * 0.018, rng, 0.6)
-    speckle(ink, c + S * 0.19, S * 0.52, S * 0.011, rng, 0.9)
+    teardrop(ink, c + S * 0.02, S * 0.76, S * 0.088, down, tail=7.2, curl=-0.42)
+    ink.disk(c - S * 0.14, S * 0.30, S * 0.016)
     out.append(downsample(edge_fade(ink.a, 5 * SS)))
-    # C: 흩뿌린 먹 점 무리(짙은 점과 옅은 점이 섞인다)
+    # C: 작은 눈물방울 둘과 잔 점
     ink = Ink(S, S)
-    for i in range(11):
-        ang = rng.uniform(0, 2 * math.pi)
-        dist = abs(rng.normal(0, 0.17)) * S
-        r = float(np.clip(rng.pareto(1.8) * 0.018 + 0.014, 0.014, 0.075)) * S
-        dist = min(dist, S * 0.44 - r * 1.6 - 6 * SS)
-        k = rng.uniform(0.55, 1.0)
-        sumi_blot(ink, c + math.cos(ang) * dist, c + math.sin(ang) * dist, r, bank, off=(i * 97.0, i * 53.0),
-                  squash=rng.uniform(0.7, 1.0), angle=ang, wash=0.40 * k, mid=0.74 * k, core=0.98 * k)
-    for _ in range(26):
-        ang = rng.uniform(0, 2 * math.pi)
-        dist = rng.uniform(0.05, 0.43) * S
-        speckle(ink, c + math.cos(ang) * dist, c + math.sin(ang) * dist, rng.uniform(0.8, 2.6) * SS, rng, rng.uniform(0.4, 1.0))
+    teardrop(ink, c - S * 0.10, S * 0.62, S * 0.092, down + 0.22, tail=3.0, curl=0.3)
+    teardrop(ink, c + S * 0.15, S * 0.44, S * 0.056, down - 0.18, tail=3.4, curl=-0.3)
+    for _ in range(7):
+        ink.disk(c + rng.uniform(-0.3, 0.3) * S, rng.uniform(0.2, 0.85) * S, rng.uniform(0.008, 0.02) * S)
     out.append(downsample(edge_fade(ink.a, 5 * SS)))
     return out
 
 
 # ----------------------------------------------------------------------------
-# 4) 바닥 데칼 3종 (번진 먹 자국 / 한쪽으로 쏠린 자국 / 붓 자국)
+# 4) 바닥 데칼 3종 (말려 나간 먹 자국 / 한쪽으로 쏠린 자국 / 붓 자국)
 # ----------------------------------------------------------------------------
 def make_ground_radial(seed=41):
     rng = np.random.default_rng(seed)
@@ -501,32 +538,34 @@ def make_ground_radial(seed=41):
     c = S / 2
     bank = Bank(rng, 1024)
     ink = Ink(S, S)
-    # 가운데 먹 덩이: 여러 덩이가 겹쳐 한쪽으로 불거진 모양
-    sumi_blot(ink, c, c, S * 0.19, bank, off=(20.0, 60.0), warp=0.26, cloud=0.32)
+    x, y = ink.x, ink.y
+    streaks, rr = polar_streaks(x, y, c, c, rng, r_max=S * 0.5)
+    # 말려 나간 먹 줄기
+    n_t = 10
+    angs = np.sort(rng.uniform(0, 2 * math.pi, n_t)) + rng.normal(0, 0.2, n_t)
+    for ang in angs:
+        start = S * rng.uniform(0.06, 0.11)
+        curl = (1.0 if rng.uniform() < 0.8 else -1.0) * rng.uniform(0.9, 2.2)   # 대부분 같은 쪽으로 말린다
+        tongue(ink, c + math.cos(ang) * start, c + math.sin(ang) * start, ang - 0.35 * curl, S * rng.uniform(0.14, 0.34),
+               S * rng.uniform(0.008, 0.026), curl=curl, belly=0.5)
+    ink.a = ink.a * smoothstep(-0.5, 0.2, 0.9 * streaks + 1.6 * (1.0 - np.clip(rr, 0, 1)) - 0.55)
+    # 가운데 먹 덩이
+    sumi_blot(ink, c, c, S * 0.17, bank, off=(20.0, 60.0), **BOLD)
     for _ in range(4):
         ang = rng.uniform(0, 2 * math.pi)
-        d = rng.uniform(0.07, 0.15) * S
-        sumi_blot(ink, c + math.cos(ang) * d, c + math.sin(ang) * d, S * rng.uniform(0.07, 0.12), bank,
-                  off=(rng.uniform(0, 900), rng.uniform(0, 900)), warp=0.3, cloud=0.32)
-    # 옆으로 튄 작은 덩이
-    for _ in range(9):
+        d = rng.uniform(0.06, 0.13) * S
+        sumi_blot(ink, c + math.cos(ang) * d, c + math.sin(ang) * d, S * rng.uniform(0.07, 0.11), bank,
+                  off=(rng.uniform(0, 900), rng.uniform(0, 900)), **BOLD)
+    # 눈물방울 먹방울(머리가 바깥쪽)과 잔 점
+    for _ in range(16):
         ang = rng.uniform(0, 2 * math.pi)
-        d = rng.uniform(0.24, 0.40) * S
-        k = rng.uniform(0.6, 1.0)
-        sumi_blot(ink, c + math.cos(ang) * d, c + math.sin(ang) * d, S * rng.uniform(0.012, 0.035), bank,
-                  off=(rng.uniform(0, 900), rng.uniform(0, 900)), squash=rng.uniform(0.6, 1.0), angle=ang,
-                  wash=0.40 * k, mid=0.74 * k, core=0.98 * k)
-    # 가늘게 튕겨 나간 먹 줄
-    for _ in range(15):
+        d = rng.uniform(0.27, 0.43) * S
+        teardrop(ink, c + math.cos(ang) * d, c + math.sin(ang) * d, S * rng.uniform(0.006, 0.019), ang + rng.normal(0, 0.2),
+                 tail=rng.uniform(1.8, 4.2), curl=rng.normal(0, 0.4))
+    for _ in range(110):
         ang = rng.uniform(0, 2 * math.pi)
-        start = S * rng.uniform(0.10, 0.17)
-        flick(ink, c + math.cos(ang) * start, c + math.sin(ang) * start, ang + rng.normal(0, 0.3),
-              S * rng.uniform(0.07, 0.29), rng.uniform(0.45, 1.5) * SS, flick_params(rng, curl=1.0), strength=rng.uniform(0.55, 0.95))
-    for _ in range(170):
-        ang = rng.uniform(0, 2 * math.pi)
-        dist = (rng.uniform(0.2, 1.0) ** 0.8) * S * 0.45
-        r = float(np.clip(rng.pareto(2.2) * 0.003 + 0.0015, 0.0015, 0.012)) * S
-        speckle(ink, c + math.cos(ang) * dist, c + math.sin(ang) * dist, r, rng, rng.uniform(0.4, 1.0))
+        dist = (rng.uniform(0.25, 1.0) ** 0.8) * S * 0.45
+        ink.disk(c + math.cos(ang) * dist, c + math.sin(ang) * dist, float(np.clip(rng.pareto(2.2) * 0.003 + 0.0015, 0.0015, 0.009)) * S)
     return downsample(edge_fade(ink.a, 8 * SS))
 
 
@@ -537,47 +576,40 @@ def make_ground_directional(seed=43):
     cx, cy = S / 2, S * 0.78
     bank = Bank(rng, 1024)
     ink = Ink(S, S)
-    # 위로 쓸려 올라간 옅은 먹 자국(마른 붓으로 스친 듯)
     x, y = ink.x, ink.y
-    n_long = bank.s("fine", x * 6.0, y * 0.35)
-    n_cloud = bank.s("cloud", x * 0.8 + 300, y * 0.8)
-    for _ in range(7):
-        ang = -math.pi / 2 + rng.normal(0, 0.30)
-        ln = rng.uniform(0.30, 0.62) * S
-        w = rng.uniform(0.018, 0.045) * S
-        ca, sa = math.cos(ang), math.sin(ang)
-        smear = Ink(S, S)
-        smear.streak(cx + ca * S * 0.04, cy + sa * S * 0.04, cx + ca * ln, cy + sa * ln, w, w * 0.15, strength=rng.uniform(0.35, 0.6))
-        ink.a = screen(ink.a, smear.a * smoothstep(-0.5, 0.7, n_long + 0.5 * n_cloud))
+    streaks, rr = polar_streaks(x, y, cx, cy, rng, r_max=S * 0.72)
+    up = -math.pi / 2
+    # 위로 말려 올라간 먹 줄기
+    for _ in range(10):
+        ang = up + rng.normal(0, 0.42)
+        start = S * rng.uniform(0.03, 0.08)
+        ln = rng.uniform(0.22, 0.52) * S * (1.0 - 0.35 * min(abs(ang - up), 1.5))
+        tongue(ink, cx + math.cos(ang) * start, cy + math.sin(ang) * start, ang, ln, S * rng.uniform(0.008, 0.026),
+               curl=rng.choice([-1.0, 1.0]) * rng.uniform(0.5, 1.7), belly=0.5)
+    ink.a = ink.a * smoothstep(-0.5, 0.2, 0.9 * streaks + 1.7 * (1.0 - np.clip(rr, 0, 1)) - 0.6)
     # 박찬 자리의 먹 덩이
-    sumi_blot(ink, cx, cy, S * 0.12, bank, off=(70.0, 20.0), squash=0.85, angle=math.pi / 2, warp=0.28, cloud=0.32)
-    sumi_blot(ink, cx + S * 0.05, cy - S * 0.06, S * 0.07, bank, off=(480.0, 300.0), warp=0.3, cloud=0.3)
-    sumi_blot(ink, cx - S * 0.06, cy - S * 0.03, S * 0.06, bank, off=(820.0, 610.0), warp=0.3, cloud=0.3)
-    # 위로 튕겨 나간 가는 먹 줄과 점
-    for _ in range(13):
-        ang = -math.pi / 2 + rng.normal(0, 0.6)
-        start = S * rng.uniform(0.05, 0.11)
-        ln = rng.uniform(0.08, 0.46) * S * (1.0 - 0.35 * min(abs(ang + math.pi / 2), 1.5))
-        flick(ink, cx + math.cos(ang) * start, cy + math.sin(ang) * start, ang, ln, rng.uniform(0.45, 1.6) * SS,
-              flick_params(rng, curl=1.0), strength=rng.uniform(0.55, 0.95))
-    for i in range(12):
-        ang = -math.pi / 2 + rng.normal(0, 0.5)
-        dist = rng.uniform(0.2, 0.62) * S
-        k = rng.uniform(0.6, 1.0)
-        sumi_blot(ink, cx + math.cos(ang) * dist, cy + math.sin(ang) * dist, S * rng.uniform(0.010, 0.028), bank,
-                  off=(i * 71.0, i * 133.0), squash=0.6, angle=ang, wash=0.40 * k, mid=0.74 * k, core=0.98 * k)
-    for _ in range(190):
-        ang = -math.pi / 2 + rng.normal(0, 0.55)
+    sumi_blot(ink, cx, cy, S * 0.11, bank, off=(70.0, 20.0), squash=0.85, angle=math.pi / 2, **BOLD)
+    sumi_blot(ink, cx + S * 0.05, cy - S * 0.05, S * 0.065, bank, off=(480.0, 300.0), **BOLD)
+    sumi_blot(ink, cx - S * 0.055, cy - S * 0.03, S * 0.055, bank, off=(820.0, 610.0), **BOLD)
+    # 위로 날아간 눈물방울 먹방울과 잔 점
+    for _ in range(18):
+        ang = up + rng.normal(0, 0.5)
+        dist = rng.uniform(0.22, 0.66) * S
+        px, py = cx + math.cos(ang) * dist, cy + math.sin(ang) * dist
+        if S * 0.05 < px < S * 0.95 and S * 0.05 < py < S * 0.95:
+            teardrop(ink, px, py, S * rng.uniform(0.006, 0.018), ang + rng.normal(0, 0.15), tail=rng.uniform(2.0, 4.5),
+                     curl=rng.normal(0, 0.35))
+    for _ in range(120):
+        ang = up + rng.normal(0, 0.55)
         dist = (rng.uniform(0.08, 1.0) ** 0.9) * S * 0.72
-        r = float(np.clip(rng.pareto(2.2) * 0.003 + 0.0015, 0.0015, 0.011)) * S
         px, py = cx + math.cos(ang) * dist, cy + math.sin(ang) * dist
         if 0 < px < S and 0 < py < S:
-            speckle(ink, px, py, r, rng, rng.uniform(0.4, 1.0))
+            ink.disk(px, py, float(np.clip(rng.pareto(2.2) * 0.003 + 0.0015, 0.0015, 0.009)) * S)
     return downsample(edge_fade(ink.a, 8 * SS))
 
 
 def make_ground_brushmark(seed=47):
-    """발을 쓸듯 그은 짧고 굵은 초승달 붓 자국(갈필)."""
+    """발을 쓸듯 그은 짧고 굵은 초승달 붓 자국."""
     rng = np.random.default_rng(seed)
     S = 512 * SS
     x, y = grid(S, S)
@@ -588,98 +620,116 @@ def make_ground_brushmark(seed=47):
     ang = np.arctan2(dx, -dy)                 # 0 = 위쪽, 좌(-)우(+)
     span = 0.50
     s = (ang + span) / (2 * span)             # 획 진행 0..1 (왼쪽 → 오른쪽)
-    half = S * 0.135 * np.sin(np.clip(s, 0, 1) * math.pi) ** 0.55 * (1.15 - 0.5 * np.clip(s, 0, 1))
+    sc = np.clip(s, 0, 1)
+    half = S * 0.135 * np.sin(sc * math.pi) ** 0.55 * (1.15 - 0.5 * sc)
     v = (rad - R) / np.maximum(half, 1e-3)
-    # 원호를 따라 긴 결: (s, v) 좌표계에서 노이즈를 샘플
     NW, NH = 1024, 256
-    n_long = fft_noise(NH, NW, rng, beta=2.0, ax=22.0, ay=1.0)
-    n_fine = fft_noise(NH, NW, rng, beta=1.3, ax=7.0, ay=1.0)
-    n_edge = fft_noise(NH, NW, rng, beta=2.2, ax=3.0, ay=1.0)
+    n_long = fft_noise(NH, NW, rng, beta=2.0, ax=30.0, ay=1.0)
+    n_fine = fft_noise(NH, NW, rng, beta=1.3, ax=9.0, ay=1.0)
+    n_edge = fft_noise(NH, NW, rng, beta=2.2, ax=4.0, ay=1.0)
     bristle = noise1d(NH, rng, beta=1.3)
     si = np.clip((s * 0.8 + 0.1) * NW, 0, NW - 1).astype(int)
     vi = np.clip((v * 0.5 + 0.5) * (NH - 1), 0, NH - 1).astype(int)
-    inside = smoothstep(1.0, 0.88, np.abs(v) + 0.08 * n_edge[vi, si]) * (s > 0) * (s < 1)
-    load = 0.9 * bristle[vi] + 0.85 * n_long[vi, si] + 0.4 * n_fine[vi, si]
-    load = load - (-2.0 + 3.3 * np.clip(s, 0, 1) ** 1.25 + 1.3 * np.abs(v) ** 4)
-    tone = 0.30 * smoothstep(-0.35, 0.05, load) + 0.32 * smoothstep(0.0, 0.95, load) + 0.36 * smoothstep(0.8, 2.3, load)
-    a = inside * tone
-    wet = 1.0 - smoothstep(0.15, 0.6, s)
-    a = np.maximum(a, 0.5 * blur(a, 6.0 * SS) * wet)
+    inside = smoothstep(1.0, 0.93, np.abs(v) + 0.07 * n_edge[vi, si]) * (s > 0) * (s < 1)
+    field = 0.9 * bristle[vi] + 0.9 * n_long[vi, si] + 0.4 * n_fine[vi, si]
+    field = field - (-2.9 + 3.9 * sc ** 1.3 + 1.2 * np.abs(v) ** 4)
+    a = inside * smoothstep(-0.12, 0.12, field) * (0.80 + 0.20 * smoothstep(-0.3, 0.9, field))
     ink = Ink(S, S)
     ink.a = np.clip(a, 0, 1)
-    # 시작점 쪽에 먹이 고여 번진 덩이와 튄 점
+    # 시작점 쪽에 먹이 고인 덩이와 뒤로 튄 먹방울
     bank = Bank(rng, 1024)
     sx, sy = ocx + R * math.sin(-span * 0.86), ocy - R * math.cos(-span * 0.86)
-    sumi_blot(ink, sx, sy, S * 0.085, bank, off=(90.0, 410.0), warp=0.28, cloud=0.32)
-    sumi_blot(ink, sx + S * 0.04, sy - S * 0.03, S * 0.05, bank, off=(530.0, 120.0), warp=0.3, cloud=0.3)
-    for _ in range(6):
-        a0 = math.pi + rng.normal(0, 1.0)
-        flick(ink, sx, sy, a0, S * rng.uniform(0.08, 0.17), rng.uniform(0.45, 1.2) * SS, flick_params(rng, curl=1.0), strength=0.8)
-    for _ in range(70):
+    sumi_blot(ink, sx, sy, S * 0.075, bank, off=(90.0, 410.0), **BOLD)
+    for _ in range(8):
+        a0 = math.pi + rng.normal(0, 0.9)
+        d0 = S * rng.uniform(0.08, 0.17)
+        px, py = sx + math.cos(a0) * d0, sy + math.sin(a0) * d0 * 0.8
+        if px > S * 0.03:
+            teardrop(ink, px, py, S * rng.uniform(0.006, 0.014), a0, tail=rng.uniform(2.0, 3.6), curl=rng.normal(0, 0.4))
+    for _ in range(50):
         a0 = rng.uniform(0, 2 * math.pi)
         d0 = min(abs(rng.normal(0, 0.10)) * S + S * 0.07, S * 0.2)
-        speckle(ink, sx + math.cos(a0) * d0, sy + math.sin(a0) * d0 * 0.8,
-                float(np.clip(rng.pareto(2.2) * 0.003 + 0.0015, 0.0015, 0.012)) * S, rng, rng.uniform(0.4, 1.0))
+        ink.disk(sx + math.cos(a0) * d0, sy + math.sin(a0) * d0 * 0.8, float(np.clip(rng.pareto(2.2) * 0.003 + 0.0015, 0.0015, 0.009)) * S)
     return downsample(edge_fade(ink.a, 8 * SS))
 
 
 # ----------------------------------------------------------------------------
-# 5) 먹 번짐 플립북 4x4 (물에 풀린 먹이 실오라기처럼 퍼지며 옅어진다)
+# 5) 먹구름 플립북 4x4 (몽글몽글한 먹 구름이 말리며 퍼지다 흩어진다)
 # ----------------------------------------------------------------------------
 def make_smoke_flipbook(seed=53):
     rng = np.random.default_rng(seed)
     F = 256 * SS
     c = F / 2.0
-    N = F * 2  # 노이즈 원본(주기적)을 넉넉히 만들어 프레임마다 다른 위치/배율로 샘플
-    na = fft_noise(N, N, rng, beta=2.6)
-    nb = fft_noise(N, N, rng, beta=2.6)
-    nr = fft_noise(N, N, rng, beta=2.2)
-    ng = fft_noise(N, N, rng, beta=0.9)
-    wx = fft_noise(N, N, rng, beta=3.2)
-    wy = fft_noise(N, N, rng, beta=3.2)
-    lobe = noise1d(256, rng, beta=2.4)
+    bank = Bank(rng, 1024)
     x, y = grid(F, F)
-    dx, dy = (x - c) / F, (y - c) / F
-    r = np.hypot(dx, dy)
-    th = np.arctan2(dy, dx)
-    lob = lobe[((th + math.pi) / (2 * math.pi) * 256).astype(int) % 256]
-
-    def sample(n, sx, sy):
-        ix = np.mod(sx, N).astype(int)
-        iy = np.mod(sy, N).astype(int)
-        return n[iy, ix]
+    n_p = 15
+    ang = rng.uniform(0, 2 * math.pi, n_p)
+    dist0 = rng.uniform(0.02, 0.10, n_p) * F
+    r0 = rng.uniform(0.060, 0.125, n_p) * F
+    spread = rng.uniform(1.3, 2.6, n_p)
+    die = rng.uniform(0.55, 1.0, n_p)
+    rise = rng.uniform(0.02, 0.09, n_p) * F
+    spin = rng.choice([-1.0, 1.0], n_p)
+    phase = rng.uniform(0, 1, n_p)
+    wxn = bank.s("wx", x * 0.9, y * 0.9)
+    wyn = bank.s("wy", x * 0.9, y * 0.9)
+    dry_noise = bank.s("cloud", x * 1.2 + 200, y * 1.2 + 640) + 0.35 * bank.s("fine", x * 1.3, y * 1.3)
 
     sheet = np.zeros((1024, 1024))
     for f in range(16):
         t = f / 15.0
-        # 번짐이 바깥으로 퍼지며 결이 늘어난다(좌표를 중심 기준으로 축소 샘플 = 무늬 확대)
-        zoom = 1.0 / (0.55 + 0.75 * ease_out(t, 1.6))
-        bx = (dx * zoom + 0.5) * F + 37.0
-        by = (dy * zoom + 0.5) * F + 91.0 - t * F * 0.10  # 살짝 위로 피어오름
-        warp = 46.0 * SS * (0.45 + 1.1 * t)                # 좌표를 크게 흔들어 실오라기 결을 만든다
-        qx = bx + warp * sample(wx, bx, by)
-        qy = by + warp * sample(wy, bx, by)
-        n = (1.0 - t) * sample(na, qx, qy) + t * sample(nb, qx + 300, qy + 170)
-        n = n / math.sqrt((1 - t) ** 2 + t ** 2)
-        ridge = 1.0 - np.abs(sample(nr, qx * 1.6 + 90, qy * 1.6 + 40))     # 가는 먹 줄기
-        radius = 0.20 + 0.33 * ease_out(t * 1.3, 2.0)
-        edge = radius * (1.0 + 0.24 * lob)
-        body = smoothstep(edge, edge * 0.25, r)                 # 중심 1 → 가장자리 0
-        dens = body * (0.66 + 0.30 * n + 0.22 * (ridge - 0.45))
-        thr = 0.17 + 0.52 * smoothstep(0.12, 1.0, t) ** 1.2    # 시간이 갈수록 옅은 곳부터 사라진다
-        # 농담 세 겹: 옅은 먹물 / 중간 먹 / 짙은 먹
-        a = 0.36 * smoothstep(thr, thr + 0.09, dens)
-        a = a + 0.32 * smoothstep(thr + 0.10, thr + 0.28, dens)
-        a = a + 0.28 * smoothstep(thr + 0.26, thr + 0.50, dens) * (1.0 - smoothstep(0.35, 0.85, t))
-        a = a * (1.0 - 0.20 * smoothstep(-0.2, 1.4, sample(ng, bx * 2.0, by * 2.0)))   # 종이 결
-        a = a * (1.0 - 0.45 * smoothstep(0.55, 1.0, t))
-        a = blur(a, 0.7 * SS)
+        qx = x + F * 0.030 * (0.5 + t) * wxn
+        qy = y + F * 0.030 * (0.5 + t) * wyn
+        union = np.zeros((F, F))
+        tone = np.zeros((F, F))
+        grow = ease_out(t * 2.2 + 0.15, 2.0)
+        for i in range(n_p):
+            life = 1.0 - smoothstep(die[i] - 0.5, die[i], t)
+            ri = r0[i] * (0.5 + 0.8 * grow) * life
+            if ri < 1.0:
+                continue
+            d_i = dist0[i] * (1.0 + spread[i] * ease_out(t, 1.6))
+            px = c + math.cos(ang[i]) * d_i
+            py = c + math.sin(ang[i]) * d_i - rise[i] * t
+            ddx, ddy = qx - px, qy - py
+            dd = np.hypot(ddx, ddy)
+            inside = smoothstep(-1.5, 1.5, ri - dd)
+            # 구름 한 덩이: 바깥쪽 테는 짙은 먹, 안쪽은 옅은 먹. 나중 덩이가 앞 덩이를 덮는다
+            outward = (ddx * math.cos(ang[i]) + ddy * math.sin(ang[i])) / np.maximum(dd, 1e-6)
+            rim = smoothstep(0.55, 0.97, dd / ri) * (0.30 + 0.70 * smoothstep(-0.5, 0.6, outward))
+            tone = tone * (1.0 - inside) + inside * (0.60 + 0.40 * rim)
+            union = np.maximum(union, inside)
+        a = union * tone
+        thr = -3.2 + 3.4 * smoothstep(0.35, 1.0, t)
+        a = a * smoothstep(thr - 0.4, thr + 0.4, dry_noise) * (0.97 - 0.5 * smoothstep(0.7, 1.0, t))
         if f == 15:
             a = a * 0.6
         frame = downsample(edge_fade(a, 10 * SS))
-        rr, cc = divmod(f, 4)
-        sheet[rr * 256:(rr + 1) * 256, cc * 256:(cc + 1) * 256] = frame
+        rr_, cc = divmod(f, 4)
+        sheet[rr_ * 256:(rr_ + 1) * 256, cc * 256:(cc + 1) * 256] = frame
     return sheet
+
+
+# ----------------------------------------------------------------------------
+# 6) 흰 반짝임 (네 갈래 빛. 흰색으로만 쓴다)
+# ----------------------------------------------------------------------------
+def make_glint():
+    S = 256 * SS
+    c = S / 2.0
+    x, y = grid(S, S)
+    dx, dy = np.abs(x - c) / (S * 0.46), np.abs(y - c) / (S * 0.46)
+    r = np.hypot(dx, dy)
+
+    def spike(along, across, reach, thick):
+        t = np.clip(1.0 - along / reach, 0.0, 1.0)
+        return t ** 1.6 * np.exp(-(across / (thick * (t + 0.04))) ** 2)
+
+    a = np.maximum(spike(dx, dy, 1.0, 0.030), spike(dy, dx, 1.0, 0.030))
+    ddx, ddy = (dx + dy) / math.sqrt(2), np.abs(dx - dy) / math.sqrt(2)
+    a = np.maximum(a, 0.7 * spike(ddx, ddy, 0.42, 0.028))
+    a = np.maximum(a, np.exp(-(r / 0.085) ** 2))
+    a = np.clip(a + 0.22 * np.exp(-(r / 0.30) ** 2) * smoothstep(1.0, 0.5, r), 0, 1)
+    return downsample(edge_fade(a, 5 * SS))
 
 
 # ----------------------------------------------------------------------------
@@ -744,6 +794,7 @@ def main():
     emit(make_ground_directional(), "04b_ground_splat_directional.png")
     emit(make_ground_brushmark(), "04c_ground_brush_mark.png")
     emit(make_smoke_flipbook(), "05_ink_smoke_flipbook_4x4.png")
+    emit(make_glint(), "06_glint_star.png")
     print("  saved", os.path.basename(make_preview(files)))
     return 0
 

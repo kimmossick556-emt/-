@@ -3,9 +3,9 @@
 	위치: ReplicatedStorage > MukYeongBo > InkFx
 
 	풀링하는 부품
-	  Sprite     : 먹방울 1개(BillboardGui). 위치는 스텝 클럭 틱에서만 옮긴다
+	  Sprite     : 먹방울·흰 반짝임 1개(BillboardGui). 위치·방향은 스텝 클럭 틱에서만 바꾼다
 	  Flipbook   : 4x4 플립북 파티클 1회 재생(ParticleEmitter). 프레임 보간 없이 낮은 프레임률로 넘어간다
-	  Beam       : 붓획 마디 / 잔상 주변 보일링 획
+	  Beam       : 붓획 마디(물결치게 휠 수 있다) / 잔상 주변 보일링 획
 	  GroundMark : 바닥 먹 자국(데칼, 텍스처가 없으면 검은 원판)
 	  Sound      : 3D 효과음
 
@@ -229,6 +229,15 @@ function InkFx.MoveSprite(sprite: any, position: Vector3)
 	sprite.attachment.WorldPosition = position
 end
 
+-- 그림을 화면에서 돌린다(도). 기본 도형(원)에는 영향이 없다
+function InkFx.SetSpriteRotation(sprite: any, rotation: number)
+	sprite.image.Rotation = rotation
+end
+
+function InkFx.SetSpriteSize(sprite: any, size: number)
+	sprite.gui.Size = UDim2.fromScale(size, size)
+end
+
 function InkFx.ReleaseSprite(sprite: any)
 	if sprite and sprite.inUse then
 		sprite.gui.Enabled = false
@@ -369,7 +378,41 @@ function InkFx.SetBeam(unit: any, from: Vector3, to: Vector3, widthFrom: number,
 	beam.Texture = texture
 	beam.FaceCamera = faceCamera
 	beam.ZOffset = zOffset
+	-- 기본은 곧은 획. 휘게 하려면 이어서 SetBeamCurve를 부른다
+	beam.CurveSize0 = 0
+	beam.CurveSize1 = 0
+	beam.Segments = 1
 	beam.Enabled = true
+end
+
+-- xAxis를 X축(오른쪽)으로 하는 좌표계
+local function axisFrame(position: Vector3, xAxis: Vector3): CFrame
+	local reference = if math.abs(xAxis.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
+	local zAxis = xAxis:Cross(reference).Unit
+	return CFrame.fromMatrix(position, xAxis, zAxis:Cross(xAxis).Unit, zAxis)
+end
+
+-- SetBeam으로 배치한 획을 휘게 한다(3차 베지어).
+--   tangentFrom / tangentTo : 양 끝에서 획이 나아가는 방향(단위 벡터)
+--   curveFrom / curveTo     : 양 끝에서 제어점까지의 거리(스터드)
+-- Beam의 제어점 규칙(공식 문서):
+--   P1 = Attachment0 위치 + Attachment0의 +X 방향 × CurveSize0
+--   P2 = Attachment1 위치 - Attachment1의 +X 방향 × CurveSize1
+-- 그래서 두 어태치먼트의 X축을 획이 나아가는 방향으로 돌려 둔다.
+function InkFx.SetBeamCurve(unit: any, tangentFrom: Vector3, tangentTo: Vector3, curveFrom: number, curveTo: number, segments: number)
+	if Config.Stroke.FlipTexture then
+		-- SetBeam이 양 끝을 바꿔 놓았으므로 진행 방향도 뒤집는다
+		tangentFrom, tangentTo = -tangentTo, -tangentFrom
+		curveFrom, curveTo = curveTo, curveFrom
+	end
+	local a0: Attachment = unit.a0
+	local a1: Attachment = unit.a1
+	a0.WorldCFrame = axisFrame(a0.WorldPosition, tangentFrom)
+	a1.WorldCFrame = axisFrame(a1.WorldPosition, tangentTo)
+	local beam: Beam = unit.beam
+	beam.CurveSize0 = curveFrom
+	beam.CurveSize1 = curveTo
+	beam.Segments = math.clamp(math.round(segments), 2, 40)
 end
 
 -- 이미 배치된 획의 양 끝 굵기만 바꾼다(from 쪽, to 쪽)
