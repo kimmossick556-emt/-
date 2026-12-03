@@ -3,7 +3,7 @@
 deform(P, kind) maps original positions to the new pose:
   1. head scaled by HEAD_S around the head/neck junction (smooth taper through the upper neck)
   2. chest opened: sternum/breast area lifted & pushed forward a little, chest widened,
-     shoulders (and the whole arms) pulled back and slightly out/down
+     shoulders (and the whole arms) pulled back and slightly down, and pulled in (narrower shoulders)
   3. spine posture: lower torso shifted forward (belly out) + front belly rounded a little,
      upper body bent back around a spine line near the back (chest faces up = opens),
      neck counter-bent so the head stays almost upright (chin up a touch)
@@ -22,7 +22,8 @@ P = dict(
     belly_shift=0.012, belly_y=(1.06, 1.24),    # lower torso / spine shifted forward
     bulge=0.006, bulge_y=(1.13, 1.22, 1.30, 1.37), bulge_x=(0.06, 0.12), bulge_z=(0.0, 0.06),
     chest_lift=(0.0, 0.003, 0.010), chest_widen=0.04, chest_y=(1.33, 1.41, 1.48, 1.54), chest_x=(0.12, 0.18), chest_z=(-0.02, 0.05),
-    shoulder=(0.005, -0.002, -0.012), sh_x=(0.10, 0.19), sh_y=(1.26, 1.40), sh_top=(1.555, 1.60),
+    shoulder=(0.0, -0.002, -0.012), sh_x=(0.10, 0.19), sh_y=(1.26, 1.40), sh_top=(1.555, 1.60),
+    narrow=0.018, nar_x=(0.12, 0.21), nar_y=(1.30, 1.40), nar_top=(1.57, 1.63),   # shoulders pulled in (each side)
     arm_x=(0.16, 0.26), arm_y=(1.00, 1.08), shoulder_ref=(0.17, 1.42, -0.03),
 )
 
@@ -70,7 +71,7 @@ def head_scale(X):
     s = 1 - (1 - p['HEAD_S']) * w
     return piv + (X - piv) * s[:, None]
 
-def chest_disp(X, arms=True):
+def chest_disp(X, arms=True, narrow=True):
     p = P
     x, y, z = X[:, 0], X[:, 1], X[:, 2]
     ax = np.abs(x)
@@ -89,7 +90,14 @@ def chest_disp(X, arms=True):
     D[:, 0] += np.sign(x) * sh[0] * ws
     D[:, 1] += sh[1] * ws
     D[:, 2] += sh[2] * ws
+    # narrower shoulders: deltoids / shoulder tops / upper back sides pulled toward the centre (breasts left alone)
+    if narrow:
+        D[:, 0] -= np.sign(x) * p['narrow'] * narrow_weight(X)
     return D
+
+def narrow_weight(X):
+    p = P
+    return S(*p['nar_x'], np.abs(X[:, 0])) * S(*p['nar_y'], X[:, 1]) * (1 - S(*p['nar_top'], X[:, 1]))
 
 def arm_weight(X):
     p = P
@@ -103,7 +111,7 @@ def _torso(X, arms):
 def _joint_shift(sign):
     """Displacement of the shoulder joint centre under the torso field (arms follow it rigidly, translation only)."""
     j = np.array([[sign * P['shoulder_ref'][0], P['shoulder_ref'][1], P['shoulder_ref'][2]]])
-    X1 = head_scale(j); X2 = X1 + chest_disp(j, False)
+    X1 = head_scale(j); X2 = X1 + chest_disp(j, False, narrow=False)
     return (bend(X2) - j)[0]
 _JS = {1: _joint_shift(1.0), -1: _joint_shift(-1.0)}
 
@@ -117,6 +125,7 @@ def deform(X, kind='body'):
     wa = arm_weight(X)
     sh = np.where(X[:, :1] >= 0, _JS[1], _JS[-1])
     A = X + sh
+    A[:, 0] -= np.sign(X[:, 0]) * P['narrow']          # arms move in with the narrower shoulders
     return T * (1 - wa[:, None]) + A * wa[:, None]
 
 def jacobian(X, kind='body', h=2e-5):
