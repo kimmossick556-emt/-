@@ -1,0 +1,223 @@
+--[[
+	묵영보 — 클라이언트 (LocalScript)
+	위치: StarterPlayer > StarterPlayerScripts > MukYeongBoClient
+
+	하는 일
+	  1) 입력(키 / 모바일 버튼 / 게임패드)을 받아 내 대쉬를 즉시 시작한다:
+	       도착점 예측 → 서버에 요청 → 이펙트 재생 → 실제 이동
+	  2) 서버가 보낸 다른 플레이어의 대쉬 신호를 받아 이펙트를 재생한다.
+
+	캐릭터의 실제 이동은 매 프레임 부드럽게 처리한다(끊기는 것은 이펙트뿐).
+]]
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local folder = ReplicatedStorage:WaitForChild("MukYeongBo")
+local Config = require(folder:WaitForChild("Config"))
+local DashSolver = require(folder:WaitForChild("DashSolver"))
+local DashVFX = require(folder:WaitForChild("DashVFX"))
+local remote = folder:WaitForChild("DashRemote") :: RemoteEvent
+
+local ACTION_NAME = "MukYeongBoDash"
+
+local player = Players.LocalPlayer
+local cooldownUntil = 0
+local dashing = false
+local moveToken = 0
+
+DashVFX.Preload()
+
+------------------------------------------------------------------------------
+-- 실제 이동 (부드럽게, 물리 기반이라 벽을 뚫지 않는다)
+------------------------------------------------------------------------------
+local function runMovement(character: Model, humanoid: Humanoid, root: BasePart, startPos: Vector3, endPos: Vector3, grounded: boolean, duration: number)
+	moveToken += 1
+	local token = moveToken
+
+	local delta = endPos - startPos
+	local flat = Vector3.new(delta.X, 0, delta.Z)
+	local distance = flat.Magnitude
+	if distance < 0.5 then
+		-- 벽에 바짝 붙어 있음: 제자리에서 연출만 한다
+		task.delay(duration, function()
+			if moveToken == token then
+				dashing = false
+			end
+		end)
+		return
+	end
+	local direction = flat.Unit
+
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "MukYeongBoDashAttachment"
+	attachment.Parent = root
+
+	local velocity = Instance.new("LinearVelocity")
+	velocity.Name = "MukYeongBoDashVelocity"
+	velocity.Attachment0 = attachment
+	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
+	velocity.ForceLimitsEnabled = false
+	-- 공중에서는 높이를 유지한 채 직선으로(경공), 땅에서는 수평 속도만 잡아 경사·계단을 따라간다
+	local hover = (not grounded) and Config.Dash.AirHover
+	if hover then
+		velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	else
+		velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+		velocity.PrimaryTangentAxis = Vector3.xAxis
+		velocity.SecondaryTangentAxis = Vector3.zAxis
+	end
+
+	local power = math.max(1, Config.Dash.EaseOutPower)
+	local function applySpeed(progress: number)
+		-- 위치 곡선 1-(1-x)^p 의 기울기: 처음에 빠르고 끝에서 멈춘다
+		local speed = distance / duration * power * (1 - progress) ^ (power - 1)
+		if hover then
+			velocity.VectorVelocity = direction * speed
+		else
+			velocity.PlaneVelocity = Vector2.new(direction.X * speed, direction.Z * speed)
+		end
+	end
+	applySpeed(0)
+	velocity.Parent = root
+
+	local elapsed = 0
+	local connection: RBXScriptConnection? = nil
+	local function finish()
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+		velocity:Destroy()
+		attachment:Destroy()
+		if root.Parent and humanoid.Health > 0 then
+			-- 남은 수평 속도를 지워 도착점에서 미끄러지지 않게 한다
+			local current = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(0, current.Y, 0)
+		end
+		if moveToken == token then
+			dashing = false
+		end
+	end
+
+	connection = RunService.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		local progress = elapsed / duration
+		if progress >= 1 or humanoid.Health <= 0 or not root.Parent or not character.Parent then
+			finish()
+			return
+		end
+		applySpeed(progress)
+	end)
+end
+
+------------------------------------------------------------------------------
+-- 내 대쉬
+------------------------------------------------------------------------------
+local function tryDash()
+	if not Config.Dash.EnableBuiltInDash or dashing then
+		return
+	end
+	local now = os.clock()
+	if now < cooldownUntil then
+		return
+	end
+
+	local character = player.Character
+	if not character then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") or humanoid.Health <= 0 then
+		return
+	end
+	if humanoid.Sit or humanoid.PlatformStand or root.Anchored then
+		return -- 앉아 있거나 묶여 있을 때는 대쉬하지 않는다
+	end
+
+	local direction = DashSolver.GetDirection(humanoid, root, Workspace.CurrentCamera)
+	local startPos = root.Position
+	local endPos, grounded = DashSolver.Solve(startPos, direction, DashSolver.GetGroundOffset(humanoid, root))
+
+	dashing = true
+	cooldownUntil = now + Config.Dash.Cooldown
+
+	-- 서버에 알리고(쿨다운 판정 + 다른 플레이어에게 전달), 기다리지 않고 바로 재생한다
+	remote:FireServer(startPos, direction)
+	DashVFX.Play(character, startPos, endPos, { isLocal = true, direction = direction })
+	runMovement(character, humanoid, root, startPos, endPos, grounded, DashVFX.GetMoveDuration())
+end
+
+------------------------------------------------------------------------------
+-- 서버 신호
+------------------------------------------------------------------------------
+remote.OnClientEvent:Connect(function(kind: any, a: any, b: any, c: any)
+	if kind == "Play" then
+		-- a = 대쉬한 플레이어, b = 시작 위치, c = 끝 위치
+		if a == player then
+			return -- 내 대쉬는 입력 즉시 이미 재생했다
+		end
+		if typeof(a) ~= "Instance" or not a:IsA("Player") then
+			return
+		end
+		if typeof(b) ~= "Vector3" or typeof(c) ~= "Vector3" then
+			return
+		end
+		local character = a.Character
+		if character then
+			DashVFX.Play(character, b, c, { isLocal = false })
+		end
+	elseif kind == "Reject" then
+		-- 서버가 쿨다운으로 거절: 내 쿨다운 시계를 서버에 맞춘다
+		local remaining = tonumber(a) or 0
+		cooldownUntil = math.max(cooldownUntil, os.clock() + math.clamp(remaining, 0, 60))
+	end
+end)
+
+player.CharacterAdded:Connect(function()
+	-- 리스폰: 이전 캐릭터의 이동 처리를 무효로 하고 상태를 초기화한다
+	moveToken += 1
+	dashing = false
+end)
+
+-- 외형이 다 불러와지면 잔상 틀을 미리 만들어 첫 대쉬의 끊김을 줄인다
+player.CharacterAppearanceLoaded:Connect(function(character)
+	task.defer(function()
+		if player.Character == character then
+			DashVFX.Prewarm(character)
+		end
+	end)
+end)
+
+------------------------------------------------------------------------------
+-- 입력 (키보드 / 게임패드 / 모바일 버튼)
+------------------------------------------------------------------------------
+if Config.Dash.EnableBuiltInDash then
+	local function onAction(_actionName: string, inputState: Enum.UserInputState, _inputObject: InputObject)
+		if inputState == Enum.UserInputState.Begin then
+			tryDash()
+		end
+		return Enum.ContextActionResult.Sink
+	end
+
+	local inputs = {}
+	if Config.Input.Key then
+		table.insert(inputs, Config.Input.Key)
+	end
+	if Config.Input.GamepadKey then
+		table.insert(inputs, Config.Input.GamepadKey)
+	end
+
+	-- 세 번째 인자가 true면 터치 기기에서 화면 버튼이 자동으로 생긴다
+	ContextActionService:BindAction(ACTION_NAME, onAction, Config.Input.MobileButton == true, table.unpack(inputs))
+	if Config.Input.MobileButton then
+		ContextActionService:SetTitle(ACTION_NAME, Config.Input.MobileButtonTitle or "")
+		if Config.Input.MobileButtonPosition then
+			ContextActionService:SetPosition(ACTION_NAME, Config.Input.MobileButtonPosition)
+		end
+	end
+end
