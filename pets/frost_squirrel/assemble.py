@@ -160,15 +160,15 @@ def assemble(bake_dir: str, rig_prefix: str, out_glb: str, blend: str | None = N
     sv = mesh_data["source_vertex"]
     skin(body, arm, bones, rw["joints"][sv], rw["weights"][sv])
 
-    fx_obj = None
+    fx_objects = None
     if fx_data:
         from . import wind_fx
-        fx_obj = wind_fx.add_objects(fx_data, arm, bones, os.path.dirname(textures["basecolor"]))
+        fx_objects = wind_fx.add_objects(fx_data, arm, bones, os.path.dirname(textures["basecolor"]))
 
     clips = []
     if animation:
         from . import motion
-        clips = motion.build_actions(arm, rig, fx_obj)
+        clips = motion.build_actions(arm, rig, fx_objects)
 
     if blend:
         bpy.ops.file.pack_all()          # one self-contained file: textures travel inside the .blend

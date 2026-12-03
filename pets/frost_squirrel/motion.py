@@ -7,7 +7,7 @@ A seamless 6 s loop (every term is periodic in the clip length), sampled per fra
 * fur  : ears, ear fans, cheeks and chest fluff are pressed back and flutter,
 * tail : sways as a whole, its lobes lag behind and flutter,
 * wind ribbons / wisps: lean downwind and carry travelling waves from root to tip,
-* effect: wind streams flow around the animal and frost glints drift up (morph targets, see wind_fx).
+* effect: a frost whirl turns at the feet (bones), wisps and snow rise from it (morph targets, see wind_fx).
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def bump(u: float, rise: float = 0.18, fall: float = 0.35) -> float:
     return s(u / rise) * (1.0 - s((u - (1.0 - fall)) / fall))
 
 
-def build_actions(arm_obj, rig: dict, fx_obj=None) -> list:
+def build_actions(arm_obj, rig: dict, fx_objects: dict | None = None) -> list:
     import bpy
     from mathutils import Quaternion, Vector
     from .assemble import to_bl
@@ -181,12 +181,22 @@ def build_actions(arm_obj, rig: dict, fx_obj=None) -> list:
                 q = q_mul(q_axis(a1, deg(th1)), q_mul(q_axis(a2, deg(th2)), q_axis(direction[name], deg(tw))))
                 key(name, frame, rot=local(name, q))
 
-    # ---- effect: cross-fade through the baked snapshots of the wind streams ----------------
-    if fx_obj is not None and fx_obj.data.shape_keys:
+    # ---- effect -----------------------------------------------------------------------------
+    if fx_objects:
         from . import wind_fx
-        keys = fx_obj.data.shape_keys
+        # ground whirl: every layer turns by a whole number of its pattern repeats per loop, breathing a little
+        for item in wind_fx.GROUND + wind_fx.RIM:
+            name = item["name"]
+            turns = wind_fx.turn_fraction(name)
+            for frame in range(FRAMES + 1):
+                p = TAU * (frame % FRAMES) / FRAMES
+                wide = 1.0 + 0.035 * np.sin(2 * p + 1.7 * turns * 9.0)
+                tall = 1.0 + 0.10 * np.sin(3 * p + turns * 5.0)
+                key(name, frame, rot=local(name, q_axis(direction[name], -turns * p)), scale=np.array([wide, tall, wide]))
+        # wisps and snow: cross-fade through the baked snapshots (same clip as the bones)
+        keys = fx_objects["drift"].data.shape_keys
         keys.animation_data_create()
-        keys.animation_data.action = action          # same clip: one glTF animation drives bones and streams
+        keys.animation_data.action = action
         blocks = keys.key_blocks
         for frame in range(FRAMES + 1):
             w = wind_fx.phase_weights((frame % FRAMES) / FRAMES)
