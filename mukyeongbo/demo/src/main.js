@@ -16,8 +16,8 @@ const TEXTURE_DATA = window.MUK_TEXTURES || {};
 // ---------------------------------------------------------------------------
 const Config = {
 	Clock: { Fps: 12 },
-	Timeline: { VanishEnd: 0.12, ReappearStart: 0.32, ReappearEnd: 0.45, LingerEnd: 1.2 },
-	Dash: { Distance: 24, Cooldown: 1.5, EaseOutPower: 1.5, WallRadius: 1.6, StepLength: 0.5, StepUpHeight: 1.2, StepDownHeight: 4 },
+	Timeline: { VanishEnd: 0.06, ReappearStart: 0.08, ReappearEnd: 0.16, LingerEnd: 0.9 },
+	Dash: { Distance: 24, Cooldown: 0.3, EaseOutPower: 1.5, WallRadius: 1.6, StepLength: 0.5, StepUpHeight: 1.2, StepDownHeight: 4 },
 	Afterimage: {
 		DepartCount: 2,
 		ArriveCount: 2,
