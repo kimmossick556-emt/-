@@ -47,7 +47,7 @@ export function createWorld({ seed = 1, villagers = 1 } = {}) {
     seed,
     tick: startHour * 60,
     rngState: (seed * 2654435761) >>> 0,
-    map: { size: map.size, tiles: map.tiles, res: map.res, version: 0, village: map.village, houses: map.houses },
+    map: { size: map.size, tiles: map.tiles, res: map.res, deco: map.deco, version: 0, village: map.village, houses: map.houses },
     weather: 'sunny',
     stock: { food: 20, wood: 10 },
     rules: { ...DEFAULT_RULES },

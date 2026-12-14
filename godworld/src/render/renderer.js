@@ -1,5 +1,5 @@
 // 캔버스 렌더러: 지형(캐시) → 선택 주민 경로 → 주민 → 말풍선 → 밤/날씨 오버레이
-import { MAP_SIZE, TILE, tileAt, moveCostOf, idx } from '../sim/map.js';
+import { MAP_SIZE, TILE, stepCost, idx } from '../sim/map.js';
 import { darknessAt } from '../sim/common.js';
 import { hash01 } from '../sim/rng.js';
 
@@ -73,7 +73,7 @@ export function createRenderer(canvas) {
     const p = v.plan;
     if (!p || p.pathIndex >= p.path.length) return { x: v.x, y: v.y };
     const [nx, ny] = p.path[p.pathIndex];
-    const f = Math.min(1, v.moveProgress / moveCostOf(tileAt(world, nx, ny)));
+    const f = Math.min(1, v.moveProgress / stepCost(world, nx, ny));
     return { x: v.x + (nx - v.x) * f, y: v.y + (ny - v.y) * f };
   }
 

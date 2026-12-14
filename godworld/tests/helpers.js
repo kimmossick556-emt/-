@@ -10,6 +10,7 @@ export function worldFromAscii(rows) {
   const world = createWorld({ seed: 7, villagers: 0 });
   world.map.tiles.fill(TILE.GRASS);
   world.map.res.fill(0);
+  world.map.deco.fill(0);
   world.map.houses = [];
   rows.forEach((row, y) =>
     [...row].forEach((ch, x) => {

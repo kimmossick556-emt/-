@@ -1,7 +1,7 @@
 // 오른쪽 패널 UI. 모든 버튼은 run(type, params) → godCommand 경로만 쓴다.
 import { CONFIG } from '../config.js';
 import { timeOf, WEATHER } from '../sim/common.js';
-import { tileAt, TILE_NAMES } from '../sim/map.js';
+import { placeLabel } from '../sim/map.js';
 import { ACTION_NAMES } from '../sim/actions.js';
 import { jobName } from '../sim/villager.js';
 import { buildBrainInput, observationText } from '../brain/observation.js';
@@ -131,7 +131,7 @@ export function createUI({ game, renderer, canvas, run }) {
       <dl class="kv">
         <dt>이름</dt><dd>${esc(v.name)} · ${esc(jobName(v.job))}${v.alive ? '' : ' <b style="color:#ff8a80">사망</b>'}</dd>
         <dt>성격</dt><dd>${esc(v.personality)}</dd>
-        <dt>위치</dt><dd>(${v.x}, ${v.y}) ${TILE_NAMES[tileAt(world, v.x, v.y)]}</dd>
+        <dt>위치</dt><dd>(${v.x}, ${v.y}) ${placeLabel(world, v.x, v.y)}</dd>
         <dt>행동</dt><dd>${v.alive ? plan : '-'}</dd>
         <dt>AI 호출</dt><dd>${next}</dd>
       </dl>

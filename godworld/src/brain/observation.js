@@ -1,6 +1,6 @@
 // 두뇌 입력 = 성격 + 관련 기억(2단계에서 상위 8개 검색) + 현재 관찰
 import { timeOf, WEATHER, manhattan } from '../sim/common.js';
-import { tileAt, TILE_NAMES } from '../sim/map.js';
+import { placeLabel } from '../sim/map.js';
 import { ACTION_NAMES } from '../sim/actions.js';
 import { jobName } from '../sim/villager.js';
 
@@ -22,7 +22,7 @@ export function buildBrainInput(world, v) {
       x: v.x,
       y: v.y,
       atHome: v.x === v.home.x && v.y === v.home.y,
-      here: TILE_NAMES[tileAt(world, v.x, v.y)] ?? '?',
+      here: placeLabel(world, v.x, v.y),
     },
     memories: [], // 2단계: 최신성+중요도+관련성 상위 8개
     observation: {

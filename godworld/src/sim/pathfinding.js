@@ -1,5 +1,5 @@
 // A* 길찾기(4방향). 목표는 좌표 하나 또는 조건 함수로 줄 수 있다.
-import { MAP_SIZE, idx, inBounds, isPassableType, moveCostOf, NEIGHBORS4 } from './map.js';
+import { MAP_SIZE, MIN_STEP_COST, idx, inBounds, isPassableType, stepCost, NEIGHBORS4 } from './map.js';
 
 class MinHeap {
   constructor() {
@@ -53,7 +53,7 @@ export function searchPath(world, from, isGoal, hint = null, maxExpand = MAP_SIZ
   const tiles = world.map.tiles;
   if (!inBounds(from.x, from.y)) return null;
   if (isGoal(from.x, from.y)) return { path: [], goal: { x: from.x, y: from.y }, cost: 0 };
-  const h = hint ? (x, y) => Math.abs(x - hint.x) + Math.abs(y - hint.y) : () => 0;
+  const h = hint ? (x, y) => (Math.abs(x - hint.x) + Math.abs(y - hint.y)) * MIN_STEP_COST : () => 0;
   const g = new Float64Array(MAP_SIZE * MAP_SIZE).fill(Infinity);
   const came = new Int32Array(MAP_SIZE * MAP_SIZE).fill(-1);
   const start = idx(from.x, from.y);
@@ -77,9 +77,8 @@ export function searchPath(world, from, isGoal, hint = null, maxExpand = MAP_SIZ
       const ny = y + dy;
       if (!inBounds(nx, ny)) continue;
       const ni = idx(nx, ny);
-      const t = tiles[ni];
-      if (!isPassableType(t)) continue;
-      const ng = g[i] + moveCostOf(t);
+      if (!isPassableType(tiles[ni])) continue;
+      const ng = g[i] + stepCost(world, nx, ny);
       if (ng < g[ni]) {
         g[ni] = ng;
         came[ni] = i;

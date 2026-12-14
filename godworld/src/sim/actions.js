@@ -3,7 +3,7 @@
 // 이동 경로는 A*로 게임 코드가 계산한다. 불가능한 행동은 거부하고 그 이유를 주민의 inbox에 넣는다.
 import { CONFIG } from '../config.js';
 import { clamp, logEvent, manhattan, pushInbox, timeOf } from './common.js';
-import { idx, inBounds, isPassable, isShore, moveCostOf, setTile, tileAt, TILE, TILE_NAMES, NEIGHBORS4 } from './map.js';
+import { DECO, decoAt, idx, inBounds, isPassable, isShore, placeLabel, setTile, stepCost, tileAt, TILE, TILE_NAMES, NEIGHBORS4 } from './map.js';
 import { pathTo, pathToAdjacent, pathToNearest } from './pathfinding.js';
 import { nextRandom } from './rng.js';
 
@@ -132,8 +132,11 @@ export function workPredicate(world, job) {
 }
 
 function buildSitePredicate(world) {
+  // 빈 풀밭(꽃밭은 허용)이면서 이웃에 집이 없는 칸. 길·광장·다리 위에는 짓지 않는다
   return (x, y) =>
-    tileAt(world, x, y) === TILE.GRASS && !NEIGHBORS4.some(([dx, dy]) => tileAt(world, x + dx, y + dy) === TILE.HOUSE);
+    tileAt(world, x, y) === TILE.GRASS &&
+    (decoAt(world, x, y) === DECO.NONE || decoAt(world, x, y) === DECO.FLOWER) &&
+    !NEIGHBORS4.some(([dx, dy]) => tileAt(world, x + dx, y + dy) === TILE.HOUSE);
 }
 
 function routeToPoint(world, v, p) {
@@ -213,7 +216,7 @@ const VALIDATORS = {
       r = pathToNearest(world, v, pred);
       if (!r) return reject('일할 수 있는 곳이 없다');
     }
-    return { ok: true, plan: makePlan('work', TILE_NAMES[tileAt(world, r.goal.x, r.goal.y)], r, { duration: 60, site: r.goal }) };
+    return { ok: true, plan: makePlan('work', placeLabel(world, r.goal.x, r.goal.y), r, { duration: 60, site: r.goal }) };
   },
 
   build(world, v, d) {
@@ -316,7 +319,7 @@ function stepMovement(world, v, p) {
       if (!replan(world, v, p)) return finishPlan(world, v, false, '길이 막혔다');
       continue;
     }
-    const cost = moveCostOf(tileAt(world, nx, ny));
+    const cost = stepCost(world, nx, ny);
     if (v.moveProgress < cost) return;
     v.moveProgress -= cost;
     v.x = nx;
