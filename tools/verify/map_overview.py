@@ -82,13 +82,15 @@ circ(0, 845, 115, outline=(255, 230, 150, 255), width=4)
 circ(-437.6, -486.0, 205, outline=(150, 200, 255, 255), width=4)
 circ(510.5, -510.5, 292, outline=(255, 130, 100, 255), width=4)
 # ---- 몬스터
-src = open('work/scripts/ServerStorage/PetRPG/MonsterStats.ModuleScript.lua', encoding='utf-8').read()
+src = open(sys.argv[2] if len(sys.argv) > 2 else 'work/scripts/ServerStorage/PetRPG/MonsterStats.ModuleScript.lua', encoding='utf-8').read()
 mons = [(k, float(x), float(z)) for k, x, y, z in re.findall(r'key = "(\w+)", cframe = \{([-\d\.]+), ([-\d\.]+), ([-\d\.]+)', src)]
 MC = {'rabbit': ((235, 235, 235), 50, '토끼'), 'boar': ((255, 160, 70), 65, '멧돼지'), 'insect': ((90, 174, 252), 55, '지하 벌레'), 'worm': ((201, 125, 255), 70, '대지의 벌레'), 'plant': ((255, 80, 90), 90, '식충식물')}
 for k, x, z in mons:
     c, ag, _ = MC[k]; circ(x, z, ag, fill=c + (46,), outline=c + (200,), width=2)
-for k, x, z in mons:
-    c, ag, _ = MC[k]; dot(x, z, 7 if k != 'plant' else 12, c + (255,), (30, 30, 30, 255))
+for n, (k, x, z) in enumerate(mons):
+    c, ag, _ = MC[k]
+    if n >= 21: dot(x, z, 11, (255, 255, 255, 255), (20, 20, 20, 255))      # 새로 추가한 자리: 흰 테
+    dot(x, z, 7 if k != 'plant' else 12, c + (255,), (30, 30, 30, 255))
 # ---- 순간이동 지점
 cfg = open('work/scripts/ReplicatedStorage/PetRPG/WorldConfig.ModuleScript.lua', encoding='utf-8').read()
 for nm, x, z in re.findall(r'name = "([^"]+)", x = (-?[\d\.]+), z = (-?[\d\.]+)', cfg):
@@ -103,7 +105,7 @@ text(510.5, -510.5, '화산 보스방', 28, (255, 170, 140, 255), dy=-322)
 groups = []
 for k, x, z in mons:
     for g in groups:
-        if g[0] == k and min(math.hypot(x - q[0], z - q[1]) for q in g[1]) < 200: g[1].append((x, z)); break
+        if g[0] == k and min(math.hypot(x - q[0], z - q[1]) for q in g[1]) < 95: g[1].append((x, z)); break
     else: groups.append((k, [(x, z)]))
 for k, pts in groups:
     cx = sum(p[0] for p in pts) / len(pts); cz = min(p[1] for p in pts)
@@ -117,10 +119,11 @@ d.rectangle([bx - 14, bz - 34, bx + 314, bz + 22], fill=(16, 22, 30, 200))
 d.line([bx, bz, bx + 300, bz], fill=(255, 255, 255, 255), width=5)
 for t in (0, 100, 200, 300): d.line([bx + t, bz - 8, bx + t, bz + 8], fill=(255, 255, 255, 255), width=3)
 d.text((bx + 150, bz - 20), '300 스터드 (걸어서 약 8초)', font=F(15), fill=(255, 255, 255, 255), anchor='mm')
+MONS_N = mons
 LG = [('circle', (30, 92, 44), '나무 %d' % cnt.get('tree', 0)), ('circle', (120, 116, 108), '바위·절벽·유적 %d' % cnt.get('rock', 0)), ('circle', (250, 240, 170), '꽃·풀 무더기 %d' % cnt.get('flower', 0)),
-      ('circle', (196, 120, 90), '로비 건물'), ('circle', (255, 240, 150), '세계수 빛줄기가 닿는 자리'), ('circle', (70, 62, 66), '화산 동굴 구간 (지도에선 바위로 표시)'), ('ring', (235, 235, 235), '몬스터와 반응 범위 (총 21마리)'), ('tri', (120, 240, 255), '순간이동 지점')]
+      ('circle', (196, 120, 90), '로비 건물'), ('circle', (255, 240, 150), '세계수 빛줄기가 닿는 자리'), ('circle', (70, 62, 66), '화산 동굴 구간 (지도에선 바위로 표시)'), ('ring', (235, 235, 235), '몬스터와 반응 범위 (총 %d마리, 흰 테 = 새 자리)' % len(MONS_N)), ('tri', (120, 240, 255), '순간이동 지점')]
 lx, lz = 24, 24
-d.rectangle([lx - 12, lz - 12, lx + 350, lz + 30 * len(LG) + 34], fill=(16, 22, 30, 205))
+d.rectangle([lx - 12, lz - 12, lx + 400, lz + 30 * len(LG) + 34], fill=(16, 22, 30, 205))
 d.text((lx, lz), '펫 RPG 월드 v5.2 + 세계수 패치', font=F(18), fill=(255, 255, 255, 255))
 for i, (shape, c, s) in enumerate(LG):
     y = lz + 40 + 30 * i
