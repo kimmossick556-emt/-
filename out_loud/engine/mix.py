@@ -81,9 +81,10 @@ def bank():
     if os.path.exists(g): B['giggle']=([st(sf.read(g)[0])],-22)
     r=np.random.default_rng(3); t=np.arange(int(.9*SR))/SR; B['chime']=([st(sum(np.sin(2*np.pi*f*t)*np.exp(-t*k)*a for f,k,a in ((1760,5,.5),(2637,7,.25),(3520,9,.15))))],-28)
     t=np.arange(int(.35*SR))/SR; B['gulp']=([st(np.sin(2*np.pi*np.cumsum(180+160*np.exp(-t*30))/SR)*np.exp(-((t-.06)/.05)**2))],-30)
+    t=np.arange(int(5.9*SR))/SR; hum=sum(v*np.sin(2*np.pi*f*t+.7*i)*(1+.25*np.sin(2*np.pi*(.23+.07*i)*t+i)) for i,(f,v) in enumerate(((60,.45),(120,1.),(180,.22),(240,.40),(360,.16),(480,.10)))); B['hush']=([fade(st(hum),.7,1.4)],-45)   # many old lamps humming
     for k,(q,l) in B.items(): B[k]=([norm(x,l) for x in q],l)
     return B
-ALIAS=[(r'sigh','sigh'),(r'puff','puff'),(r'gasp','gasp'),(r'breath|exhale','breath'),(r'sniff|sob','sniff'),(r'chuckl','chuckle'),(r'giggl|laugh','giggle'),(r'^hat','cloth'),(r'shimmer|twinkle','chime'),(r'rustle','flutter'),(r'snow','step_snow'),(r'rubber','step_rubber'),(r'shoe|step','step_shoe'),(r'fold','fold'),(r'pop|letter','pop'),(r'lamp.*off|light.*off','lamp_off'),(r'lamp|light|click','lamp_on'),(r'flutter|leaves|petal','flutter'),(r'wind|breeze','wind'),(r'bump|knock|thud','bump'),(r'cloth|sleeve|bandage|scarf|curtain|fabric','cloth'),(r'paper|envelope|page|book','paper'),(r'stamp|seal','stamp'),(r'chalk','chalk'),(r'pen|write','pen'),(r'door|slide','door_slide'),(r'sickle|cut','sickle'),(r'whoosh|fly','whoosh'),(r'drop|tear|drip','drop'),(r'bus.*(go|leave)','bus_go'),(r'bus.*door','lamp_off'),(r'bus','bus_come'),(r'rain','rain'),(r'tap|put|cup|touch','tap'),(r'chime|sparkle|bell','chime'),(r'gulp|swallow','gulp')]
+ALIAS=[(r'^hush|hum$','hush'),(r'sigh','sigh'),(r'puff','puff'),(r'gasp','gasp'),(r'breath|exhale','breath'),(r'sniff|sob','sniff'),(r'chuckl','chuckle'),(r'giggl|laugh','giggle'),(r'^hat','cloth'),(r'shimmer|twinkle','chime'),(r'rustle','flutter'),(r'snow','step_snow'),(r'rubber','step_rubber'),(r'shoe|step','step_shoe'),(r'fold','fold'),(r'pop|letter','pop'),(r'lamp.*off|light.*off','lamp_off'),(r'lamp|light|click','lamp_on'),(r'flutter|leaves|petal','flutter'),(r'wind|breeze','wind'),(r'bump|knock|thud','bump'),(r'cloth|sleeve|bandage|scarf|curtain|fabric','cloth'),(r'paper|envelope|page|book','paper'),(r'stamp|seal','stamp'),(r'chalk','chalk'),(r'pen|write','pen'),(r'door|slide','door_slide'),(r'sickle|cut','sickle'),(r'whoosh|fly','whoosh'),(r'drop|tear|drip','drop'),(r'bus.*(go|leave)','bus_go'),(r'bus.*door','lamp_off'),(r'bus','bus_come'),(r'rain','rain'),(r'tap|put|cup|touch','tap'),(r'chime|sparkle|bell','chime'),(r'gulp|swallow','gulp')]
 def shot_sounds():
     """sound events registered while the shots are built (cached per module version)"""
     import hashlib; mods=[m for m in ('s1','s2','s3','s4','s5','s5r','s6','s7') if os.path.exists(f'{HERE}/{m}.py')]; key=hashlib.md5(b''.join(open(f'{HERE}/{m}.py','rb').read() for m in mods)+open(f'{HERE}/timeline.py','rb').read()+open(VO+'lines.json','rb').read()).hexdigest()[:12]; p=f'{CACHE}/snds_{key}.json'
@@ -94,7 +95,14 @@ def shot_sounds():
                 sh=film.SHOTS[n]; c=film.Ctx(sh); sh['fn'](c); o[n]=c.snds; film.lib.hanji_forget()
         json.dump(o,open(p,'w'),ensure_ascii=False)
     return json.load(open(p))
-EXTRA=[]   # (shot, name, time, gain, pan) added by hand in the mix
+def ls_(shot,id_):
+    """syllable times of a clip inside its shot"""
+    t=next(c[1] for n,_,q in timeline.TL if n==shot for c in q if c[0]==id_); return [t+a for _,a,_ in L[id_]['chars']]
+_t,_o=ls_('s3a','h1x'),ls_('s3b','n7')
+EXTRA=[('s3a','step_shoe',.10,.6,-.1),('s3a','step_rubber',.20,.6,-.3)]+[('s3a','pop',x,1.,-.25+.2*i) for i,x in enumerate(_t[:3])]+[('s3a','lamp_on',x+.04,.6,-.2+.13*i) for i,x in enumerate(_t[:3])]+[   # (shot, name, time, gain, pan) added by hand in the mix
+    ('s3a','wind',3.55,.95,-.2),('s3a','cloth',4.66,.8,-.1),('s3a','flutter',4.70,.9,.15),('s3a','paper',4.86,.8,.1),('s3a','whoosh',5.10,.7,.45),('s3a','cloth',5.86,.4,-.1),
+    ('s3b','lamp_off',_o[7],1.,-.25),('s3b','lamp_off',_o[10],1.,0.),('s3b','lamp_off',_o[11],1.,.25),
+    ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2d','pen',3.02,.8,.35)]
 FXG=5.   # all effects a little louder
 def effects(log=print):
     B=bank(); t=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}; cnt={}; miss={}
@@ -103,7 +111,7 @@ def effects(log=print):
         k=name if name in B else next((v for r,v in ALIAS if re.search(r,name.lower())),None) or next((v for r,v in ALIAS if re.search(r,(note or '').lower())),None)
         if k is None: miss[name]=note; continue
         q,_=B[k]; i=cnt.get(k,0); cnt[k]=i+1; x=q[(i*7+i//len(q))%len(q)]; x=pan(x,p)*.75+x*.25 if abs(p)>.05 else x; x=x*g*db(FXG)
-        if k not in('wind','bus_come','bus_go','rain'): 
+        if k not in('wind','bus_come','bus_go','rain','hush'): 
             room=WHERE.get(n,'room'); put(wet[room],x*ROOMS[room][1]*1.2,S[n]+tt-.012)
         put(t,x,S[n]+tt-.012)
     for k,(r,s) in ROOMS.items():
@@ -137,9 +145,14 @@ def limiter(x,ceil=-1.2,look=.004,rel=.12):
     for i,q in enumerate(gg): v=q if q<v else 1-(1-v)*ah if q>=1 else min(q,1-(1-v)*ah); o[i]=v
     y=np.minimum(np.repeat(o,h),g[:len(o)*h]); y=np.concatenate([y,np.full(len(x)-len(y),y[-1])]); y=uniform_filter1d(y,n); return x*np.minimum(y,1)[:,None]
 MUSIC=-27.   # loudness target of the music bed before ducking
+RIDE=dict(s6c=-4.,s6d=-2.)   # the shouts stay in front of the full orchestra
+def ride():
+    g=np.zeros(NT//480+1)
+    for n,v in RIDE.items(): g[int(S[n]*100):int((S[n]+D[n])*100)]=v
+    k=np.hanning(61); g=np.convolve(np.pad(g,30,mode='edge'),k/k.sum(),'valid'); return db(np.interp(np.arange(NT)/480,np.arange(len(g)),g)).astype(np.float32)
 def mix(path=None,parts=False,log=print):
     import pyloudnorm as pl; M=pl.Meter(SR)
-    v,key,keys=voices(); fx=effects(log); am=ambience(); mu,_=sf.read(CACHE+'/music/music.wav',dtype='float32'); m=np.zeros((NT,2),np.float32); k=min(NT,len(mu)); m[:k]=mu[:k]; lm=M.integrated_loudness(m); m*=db(MUSIC+6-lm); e=envf(key); e2=envf(keys); duck=db(-7.5)**e*db(-3.0)**e2; m=m*duck[:,None]
+    v,key,keys=voices(); fx=effects(log); am=ambience(); mu,_=sf.read(CACHE+'/music/music.wav',dtype='float32'); m=np.zeros((NT,2),np.float32); k=min(NT,len(mu)); m[:k]=mu[:k]; lm=M.integrated_loudness(m); m*=db(MUSIC+6-lm); e=envf(key); e2=envf(keys); duck=db(-7.5)**e*db(-4.5)**e2; m=m*(duck*ride())[:,None]
     y=v+fx+am+m; lo=M.integrated_loudness(y); log('before master:',round(lo,1),'LUFS | voice',round(M.integrated_loudness(v),1),'fx',round(M.integrated_loudness(fx),1),'music (ducked)',round(M.integrated_loudness(m),1),'amb',round(M.integrated_loudness(am),1))
     g=-14.-lo
     for _ in range(3): z=limiter(y*db(g)); l=M.integrated_loudness(z); g+=-14.-l

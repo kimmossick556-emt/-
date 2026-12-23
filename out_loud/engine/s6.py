@@ -5,7 +5,7 @@ SNOWC='#f7f9fe'; BLUEP='#3d6fae'
 def snowcap(n,x0,x1,z,h=.06,d=0.,seed=0,drip=.012,ppu=260,color=SNOWC,step=.09,**k):
     """a soft cushion of snow lying on an edge at height z"""
     r=np.random.default_rng(seed+77); m=max(4,int((x1-x0)/step)); xs=np.linspace(x0,x1,m+1); u=np.linspace(0,1,m+1); up=[(x,z+h*(.35+.65*math.sin(math.pi*min(max(a,.0),1))**.45)*r.uniform(.82,1.1)) for x,a in zip(xs,u)]; lo=[(x,z-drip*r.uniform(.2,1.4)) for x in xs[::-1]]
-    k.setdefault('th',.05); return n.sheet(blob(up+lo),color,d=d,ppu=ppu,round=.022,bevel=1.35,gcon=.07,wob=0,**k)
+    k.setdefault('th',.05); return n.sheet(blob(up+lo),color,d=d,ppu=ppu,round=.022,bevel=k.pop('bv',1.35),gcon=.07,wob=0,**k)
 def mound(S,x,d,w,h,seed=0,color=SNOWC,ppu=150):
     """a drift of snow on the ground"""
     r=np.random.default_rng(seed); m=7; P=[(-w/2,-.06,1)]+[(-w/2+w*(i+.5)/m,h*(math.sin(math.pi*(i+.5)/m)**.7)*r.uniform(.75,1.1)) for i in range(m)]+[(w/2,-.06,1)]; return S.node(x=x,d=d).sheet(blob(P),color,ppu=ppu,round=.05,bevel=1.3,gcon=.07,th=.08,wob=0)
@@ -182,6 +182,131 @@ def ear(p,side=-1,k=1.45,x=.276,z=.205,d=.012):
     """the big listening ear of s1e, now it peeps out of her curls"""
     n=p.head.node(x=side*x,z=z,d=d); q=p.S(n,ell(side*.012,0,.052*k,.066*k,side*-12),mix(SKIN,SKIN2,.35),d=0,bevel=1.4); inked(q,p.ppu,lambda line,dot:[line([(side*(.012+a)*k,b*k) for a,b in ((-.030,-.030),(-.004,-.044),(.024,-.020),(.026,.018),(.006,.040),(-.018,.026),(-.012,.004),(.004,-.006))],.010)],'#a8643f'); return n
 # <<< helpers
+# >>> lane_a
+def wallside6(S,x=0.,d=-.55,H=.90,snow=.13):
+    """the other side of the lane in the morning: the same old stone wall, persimmon tree and roofs as in the night of the letter (s5r.across), now under snow"""
+    a=S.node(x=x); rng=np.random.default_rng(5); w=a.wall=a.node(d=d); w.sheet(rrect(-7,-.1,14,H+.1,.01),'#a3abb8',d=0,ppu=110,th=.06); st=[]; rows=np.cumsum([0]+[q/4.62*(H-.03) for q in (1.12,.98,.92,.84,.76)])
+    for r in range(5):
+        x_=-6.9+rng.uniform(0,.2); h=rows[r+1]-rows[r]
+        while x_<6.9:
+            q=rng.uniform(.13,.31); ph=rng.uniform(0,.9); P=[]
+            for i in range(7): b=ph+i*2*math.pi/7+rng.uniform(-.16,.16); cb,sb=math.cos(b),math.sin(b); k_=1/max(abs(cb),abs(sb))**.62; P.append((x_+q/2+cb*k_*q*.45*rng.uniform(.92,1.04),rows[r]+h*.5+.012+sb*k_*h*.43*rng.uniform(.90,1.04)))
+            st.append((blob(P,8,.42),int(rng.integers(0,4)))); x_+=q+.012
+    for k,c in enumerate(('#d3cdc6','#c6c2c1','#ddd5c9','#bcc1c8')): w.sheet(union(*[g for g,j in st if j==k]),c,d=.02+.003*k,ppu=170,th=.05,bevel=1.3,round=.022,wob=.004)
+    tiles(w,-7,7,H+.06,2,color='#51658c',d=.20,seed=31,r=.09,rise=.07,snow=snow)
+    for i,(x_,wd,h,c,rf) in enumerate(((-3.3,2.9,1.86,'#e3cfb9','#6f82a8'),(4.5,2.7,1.80,'#e0d2bd','#6f82a8'))):
+        n=a.node(x=x_-wd/2,d=-2.2-.25*(i%2)); n.sheet(rrect(0,-.1,wd,h+.1,.01),c,d=0,ppu=100,th=.05); tiles(n,-.26,wd+.26,h-.02,3,color=rf,d=.42,seed=20+i,snow=.16)
+    return a
+def kaki6(S,x,d=-.95,s=1.,flip=1,ppu=200):
+    """the persimmon tree behind the wall: bare, snow on every branch, the last fruits left for the magpies"""
+    t=S.node(x=x,d=d,sx=s*flip,sz=s); br='#5a4a50'; L=[([(0,0),(.05,.9),(-.06,1.6),(-.32,2.25),(-.75,2.7)],[.20,.17,.13,.08,.03]),([(-.02,1.45),(.35,2.0),(.85,2.32),(1.4,2.42)],[.11,.08,.05,.015]),([(-.12,1.75),(-.6,1.95),(-1.15,1.92),(-1.5,1.76)],[.08,.055,.035,.012]),([(.5,2.12),(.62,2.5),(.95,2.85)],[.05,.035,.012]),([(-.42,2.4),(-.35,2.75),(-.1,3.05)],[.05,.035,.012])]
+    for i,(P,w) in enumerate(L):
+        t.sheet(stroke(P,w),br,ppu=ppu,d=.006*i,th=.03); Q=P[2:] if i==0 else P[1:]; t.sheet(stroke([(a-.01,b+.035) for a,b in Q],[.03]+[.045]*(len(Q)-2)+[.012] if len(Q)>2 else [.045,.012]),SNOWC,ppu=ppu,d=.03+.006*i,th=.03,bevel=1.4,round=.018,gcon=.06)
+    for a,c in ((-1.16,1.80),(-.72,1.80),(1.12,2.22),(.72,2.08),(-.60,2.44),(.86,2.62)): q=persimmon(t,a,c,.07,r=.088); snowcap(q,-.06,.06,.050,.04,d=.05,ppu=ppu,seed=int(a*50))
+    return t
+def side6(n,x,z,h,front,dep,color,ppu=200,**k): return n.node(x=x,d=front,yaw=-90).sheet(rrect(0,z,dep,h,.004),color,d=0,th=.01,ppu=ppu,**k)     # the right cheek of a beam or post: closes the box when the gate is turned
+class Gate6:
+    """the low gate of s1g (same beam, same tag, same worn spot) on the morning after the snow. s.n turns, s.hang carries the tag, s.worn is the spot his forehead has polished"""
+    def __init__(s,S,x=.62,d=1.30,yaw=40.,w=2.1,h=1.78,beam=1.54,ppu=300,R=460,snow=.26,eave=.27,seed=9,drifts=True,shade=True):
+        n=s.n=S.node(x=x,d=d,yaw=yaw); s.beam=beam; q_=min(ppu,420); B=.12
+        for k in (-1,1):
+            i0,j0=len(n.sheets),len(n.kids); n.sheet(rrect(k*w/2-.09,-.02,.18,h+.05,.012),'#80563a',d=B/2,th=.02,ppu=q_,edge='#8d6243'); side6(n,k*w/2+.09,-.02,h+.05,B/2,B,'#a06f4c',q_); n.sheet(rrect(k*w/2-.13,-.02,.26,.13,.012),'#a09a92',d=B/2+.03,th=.02,ppu=160); side6(n,k*w/2+.13,-.02,.13,B/2+.03,B+.06,'#b9b3aa',160)
+            if drifts: a=math.radians(yaw); mound(S,x+k*w/2*math.cos(a)+.02,d+k*w/2*math.sin(a)+.20,.62,.15,70+k)
+            s.right=n.sheets[i0:]+n.kids[j0:]
+        b=n.sheet(rrect(-w/2-.22,beam,w+.44,.20,.02),'#8f6345',d=B/2+.03,th=.02,ppu=ppu,edge='#8d6243'); inked(b,ppu,lambda line,dot:[line([(-w/2-.2,beam+z),(-.2,beam+z+.012),(w/2+.2,beam+z-.004)],.005,taper=False) for z in (.045,.10,.155)]+[line([(a,beam+z),(a+.12,beam+z+.006),(a+.27,beam+z)],.0035) for a,z in ((-.9,.07),(-.52,.13),(.28,.125),(.55,.07),(.86,.13))],'#5a3a26'); side6(n,w/2+.22,beam,.20,B/2+.03,B+.06,'#b07d57',q_); s.under=n.node(z=beam,d=B/2+.03,pitch=-90).sheet(rrect(-w/2-.22,0,w+.44,B+.06,0),'#6e4a33',d=0,th=0,ppu=160,flags=0)
+        # the worn spot: darkened round the edge by years of hair oil, polished pale in the middle; soft edges, the grain runs through it
+        s.worn=n.node(x=-.10,z=beam+.078,d=B/2+.034); K=600; yy,xx=np.mgrid[.10:-.10:-1/K,-.21:.21:1/K]; rr=np.hypot(xx/.158,yy/.062); gr=1-sum(a_*np.exp(-((yy-z_-.005*np.sin(xx*9+z_*40))/.0030)**2) for z_,a_ in ((.030,.55),(.009,.32),(-.018,.60),(-.040,.40)))
+        for m,col,dd in ((.62*np.exp(-((rr-1.02)/.17)**2),'#5e3a24',0.),(np.clip((1.04-rr)/.09,0,1)*gr*.95,'#bb8b5d',.0015),(np.clip((.84-np.hypot((xx+.012)/.158,(yy-.004)/.062))/.30,0,1)*gr*.9,'#dbb084',.003)): q=s.worn.sheet(None,col,rect=(-.21,-.10,.21,.10),d=dd,th=0,flags=0,gcon=.05,gbump=.2); q.alpha=mask_tex(m.astype(np.float32))
+        s.shine=s.worn.sheet(None,'#fff0cf',rect=(-.19,-.085,.19,.085),d=.006,flags=UNLIT|ADD|NOFOG|NOSHADOW,grain=-1,th=0,bevel=0); s.shine.alpha=halo_mask(2.0); s.shine.gain=0.
+        X0,X1,Z=-w/2-.40,w/2+.40,h+.08; i0=len(n.sheets); tiles(n,X0,X1,Z,3,color='#6d727c',d=eave,seed=seed,snow=0); n.sheet(rrect(-w/2-.15,h-.05,w+.3,.10,.01),'#5f402c',d=.10,th=.02,ppu=q_); side6(n,w/2+.15,h-.05,.10,.10,.24,'#8a5f42',q_)
+        g=n.node(x=X1+.012,yaw=-90); E=eave+.03; g.sheet(blob([(-E-.02,Z+.13),(-E+.05,Z+.23+snow*.62),(-.12,Z+.22+snow*.98),(.12,Z+.22+snow*.98),(E-.05,Z+.23+snow*.62),(E+.02,Z+.13),(E*.6,Z+.105),(0,Z+.112),(-E*.6,Z+.100)]),SNOWC,d=0,th=.03,ppu=min(ppu,300),round=.05,bevel=1.35,gcon=.07,wob=0)
+        g=n.node(x=X1-.05,yaw=-90); g.sheet(poly([(-eave,Z-.03),(eave,Z-.03),(.05,Z+.27),(-.05,Z+.27)]),'#c9a27c',d=0,th=.02,ppu=q_); s.cap=[snowcap(n,X0-.05,X1-.02,Z+.20,snow*(1-.10*(j/2-1)**2),d=eave+.03-(2*eave+.03)*j/4,seed=seed+4,drip=.055,step=.26,ppu=min(ppu,300),th=.12,bv=1.35 if j==0 else .12) for j in range(5)]
+        if not shade:     # low sun: it reaches under the eaves
+            for q in n.sheets[i0:]: q.flags&=~CAST
+        g=n.node(x=.605,z=beam+.035,d=B/2+.06); s.hang=g; g.sheet(union(rrect(-.205,-.085,.01,.09,0),rrect(.195,-.085,.01,.09,0)),'#3a2a22',d=0,ppu=min(ppu*2,600)); s.tag=Sign(g,'머리 조심','song-myung-400',0,-.205,.01,.62,.25,size=.155,seed=61,power=0.,glow=0.,fw=.022,R=R); s.tag.set(0,1.); s.tag.n.sheets[1].th=.02; s.tagsnow=snowcap(g,-.33,.33,-.062,.045,d=.045,seed=12,ppu=q_)
+def openhand(p,arm,w=.115):
+    """a hand with four fingers instead of the mitten, for the close-up: she feels the wood"""
+    X=(-.034,-.0115,.0115,.034); Y=(-.108,-.124,-.121,-.104); g=union(ell(0,-.046,.050,.046),rrect(-.045,-.086,.090,.045,.012),*[stroke([(x,-.060),(x*1.10,y)],[.0235,.021]) for x,y in zip(X,Y)],stroke([(w*.28,-w*.12),(w*.60,-w*.40),(w*.66,-w*.66)],[w*.3,w*.27,w*.20])); arm['hand'].sheets.clear(); q=p.S(arm['hand'],g,p.skin,d=0,round=.010,bevel=1.2)
+    inked(q,p.ppu,lambda line,dot:[line([(x,-.074),(x*1.08,-.104)],.0042) for x in (-.0228,0.,.0228)]+[line([(a-.006,-.088),(a+.006,-.089)],.0028,n=4) for a in X],'#b87f5c'); return q
+def closecuff(p,arm,w=.115):
+    """for the close-up: the sleeve ends flat in its cuff (and the cuff keeps its size when the sleeve is stretched: set arm['cuffn'].z=-arm['L2'])"""
+    lo,L2=arm['lo'],arm['L2']; a,b=lo.sheets[:2]; lo.sheets.clear(); p.S(lo,clip(stroke([(0,.01),(0,-L2*.5),(0,-L2-.02)],[w*.92,w*.9,w*.88]),box(-1,-L2,1,1)),'#d9a3ae',d=0); n=arm['cuffn']=lo.node(z=-L2,d=.006); p.S(n,rrect(-w*.50,-.022,w,.066,.014),'#f1dfe2',d=0,bevel=1.2); return n
+def armhole(p):
+    """for the raised right arm: the vest closes over the shoulder, so the sleeve comes out of it"""
+    g=blob([(.158,.40,1),(.160,.62),(.158,.735),(.180,.795),(.240,.812),(.300,.790),(.338,.735),(.345,.62),(.352,.40,1)]); n=p.hip.node(d=.118); q=p.S(n,g,p.vestc,d=0); inked(q,p.ppu,lambda line,dot:[line([(.172,.750),(.200,.782),(.240,.792),(.290,.776),(.322,.735)],.005),line([(.15,.64),(.25,.622),(.35,.632)],.006,taper=False),line([(.15,.54),(.25,.522),(.35,.532)],.006,taper=False)],p.vestc2); n.visible=False; return n
+class Trickle:
+    """a pinch of loose snow runs off the roof: fine grains, one after the other, and a little white dust"""
+    def __init__(s,S,x,z,d,t0,n=26,w=.10,seed=0,floor=.0,dur=.55):
+        g=np.random.default_rng(seed+900); s.G=[]; s.D=[]; s.fl=floor; M=halo_mask(1.6)
+        for i in range(n):
+            r=.0035+.0075*g.uniform()**2.2; q=S.sheet(ell(0,0,1,.86),'#ffffff',ppu=22,wob=0,th=0,flags=0,grain=-1,bevel=.6,round=.2,d=d+.06*g.uniform(-1,1)); q.sx=q.sz=r; s.G.append((q,x+w*g.normal()*.62,z,t0+dur*g.uniform()**1.5,g.uniform(-.05,.05),1.5+55*r))
+        for i in range(5): q=S.sheet(None,'#ffffff',rect=(-1,-1,1,1),d=d+.01*i,flags=UNLIT|ADD|NOFOG|NOSHADOW,grain=-1,th=0,bevel=0); q.alpha=M; s.D.append((q,x+w*g.uniform(-.7,.7),z,t0+.07*i,g.uniform(.05,.085)))
+    def set(s,t):
+        for q,x,z,t0,vx,vt in s.G: u=t-t0; y=z-vt*(u-(1-math.exp(-u*9.8/vt))*vt/9.8) if u>0 else z; q.visible=u>=0 and y>s.fl; q.x=x+vx*max(u,0); q.z=y
+        for q,x,z,t0,r in s.D:
+            u=(t-t0)/.80; q.visible=0<=u<1
+            if q.visible: q.x=x+.03*u; q.z=z-.03-.42*u; q.sx=r*(.7+1.1*u); q.sz=r*(1.0+2.2*u); q.gain=.15*smooth(u/.15)*(1-u)**1.4
+class Breath:
+    """warm breath in the cold air: (time, x, z, d, size, direction) -> a soft white puff that grows, drifts and is gone after .9 s"""
+    LV=8
+    def __init__(s,S,L,life=.95):
+        g=cloud(0,0,.10,.07,9,.34,seed=7); a,b=raster(g,260); a=gaussian_filter(np.pad(a,14),5.); x0,z0,x1,z1=b; p=14/260*(x1-x0)/(x1-x0); s.life=life; s.P=[]; s.A=[mask_tex(a*k) for k in np.linspace(.08,.72,s.LV)]
+        for t0,x,z,d,k,dr in L: q=S.sheet(None,'#ffffff',rect=(x0-p,z0-p,x1+p,z1+p),d=d,flags=NOSHADOW|NOAO,grain=-1,th=0,bevel=0); q.visible=False; s.P.append((q,t0,x,z,k,dr))
+    def set(s,t):
+        for q,t0,x,z,k,dr in s.P:
+            u=(t-t0)/s.life; q.visible=0<=u<1
+            if q.visible: e=out(u,2.2); q.x=x+dr*k*(.05+.24*e); q.z=z+k*(.02*e+.10*u*u); q.sx=q.sz=k*(.35+1.05*e); q.rot=dr*-14*u; q.alpha=s.A[int(min(s.LV-1,s.LV*(u/.18 if u<.18 else (1-(u-.18)/.82)**1.3)))]
+class Trail:
+    """footprints on a path d=f(x): L=[(time, x, foot 0/1)]; bigger and deeper than Prints, turned along the path"""
+    def __init__(s,S,L,path,color='#93abd6',rim='#ffffff',size=1.,dirx=1):
+        s.L=[]
+        for i,(t,x,k) in enumerate(L):
+            e=.02; a=math.degrees(math.atan2(-(path(x+e)-path(x-e)),2*e)); n=S.node(x=x+(.05 if k else -.05)*0,z=.006+.0004*(i%9),d=path(x)+(.085 if k else -.085),pitch=-90,rot=a,sx=size*dirx,sz=size); g=union(ell(-.045,0,.050,.044),ell(.040,0,.062,.052),rrect(-.05,-.030,.09,.060,.02)); n.sheet(g.buffer(.014),rim,th=0,flags=0,ppu=220,wob=.003,gcon=.05,bevel=1.5,round=.02); n.sheet(g,color,d=.0008,th=0,flags=0,ppu=220,wob=.003,gcon=.05,bevel=1.5,round=.02); s.L.append((t,n))
+    def set(s,t):
+        for a,n in s.L: n.visible=t>=a
+# <<< lane_a
+# >>> s6a
+@shot('s6a',exp=1.08,sat=1.16)
+def s6a(c):
+    """the first daylight. Three pictures: she walks to the gate (0), reads the tag and touches the place his forehead has polished (C1), goes on and ducks her head under the beam, as he always told her (C2)"""
+    S,R=lane6(c,ts=1.); C1,C2=2.42,4.92; TT=3.58; X0,X1,X2=-1.62,.04,.16
+    for k in ('pharm','tofu','salon'): R[k].visible=False
+    R['rice'].x=-4.42; W=wallside6(S); tr=kaki6(S,-1.55); sun=next(k for k in S.kids if hasattr(k,'disc')); sun.x,sun.z=.75,-1.45
+    for i,(x,w_,h) in enumerate(((-2.1,1.7,.26),(-.2,2.2,.20),(1.9,1.9,.24),(3.4,1.6,.30))): mound(S,x,-.18+.05*(i%2),w_,h,60+i)
+    path=lambda x:1.30+(.40*((.1-x)/1.85)**1.4 if x<.1 else -.22*((x-.1)/1.8)**1.2); STP=.38
+    fA=lambda t:X0+(X1-X0)*(1-(1-clamp(t/2.28))**1.25); fC=lambda t:X2+1.14*max(0,t-C2)
+    # wide: the gate, a small figure, one line of footprints
+    gA=Gate6(S,yaw=40.,shade=False); w=Wry(S,x=X0,d=1.7,ppu=420); w.scarfn.visible=True
+    ST=steps(fA,STP,.0,2.4); SC=[(t,x,k) for t,x,k in steps(fC,STP,C2,c.dur)]; old=[(-1,X0-STP*(i+.5),(i+1)%2) for i in range(6)]; tr1=Trail(S,old+ST,path,size=1.2); tr2=Trail(S,[(C2-1,X2-.17,1)]+SC,path,size=1.2)
+    for t,x,k in ST: c.snd('step_snow',t,.62,clamp(x/3,-1,1),'one pair of feet in fresh snow, alone')
+    for t,x,k in SC: c.snd('step_snow',t,.62,clamp(x/3,-1,1),'she goes on, a little lighter')
+    c.snd('breath',.35,.55,-.4,'her breath in the cold air'); c.snd('cloth',3.28,.4,0,'she stretches up on tiptoe'); c.snd('tap',TT,.22,.05,'fingertips on the old wood, very soft'); c.snd('whoosh',TT+.10,.10,.05,'a pinch of snow trickles from the roof'); c.snd('cloth',4.58,.25,0,'the arm comes down')
+    # close: the same gate, turned a little more towards us
+    gB=Gate6(S,x=.62,d=1.30,yaw=24.,ppu=900,R=1100,drifts=False,shade=False); b=Wry(S,x=-.05,d=1.30,ppu=900); b.scarfn.visible=True; openhand(b,b.armR); closecuff(b,b.armR); ah=armhole(b)
+    for q in gB.right: q.visible=False
+    pw=Trickle(S,.36,1.80,1.63,TT+.09,n=30,w=.10,seed=8,floor=.55); br=Breath(S,[(.45,X0+.52,1.02,1.66,.9,1),(1.75,X1+.02,1.03,1.45,.9,1),(2.60,.055,.872,1.45,1.05,1),(5.75,1.32,1.00,1.40,.9,1)])
+    HX,HZ=.487,1.612
+    def up(t):
+        p=twos(t); B=C1<=t<C2; gA.n.visible=w.root.visible=not B; gB.n.visible=b.root.visible=B; tr1.set(p if not B else -9); tr2.set(p if not B else -9); br.set(p); pw.set(p if B else -9)
+        if not B:
+            x=fA(p) if p<C2 else fC(p); w.root.x=x; w.root.d=path(x); stand(w); w.behind(); tail(w,p,1.); dk=0; w.neck.z=.80; w.feat.z=0
+            if p<2.28: walk(w,p,x-X0,step=STP,sway=2.8,lift=.045)
+            elif p>=C2: walk(w,p,x-X2+STP*.5,step=STP,sway=3.0,lift=.05); dk=ramp(x,.30,.66)*(1-ramp(x,1.12,1.42)); w.neck.rot=-7*dk; w.neck.z=.80-.060*dk; w.feat.z=-.016*dk; w.hip.rot-=4*dk
+            else: breathe(w,p); w.hip.rot=1.4*spring(p-2.28,11,6)
+            lk=ramp(p,2.16,2.34) if p<C2 else 0; w.neck.rot=3.5*lk if p<C2 else w.neck.rot
+            act(w,p,turn=.45+.1*lk,look=(1,.05+1.1*lk),eyes='smile' if dk>.55 else 'warm',mouth_='shut' if p<C2 else 'smile',brow=.3*lk,seed=9,blink=False)
+            z=smoother(t/C1) if p<C2 else smooth((t-C2)/(c.dur-C2)); look(S,-.14+.08*z,3.10,11.-.15*z,-.14+.08*z,1.22,.9,fov=36,ap=.03,focus=9.9) if t<C2 else look(S,.36+.10*z,2.50,11.,.36+.10*z,1.20,.9,fov=31,ap=.03,focus=9.8); sun.visible=t<C2
+        else:
+            stand(b); an=ramp(p,3.05,3.18)*(1-ramp(p,3.20,3.32)); k=over(ramp(p,3.20,TT,lambda x:x),1.25)*(1-ramp(p,4.58,4.86)); st_=ramp(p,TT+.10,4.45); fe=.030*math.sin(st_*math.pi*2-.0)*(TT+.1<p<4.45)
+            b.hip.z=.10*k-.022*an; b.hip.sz=1+.03*k+.003*math.sin(p*2.2); b.hip.rot=-2.2*k; b.neck.rot=kf(p,(C1,1.5),(2.62,5.),(3.10,4.5),(TT,6.5),(4.05,6.5),(4.30,3.),(4.58,3.),(4.85,0)); b.feat.z=kf(p,(C1,.0),(2.62,.012),(4.55,.012),(4.85,.0)); b.behind(); tail(b,p,.6)
+            ah.visible=k>.01
+            if k>.01:
+                hx,hz=kf(clamp(k),(0,(.33,.50)),(.45,(.52,.98)),(1,(HX-b.root.x+fe,HZ-.120-b.hip.z)),f=lambda u:u); r=math.radians(-b.hip.rot); hx-=(hz-.5)*0; need=math.hypot(hx-b.armR['x'],hz-b.armR['z']); stretch(b.armR,max(1.,need*1.012/.37)); b.armR['up'].d=.080; b.armR['cuffn'].z=-b.armR['L2']; b.reach(b.armR,hx,hz,elbow=1); b.armR['hand'].sx=b.armR['hand'].sz=1.16; aim(b.armR,kf(clamp(k),(0,20.),(.45,120.),(1,176.),f=lambda u:u)+4*math.sin(st_*math.pi*2))
+            lk=kf(p,(C1,(1.1,.9)),(2.55,(1.1,.9)),(3.00,(1.1,.9)),(3.12,(.85,1.55)),(4.55,(.85,1.55)),(4.75,(1,.2))); ey='shut' if 2.95<=p<3.06 or 4.55<=p<4.66 else 'smile' if 4.08<=p<4.55 else 'warm'
+            act(b,p,turn=kf(p,(C1,.45),(2.6,.55),(3.0,.55),(3.2,.42),(4.6,.42),(4.85,.55)),look=lk,eyes=ey,mouth_='smile' if p>=3.83 else 'shut',brow=kf(p,(C1,.2),(2.6,.6),(3.8,.6),(4.1,.35)),seed=2,blink=False)
+            gB.shine.gain=.04+.26*ramp(p,TT-.02,TT+.18)*(1-.5*ramp(p,4.5,4.9)); gB.hang.rot=2.0*spring(p-TT,7,1.8); z=smooth((t-C1)/(C2-C1)); look(S,.525+.015*z,1.28,6.2-.28*z,.525+.015*z,1.262+.012*z,1.3,fov=25.2,ap=.045,focus=4.87-.28*z)
+    return up
+# <<< s6a
 @shot('s6b',exp=1.04,sat=1.16)
 def s6b(c):
     S,R=lane6(c,ts=0.); st=Stop(S); br=snowbranch(S,1.98,3.10,3.4,s=.62); A,B=2.45,3.60
@@ -288,12 +413,12 @@ def s6d(c):
 def s6e(c):
     """the same two-shot, the same bow and the same cupped hand as in s1e (there: bow .65 s and hand .18 s before the line), now she is the one who hears so badly.
     She sees the bandage on the healthy hand, she knows it from herself, and does what he did: she has not noticed anything, she is only hard of hearing"""
-    S,R=lane6(c,ts=1.); st=Stop(S,t=1.); st.n.z=-.22; st.header(1.); R['pharm'].x+=.62; st.sign.visible=False; st.mast.visible=False; nopots(R); R['salon'].z=.10
-    NX,WX,CX=-2.68,-1.46,-2.07; T=c.syl('w7'); TO=c.syl('o1'); H=c.at('w7'); B0,B1,E=H-.65,H-.15,H-.18; WK,LA,P1=T[9],4.70,5.04
+    S,R=lane6(c,ts=1.); st=Stop(S,x=-2.15,t=1.); st.n.z=-.22; st.header(1.); R['pharm'].x+=.62; st.sign.visible=False; st.mast.visible=False; nopots(R); R['salon'].z=.10
+    NX,WX,CX=-2.68,-1.43,-2.07; T=c.syl('w7'); TO=c.syl('o1'); H=c.at('w7'); B0,B1,E=H-.65,H-.15,H-.18; WK,LA,P1=T[9],4.70,5.04
     w=Wry(S,x=WX,d=1.28,ppu=820); w.scarfn.visible=True; er=ear(w,-1); n=Nb(S,x=NX,d=1.50,ppu=820); bandage(n,n.armR)
-    c.snd('cloth',.18,.35,-.3,'she brings her hands to the front for the bow'); c.snd('cloth',P1,.6,0,'the bandaged hand pats her arm twice: there is nothing wrong with it'); c.snd('tap',P1,.25,0,'soft pat'); c.snd('cloth',P1+.29,.45,0,'second pat'); c.snd('cloth',B0+.1,.5,.3,'her sleeve: she bends and cups her ear, the same sound as his coat in s1e')
+    c.snd('chuckle',LA+.02,1.,-.35,'the neighbour laughs, relieved'); c.snd('cloth',.18,.35,-.3,'she brings her hands to the front for the bow'); c.snd('cloth',P1,.6,0,'the bandaged hand pats her arm twice: there is nothing wrong with it'); c.snd('tap',P1,.25,0,'soft pat'); c.snd('cloth',P1+.29,.45,0,'second pat'); c.snd('cloth',B0+.1,.5,.3,'her sleeve: she bends and cups her ear, the same sound as his coat in s1e')
     HIP=(.285,.44,40,.03,1.); SIDE=(.275,.47,8,-.012,1.); SIDEL=(-.268,.50,0,-.012,1.); EAR=(-.408,.915,184,.150,1.22)
-    BL=(-.30,.46,0,-.03,1.); FL=(-.085,.700,75,.080,1.); BR=(.30,.46,0,-.03,1.); FR=(.085,.725,-62,.100,1.); UP=(.200,.840,150,.130,1.05); PAT=(.520,.745,96,.130,1.05); OFF=(.470,.835,118,.130,1.05)
+    BL=(-.30,.46,0,-.03,1.); OL=(-.42,.52,30,-.03,1.); OR=(.42,.52,-30,-.03,1.); FL=(-.085,.700,75,.080,1.); BR=(.30,.46,0,-.03,1.); FR=(.085,.725,-62,.100,1.); LO=(.350,.630,70,.130,1.); UP=(.455,.870,118,.130,1.05); PAT=(.520,.745,96,.130,1.05); OFF=(.470,.835,118,.130,1.05)
     def up(t):
         p=twos(t); stand(w); stand(n)
         # she: hears the thanks, sees the bandage, thinks for a moment ... and has bad ears
@@ -307,7 +432,7 @@ def s6e(c):
         # the neighbour: thanks with a shy bow, meets a big ear, wants to say it again, understands, laughs
         bow=ramp(p,.56,.86)*(1-ramp(p,1.24,1.56)); re=ramp(p,1.62,1.80)*(1-.55*ramp(p,2.9,3.3)); lg=ramp(p,LA,LA+.14); q=max(0,p-LA); ha=abs(math.sin(q*11.5))*lg*(1-.45*clamp(q/1.2)); inh=ramp(p,4.52,4.68)*(1-ramp(p,LA,LA+.10)); again=ramp(p,2.96,3.08)*(1-ramp(p,3.38,3.50))
         waist(n,-7*bow+4.0*re*(1-lg)-3.0*again+2.2*lg-1.2*ha,.42,z=-.012*bow+.016*ha); n.hip.sz=1-.020*bow+.022*inh+.012*again+.003*math.sin(p*2.2); n.neck.rot=-9*bow+2.5*re*(1-lg)+5.0*lg-3.5*ha; n.neck.z=.80-.022*bow+.010*inh
-        hand(n,n.armL,*kf(p,(.12,BL),(.42,FL),(LA,FL),(LA+.25,(-.090,.690,70,.080,1.)))); hand(n,n.armR,*kf(p,(.08,BR),(.38,FR),(LA-.04,FR),(LA+.16,UP),(P1,PAT),(P1+.06,PAT),(P1+.17,OFF),(P1+.29,PAT)))
+        hand(n,n.armL,*kf(p,(.04,BL),(.165,OL),(.17,OL[:3]+(.080,1.)),(.42,FL),(LA,FL),(LA+.25,(-.090,.690,70,.080,1.)))); hand(n,n.armR,*kf(p,(.04,BR),(.165,OR),(.17,OR[:3]+(.100,1.)),(.38,FR),(LA-.04,FR),(LA+.10,LO),(LA+.25,UP),(P1,PAT),(P1+.06,PAT),(P1+.17,OFF),(P1+.29,PAT)))
         ln=kf(p,(0,(.3,-.9)),(.34,(.3,-.9)),(.44,(1,.2)),(.60,(1,.0)),(.72,(.5,-1)),(1.40,(.5,-1)),(1.60,(1,.0)),(1.95,(1,-.1)),(2.05,(1,-.45)),(2.55,(1,-.45)),(2.70,(1,.1)))
         en='shut' if .74<=p<1.34 else 'smile' if p>=LA else 'warm' if p>=4.52 else 'wide' if 1.62<=p<2.62 or 3.38<=p<3.7 else 'open'
         mn=mouth('o1',p-c.at('o1'),rest='shut'); n.jaw=clamp(.55+.45*ha+.3*math.exp(-q*4))

@@ -297,40 +297,110 @@ class Wet:
         s.near=near; P=lambda q:affinity.translate(affinity.scale(q,1,-1,origin=(0,0)),0,near); s.g=g=S.node(z=0,d=near,pitch=-90); s.H=H=[P(q) for q in holes]; s.mir=S.node(sz=-1)
         g.sheet(cut(rrect(x0,0,x1-x0,near-far,0),*H),color,name='wet',gscale=.3,gcon=.3,warp=.05,lm=26,ppu=ppu,wob=0,th=0,bevel=.3)
         g.sheet(cut(union(*[q.buffer(.055) for q in H]),*H),rim,d=.004,ppu=ppu,wob=0,th=0,flags=0,bevel=.3,gscale=.3,gcon=.3)
-        f=g.sheet(union(*[q.buffer(.02) for q in H]),film[0],d=-.012,ppu=60,wob=0,th=0,flags=UNLIT|SHARP,bevel=0,grain=-1); f.alpha=None; f.b=(x0,0,x1,near-1.2); f.alpha=mask_tex(np.full((4,4),film[1],np.float32))
-        r=np.random.default_rng(5).standard_normal((256,384)).astype(np.float32); r=cv2.GaussianBlur(r,(0,0),sigmaX=9,sigmaY=1.3); r/=r.std(); y=np.linspace(1,0,256)[:,None]; q=g.sheet(None,sheen[0],rect=(x0,0,x1,near-far),d=.008,flags=UNLIT|ADD|SHARP,grain=-1); q.alpha=mask_tex(np.clip((.5+.28*r)*sheen[1]*(.25+.75*y**1.0),0,1))
+        f=g.sheet(None,film[0],rect=(x0,0,x1,near-1.2),d=-.012,flags=UNLIT|SHARP,grain=-1); f.alpha=mask_tex(np.full((4,4),film[1],np.float32))
+        r=np.random.default_rng(5).standard_normal((256,384)).astype(np.float32); r=cv2.GaussianBlur(r,(0,0),sigmaX=16,sigmaY=3.); r/=r.std(); y=np.linspace(1,0,256)[:,None]; q=g.sheet(None,sheen[0],rect=(x0,0,x1,near-far),d=.008,flags=UNLIT|ADD|SHARP,grain=-1); q.alpha=mask_tex(np.clip((.5+.16*r)*sheen[1]*(.15+.85*y**1.5),0,1))
+        s.rings=[]
+    def drop(s,x,d,t0,n=3,color='#ffe9e0',k=.55):
+        """a drop falls into a puddle at t0: rings (they live under the ground, so the edge of the puddle cuts them)"""
+        for i in range(n): m=s.g.node(x=x,z=s.near-d,d=-.004-.001*i); q=m.sheet(cut(ell(0,0,1.),ell(0,0,.935+.02*i)),color,ppu=220,wob=0,th=0,flags=UNLIT|ADD|SHARP,bevel=0,grain=-1); q.c0=q.color; s.rings.append((m,q,t0+.13*i,k*(1-.22*i)))
+    def set(s,t):
+        for m,q,t0,k in s.rings:
+            u=t-t0; q.visible=0<=u<1.6
+            if q.visible: m.sx=m.sz=.03+.62*(1-math.exp(-1.5*u)); q.color=tuple(c*k*(1-u/1.6)**1.6 for c in q.c0)
+def silvergrass(S,x,d,h,seed,n=9,c=('#7a5f6e','#e9b9a6')):
+    """a clump of autumn grass with silky plumes; turn the node and it sways"""
+    r=np.random.default_rng(seed); q=S.node(x=x,d=d); st=[]; pl=[]
+    for i in range(n):
+        a=(i+.5)/n*2-1; H=h*r.uniform(.62,1.); L=a*.22*h/.6+r.normal(0,.02); P=[(a*.05,0),(a*.05+L*.35,H*.5),(L*.85+a*.05,H*.86),(L*1.25+a*.05+.05,H)]; st.append(stroke(P,[.010,.008,.006,.004])); k=r.uniform(.16,.22)*h/.7; ang=math.atan2(P[3][1]-P[2][1],P[3][0]-P[2][0]); t=[(P[2][0]+math.cos(ang-.25*u)*k*u*1.25,P[2][1]+math.sin(ang-.55*u)*k*u*1.25) for u in (0,.35,.7,1.)]; pl.append(stroke(t,[.008,.040,.034,.004]))
+    for i in range(6): a=r.uniform(-1,1); H=h*r.uniform(.35,.6); st.append(stroke([(a*.06,0),(a*.16,H*.6),(a*.34,H)],[.016,.013,.002]))
+    q.sheet(union(*st),c[0],d=0,ppu=240,wob=0,th=.004,seed=seed); q.sheet(union(*pl),c[1],d=.012,ppu=240,wob=.003,th=.012,trans=.5,bevel=1.2,seed=seed+20,gcon=.3); return q
 @shot('s2e',exp=1.08)
 def s2e(c):
+    """she almost tells him. W stops at 2.05 (x .22), hand lifts 1.15-1.75, mouth opens 1.95-2.5 without a sound, a drop falls into the puddle between them 2.42-2.75, hand sinks and hides 2.6-3.2;
+    HB walks on, slows down, stands from 3.10, his head turns 2.95-3.2, back 3.7-3.95, walks on"""
     from s1 import HB,WF,face,hand,steps_of
     S=c.S; key,fil=dusk(S); S.sheets.clear(); S.kids.remove(S.skyn); far=S.node()
-    ST=((0,'#ffc27a'),(.10,'#ffb06e'),(.17,'#f08f78'),(.25,'#b673a4'),(.36,'#6a5cac'),(.6,'#363f8c'),(1,'#25306f'))
-    sky(far,stops=ST,moon=None,stars=0,hills=(),z0=0,z1=7,glow=1.05)
-    for i,(col,z,d,a) in enumerate((('#8a6596',1.02,-4.6,.16),('#574a83',.80,-3.9,.12),('#3b3563',.52,-3.1,.07))): far.sheet(poly([(-14,0)]+[(x,z+a*(math.sin(x*.62+i*2.1)+.5*math.sin(x*1.37+i))) for x in np.linspace(-14,14,60)]+[(14,0)]),col,d=d,ppu=70,wob=.006,name=f'dhill{i}')
-    R=street(S,glow=.62)
+    sky(far,stops=((0,'#ffc27a'),(.10,'#ffb06e'),(.17,'#f08f78'),(.25,'#b673a4'),(.36,'#6a5cac'),(.6,'#363f8c'),(1,'#25306f')),moon=None,stars=0,hills=(),z0=0,z1=7,glow=1.05)
+    for i,(col,z,d,a) in enumerate((('#98709c',1.02,-4.6,.16),('#64508c',.80,-3.9,.12),('#463c6c',.50,-3.1,.07))): far.sheet(poly([(-14,0)]+[(x,z+a*(math.sin(x*.62+i*2.1)+.5*math.sin(x*1.37+i))) for x in np.linspace(-14,14,60)]+[(14,0)]),col,d=d,ppu=70,wob=.006,name=f'dhill{i}')
+    R=street(S,glow=.62,persims=False)
     for n in ('pharm','salon','soup'): R[n].visible=False
     R['rice'].x=-1.75; R['tofu'].x=-4.0
     for k_,s in R['signs'].items(): s.set(.75,0)
-    pud=[blob([(.55,2.62),(.80,2.30),(1.35,2.16),(1.85,2.30),(2.05,2.58),(1.60,2.84),(1.0,2.88)]),blob([(-1.7,2.1),(-1.2,1.95),(-.75,2.05),(-.85,2.28),(-1.4,2.32)]),blob([(2.5,1.75),(2.9,1.62),(3.35,1.72),(3.2,1.92),(2.7,1.95)])]
-    W=Wet(S,'#5b4a58',pud,'#3a2f46',('#2a2c66',.22),('#e08a90',.10)); mir=W.mir; mir.kids+=[R['rice'],R['tofu'],far]
+    XD,DD=1.12,2.27; pud=[blob([(.42,2.40),(.62,2.12),(1.15,1.94),(1.72,2.04),(1.97,2.32),(1.57,2.60),(.87,2.66)]),blob([(-1.7,2.0),(-1.2,1.84),(-.75,1.94),(-.85,2.20),(-1.4,2.25)]),blob([(2.62,1.62),(3.0,1.48),(3.5,1.57),(3.35,1.80),(2.80,1.84)])]
+    W=Wet(S,'#5b4a58',pud,'#3a2f46',('#2a2c66',.20),('#e08a90',.12)); mir=W.mir; mir.kids+=[R['rice'],R['tofu'],far]; DROP=2.75; W.drop(XD,DD,DROP)
     for q in (key,fil): mir.light(Light(q.x,q.z,q.d,q.power*.8,q.color,r=q.r))
     m=HB(S,x=0,d=1.30,ppu=460); w=WF(S,x=0,d=1.62,ppu=460); bandage(w,w.armR); mir.kids+=[m.root,w.root]
+    um=umbrella(m.hip.node(d=.112),s=.86); m.front(m.armR,d=.09)
+    # a wire over the lane, rain drops hang on it like beads; one of them lets go
+    ZW=lambda x:1.772+.0165*(x-XD)**2; S.sheet(stroke([(x,ZW(x)) for x in np.linspace(-3.4,5.2,16)],.013),'#2a2342',d=DD,ppu=260,th=0,wob=0); bead=blob([(0,.030,1),(.0135,-.002),(0,-.018),(-.0135,-.002)])
+    drops=[S.node(x=x,z=ZW(x)-.026*k_,d=DD+.02,sx=k_,sz=k_) for x,k_ in ((XD,1.),(-1.25,.8),(-.62,1.05),(-.08,.7),(.44,.9),(1.62,.8),(2.05,1.1),(2.72,.75),(3.2,1.)) ]; [n_.sheet(bead,'#fff4ea',ppu=700,wob=0,th=.006,emi='#ffe2d2',glow=.5,glowlo=1.) for n_ in drops]; dr=drops[0]
+    face_light(S,.3,1.5,4.2,2.0,r=.5,range=4.); face_light(S,1.55,1.55,3.6,1.5,r=.4,range=3.4)
+    gr=[silvergrass(S,x,d,h,s_) for x,d,h,s_ in ((-.02,-.35,.62,1),(1.72,-1.5,.62,2),(2.35,-1.1,.80,3),(3.05,-1.6,.70,4),(3.60,-.9,.92,5),(4.35,-1.4,.80,6))]
     W0,H0=-.72,.41; SW,SH=.375,.5
     def go(t,v,t1,t2): return v*(min(t,t1)+(0 if t<t1 else (lambda u:u-u*u/(2*(t2-t1)))(min(t,t2)-t1)))
-    wd=lambda t:.1875+go(t,.62,.97,2.05)+(.5*(t-4.0)**2 if t>4.0 else 0)
-    hd=lambda t:.25+go(t,.62,2.55,3.10)+(0 if t<3.7 else .62*((t-3.7)**2/.8 if t<4.1 else (t-4.1)+.2))
-    from s1 import branch
-    br,pers=branch(S,2.05,2.42,.62,2.45)
-    face_light(S,.3,1.5,4.2,1.6,r=.5,range=4.)
+    wd=lambda t:.1875+go(t,.62,.97,2.05)+(.5*(t-4.05)**2 if t>4.05 else 0)
+    hd=lambda t:.25+go(t,.62,2.55,3.10)+(0 if t<3.75 else .62*((t-3.75)**2/.8 if t<4.15 else (t-4.15)+.2))
+    steps_of(c,hd,SH,0,c.dur,'step_shoe',.55,.35,'on wet ground'); steps_of(c,wd,SW,0,c.dur,'step_rubber',.40,-.25,'on wet ground'); c.snd('drop',DROP,.9,.05,'one drop falls from the branch into the puddle between them, in the silence where her words should be'); c.snd('cloth',3.0,.22,-.25,'the bandaged hand slips behind her back')
+    A=(.36,.50,62,-.012,1.); B=(.50,.76,100,-.012,1.)
     def up(t):
-        p=twos(t); m.root.x=H0+hd(p)-.25; w.root.x=W0+wd(p)-.1875
-        ph=walk(m,p,hd(p),step=SH,sway=2.2,lift=.05,legs=20); walk(w,p,wd(p),step=SW,sway=3.0,lift=.045,legs=20)
-        m.bend(m.armR,9+12*math.sin(ph),-8); m.bend(m.armL,-9+12*math.sin(ph),8)
-        tl=ramp(p,2.95,3.22)*(1-ramp(p,3.72,3.98)); act(m,p,turn=.45-1.0*tl,eyes='shut',mouth_='shut',seed=1); m.neck.rot=3*tl
-        beh=ramp(p,2.85,3.2)
-        A=(.31,.47,20,-.012,1.); B=(.50,.77,105,-.012,1.); hx,hz,ha,hd_,hs=kf(p,(1.1,A),(1.75,B),(2.55,B),(2.95,A)); hand(w,w.armR,hx,hz,ha,hd_,hs)
+        p=twos(t); m.root.x=H0+hd(p)-.25; w.root.x=W0+wd(p)-.1875; stop=ramp(p,2.55,3.1)*(1-ramp(p,3.75,4.15))
+        # he
+        ph=walk(m,p,hd(p),step=SH,sway=2.2,lift=.05,legs=20); tl=over(ramp(p,2.93,3.22,lambda x:x),1.1)*(1-ramp(p,3.70,3.96)); m.bend(m.armL,-9+13*math.sin(ph)*(1-stop),8+4*stop)
+        m.reach(m.armR,.02,.90+.008*math.sin(ph*2),8,elbow=1); um.x,um.z=.215,.035; um.rot=-m.hip.rot+3.5*math.sin(ph-.6)*(1-stop)+2.5*math.sin((p-3.0)*5)*math.exp(-max(0,p-3.0)*2)*(p>3.0)
+        act(m,p,turn=.70-1.55*tl,eyes='shut',mouth_='shut',seed=1); m.neck.rot=-1.5+8.5*tl; m.head.x=-.016*tl; m.hip.rot+=-1.2+2.2*tl; breathe(m,p+1)
+        # she
+        walk(w,p,wd(p),step=SW,sway=3.0,lift=.045,legs=20); beh=ramp(p,2.88,3.20); lf=ramp(p,1.15,1.75)*(1-ramp(p,2.60,2.95)); br_=ramp(p,1.85,2.12)*(1-ramp(p,2.48,2.72)); low=ramp(p,2.55,3.0); gl=ramp(p,3.24,3.42)*(1-ramp(p,3.74,3.98))   # a quick look: did he hear?
+        hx,hz,ha,hd_,hs=kf(p,(1.12,A),(1.75,B),(2.58,B),(2.94,A)); hand(w,w.armR,hx,hz+.012*br_,ha,hd_,hs)
         if beh>0: a=[w.armR[j].rot for j in ('up','lo','hand')]; w.bend(w.armR,*[u+(v-u)*beh for u,v in zip(a,(16,-70,0))]); w.armR['up'].d=-.012-.018*beh
         w.bend(w.armL,-16,70,0); w.armL['up'].d=-.03
-        o=ramp(p,1.95,2.15)*(1-ramp(p,2.5,2.65)); face(w,p,lid=1.,look=(1.2,.6),turn=.5,brow=.5,mouth_='e' if o>.5 else 'shut',seed=4)
-        breathe(w,p); breathe(m,p+1)
-        z=smoother(t/c.dur); cx=-.14+1.30*z; look(S,cx,1.45,9.6,cx,.80,1.3,fov=30.,ap=.04,focus=8.3)
+        w.hip.rot+=-3.0*lf-1.2*br_+1.5*low; w.hip.sz=1+.016*br_-.014*low+.004*math.sin(p*1.8); w.neck.z=.80+.010*br_-.020*low; w.neck.rot=-2*lf+4.5*low-2*gl; bow(w,.95*low-.55*gl+.55*(1-ramp(p,.36,.60)))
+        lk=kf(p,(.38,(1.0,-1.7)),(.55,(1.5,.9)),(2.52,(1.5,.9)),(2.70,(.4,-1.6)),(3.22,(.4,-1.6)),(3.34,(1.5,.7)),(3.72,(1.5,.7)),(3.95,(.5,-1.5))); tu=kf(p,(.40,.30),(.66,.62),(2.55,.62),(2.95,.12),(3.24,.12),(3.42,.45),(3.8,.45),(4.05,.2)); li=kf(p,(.38,.46),(.55,1.02),(1.9,1.02),(2.1,1.14),(2.50,1.1),(2.70,.36),(3.22,.36),(3.34,1.05),(3.74,1.05),(3.95,.40))
+        face(w,p,lid=li,look=lk,turn=tu,brow=.35+.45*lf-.1*low,mouth_='u' if 1.90<p<1.99 else ('e' if 1.99<=p<2.50 else 'shut' if p<3.7 else 'sad'),seed=4)
+        for q in gr: q.rot=2.2*math.sin(1.5*t-1.1*q.x)+1.0*math.sin(2.7*t-1.9*q.x)+1.5
+        # drop and water
+        u=p-(DROP-.33); g_=ramp(p,1.2,2.40); dr.visible=t<DROP; k_=.45+.95*g_; dr.sx=k_; dr.sz=k_*(1.55 if t>DROP-.30 else 1.); dr.z=ZW(XD)-.028*k_-((ZW(XD)-.03)*clamp((t-DROP+.33)/.33)**2 if t>DROP-.33 else 0); W.set(t); v=t-DROP; mir.x=.018*math.exp(-3*v)*math.sin(24*v) if v>0 else 0
+        z=smoother(t/c.dur); cx=-.14+1.30*z; look(S,cx,1.45,9.6,cx,.665,1.3,fov=30.,ap=.04,focus=8.3)
+    return up
+# ------------------------------------------------------------------ the bank again, the winter after (s3e, s3f)
+def winter_office(S,ppu=300):
+    """the same counter in winter: bare tree, pale low sun. calendar 11, number 33"""
+    b=office(S,'11','33',False,ppu); b.clock(11,20); o=b.out; S.skysheet.tex=gradient(((0,'#f3ead9'),(.16,'#ece7e0'),(.45,'#cddbe6'),(1,'#a7bfd6'))); S.skysheet.gain=1.25
+    for q in S.sheets:
+        if abs(q.d+3.2)<1e-6: q.color=lin('#b9c3c9')
+    for q in o.sheets: q.visible=False
+    b.leaf.clear(); c1,c2='#54443f','#6a5850'
+    o.sheet(stroke([(-.36,.2),(-.31,1.05),(-.22,1.62),(-.18,2.05),(-.25,2.6)],[.17,.13,.09,.06,.03]),c1,d=0,ppu=220,seed=3)
+    for P,W_ in (([(-.29,1.18),(-.08,1.42),(.10,1.72),(.34,1.92)],[.07,.05,.034,.012]),([(.06,1.64),(.10,1.88),(.04,2.12)],[.032,.022,.008]),([(-.24,1.52),(-.50,1.80),(-.62,2.20)],[.06,.04,.014]),([(-.42,1.70),(-.66,1.74),(-.90,1.92)],[.034,.024,.008]),([(-.20,1.86),(.02,2.08),(.10,2.40)],[.05,.03,.01]),([(.18,1.80),(.38,1.76),(.52,1.84)],[.024,.016,.006]),([(-.12,1.38),(.10,1.36),(.30,1.46)],[.03,.02,.006])): o.sheet(stroke(P,W_),mix(c1,c2,.5),d=.012,ppu=260,seed=4)
+    S.amb='#cbd9ec'; S.ambk=.33; S.top='#e6eefa'; S.topk=.26; b.win.color='#dfe9f6'; b.win.power=10.; b.sun.color='#ffe0b4'; b.sun.power=84.
+    for l in S.lights:
+        if l.color=='#fff1dc': l.color='#f6f2ee'
+    return b
+def hold(p,arm,X,Z,ang,elbow=None,off=.053,s=1.):
+    """the middle of the hand lies on the stage point (X,Z); it points to ang on the picture (0 down, 90 right, 180 up, 270 left)"""
+    a=math.radians(ang); grab(p,arm,X-off*math.sin(a),Z+off*math.cos(a),0,elbow); arm['hand'].rot=ang-arm['up'].rot-arm['lo'].rot-p.hip.rot; arm['hand'].sx=arm['hand'].sz=s; return p
+def on(n,x,z):
+    """a point of the envelope on the stage"""
+    a=math.radians(n.rot); return n.x+x*math.cos(a)-z*math.sin(a),n.z+x*math.sin(a)+z*math.cos(a)
+@shot('s3e',exp=1.0)
+def s3e(c):
+    """the clerk offers to read the letter. The envelope moves over the counter, stops at the word 'read' (.95), W looks at it, pulls it to her chest (1.62-2.08) and shakes her head (2.02-2.75). Last pose = first pose of s3f"""
+    from s1 import WF,face
+    S=c.S; b=winter_office(S); t0=c.at('c3'); T=c.syl('c3'); b.board.x,b.board.z=1.27,2.0; b.cal.x,b.cal.z=.035,1.70; b.cal.parent.x=.42; b.out.x=-1.32; b.pencup.x,b.pencup.d=1.66,.62
+    w=WF(S,x=-.27,d=1.28,ppu=620); k=Clerk(S,x=1.30,d=.45,ppu=620); bandage(w,w.armR); w.front(w.armL,d=.135); w.front(w.armR,d=.135); k.front(k.armL,d=.10); k.front(k.armR,d=.08)
+    en=S.node(d=1.385); ev=envelope(en,w=.50,h=.29,ppu=900); STOP,PULL=.95,1.62
+    def up(t):
+        p=twos(t); b.weather(p); pl=over(ramp(p,PULL,PULL+.46,lambda x:inn(x,1.25)),1.15); dz=clamp(1.45*pl) if pl<1 else pl; go=smooth(p/STOP)-.10*math.sin(math.pi*clamp((p-STOP)/.30))-.20*ramp(p,1.15,1.55)
+        # the letter
+        en.x=kf(pl,(0,.36+.125*go),(1,w.root.x+.015),f=lambda u:u); en.z=(1.12+.03*go)*(1-dz)+.665*dz; en.rot=(5-2*go-3.5*ramp(p,1.15,1.55))*(1-pl)-7*pl
+        # she
+        sh=ramp(p,2.06,2.16)*(1-ramp(p,2.74,2.88)); q=math.sin((p-2.02)*2*math.pi/.335); w.hip.rot=-5.5*(1-pl)+1.0*pl; w.root.z=.025*(1-pl); w.neck.rot=1.5*(1-pl)+3.6*q*sh; w.head.x=-.010*q*sh; w.hf.rot=-1.8*math.sin((p-2.10)*2*math.pi/.335)*sh
+        x,z=kf(clamp(pl),(0,(-.185,-.105)),(1,(.135,-.025)),f=lambda u:u); hold(w,w.armR,*on(en,x,z),130*(1-pl)+238*pl if pl<1 else 238,elbow=1 if pl>.5 else -1)
+        hold(w,w.armL,*(on(en,-.13,-.055) if pl>.6 else (w.root.x-.10,.575+.05*pl)),96+24*clamp(pl),elbow=-1)
+        lk=kf(p,(.98,(1.1,.7)),(1.12,(1.3,-.5)),(1.55,(1.3,-.5)),(1.70,(.3,-1.6))); face(w,p,lid=kf(p,(.93,1.),(1.0,1.18),(1.12,.9),(1.5,.8),(1.75,.45),(2.02,.12)),look=lk,turn=kf(p,(1.5,.48),(1.75,.10),(2.02,.05))-.62*q*sh,brow=kf(p,(.9,.25),(1.02,.8),(1.6,.55),(1.9,-.15)),mouth_='shut',seed=4,blink=p<1.5); breathe(w,p)
+        # the clerk
+        sorry=ramp(p,2.05,2.25); back=ramp(p,2.30,2.80); of=ramp(p,.0,.45); act(k,p,eyes='open',turn=-.62,look=kf(p,(.9,(-1,-.5)),(1.1,(-1,-.1)),(1.6,(-1,-.1)),(1.85,(-1,-.7))),mouth_=mouth('c3',p-t0,rest='smile' if p<2.05 or p>2.55 else 'shut'),brow=.45+.35*sorry,seed=13)
+        k.hip.rot=4.0*of*(1-.55*back); k.neck.rot=5*ramp(p,t0,t0+.3)*(1-ramp(p,2.0,2.3)); k.root.z=-.02
+        bob=.010*math.sin((p-t0)*7)*(t0<p<1.7); hold(k,k.armL,.850+.06*(1-of)+.07*back,1.155+bob-.055*back-.06*(1-of),236,elbow=1,s=1.32); hold(k,k.armR,1.02+.06*(1-of)+.07*back,1.115+bob*.7-.03*back-.04*(1-of),254,elbow=1,s=1.32); breathe(k,p,rate=1.1)
+        z=smoother((t-.5)/2.1); L=5.75-.55*z; tz=1.375-.275*z; tx=.44-.22*z; look(S,tx,tz+.0955*L,.95+L,tx,tz,.95,fov=28,ap=.03,focus=L-.35)
+    c.snd('paper',.10,.30,-.05,'the envelope is held out'); c.snd('paper',PULL+.04,.75,-.2,'she pulls the envelope back to her chest')
     return up

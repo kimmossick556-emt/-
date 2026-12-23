@@ -59,7 +59,7 @@ def compose():
     t=syl('s1f','h4'); b=[t[0]-2.6,t[0]-1.3,t[0]]; acc(b,CH[10:12],v1=58,v2=40); mel('celesta',b,TH[10:12],12,44); note('pizz',t[0],['A3','E4','G4','C#5'],.25,92); note('bass',t[0],'A1',.4,84); note('pizz',t[4],['A3','E4','A4'],.25,96); note('wood',t[4],76,.1,60)
     s=S['s1g']; h=syl('s1g','h5')[0]
     for i,p in enumerate(('D2','A2','D2','A2')): note('pizzL',s+.02+i*.43,p,.3,70); note('bassoon',s+.02+i*.43,p,.18,44)
-    k=s+1.75; note('bass',k,['D1','D2'],.9,112); note('drum',k,[36,41],.5,96); note('wood',k,60,.2,84); [note('glock',k+.10+i*.07,q,.4,30) for i,q in enumerate(('D6','B5','G5'))]
+    k=s+1.75; note('bass',k,['D1','D2'],.16,84); note('drum',k,[36],.2,66); note('wood',k,60,.15,78); [note('glock',k+.10+i*.07,q,.4,30) for i,q in enumerate(('D6','B5','G5'))]
     for i,(p,q) in enumerate((('A2',0),('F#2',.45),('E2',.95))): note('bassoon',s+3.05+q,p,.34 if i<2 else .7,52-4*i); note('pizzL',s+3.05+q,p,.3,46)
     # ---- 2. the secret
     s=S['s2a']; pad('slow',s+.1,5.6,['D2','A2'],40); pad('cello',s+.1,5.4,['D2'],38); swell('slow',[(s,20),(s+2.5,84),(s+4.6,80),(s+5.8,6)]); swell('cello',[(s,20),(s+2.5,80),(s+5.4,10)]); pad('strings',s+2.6,2.9,['A3','Bb3','F4'],30); swell('strings',[(s+2.6,8),(s+4.0,64),(s+5.5,4)])
@@ -123,7 +123,7 @@ def compose():
     t=syl('s5h','h4'); b=[t[0]-1.3,t[0]]; acc(b,[CH[7]],v1=62,v2=44); mel('clar',b,[TH[7]],0,56); note('pizz',t[0],['A3','E4','G4','C#5'],.25,88); note('bass',t[0],'A1',.4,82); note('pizz',t[4],['A3','E4','A4'],.25,94); note('harp',t[4]+.35,['A3','C#4','E4','G4'],.8,38,arp=.05)
     s=S['s5i']
     for i,p in enumerate(('D2','A2','D2','A2')): note('pizzL',s+.02+i*.43,p,.3,70); note('bassoon',s+.02+i*.43,p,.18,42)
-    k=s+1.75; note('bass',k,['D1','D2'],.9,112); note('drum',k,[36,41],.5,96); note('wood',k,60,.2,84)
+    k=s+1.75; note('bass',k,['D1','D2'],.16,84); note('drum',k,[36],.2,66); note('wood',k,60,.15,78)
     e4=S['s5j']; b=[s+3.05,s+4.40,s+5.75,s+7.2,s+8.9,s+10.6]
     for i,(ba,c) in enumerate(CH[8:12]):
         v=60 if i<2 else 46; note('piano',b[i],[ba]+c,1.4,v-14,arp=.05); pad('strings',b[i],b[i+1]-b[i]+.04,[P(q)+(12 if j==0 else 0) for j,q in enumerate(c)],v-2)

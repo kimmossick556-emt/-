@@ -282,26 +282,29 @@ def s4c(c):
 # ------------------------------------------------------------------ s4d: the letter is he
 class Him(Husband):
     """the husband as the letter ㅎ: the whole round face under a straight brim, the eyes stay in the shadow of the hat. s.grin 0..1"""
-    HZ=.362
+    HZ=.345; small=False
     def build(s):
         s.grin=0.; super().build(); h=s.head; s.hat.z=s.HZ; s.hat.d=.052; s.facep.visible=False; h.sheets[0].visible=False; s.sideh.visible=False; s.scarfn.z-=.035; HEAD=union(ell(0,.165,.236,.236),rrect(-.224,.17,.448,.20,.07),ell(0,.345,.212,.085))
         s.S(h,union(ell(-.242,.150,.038,.054),ell(.242,.150,.038,.054)),SKIN2,d=-.004); s.S(h,union(blob([(-.205,.36),(-.262,.33),(-.262,.21),(-.225,.165),(-.19,.25)]),blob([(.205,.36),(.262,.33),(.262,.21),(.225,.165),(.19,.25)])),'#d9d4cc',d=.018,bevel=1.2); s.facep=s.S(h,HEAD,s.skin,d=.01,bevel=1.2,round=.02)
-        a,b=raster(clip(HEAD.buffer(-.002),box(-1,.13,1,1)),700); z=np.linspace(b[3],b[1],a.shape[0])[:,None]; x=np.linspace(b[0],b[2],a.shape[1])[None]; k=np.clip((z-(.186+.35*x*x))/.085,0,1); s.shade=h.sheet(None,'#3b2018',rect=b,d=.041,th=0,flags=PUPPET,grain=-1,name='shade'); s.shade.alpha=mask_tex(a*(k*k*(3-2*k))*.88)
+        a,b=raster(clip(HEAD.buffer(-.002),box(-1,.13,1,1)),700); z=np.linspace(b[3],b[1],a.shape[0])[:,None]; x=np.linspace(b[0],b[2],a.shape[1])[None]; k=np.clip((z-(.142+.50*x*x))/.070,0,1); s.shade=h.sheet(None,'#3b2018',rect=b,d=.041,th=0,flags=PUPPET,grain=-1,name='shade'); s.shade.alpha=mask_tex(a*(k*k*(3-2*k))*np.clip(.86-5.*np.clip(z-.27,0,1),.30,1))
     def draw_face(s):
         F=s.feat; g=s.grin; s.hat.x=0
-        for k in (-1,1): s.S(F,ell(k*(.148+.004*g),.088+.012*g,.050,.037+.003*g),BLUSH,d=0,th=.003,wob=0,bevel=.3,trans=.2)
-        base=s.S(F,ell(0,.13,.2,.18),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lambda line,dot:[line([(k*.078,.096+.006*g),(k*(.114+.004*g),.060+.008*g),(k*(.114+.004*g),.014+.012*g)],.0055) for k in (-1,1)],'#b07a55')
-        s.S(F,blob([(-.028,.130),(-.041,.094),(0,.071),(.041,.094),(.028,.130),(0,.176)]),SKIN2,d=.008,th=.014,wob=0,bevel=1.3,round=.016)
-        for k in (-1,1): s.S(F,blob([(k*.003,.068),(k*.050,.069+.006*g),(k*.090,.052+.012*g),(k*(.112+.004*g),.030+.022*g),(k*.070,.030+.010*g),(k*.030,.034),(k*.003,.046)]),'#f1ece3',d=.012,th=.010,wob=0,bevel=1.2)
-        w=.046+.016*g; h=.012+.010*g; s.S(F,stroke([(w*u,.004+h*u*u) for u in (-1,-.5,0,.5,1)],[.005,.009,.011+.002*g,.009,.005]),'#8f4338',d=.004,th=.002,wob=0)
+        for k in (-1,1): s.S(F,ell(k*(.150+.004*g),.098+.012*g,.049,.036+.003*g),BLUSH,d=0,th=.003,wob=0,bevel=.3,trans=.2)
+        base=s.S(F,ell(0,.13,.2,.18),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lambda line,dot:[line([(k*.080,.108+.006*g),(k*(.117+.004*g),.072+.008*g),(k*(.117+.004*g),.024+.012*g)],.0055) for k in (-1,1)],'#b07a55')
+        s.S(F,blob([(-.028,.142),(-.041,.106),(0,.083),(.041,.106),(.028,.142),(0,.200)]),SKIN2,d=.008,th=.014,wob=0,bevel=1.3,round=.016)
+        if s.small:      # seen from far away: a fuller moustache with its ends curled up and a clear smile below it, or the two would look like lips
+            for k in (-1,1): s.S(F,blob([(k*.001,.090),(k*.040,.093),(k*.082,.084),(k*.118,.100),(k*.140,.112),(k*.132,.078),(k*.096,.054),(k*.050,.050),(k*.001,.066)]),'#f4efe6',d=.012,th=.010,wob=0,bevel=1.2)
+            s.S(F,stroke([(.078*u,-.004+.036*u*u) for u in (-1,-.5,0,.5,1)],[.006,.011,.013,.011,.006]),'#7d4434',d=.004,th=0,wob=0); return
+        for k in (-1,1): s.S(F,blob([(k*.003,.080),(k*.050,.081+.006*g),(k*.090,.064+.012*g),(k*(.112+.004*g),.042+.022*g),(k*.070,.042+.010*g),(k*.030,.046),(k*.003,.058)]),'#f1ece3',d=.012,th=.010,wob=0,bevel=1.2)
+        w=.046+.016*g; h=.012+.010*g; s.S(F,stroke([(w*u,.014+h*u*u) for u in (-1,-.5,0,.5,1)],[.005,.009,.011+.002*g,.009,.005]),'#8f4338',d=.004,th=.002,wob=0)
 def lamp_hood(p,ppu=420):
     """a street lamp: tin hood with a warm bulb. n.set(level)"""
     n=p.node(); n.sheet(rrect(-.007,.11,.014,1.6,0),'#1a1c33',d=-.01,ppu=120,th=0); n.sheet(blob([(-.035,.13,1),(.035,.13,1),(.06,.08),(.20,-.02,1),(-.20,-.02,1),(-.06,.08)]),'#33415e',d=.03,th=.05,ppu=ppu,bevel=1.4,round=.02); n.bulb=n.sheet(ell(0,-.035,.075,.062),'#ffe9b8',d=0,emi='#ffbf66',glow=1.6,glowlo=.8,ppu=ppu)
     n.halo=n.sheet(None,'#ffffff',rect=(-.95,-1.0,.95,.90),d=-.03,flags=NOFOG|UNLIT|ADD|SHARP,grain=-1); n.halo.alpha=mask_tex(np.clip(1-np.hypot(*np.meshgrid(np.linspace(-1,1,256),np.linspace(-1,1,256))),0,1)**2.4)
-    def set_(k): n.bulb.glow=.12+1.7*k; n.halo.color=tuple(q*.62*k+1e-4 for q in lin('#ff9a3c'))
+    def set_(k): n.bulb.glow=1.8*k; n.bulb.color=mix('#5a6080','#ffe9b8',min(1,k*1.4)); n.halo.color=tuple(q*.62*k+1e-4 for q in lin('#ff9a3c'))
     n.set=set_; set_(1.); return n
 HX,HD=0.,2.2; HNZ=1.265                          # he stands here; height of his neck
-FACE=dict(rx=.264,rz=.205,z=.100)                # the circle round his face, from the neck
+FACE=dict(rx=.264,rz=.203,z=.085)                # the circle round his face, from the neck
 MOONRING=dict(x=MOON['x'],z=MOON['z'],d=MOON['d']+.08,s=MOON['r']*RINGK); C4D0=match(cam4c(5.),MOONRING,dict(x=HX,z=HNZ+FACE['z'],d=HD+.16,s=FACE['rx'])); C4D1=front(HX,1.530,1.02,d=HD+.16)
 def tunnel(S):
     """the lane at night, looked at along its length: house fronts left and right, one behind the other, like a tunnel book"""
@@ -311,6 +314,7 @@ def tunnel(S):
             n=S.node(x=k*x,d=d+.05*k); w=2.6; H=h+.10*r.uniform(-1,1); wx=.30+.12*r.random(); wz=1.05+.10*r.random(); hole=rrect(min(k*wx,k*(wx+.50)),wz,.50,.44,.01); n.sheet(cut(rrect(min(0,k*w),-.1,w,H+.1,.008),hole),c,d=0,ppu=130,th=.04)
             n.sheet(None,'#f0c27a',rect=(min(k*wx,k*(wx+.50)),wz,max(k*wx,k*(wx+.50)),wz+.44),d=-.06,emi='#ff9d3e',glow=.60,flags=0,name=f'tw{i}{k}'); n.sheet(lattice(min(k*wx,k*(wx+.50)),wz,.50,.44,3,3,.02,.035),'#241a26',d=.02,ppu=160)
             tiles(n,min(-.22*k,k*w),max(-.22*k,k*w),H-.03,3,r=.10,color=rc,d=.26,seed=i*2+(k>0)); n.light(Light(k*(wx+.25),wz+.2,.45,.60,'#ff9d3c',r=.3,range=2.2))
+            for q in n.sheets: q.edge=tuple(.86*a+.14*b for a,b in zip(q.color,q.edge)); q.bevel*=.6
 def held_brim(p,arm,ppu=900):
     """the hand that takes the end of the brim: palm behind it, thumb and one fingertip in front"""
     n=arm['hand']; n.sheets[0].visible=False; w=.115; k=-1 if arm is p.armL else 1
@@ -318,28 +322,160 @@ def held_brim(p,arm,ppu=900):
     n.thumb=p.S(n,stroke([(k*w*.34,-w*.16),(k*w*.56,-w*.50),(k*w*.50,-w*.92)],[w*.32,w*.30,w*.24]),mix(p.skin,SKIN2,.35),d=.088,ppu=ppu,bevel=1.3); return n
 @shot('s4d',exp=1.08)
 def s4d(c):
-    S=c.S; night(S,fill=.30); sky(S,moon=None,stars=80,hills=(('#26397a',2.2,-5.0),)); ground(S,'#4a4560'); tunnel(S)
-    m=Him(S,x=HX,d=HD,ppu=820); LX,LZ,LD=-.74,1.93,HD-.62; lp=lamp_hood(S.node(x=LX,z=LZ,d=LD)); key=S.light(Light(-1.05,2.75,HD+2.0,9,'#ffb56a',r=.5)); warm=S.light(Light(LX+.12,LZ-.10,HD+.25,1.5,'#ffa24a',r=.25,range=3.2)); fill=S.light(Light(1.5,1.4,HD+3.2,3,'#ffc79a',r=1.0)); rim=S.light(Light(1.0,2.45,HD-.9,2.2,'#8fb0ff',r=.35,range=2.0)); cold=S.light(Light(-.6,2.1,HD+3.4,7,'#c9d6ff',r=.9))
+    S=c.S; night(S,moon=.45,fill=.30); sky(S,moon=None,stars=80,hills=(('#26397a',2.2,-5.0),)); ground(S,'#4a4560'); tunnel(S)
+    m=Him(S,x=HX,d=HD,ppu=820); LX,LZ,LD=-.74,1.93,HD-.62; lp=lamp_hood(S.node(x=LX,z=LZ,d=LD)); key=S.light(Light(-1.45,2.75,HD+1.7,9,'#ffb56a',r=.5)); warm=S.light(Light(LX+.12,LZ-.10,HD+.25,1.5,'#ffa24a',r=.25,range=3.2)); fill=S.light(Light(1.5,1.4,HD+3.2,3,'#ffc79a',r=1.0)); rim=S.light(Light(.95,2.35,HD-.75,2.4,'#8fb0ff',r=.3,range=2.4,facing=(-.55,-.45,.6))); cold=S.light(Light(-.6,2.1,HD+3.4,7,'#c9d6ff',r=.9))
     T=c.syl('n12'); held_brim(m,m.armL)
     old=Line(m.head.node(z=FACE['z'],d=.10,sx=FACE['rx']/(MOON['r']*RINGK),sz=FACE['rx']/(MOON['r']*RINGK)),(-.62,-.62,.62,.62),.092,R=420,seed=5,glow=1.05); OP=np.array(ringpts(0,0,MOON['r']*RINGK,a0=82,n=60))
     top=Line(m.hat,(-.42,-.08,.42,.32),.039,d=.06,R=860,seed=31,glow=.95); ring=Line(m.head,(-.36,-.19,.36,.41),.039,d=.10,R=860,seed=32,glow=.95)
     A=path([(-.088,.208),(.0,.216),(.092,.228)]); B=path([(-.340,.018),(-.18,-.004),(0,-.011),(.18,-.004),(.340,.020)]); C=np.array(ringpts(0,FACE['z'],FACE['rx'],FACE['rz'],a0=96,n=70))
-    d0=Dust(m.head,34,d=.13,seed=41,size=.0085,speed=.26,life=1.0,glow=.8); d1=Dust(m.hat,16,d=.09,seed=42,size=.0075,speed=.30,life=1.0,glow=.8); d2=Dust(m.head,26,d=.13,seed=43,size=.0075,speed=.28,life=1.1,glow=.8)
+    d0=Dust(m.head,56,d=.13,seed=41,size=.0046,speed=.26,life=1.0,glow=.8); d1=Dust(m.hat,20,d=.09,seed=42,size=.0046,speed=.30,life=1.0,glow=.8); d2=Dust(m.head,34,d=.13,seed=43,size=.0046,speed=.28,life=1.1,glow=.8)
     on=.22; ta,tb,tc=T[3],T[4]+.05,T[4]+.31; te=tc+.44; OPF=OP*FACE['rx']/(MOON['r']*RINGK)+np.array([0,FACE['z']])
     # the greeting: the hand takes the brim on "모자", the hat is up on "당신" and settles
     g0,g1,g2,g3,g4=2.66,2.84,T[8]-.02,T[9]+.18,3.90
     c.snd('lamp_on',on,.6,-.4,'the street lamp comes on: he is there'); c.snd('chalk',ta,.6,0,'short stroke over the hat'); c.snd('chalk',tb,.8,0,'long stroke along the brim'); c.snd('chalk',tc,.9,0,'circle round his face, until %.2f'%te); c.snd('cloth',2.12,.35,-.2,'he raises his hand'); c.snd('cloth',g1,.45,-.1,'the hat is lifted, the two chalk strokes with it'); c.snd('tap',g4-.04,.40,0,'the hat settles')
     def up(t):
-        p=twos(t); k=smoother(clamp((t-.08)/2.9)); shoot(S,lerpc(C4D0,C4D1,k),ap=.055,focus=None); w=0 if p<on else (.55 if p<on+.08 else (.80 if p<on+.16 else 1.)); lp.set(w); lp.rot=.8*math.sin(p*1.1); warm.power=1.5*w; key.power=.8+10.5*w; cold.power=7.5-6.3*w; fill.power=1.2+1.8*w; S.ambk=.30-.05*w
+        p=twos(t); k=smoother(clamp((t-.08)/2.9)); shoot(S,lerpc(C4D0,C4D1,k),ap=.055,focus=None); w=0 if p<on else (.55 if p<on+.08 else (.80 if p<on+.16 else 1.)); lp.set(w); lp.rot=.8*math.sin(p*1.1); warm.power=1.5*w; key.power=.5+7.6*w; cold.power=7.0-6.2*w; fill.power=.8+1.0*w; S.ambk=.30-.05*w
         # chalk: the ring of the moon wears off, the letter is written
         old.draw([OP],thin=ramp(p,on+.02,on+.34)); d0.set(p-on-.04,OPF); a,b,u=ramp(p,ta,ta+.09),ramp(p,tb,tb+.20),ramp(p,tc,te,eas)
         top.draw(([part(A,0,a)] if a>0 else [])+([part(B,0,b)] if b>0 else [])); ring.draw([part(C,0,u)] if u>0 else []); gl=.95+.8*math.exp(-max(0,p-te)*3.5)*(p>=te); top.q.glow=ring.q.glow=gl; d1.set(p-tb-.10,B); d2.set(p-te+.16,C)
         # greeting
         L=kf(p,(g0,0),(g1,-.16),(g2,1.),(g3-.10,.93),(g3,.98),(g4-.02,-.05),(g4+.06,0)); press=.010*math.exp(-max(0,p-ta-.02)*14)*(p>=ta+.02)+.006*math.exp(-max(0,p-tb-.18)*14)*(p>=tb+.18); m.hat.z=m.HZ+.088*L-press; m.hat.rot=-11*max(0,L); m.hat.x=.016*max(0,L)
-        nod=ramp(p,g1,g2)-ramp(p,g3,g4); m.neck.rot=1.2*math.sin(p*1.15+.6)-1.6*ramp(p,ta,te)+1.0*ramp(p,te,te+.5)-2.6*nod; m.hip.rot=.5*math.sin(p*.9)-.8*nod; m.head.z=.006*w-.012*nod
+        nod=ramp(p,g1,g2)-ramp(p,g3,g4); m.neck.rot=1.2*math.sin(p*1.15+.6)-1.6*ramp(p,ta,te)+1.0*ramp(p,te,te+.5)-2.6*nod; m.hip.rot=.5*math.sin(p*.9)-.8*nod; m.head.z=.006*w-.012*nod; m.scarfn.sheets[1].rot=2.0*math.sin(p*1.7+.4)+1.0*math.sin(p*3.1)+2.5*nod; m.root.sx=m.root.sz=1+.014*nod
         # his left hand on the picture: rest, up to the brim, holds it
         q=ramp(p,2.12,g0,smoother); r=math.radians(m.hat.rot); ex,ez=-.352,.004; bx=m.hat.x+ex*math.cos(r)-ez*math.sin(r); bz=HNZ+m.head.z+m.hat.z+ex*math.sin(r)+ez*math.cos(r); 
         if q<=0: m.bend(m.armL,-7,6,0)
-        else: x0,z0=-.275,.64; x=x0+(bx-.030-x0)*q-.20*math.sin(math.pi*q)*(1-.35*q); z=z0+(bz-.055-z0)*q; m.reach(m.armL,x,z,elbow=1); m.armL['hand'].rot=(-160*q+0*(1-q))-m.armL['up'].rot-m.armL['lo'].rot
+        else: x0,z0=-.275,.64; x=x0+(bx-.050-x0)*q-.20*math.sin(math.pi*q)*(1-.35*q); z=z0+(bz-.030-z0)*q; m.reach(m.armL,x,z,elbow=1); m.armL['hand'].rot=kf(q,(0,0),(.35,-95),(.70,-190),(1,-248))-m.armL['up'].rot-m.armL['lo'].rot
         m.front(m.armL,q>.02,d=.080); m.grin=round(.30+.20*w*ramp(p,on,on+.4)+.35*ramp(p,tc,te)+.15*nod,1); m.face(); breathe(m,p,.004)
+    return up
+# ------------------------------------------------------------------ s4e: her name
+NSIZE=.38*.46; NLAY=glyph.layout('김영희',NAMEF,NSIZE,.08); CU=NSIZE/(1-2*glyph.PAD)/256; INKN='#11121c'; PAPER='#efe0bd'      # the same writing as on sets.envelope; CU = one step of the 256-grid in which glyph.py draws a syllable
+def npos(i,px,py): return NLAY[i][1]+(px-128)*CU,-(NLAY[i][2]+(py-128)*CU)
+def sdf(m): a=(m>.5).astype(np.uint8); return cv2.distanceTransform(a,cv2.DIST_L2,5)-cv2.distanceTransform(1-a,cv2.DIST_L2,5)
+def rast(g,box_):
+    """polygon in grid units -> mask of the crop box_=(x0,y0,x1,y1), 4 pixels per unit"""
+    x0,y0,x1,y1=box_; im=np.zeros(((y1-y0)*4,(x1-x0)*4),np.uint8)
+    for p in polys(g):
+        cv2.fillPoly(im,[np.round((np.array(p.exterior.coords)-(x0,y0))*32).astype(np.int32)],255,cv2.LINE_AA,3)
+        for h in p.interiors: cv2.fillPoly(im,[np.round((np.array(h.coords)-(x0,y0))*32).astype(np.int32)],0,cv2.LINE_AA,3)
+    return im.astype(np.float32)/255
+def crop(m,b): return m[b[1]*4:b[3]*4,b[0]*4:b[2]*4]
+def bbox(d): y,x=np.nonzero(d>0); return np.array([x.min(),y.min(),x.max()+1,y.max()+1],float)
+def onto(d,a,b):
+    """distance field d moved so that its box a comes to lie on box b"""
+    kx,ky=(b[2]-b[0])/(a[2]-a[0]),(b[3]-b[1])/(a[3]-a[1]); return cv2.warpAffine(d,np.float32([[kx,0,b[0]-a[0]*kx],[0,ky,b[1]-a[1]*ky]]),(d.shape[1],d.shape[0]),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+class Inks:
+    """flat ink on the envelope inside the crop box_ of syllable i; .show(mask, colour)"""
+    def __init__(s,parent,i,box_,d=.004): a,b=npos(i,box_[0],box_[3]),npos(i,box_[2],box_[1]); s.box=box_; s.q=parent.sheet(None,INKN,rect=(*a,*b),d=d,th=0,flags=0,gcon=.06,gbump=.2,name=f'ink{i}{box_}'); s.q.visible=False; s.key=None
+    def show(s,m,key,color=INKN):
+        s.q.visible=True; s.q.color=lin(color)
+        if key!=s.key: s.key=key; s.q.alpha=mask_tex(m)
+    def hide(s): s.q.visible=False
+class Thing:
+    """a paper cut-out that belongs to one stroke of her name. Shapes in grid units (y down) of syllable i; (cx,cy) = its middle"""
+    def __init__(s,parent,i,cx,cy,box_,target):
+        s.n=parent.node(); s.i,s.cx,s.cy,s.box=i,cx,cy,box_; s.home=npos(i,cx,cy); s.parts=[]; s.blot=Inks(parent,i,box_); s.B=sdf(target); s.bb=bbox(s.B); s.A=None
+    def G(s,g): return affinity.affine_transform(g,[CU,0,0,-CU,-s.cx*CU,s.cy*CU])
+    def add(s,g,color,d,to='ink',**k): k={**dict(ppu=3600,wob=.0002,step=.004,th=.012,round=.0014,bevel=1.1),**k}; q=s.n.sheet(s.G(g),color,d=d,**k); q.flags|=PUPPET; s.parts.append((q,q.color,q.edge,to)); return q
+    def silhouette(s,g,color): s.A=sdf(rast(g,s.box)); s.ba=bbox(s.A); s.col=color
+    def sail(s,p,t0,t1,frm,spin=60,lift=1.25,sway=.05,big=1.0,flut=38):
+        """frm: where it comes from (envelope units, from its place)"""
+        k=clamp((p-t0)/(t1-t0)); s.n.visible=k>0; e=1-(1-k)**2.1; e=.25*k+.75*smooth(e) if k<1 else 1.; w=1-e; s.n.x=s.home[0]+frm[0]*w+sway*math.sin(k*7)*w; s.n.z=s.home[1]+frm[1]*w+.6*sway*math.sin(k*9+1)*w; s.n.d=.012+lift*w**1.15; s.n.rot=spin*w+7*math.sin(k*8)*w; s.n.yaw=flut*math.sin(k*8.5+.6)*w; s.n.pitch=-.6*flut*math.sin(k*7+1.9)*w; s.n.sx=s.n.sz=1+big*w
+    def melt(s,u):
+        """u 0..1: the colours soak with ink, the outline runs into the stroke"""
+        if u<=0: s.blot.hide(); return
+        s.n.visible=u<.34; a=smooth(u/.30); s.n.d=.012*(1-a)+.004
+        for q,c0,e0,to in s.parts:
+            c=lin(INKN if to=='ink' else PAPER); q.color=tuple(x+(y-x)*a for x,y in zip(c0,c)); q.edge=tuple(x+(y-x)*a for x,y in zip(e0,c)); q.bevel=1.1*(1-a)
+            if q.ink is not None: q.inkcolor=tuple(x+(y-x)*a for x,y in zip(lin('#e3c98d'),c))
+            if q.emi!=(0,0,0): q.glow=.36*(1-a)
+        if u>=1: s.blot.hide(); return
+        if u>.22: v=round(smoother((u-.22)/.72),3); bv=s.ba+(s.bb-s.ba)*v; s.blot.show(np.clip(((1-v)*onto(s.A,s.ba,bv)+v*onto(s.B,s.bb,bv))*.8+.5,0,1) if s.blot.key!=v else None,v,mix(s.col,INKN,smooth((u-.1)/.25)))
+HE,HR=(112.5,121.5),23.2      # middle and half width of his face in the ㅎ of 희
+def hstrokes(k):
+    """the ㅎ of 희 in grid units, k=0 as he wrote it (one quick line), k=1 round and clear: hat stroke, brim, face -> [(points, width)]"""
+    cx,cy=HE; r=HR; m=r/FACE['rx']; Y=lambda z:cy-(z-FACE['z'])*m; hz=Him.HZ
+    A0=curve([(110.5,70.5),(113.5,77),(118.5,88.5)],10,.5,False); A1=np.array([(cx+x*m,Y(hz+z)) for x,z in ((-.092,.206),(.0,.216),(.096,.230))]); A1=curve([tuple(p) for p in A1],10,.5,False)
+    B0=curve([(96.5,101.5),(108,100.5),(119,101)],10,.5,False); B1=curve([(cx+x*m,Y(hz+z)) for x,z in ((-.335,.016),(0,-.011),(.335,.018))],10,.5,False)
+    C0=resample(curve([(119,101),(122.3,103.5),(118.5,110),(109.5,120),(107.2,127),(111.5,129.8),(121,124.5),(129.3,117.8)],10,.5,False),60); C1=resample(np.array([(cx+r*math.cos(math.radians(100+a)),cy-r*FACE['rz']/FACE['rx']*math.sin(math.radians(100+a))) for a in np.linspace(0,364,80)]),60); w=9.4+(5.6-9.4)*k
+    return [(A0+(A1-A0)*k,w),(B0+(B1-B0)*k,w),(C0+(C1-C0)*k,w)]
+def drawstrokes(S_,box_):
+    x0,y0,x1,y1=box_; im=np.zeros(((y1-y0)*8,(x1-x0)*8),np.uint8)
+    for P,w in S_: q=np.round((np.asarray(P)-(x0,y0))*64).astype(np.int32); cv2.polylines(im,[q.reshape(-1,1,2)],False,255,int(round(w*8)),cv2.LINE_AA,3)
+    return cv2.resize(im,((x1-x0)*4,(y1-y0)*4),interpolation=cv2.INTER_AREA).astype(np.float32)/255
+@shot('s4e',exp=1.0)
+def s4e(c):
+    S=c.S; K=4.; S.ao=.7; S.aor=.22; W=c.syl('w2'); N=c.syl('n13'); S.sheet(None,'#4a3022',rect=(-3,-2,3,2),d=-.05,gcon=.25,gscale=.3,name='desk'); S.sheet(union(*[rrect(-3,z,6,.010,0) for z in (-1.02,-.42,.40,1.05)]),'#2f1d14',d=-.045,ppu=140,th=0,wob=.003)
+    E=S.node(sx=K,sz=K); e=envelope(E,ppu=700); f=e.face; R=3400; f.alpha,f.b=shape_tex(handcut(rrect(-.31,-.19,.62,.38,.004),.0006,.03,3),1100,.003); e.sheets[1].visible=False; f.th=.010; H_,W_=int((f.b[3]-f.b[1])*R),int((f.b[2]-f.b[0])*R); f.inkcolor=lin(INKN); f._key=None
+    big={ch:glyph._big(NAMEF,ch,1024) for ch in '김영희'}; xx,yy=np.meshgrid(np.arange(1024)/4,np.arange(1024)/4); RING=((xx<98)|((yy>104)&(xx<112))).astype(np.float32); BAR=(((xx>95.5)&(yy<105.5))|(xx>=112)).astype(np.float32)
+    # every stroke of the three syllables: (mask, middle, its number in glyph.py, does a cut-out take its place?)
+    PC=[[(big['김'][0],1.,0),(big['김'][1],1.,1),(big['김'][2],1.,1)],[(big['영'][0],1.,0),(big['영'][1],RING,1),(big['영'][1],BAR,0),(big['영'][2],1.,1)],[(big['희'][0],1.,1),(big['희'][1],1.,1),(big['희'][2],1.,0)]]; NO=((0,1,2),(0,1,1,2),(0,1,2))
+    def syllable(i,t,can,k=1.,kt=1.):
+        """one syllable like glyph.cell draws it; k: how dark the strokes are that stay ink, kt: those that a cut-out replaces"""
+        ch,x,y,s_=NLAY[i]; n=int(round(s_*R/(1-2*glyph.PAD))); q=n/1024; T_=glyph.scatter(NAMEF,ch,NAMESEED*97+i); x0,y0=int(round(W_/2+x*R-n/2)),int(round(H_/2+y*R-n/2)); o=can[y0:y0+n,x0:x0+n]
+        for (P_,mk,th),j in zip(PC[i],NO[i]):
+            kk=kt if th else k
+            if kk<=.004: continue
+            m,cx,cy=P_[0]*mk,P_[1],P_[2]; a,fl_,tx,ty=T_[j]; tx,ty=tx*1024,ty*1024; w=.45; u=glyph.back((t-(1-w)*j/2)/w,1.1) if 0<t<1 else float(t>=1); fx=fl_+(1-fl_)*clamp(u); fx=(.22 if fx>=0 else -.22) if abs(fx)<.22 else fx; A=np.vstack([glyph._aff(cx,cy,a*(1-u),fx,tx+(cx-tx)*u,ty+(cy-ty)*u-math.sin(math.pi*clamp(u))*51),[0,0,1]]); M=(np.array([[q,0,(q-1)/2],[0,q,(q-1)/2],[0,0,1]])@A)[:2].astype(np.float32); np.maximum(o,cv2.warpAffine(m,M,(n,n),flags=cv2.INTER_LINEAR)*kk,out=o)
+    def ink(ts,ks,kt):
+        """ts: how far each syllable has come together, ks / kt: how dark its strokes are"""
+        key=tuple(round(float(x),3) for x in (*ts,*ks,*kt))
+        if f._key!=key: can=np.zeros((H_,W_),np.float32); [syllable(i,key[i],can,key[3+i],key[6+i]) for i in range(3)]; f._key=key; f.ink=mask_tex(can)
+    # ---- the five cut-outs
+    b=(70,76,146,160); sk=Thing(E,0,108,117,b,crop(big['김'][1][0],b)); han=stroke([(121.5,98),(103.5,150)],[10.5,12]); bl=blob([(78,117,1),(90,100),(106,90),(125,88,1),(127,101,1),(112,101.5),(97,106.5)]); col=stroke([(123.5,92),(119.5,105)],[14,13])
+    sk.add(han,'#9a6238',.0); sk.add(bl,'#c3cad4',.010,gcon=.08); sk.add(col,'#5b4a42',.020); sk.silhouette(union(han,bl,col),'#5a4a44')
+    b=(112,114,194,186); wi=Thing(E,0,153,150,b,crop(big['김'][2][0],b)); fr=cut(rrect(125,125,56,48,1.5),rrect(134,134,38,30,.6)); sill=rrect(120,172,66,6.5,1.5); wi.add(rrect(131,131,44,36,0),'#7a70c4',.0,'paper',th=.004); wi.add(poly([(131,167),(131,156),(142,153),(156,157),(175,152),(175,167)]),'#4b4596',.005,'paper',th=.003); wi.add(fr,'#7d4b2c',.014); wi.add(sill,'#8c5a37',.022); wi.silhouette(fr,'#7d4b2c')
+    def moonthing(i,cx,cy,b,target): m=Thing(E,i,cx,cy,b,target); m.add(ell(cx,cy,21.,21.),'#443f9c',.0); m.add(union(*[ell(cx+17.*math.cos(a),cy+17.*math.sin(a),s_) for a,s_ in ((2.6,1.1),(-.9,.6),(-.35,1.0))]),'#fff6da',.004,th=.0); q=m.add(ell(cx,cy,12.6,12.6),'#f6e2ae',.012,'paper',emi='#ffdb8e',glow=.36,glowlo=.9,gcon=.1); inked(q,3600,lambda line,dot:[dot(a*CU,b*CU,r_*CU,r_*CU*.86) for a,b,r_ in ((-4.6,-1.2,4.2),(-1.2,3.4,2.4),(5.2,-6.0,1.5))],'#e3c98d'); m.silhouette(cut(ell(cx,cy,21,21),ell(cx,cy,12.4,12.4)),'#443f9c'); return m
+    p1=big['영'][1][0]*RING; b=(64,88,122,148); m1=moonthing(1,92.5,117.5,b,crop(p1,b)); b=(130,122,190,184); m2=moonthing(1,159,152,b,crop(big['영'][2][0],b))
+    # ---- the hat with the round face: the puppet of the shot before, only his head
+    cx,cy,rr=*HE,HR; sc=1.03*rr*CU/FACE['rx']; HX_,HZ_=npos(2,cx,cy); fl=E.node(); h=Him(fl,ppu=420,scale=sc); h.root.z=-(HNZ+FACE['z'])*sc; h.scarfn.visible=False
+    for q in h.hip.sheets: q.visible=False
+    for a in (h.armL,h.armR): a['up'].visible=False
+    for l in h.legs: l.visible=False
+    h.grin=.8; h.small=True; h.face(); FL=.34; HP=[]
+    for nd,_ in h.root.walk():
+        nd.d*=FL
+        for q in nd.sheets: q.d*=FL; q.th*=.5; HP.append((q,q.color,q.edge,q.inkcolor,'ink' if nd is h.hat else 'paper',q.bevel,q.th,q.d))
+    HN=[(nd,nd.d) for nd,_ in h.root.walk()]
+    def tint(u,uh):
+        """u: 0 his own colours, 1 paper; uh the same for the hat (1 = ink)"""
+        fa=1-.97*max(u,uh)
+        for nd,d0 in HN: nd.d=d0*fa
+        for q,c0,e0,i0,to,b0,t0,d0 in HP: a=uh if to=='ink' else u; q.bevel=b0*(1-a); q.th=t0*(1-a); q.d=d0*fa; g=lin(INKN if to=='ink' else PAPER); q.color=tuple(x+(y-x)*a for x,y in zip(c0,g)); q.edge=tuple(x+(y-x)*a for x,y in zip(e0,g)); q.inkcolor=tuple(x+(y-x)*a for x,y in zip(i0,g))
+    HB_=(66,46,162,164); hring=Inks(E,2,HB_); piv=E.node(x=HX_,z=HZ_+(Him.HZ-FACE['z'])*sc); hatn=piv.node(); T0=npos(2,HB_[0],HB_[3]); T1=npos(2,HB_[2],HB_[1]); hq=hatn.sheet(None,INKN,rect=(T0[0]-piv.x,T0[1]-piv.z,T1[0]-piv.x,T1[1]-piv.z),d=.004,th=0,flags=0,gcon=.06,gbump=.2,name='hatink'); hq.visible=False; hst=dict(k=None)
+    hreal=np.maximum(big['희'][0][0],big['희'][1][0]); top_real=crop(np.maximum(big['희'][0][0],big['희'][1][0]*(yy<106.5-.0*xx)*((xx<113)|(yy<103))),HB_); low_real=np.clip(crop(hreal,HB_)-top_real,0,1)
+    def hieut(k,w=1.):
+        """draw the letter ㅎ on its own two sheets; k 0 cursive .. 1 round"""
+        k=round(k,3)
+        if hst['k']!=k:
+            hst['k']=k; A,B_,C_=hstrokes(k); a=drawstrokes([A,B_],HB_); l=drawstrokes([C_],HB_)
+            if k<.12: v=k/.12; a=a*v+top_real*(1-v); l=l*v+low_real*(1-v)
+            hq.alpha=mask_tex(a); hring.q.alpha=mask_tex(l)
+        hq.visible=hring.q.visible=True
+    # ---- light: a lamp from the upper left; at the end his own
+    S.amb='#c9a77c'; S.top='#fff0d8'; key=S.light(Light(-1.9,2.3,3.4,24,'#ffdcaa',r=.42)); fill=S.light(Light(2.4,-1.2,4.4,8,'#ffe9d0',r=1.2)); his=S.light(Light((HX_)*K-.10,(HZ_)*K+.36,.62,0,'#ffa84e',r=.12,range=2.6))
+    TS=[W[0],W[1],W[2]]; A1,A2,A3=(.02,.66),(.16,.82),(1.62,2.34); A4,A5=(1.86,2.58),(3.02,3.86)
+    for (a,b_),x,n in ((A1,-.6,'the sickle'),(A2,.3,'the window frame'),(A3,-.4,'the first moon'),(A4,.5,'the second moon'),(A5,.6,'the hat with the round face')): c.snd('whoosh',a+.05,.35,x,n+' sails in'); c.snd('paper',b_-.03,.35,x*.5,n+' lands on the envelope')
+    for i,x in enumerate(TS): c.snd('fold',x,.9,(-.3,0,.3)[i],'the strokes slide into place')
+    r0,r1=N[5]-.10,N[5]+.42; g0,g1,g2,g3,g4=7.20,7.36,7.76,8.12,8.42; c.snd('lamp_on',N[5]+.04,.35,.3,'soft: his light goes on in the last letter'); c.snd('cloth',g1,.40,.3,'the hat is lifted'); c.snd('tap',g4,.40,.3,'the hat settles')
+    rest=dict(m=None); LA=((.36,.80),(2.04,2.52),(3.46,3.86))         # while the cut-outs land, the strokes they stand for fade
+    def up(t):
+        p=twos(t); z=clamp(t/4.8); z=.45*z*(2-z)+.55*smoother(z); q=smoother(clamp((t-5.0)/3.4)); hw=1.42+(.945-1.42)*z-.045*q; shoot(S,front(.016*z+.05*q,.028*z,hw),ap=.03,focus=None)
+        live=p>=r0
+        if live and rest['m'] is None:
+            m=np.zeros((H_,W_),np.float32); [syllable(i,1.,m) for i in range(3)]; full=cv2.resize(cv2.dilate((hreal>.02).astype(np.uint8),np.ones((9,9),np.uint8)).astype(np.float32),(0,0),fx=R*CU/4,fy=R*CU/4,interpolation=cv2.INTER_LINEAR); n=full.shape[0]; x0=int(round(W_/2+NLAY[2][1]*R-n/2)); y0=int(round(H_/2+NLAY[2][2]*R-n/2)); m=m.copy(); m[y0:y0+n,x0:x0+n]*=1-np.clip(full,0,1); rest['m']=mask_tex(m)
+        if live: f.ink=rest['m']; f._key='rest'
+        else: ink([ramp(p,x-.06,x+.42,lambda v:v) for x in TS],[1-.45*ramp(p,a,b_)*(1-ramp(p,x-.06,x+.10)) for (a,b_),x in zip(LA,TS)],[(1-ramp(p,a,b_)) if p<x+.55 else 1. for (a,b_),x in zip(LA,TS)])
+        # the cut-outs
+        sk.sail(p,*A1,(-.34,.17),spin=75,big=1.2); wi.sail(p,*A2,(-.02,-.30),spin=-50,big=1.0); m1.sail(p,*A3,(-.42,-.02),spin=-90,big=1.0); m2.sail(p,*A4,(.02,.30),spin=80,big=1.0)
+        for th,x in ((sk,TS[0]),(wi,TS[0]+.06),(m1,TS[1]),(m2,TS[1]+.06)): th.melt(clamp((p-x-.10)/.50))
+        # him: lands, melts, comes back
+        if not live:
+            k=clamp((p-A5[0])/(A5[1]-A5[0])); u=clamp((p-TS[2]-.10)/.52); fl.visible=0<k and u<.55; e_=1-(1-k)**2.1; e_=.25*k+.75*smooth(e_) if k<1 else 1.; w=1-e_; fl.x=HX_+.36*w+.05*math.sin(k*7)*w; fl.z=HZ_+.19*w+.03*math.sin(k*9)*w; fl.d=.012+1.25*w**1.15; fl.rot=-42*w+6*math.sin(k*8)*w; fl.yaw=34*math.sin(k*8.5+.6)*w; fl.pitch=-20*math.sin(k*7+1.9)*w; fl.sx=fl.sz=1+1.0*w; a=smooth(u/.42); tint(a,a); h.hat.sz=1-.97*smooth((u-.10)/.38); h.hat.z=h.HZ; h.hat.rot=0; h.hat.x=0
+            if 0<u<1: hieut(1-smoother((u-.30)/.66)); hq.d=hring.q.d=.030*(1-u)+.003; hatn.z=hatn.rot=hatn.x=0; hv=smooth(u/.18); hq.color=hring.q.color=mix('#4b4348',INKN,hv)
+            else: hq.visible=hring.q.visible=False
+            L=0.
+        else:
+            k=over(ramp(p,r0,r1,lambda v:v),1.1); hieut(clamp(k,0,1.0)); a=1-ramp(p,r0+.22,r0+.60); fl.visible=p>=r0+.20; fl.x,fl.z,fl.d=HX_,HZ_,.004; fl.rot=fl.yaw=fl.pitch=0; fl.sx=fl.sz=1; tint(a,a); h.hat.sz=max(.03,over(ramp(p,r0+.20,r0+.58,lambda v:v),1.6)); L=kf(p,(g0,0),(g1,-.13),(g2,1.),(g2+.18,.92),(g3,.98),(g4,-.05),(g4+.09,0)); hv=ramp(p,r0,r0+.2); hq.d=.004+.030*hv; hring.q.d=.004+.024*hv; hq.color=hring.q.color=lin(INKN)
+            dz=.100*L*sc; hatn.z=dz; hatn.rot=h.hat.rot=-11*max(0,L); hatn.x=.016*max(0,L)*sc; h.hat.x=.016*max(0,L); h.hat.z=h.HZ+.100*L; h.neck.rot=0
+        g=ramp(p,N[5]-.02,N[5]+.75); fl_=1+.05*math.sin(p*9)*math.exp(-max(0,p-N[5])*2.); his.power=.62*g*fl_; key.power=21*(1-.66*g); fill.power=7*(1-.62*g); S.ambk=.30-.06*g; S.topk=.10-.04*g; S.amb=mix('#c9a77c','#8c86c4',g)
     return up
