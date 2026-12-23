@@ -143,7 +143,7 @@ def compose():
     swell('strings',[(b[1],96),(b[4],104),(b[6],92),(b[7]+.2,8)]); [(note('glock',q,p,.8,60),note('drum',q,[42],.1,40)) for q,p in zip(k,('B5','D6','A5'))]
     s=S['s6e']; note('harp',s+.40,['D3','A3','D4','F#4'],1.6,36,arp=.06); note('celesta',s+.9,'A5',1.,32); t=CUE[('s6e','w7')]+L['w7']['dur']; note('bass',t+.02,'D2',.4,74); [note('pizz',t+.02+.26*q,['F#3','A3','D4'],.18,60-6*q) for q in (1,2)]
     s=S['s6f']; b=[s+.35,s+1.75,s+3.15,s+4.5,s+5.75]
-    for i,(ba,c) in enumerate(CH[8:12]): note('bass',b[i],ba,1.3,56); note('piano',b[i],[ba]+c,1.4,42,arp=.05); [note('piano',b[i]+(b[i+1]-b[i])*q/3,c,.5,30) for q in (1,2)]; pad('strings',b[i],b[i+1]-b[i]+.04,[P(q)+(12 if j==0 else 0) for j,q in enumerate(c)],48)
+    for i,(ba,c) in enumerate(CH[8:12]): note('bass',b[i],ba,1.3,56); note('piano',b[i],[ba]+c,b[i+1]-b[i]-.22,42,arp=.05); [note('piano',b[i]+(b[i+1]-b[i])*q/3,c,.28,30) for q in (1,2)]; pad('strings',b[i],b[i+1]-b[i]+.02,[P(q)+(12 if j==0 and i<3 else 0) for j,q in enumerate(c)],48)
     mel('cello',b,TH[8:12],0,66,.99); mel('piano',b,TH[8:12],12,40); swell('strings',[(b[0],40),(b[1],84),(b[3],70),(b[4]+.3,6)]); swell('cello',[(b[0],70),(b[1],108),(b[3],84),(b[4],30)])
     s=S['s6g']; q=[s+.55,s+1.15,s+1.6,s+2.05]; hit4(q,6,52,sts=('celesta',)); note('harp',q[3]+.02,['D3','A3','D4','F#4','A4'],2.,48,arp=.05); pad('slow',q[0],q[3]-q[0],['G3','B3','A4'],36); pad('slow',q[3],1.4,['D3','A3','F#4'],38); swell('slow',[(q[0],10),(q[2],62),(q[3]+.6,66),(q[3]+1.5,4)])
     T=syl('s6h','w8'); 

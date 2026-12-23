@@ -141,6 +141,47 @@ def backview(n,arms=True):
     for q in n.backv.sheets[-4:]: q.visible=False
     for a in (n.armL,n.armR): a['up'].visible=arms
     return n
+# >>> helpers
+def aim(arm,ang): arm['hand'].rot=ang-arm['up'].rot-arm['lo'].rot                                 # direction of the hand on the picture: 0 down, 90 right, 180 up
+def hand(p,arm,x,z,ang,d=None,s=1.,elbow=None):
+    """key pose of an arm as in s1: wrist at (x,z) from the feet, hand pointing to `ang`, d = depth in front of the body, s = size of the hand"""
+    p.reach(arm,x,z,0,elbow); aim(arm,ang); arm['hand'].sx=arm['hand'].sz=s
+    if d is not None: arm['up'].d=d
+def waist(p,rot,zp=.6,x=0.,z=0.): r=math.radians(rot); p.hip.rot=rot; p.hip.x=x+math.sin(r)*zp; p.hip.z=z+zp*(1-math.cos(r))   # bow from the waist
+class Faces:
+    """more faces for the two women: eyes 'warm' (his eyes in scene 5: open, two lights, the cheek lifts the lid), 'wink' (the eye on side `winks` is shut), 'down' (she looks down, lids half closed); mouth 'laugh' (open wide, s.jaw 0..1)"""
+    winks=1; jaw=1.
+    def draw_face(s):
+        e,m=s.eyes,s.mouth; F=s.feat; t=s.turn; lx,lz=s.look; sq=1-.22*abs(t); X=lambda x:x*sq+t*.105
+        if e in('warm','wink','down'): s.eyes='open'
+        if m=='laugh': s.mouth='u'
+        super().draw_face(); s.eyes,s.mouth=e,m
+        def add(g,c,d,**k): q=s.S(F,g,c,d=d,wob=0,**k); F.sheets.remove(q); X_.append(q)
+        X_=[]
+        if e in('warm','wink'):
+            for k in (-1,1):
+                ex,ez=X(k*.092),.232; i=3 if k<0 else 7
+                if e=='wink' and k==s.winks:
+                    for q in F.sheets[i+1:i+4]: q.visible=False
+                    F.sheets[i].z=-.012; add(stroke([(ex-.036,ez-.012),(ex,ez+.012),(ex+.036,ez-.012)],[.007,.0155,.007]),INKC,.0045,th=.002); add(stroke([(ex+k*.040,ez-.016),(ex+k*.056,ez-.024)],[.006,.003]),'#b87f5c',.0045,th=0,flags=0)
+                else:
+                    if e=='wink': F.sheets[i].z=.014
+                    px,pz=ex+lx*.012,ez+lz*.010; add(ell(px+.0065,pz-.008,.0036),'#fff8ec',.007,th=0,emi='#ffffff',glow=.10,flags=0); add(stroke([(ex-.030,ez-.027),(ex,ez-.0335),(ex+.030,ez-.027)],[.003,.006,.003]),'#b87f5c',.0045,th=0,flags=0)
+        if e=='down':
+            for k in (-1,1):
+                ex,ez=X(k*.092),.232; i=3 if k<0 else 7; px,pz=ex+lx*.014,ez-.012; L=[(ex-.036,ez+.002),(ex+lx*.004,ez+.008),(ex+.036,ez-.001)]
+                for q in F.sheets[i+1:i+4]: q.visible=False
+                add(clip(ell(px,pz,.0185,.0215),poly([(a,b) for a,b in curve(L,10,.5,False)]+[(ex+.05,ez-.1),(ex-.05,ez-.1)])),INKC,.0045,th=.002); add(stroke(L,[.006,.012,.006]),INKC,.0065,th=.002); add(ell(px-.006,pz+.002,.0050),'#fff8ec',.0075,th=0,emi='#ffffff',glow=.10,flags=0)
+        if m=='laugh':
+            [setattr(q,'visible',False) for q in F.sheets if q.color==lin('#7a2620')]; mx=X(0)+t*.012; j=max(.12,s.jaw); w=.050+.012*j; h=.020+.052*j; top=.074; g=blob([(mx-w,top+.006),(mx-w*.45,top-.004),(mx,top-.006),(mx+w*.45,top-.004),(mx+w,top+.006),(mx+w*.66,top-h*.66),(mx,top-h),(mx-w*.66,top-h*.66)])
+            add(g,'#7a2620',.0045,th=.002); add(clip(ell(mx,top-h*1.02,w*.60,h*.46),g.buffer(-.003)),'#d86b62',.007,th=0,flags=0); add(stroke([(mx-w-.004,top+.010),(mx-w-.012,top+.002)],[.006,.003]),'#9a4a40',.0045,th=0,flags=0); add(stroke([(mx+w+.004,top+.010),(mx+w+.012,top+.002)],[.006,.003]),'#9a4a40',.0045,th=0,flags=0)
+        F.sheets[1:1]=X_
+class Wry(Faces,Wife): pass
+class Nb(Faces,Neighbour): pass
+def ear(p,side=-1,k=1.45,x=.276,z=.205,d=.012):
+    """the big listening ear of s1e, now it peeps out of her curls"""
+    n=p.head.node(x=side*x,z=z,d=d); q=p.S(n,ell(side*.012,0,.052*k,.066*k,side*-12),mix(SKIN,SKIN2,.35),d=0,bevel=1.4); inked(q,p.ppu,lambda line,dot:[line([(side*(.012+a)*k,b*k) for a,b in ((-.030,-.030),(-.004,-.044),(.024,-.020),(.026,.018),(.006,.040),(-.018,.026),(-.012,.004),(.004,-.006))],.010)],'#a8643f'); return n
+# <<< helpers
 @shot('s6b',exp=1.04,sat=1.16)
 def s6b(c):
     S,R=lane6(c,ts=0.); st=Stop(S); br=snowbranch(S,1.98,3.10,3.4,s=.62); A,B=2.45,3.60
@@ -242,6 +283,41 @@ def s6d(c):
         z=smoother(t/c.dur); look(S,-2.07,1.32,7.4-.25*z,-2.07,1.34,.8,fov=30,ap=.03,focus=6.1-.25*z)
     return up
 
+# >>> s6e
+@shot('s6e',exp=1.04,sat=1.16)
+def s6e(c):
+    """the same two-shot, the same bow and the same cupped hand as in s1e (there: bow .65 s and hand .18 s before the line), now she is the one who hears so badly.
+    She sees the bandage on the healthy hand, she knows it from herself, and does what he did: she has not noticed anything, she is only hard of hearing"""
+    S,R=lane6(c,ts=1.); st=Stop(S,t=1.); st.n.z=-.22; st.header(1.); R['pharm'].x+=.62; st.sign.visible=False; st.mast.visible=False; nopots(R); R['salon'].z=.10
+    NX,WX,CX=-2.68,-1.46,-2.07; T=c.syl('w7'); TO=c.syl('o1'); H=c.at('w7'); B0,B1,E=H-.65,H-.15,H-.18; WK,LA,P1=T[9],4.70,5.04
+    w=Wry(S,x=WX,d=1.28,ppu=820); w.scarfn.visible=True; er=ear(w,-1); n=Nb(S,x=NX,d=1.50,ppu=820); bandage(n,n.armR)
+    c.snd('cloth',.18,.35,-.3,'she brings her hands to the front for the bow'); c.snd('cloth',P1,.6,0,'the bandaged hand pats her arm twice: there is nothing wrong with it'); c.snd('tap',P1,.25,0,'soft pat'); c.snd('cloth',P1+.29,.45,0,'second pat'); c.snd('cloth',B0+.1,.5,.3,'her sleeve: she bends and cups her ear, the same sound as his coat in s1e')
+    HIP=(.285,.44,40,.03,1.); SIDE=(.275,.47,8,-.012,1.); SIDEL=(-.268,.50,0,-.012,1.); EAR=(-.408,.915,184,.150,1.22)
+    BL=(-.30,.46,0,-.03,1.); FL=(-.085,.700,75,.080,1.); BR=(.30,.46,0,-.03,1.); FR=(.085,.725,-62,.100,1.); UP=(.200,.840,150,.130,1.05); PAT=(.520,.745,96,.130,1.05); OFF=(.470,.835,118,.130,1.05)
+    def up(t):
+        p=twos(t); stand(w); stand(n)
+        # she: hears the thanks, sees the bandage, thinks for a moment ... and has bad ears
+        an=ramp(p,B0-.14,B0)-ramp(p,B0,B0+.14); b=over(ramp(p,B0,B1),1.1)*(1-.22*ramp(p,3.12,3.42)); cu=ramp(p,E-.20,E); pu=sum(math.exp(-abs(p-q)*8) for q in T); gl=ramp(p,.92,1.02)*(1-ramp(p,1.24,1.32)); sh=math.sin((p-4.9)*17)*ramp(p,5.0,5.15); hit=sum(math.exp(-max(0,p-a)*9)*(p>=a) for a in (P1,P1+.29))
+        waist(w,-2.2*an+23*b+1.6*pu-2.4*hit,.42,x=.018*hit,z=.010*sh); w.hip.sz=1+.012*an+.003*math.sin(p*2); w.neck.rot=1.5*(1-b)-2.5*an+7*b+2.5*pu+4.5*gl; w.feat.z=-.012*gl; w.hf.z=-.006*gl
+        hand(w,w.armL,*kf(p,(E-.24,SIDEL),(E,EAR),f=lambda u:over(u,1.1)),elbow=1); w.armL['hand'].rot+=5*pu*cu; hand(w,w.armR,*kf(p,(B0,HIP),(B0+.35,SIDE)),elbow=1)
+        er.sx=er.sz=max(.01,.62+.38*over(cu,2.4)); er.visible=p>E-.12; w.scarfn.sheets[1].rot=-.8*w.hip.rot+3*spring(p-B1,8,2.5)
+        lk=kf(p,(.0,(-1,.0)),(1.22,(-1,.0)),(1.30,(-1,.35)),(3.10,(-1,.25)),(3.20,(-.1,-.1)),(3.42,(-.1,-.1)),(3.52,(-1,.2)))
+        ey='shut' if .30<=p<.42 or 2.75<=p<2.87 or 3.92<=p<4.0 else 'down' if .92<=p<1.25 else 'wink' if WK+.08<=p<5.0 else 'smile' if p>=5.42 else 'warm'
+        act(w,p,turn=-.35-.12*b,look=lk,eyes=ey,mouth_=mouth('w7',p-H,rest='smile') if p<T[-1]+.42 else 'smile',brow=.15+.65*b-.3*gl,seed=2,blink=False); loud(w,1.32)
+        # the neighbour: thanks with a shy bow, meets a big ear, wants to say it again, understands, laughs
+        bow=ramp(p,.56,.86)*(1-ramp(p,1.24,1.56)); re=ramp(p,1.62,1.80)*(1-.55*ramp(p,2.9,3.3)); lg=ramp(p,LA,LA+.14); q=max(0,p-LA); ha=abs(math.sin(q*11.5))*lg*(1-.45*clamp(q/1.2)); inh=ramp(p,4.52,4.68)*(1-ramp(p,LA,LA+.10)); again=ramp(p,2.96,3.08)*(1-ramp(p,3.38,3.50))
+        waist(n,-7*bow+4.0*re*(1-lg)-3.0*again+2.2*lg-1.2*ha,.42,z=-.012*bow+.016*ha); n.hip.sz=1-.020*bow+.022*inh+.012*again+.003*math.sin(p*2.2); n.neck.rot=-9*bow+2.5*re*(1-lg)+5.0*lg-3.5*ha; n.neck.z=.80-.022*bow+.010*inh
+        hand(n,n.armL,*kf(p,(.12,BL),(.42,FL),(LA,FL),(LA+.25,(-.090,.690,70,.080,1.)))); hand(n,n.armR,*kf(p,(.08,BR),(.38,FR),(LA-.04,FR),(LA+.16,UP),(P1,PAT),(P1+.06,PAT),(P1+.17,OFF),(P1+.29,PAT)))
+        ln=kf(p,(0,(.3,-.9)),(.34,(.3,-.9)),(.44,(1,.2)),(.60,(1,.0)),(.72,(.5,-1)),(1.40,(.5,-1)),(1.60,(1,.0)),(1.95,(1,-.1)),(2.05,(1,-.45)),(2.55,(1,-.45)),(2.70,(1,.1)))
+        en='shut' if .74<=p<1.34 else 'smile' if p>=LA else 'warm' if p>=4.52 else 'wide' if 1.62<=p<2.62 or 3.38<=p<3.7 else 'open'
+        mn=mouth('o1',p-c.at('o1'),rest='shut'); n.jaw=clamp(.55+.45*ha+.3*math.exp(-q*4))
+        if p>=LA: mn='laugh'
+        elif p>=4.52: mn='smile'
+        elif 3.0<=p<3.40: mn='o'
+        act(n,p,turn=kf(p,(0,.10),(.36,.10),(.50,.42),(4.6,.45),(4.9,.30)),look=ln,eyes=en,mouth_=mn,brow=kf(p,(0,.7),(1.5,.7),(1.7,1.0),(2.6,.9),(3.4,1.0),(4.3,.4),(4.55,.9),(4.9,.5)),seed=5,blink=2.6<p<4.4)
+        z=smoother(t/c.dur); look(S,CX,1.24,5.4-.18*z,CX,1.15-.01*z,1.40,fov=36.5,ap=.012,focus=3.8)
+    return up
+# <<< s6e
 @shot('s6f',exp=1.06,sat=1.14)
 def s6f(c):
     S,R=lane6(c,ts=1.,salon=-6.6); st=Stop(S,x=-3.62,t=1.); L=R['signs']['행복약국'].L; HX,TS,TG=-1.36,.50,1.62; WX=-1.18

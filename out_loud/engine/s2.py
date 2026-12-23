@@ -290,3 +290,47 @@ def s2b(c):
     for x in (.95,1.9,2.9): c.snd('cloth',x,.30,-.15,'one turn of the bandage')
     c.snd('cloth',3.86,.45,-.1,'the knot is pulled tight'); c.snd('step_soft',2.80,.16,.45,'socks on a wooden corridor floor, behind the door'); c.snd('step_soft',3.05,.18,.4,'behind the door'); c.snd('step_soft',4.62,.14,.45,'going away'); c.snd('step_soft',4.88,.10,.5,'going away')
     return up
+# ------------------------------------------------------------------ s2e: almost said
+class Wet:
+    """the lane after rain. Every puddle (outline in x,d) is a hole in the ground; under it hangs the mirrored world: put a node into .mir.kids and it is reflected (its feet have to stand on z=0)"""
+    def __init__(s,S,color,holes,rim,film,sheen,near=5.0,far=-4.,x0=-6.5,x1=7.,ppu=100):
+        s.near=near; P=lambda q:affinity.translate(affinity.scale(q,1,-1,origin=(0,0)),0,near); s.g=g=S.node(z=0,d=near,pitch=-90); s.H=H=[P(q) for q in holes]; s.mir=S.node(sz=-1)
+        g.sheet(cut(rrect(x0,0,x1-x0,near-far,0),*H),color,name='wet',gscale=.3,gcon=.3,warp=.05,lm=26,ppu=ppu,wob=0,th=0,bevel=.3)
+        g.sheet(cut(union(*[q.buffer(.055) for q in H]),*H),rim,d=.004,ppu=ppu,wob=0,th=0,flags=0,bevel=.3,gscale=.3,gcon=.3)
+        f=g.sheet(union(*[q.buffer(.02) for q in H]),film[0],d=-.012,ppu=60,wob=0,th=0,flags=UNLIT|SHARP,bevel=0,grain=-1); f.alpha=None; f.b=(x0,0,x1,near-1.2); f.alpha=mask_tex(np.full((4,4),film[1],np.float32))
+        r=np.random.default_rng(5).standard_normal((256,384)).astype(np.float32); r=cv2.GaussianBlur(r,(0,0),sigmaX=9,sigmaY=1.3); r/=r.std(); y=np.linspace(1,0,256)[:,None]; q=g.sheet(None,sheen[0],rect=(x0,0,x1,near-far),d=.008,flags=UNLIT|ADD|SHARP,grain=-1); q.alpha=mask_tex(np.clip((.5+.28*r)*sheen[1]*(.25+.75*y**1.0),0,1))
+@shot('s2e',exp=1.08)
+def s2e(c):
+    from s1 import HB,WF,face,hand,steps_of
+    S=c.S; key,fil=dusk(S); S.sheets.clear(); S.kids.remove(S.skyn); far=S.node()
+    ST=((0,'#ffc27a'),(.10,'#ffb06e'),(.17,'#f08f78'),(.25,'#b673a4'),(.36,'#6a5cac'),(.6,'#363f8c'),(1,'#25306f'))
+    sky(far,stops=ST,moon=None,stars=0,hills=(),z0=0,z1=7,glow=1.05)
+    for i,(col,z,d,a) in enumerate((('#8a6596',1.02,-4.6,.16),('#574a83',.80,-3.9,.12),('#3b3563',.52,-3.1,.07))): far.sheet(poly([(-14,0)]+[(x,z+a*(math.sin(x*.62+i*2.1)+.5*math.sin(x*1.37+i))) for x in np.linspace(-14,14,60)]+[(14,0)]),col,d=d,ppu=70,wob=.006,name=f'dhill{i}')
+    R=street(S,glow=.62)
+    for n in ('pharm','salon','soup'): R[n].visible=False
+    R['rice'].x=-1.75; R['tofu'].x=-4.0
+    for k_,s in R['signs'].items(): s.set(.75,0)
+    pud=[blob([(.55,2.62),(.80,2.30),(1.35,2.16),(1.85,2.30),(2.05,2.58),(1.60,2.84),(1.0,2.88)]),blob([(-1.7,2.1),(-1.2,1.95),(-.75,2.05),(-.85,2.28),(-1.4,2.32)]),blob([(2.5,1.75),(2.9,1.62),(3.35,1.72),(3.2,1.92),(2.7,1.95)])]
+    W=Wet(S,'#5b4a58',pud,'#3a2f46',('#2a2c66',.22),('#e08a90',.10)); mir=W.mir; mir.kids+=[R['rice'],R['tofu'],far]
+    for q in (key,fil): mir.light(Light(q.x,q.z,q.d,q.power*.8,q.color,r=q.r))
+    m=HB(S,x=0,d=1.30,ppu=460); w=WF(S,x=0,d=1.62,ppu=460); bandage(w,w.armR); mir.kids+=[m.root,w.root]
+    W0,H0=-.72,.41; SW,SH=.375,.5
+    def go(t,v,t1,t2): return v*(min(t,t1)+(0 if t<t1 else (lambda u:u-u*u/(2*(t2-t1)))(min(t,t2)-t1)))
+    wd=lambda t:.1875+go(t,.62,.97,2.05)+(.5*(t-4.0)**2 if t>4.0 else 0)
+    hd=lambda t:.25+go(t,.62,2.55,3.10)+(0 if t<3.7 else .62*((t-3.7)**2/.8 if t<4.1 else (t-4.1)+.2))
+    from s1 import branch
+    br,pers=branch(S,2.05,2.42,.62,2.45)
+    face_light(S,.3,1.5,4.2,1.6,r=.5,range=4.)
+    def up(t):
+        p=twos(t); m.root.x=H0+hd(p)-.25; w.root.x=W0+wd(p)-.1875
+        ph=walk(m,p,hd(p),step=SH,sway=2.2,lift=.05,legs=20); walk(w,p,wd(p),step=SW,sway=3.0,lift=.045,legs=20)
+        m.bend(m.armR,9+12*math.sin(ph),-8); m.bend(m.armL,-9+12*math.sin(ph),8)
+        tl=ramp(p,2.95,3.22)*(1-ramp(p,3.72,3.98)); act(m,p,turn=.45-1.0*tl,eyes='shut',mouth_='shut',seed=1); m.neck.rot=3*tl
+        beh=ramp(p,2.85,3.2)
+        A=(.31,.47,20,-.012,1.); B=(.50,.77,105,-.012,1.); hx,hz,ha,hd_,hs=kf(p,(1.1,A),(1.75,B),(2.55,B),(2.95,A)); hand(w,w.armR,hx,hz,ha,hd_,hs)
+        if beh>0: a=[w.armR[j].rot for j in ('up','lo','hand')]; w.bend(w.armR,*[u+(v-u)*beh for u,v in zip(a,(16,-70,0))]); w.armR['up'].d=-.012-.018*beh
+        w.bend(w.armL,-16,70,0); w.armL['up'].d=-.03
+        o=ramp(p,1.95,2.15)*(1-ramp(p,2.5,2.65)); face(w,p,lid=1.,look=(1.2,.6),turn=.5,brow=.5,mouth_='e' if o>.5 else 'shut',seed=4)
+        breathe(w,p); breathe(m,p+1)
+        z=smoother(t/c.dur); cx=-.14+1.30*z; look(S,cx,1.45,9.6,cx,.80,1.3,fov=30.,ap=.04,focus=8.3)
+    return up

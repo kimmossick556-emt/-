@@ -308,3 +308,98 @@ def s5g(c):
         m.bend(m.armL,-8-92*k*(1-rel)-5*pu*(p>T[0]-.2)*(1-rel),6-4*k*(1-rel)); hh=kf(p,(0,(.26,.66)),(SH,(.26,.66)),(SH+.14,(.30,.86)),(T[0]-.05,(.27,.92)),(T[0]+.05,(.25,1.24)),(2.1,(.25,1.24)),(2.45,(.10,.98)),(c.dur,(.10,.98))); hand_to(m,m.armR,hh[0],hh[1],kf(p,(0,5),(SH,5),(SH+.14,30),(T[0]-.05,40),(T[0]+.05,190),(2.1,190),(2.45,280)) if p<2.12 else kf(p,(2.12,190),(2.45,262)),.10)
         sh.set(p); z=smoother(t/c.dur); cx=-1.30-.10*z; look(S,cx,1.36,4.95-.15*z,.50-.22*z,1.36,.4,fov=33,ap=.02,focus=4.4)
     return up
+# ------------------------------------------------------------------ close shots: lids, whites, blown cheeks, a pointing finger, a big listening ear
+def _is(q,d,c): return abs(q.d-d)<1e-6 and tuple(q.color)==tuple(lin(c))
+def lid_eye(s,F,ex,ez,w,lx,lz,R=(.0180,.0215),a=.040,up=.0285,lo=.008,joy=1.,d=.004):
+    """an almond of white between two lids; the pupil can sit in the corner, so that nobody can miss where he looks. joy 0..1: the cheek pushes the lower lid up"""
+    a*=w; y0=-.006-.004*joy; lw=-lo+(lo+.002)*joy; U=[(ex-a,ez+y0),(ex-a*.45,ez+y0*.2+up*.80),(ex+a*.1,ez+up),(ex+a*.62,ez+up*.66),(ex+a,ez+y0)]; D=[(ex+a,ez+y0),(ex+a*.45,ez+lw-.004),(ex-a*.10,ez+lw),(ex-a*.5,ez+lw-.004),(ex-a,ez+y0)]
+    g=clip(poly([tuple(q) for L in (U,D) for q in curve(L,8,.5,False)]),s.facep.g if hasattr(s,'hf0') else ell(0,s.ZC,s.R-.003,s.R-.003))
+    if g.is_empty: return
+    s.S(F,g,'#fffaf0',d=d,th=.003,wob=0,bevel=.3); px,pz=ex+lx*.0185*w,ez+.006+lz*.010; q=clip(ell(px,pz,R[0]*max(.66,w),R[1]),g.buffer(.0015))
+    if not q.is_empty: s.S(F,q,INKC,d=d+.004,th=.002,wob=0,gcon=.02)
+    for x,z,r,gl in ((-.0056,.0074,.0066,.16),(.0054,-.0080,.0033,.08)):
+        h=clip(ell(px+x*w,pz+z,r),g)
+        if h.area>1e-6: s.S(F,h,'#fff8ec',d=d+.007,th=0,wob=0,emi='#ffffff',glow=gl,flags=0)
+    s.S(F,stroke(U,[.005,.0110,.0115,.0095,.005]),INKC,d=d+.005,th=.002,wob=0); s.S(F,stroke(D,[.003,.0055,.0055,.003]),'#9a5f42',d=d+.0055,th=.001,wob=0)
+class Hus(Hub):
+    """Hub for the close shots. eyes='sly': smiling lids with a white and a pupil that can sit in the corner; 'slywink': the same, but the eye s.winks (1 right, -1 left) is shut"""
+    def draw_face(s):
+        e=s.eyes
+        if e not in('sly','slywink'): return super().draw_face()
+        s.eyes='smile'; super().draw_face(); s.eyes=e; F=s.feat; F.sheets[:]=[q for q in F.sheets if not _is(q,.004,INKC)]; th=math.radians(max(-84,min(84,s.turn*s.DEG))); nu=s.nod*.050; lx,lz=s.look
+        for k in (-1,1):
+            ex,ez,c=ball(k*.080,.222,s.R,s.ZC,th,nu); w=max(.42,c)
+            if c<.10: continue
+            if e=='slywink' and k==getattr(s,'winks',1): s.S(F,stroke([(ex-.034*w,ez-.012),(ex,ez+.012),(ex+.034*w,ez-.012)],[.006,.014,.006]),INKC,d=.004,th=.002,wob=0)
+            else: lid_eye(s,F,ex,ez,w,lx,lz)
+class Wih(Wif):
+    """Wif for the close shots: s.puff 0..1 blown cheeks, more eyes: squeeze, sly"""
+    def __init__(s,*a,**k): s.puff=0.; super().__init__(*a,**k)
+    def draw_face(s):
+        e=s.eyes; pf=s.puff; own=e in('squeeze','sly')
+        if own: s.eyes='smile'
+        super().draw_face(); s.eyes=e; F=s.feat; th=math.radians(max(-70,min(70,s.turn*s.DEG))); nu=s.nod*.055; lx,lz=s.look
+        if own: F.sheets[:]=[q for q in F.sheets if not _is(q,.004,INKC)]
+        for k in (-1,1):
+            ex,ez,c=ball(k*.092,.232,s.R,s.ZC,th,nu); w=max(.45,c)
+            if c>.10 and e=='squeeze': s.S(F,stroke([(ex+k*.032*w,ez+.020),(ex-k*.024*w,ez-.001),(ex+k*.032*w,ez-.020)],[.007,.013,.007],tension=.15),INKC,d=.004,th=.002,wob=0)
+            if c>.10 and e=='sly': lid_eye(s,F,ex,ez,w,lx,lz,R=(.0175,.0200),a=.038,up=.026)
+            if pf>.02:
+                x,z,c=ball(k*.165,.112,s.R,s.ZC,th,nu)
+                if c>.02: s.S(F,ell(x+k*.012*pf,z,(.082+.052*pf)*max(.45,c),.080+.030*pf),s.skin,d=-.0035,th=.006,wob=0,bevel=.8,round=.02); s.S(F,ell(x+k*.018*pf*max(.3,c),z+.018-.006*pf,(.058+.022*pf)*max(.35,c),.044+.018*pf),mix(BLUSH,'#e0503c',.25*pf),d=.0025,th=.003,wob=0,bevel=.4,round=.02,trans=.2)
+def puffed(p,v):
+    """blow up her cheeks"""
+    v=round(max(0.,v),2)
+    if p.puff!=v: p.puff=v; p._st=None
+def waist(p,rot,zp=.6,x=0.,z=0.): r=math.radians(rot); p.hip.rot=rot; p.hip.x=x+math.sin(r)*zp; p.hip.z=z+zp*(1-math.cos(r))   # bow from the waist
+def sink(p,y):
+    """knees bend: the coat comes down over the legs, the feet stay where they are"""
+    p.root.z=-y
+    for l in p.legs: l.z=l._z+y
+def pose(p,arm,x,z,ang,d=None,s=1.,elbow=None):
+    """hand_to with the size of the hand: a key pose that kf() can blend"""
+    hand_to(p,arm,x,z,ang,d,elbow); arm['hand'].sx=arm['hand'].sz=s
+def finger(p,arm,L=.07,w=None):
+    """raised index finger (continues the hand)"""
+    w=w or (.034 if p.H<1.6 else .040); n=arm['hand'].node(d=.004); p.S(n,stroke([(-.004,-.045),(.0,-.05-L*.6),(.002,-.05-L)],[w*1.1,w,w*.86]),mix(p.skin,SKIN2,.35)); return n
+def bigear(p,side=1,k=1.35):
+    """a big listening ear on one side of his head"""
+    n=p.head.node(x=side*.232,z=.17,d=.006); p.S(n,ell(side*.012,0,.052*k,.066*k,side*-12),SKIN2,d=0,bevel=1.4); p.S(n,ell(side*.010,-.002,.028*k,.040*k,side*-12),mix(SKIN2,'#9c5a3c',.45),d=.006,th=0,wob=0,flags=0); return n
+def steps_of(c,dist,step,a,b,name,gain=.5,pan=0.,note=''):
+    """a foot lands whenever the distance walked passes (k+1/2) steps"""
+    k0=None
+    for i in range(int(a*24),int(b*24)+1):
+        k=math.floor(dist(i/24)/step-.5)
+        if k0 is not None and k!=k0: c.snd(name,i/24,gain,pan,note)
+        k0=k
+# ================================================================ s5e
+TALK5=dict(hb=(-.50,3.40),w=(.66,2.30),steps_up=.36,finger=.36,hears=.44,he_turns=.62,bend=(1.95,2.45),ear=2.42,puff=3.12,gives_up=3.5)      # TALK of s1e seen from the other side: x mirrored, he is the near one
+@shot('s5e',exp=1.10)
+def s5e(c):
+    """replay of s1e from the other side: HB near and left, W far and right. Same gestures at the same times, but now we see his eyes: he hears every word (.44), enjoys it, plays deaf for her (2.6) and shares the joke with us (3.2)"""
+    K=TALK5; S=c.S; a=across(S,poster='불조심',wallx=.1); TW=c.syl('w1'); T3=c.syl('h3'); B0,B1=K['bend']; E=K['ear']; PF=K['puff']; GU=K['gives_up']
+    m=Hus(S,x=K['hb'][0],d=K['hb'][1],ppu=900); er=bigear(m,1); finger(m,m.armL); w=Wih(S,x=K['w'][0],d=K['w'][1],ppu=900); finger(w,w.armL,L=.075)
+    sg=Sign(S,'국밥','song-myung-400',.86,1.99,.9,1.02,.40,size=.35,seed=51,color='#ff8c3a'); sg.set(.62,1.)
+    face_light(S,-.25,1.60,5.2,2.6,r=.5,range=5); face_light(S,.65,1.30,4.6,1.6,r=.4,range=3.2)
+    st=lambda t:.46*(1-out(t/.36,1.7)); steps_of(c,lambda t:.46-st(t),.20,0,.5,'step_rubber',.7,.3); c.snd('cloth',B0+.1,.5,-.3,'his coat creaks when he bows'); c.snd('puff',PF,.5,.3,'W: blows up her cheeks'); c.snd('sigh',GU,.7,.3,'W: lets the air out, gives up')
+    HUSH=(-.052,.708,177,.125,1.12); CHIN=(-.150,.735,184,.125,1.12); DOWN=(-.300,.420,4,.03,1.); ARM0=(-.67,1.54,232,-.012,1.); SIDE=(-.268,.64,360,-.012,1.); EAR=(.345,1.330,174,.150,1.22); SIDER=(.268,.64,0,-.012,1.)
+    def up(t):
+        p=twos(t)
+        # she: exactly as in s1e
+        x=st(p); w.root.x=K['w'][0]+x; stand(w)
+        if p<.36: walk(w,p,.46-x,step=.20,sway=5,legs=18)
+        tip=ramp(p,.30,.42)*(1-ramp(p,1.75,2.0)); near=ramp(p,2.05,2.45); hit=(p>=T3[0])*math.exp(-max(0,p-T3[0])*2.2)*(1-ramp(p,3.05,3.2)); pf=over(ramp(p,PF,PF+.26,lambda x:x),1.5)*(1-ramp(p,GU,GU+.16)); de=ramp(p,GU+.02,GU+.30)
+        w.root.z=.030*tip*(1 if p<1.0 else .7+.3*abs(math.sin((p-.93)*9))); w.hip.rot-=-4.5*tip+3.5*near*(1-de)+2.5*hit; w.hip.sz=1+.022*pf-.024*de+.003*math.sin(p*2.4); w.neck.z=.80+.012*pf-.022*de; w.neck.rot=-(-3*tip+4*near*(1-de)+3*hit+5*de)
+        wag=11*math.sin((p-.98)*16)*ramp(p,.95,1.05)*(1-ramp(p,1.72,1.9)); hx,hz,ha,hd,hs=kf(p,(.10,DOWN),(.36,HUSH),(.86,HUSH),(1.04,CHIN),(GU+.04,CHIN),(GU+.30,DOWN)); pose(w,w.armL,hx,hz,ha-wag,hd,hs); w.bend(w.armR,16,-50); w.armR['up'].d=-.03
+        ey='squeeze' if T3[0]+.04<p<3.06 else 'shut' if GU+.10<p<GU+.26 else 'wide' if 2.36<p<=T3[0]+.04 else 'open'
+        nod(w,kf(p,(.0,.25),(.36,.4),(2.0,.4),(2.4,.0),(GU,.0),(GU+.26,-.55))); puffed(w,pf); act(w,p,eyes=ey,mouth_=mouth('w1',p-c.at('w1')) if p<2 else 'shut' if p<GU else ('u' if p<GU+.16 else 'sad'),look=kf(p,(.0,(-1.2,1.0)),(1.95,(-1.2,1.1)),(2.4,(-1.4,.4)),(GU,(-1.4,.3)),(GU+.24,(0,-.6))),turn=kf(p,(0,-1.0),(2.45,-1.0),(GU,-.95),(GU+.26,.05)),brow=kf(p,(0,-.2),(.36,-1.0),(1.9,-.9),(2.4,.5),(PF,-.6),(PF+.2,-1.1),(GU,-1.1),(GU+.2,.35)),seed=5,blink=.9<p<2.2)
+        # he: about to shout the next sign, hears her - the eyes go to her first, then the head -, enjoys every word, then plays deaf
+        up_=1-ramp(p,.60,1.0); an=ramp(p,B0-.14,B0)-ramp(p,B0,B0+.14); b=over(ramp(p,B0,B1),1.1); cu=ramp(p,E-.20,E); pu=sum(math.exp(-abs(p-q)*8) for q in T3); H=K['hears']; us=ramp(p,3.10,3.24)
+        stand(m); pose(m,m.armL,*kf(p,(.52,ARM0),(1.0,SIDE))); waist(m,1.5*up_+2*an-23*b-1.6*pu,.55); sink(m,-.02*an+.135*b); m.hip.sz=1+.010*an+.003*math.sin(p*2)
+        pose(m,m.armR,*kf(p,(E-.24,SIDER),(E,EAR),f=lambda u:over(u,1.1)),elbow=-1); m.neck.rot=-1.5*up_+2*an-7*b-2.5*pu+5*us-1.5*math.sin((p-3.1)*5)*(p>3.1); er.sx=er.sz=max(.01,.62+.38*over(cu,2.4)); er.visible=p>E-.12; m.hat.rot=2.5*pu
+        nod(m,kf(p,(0,.5),(H+.1,.4),(.74,-.12),(1.55,-.15),(B0,.1),(B1,-.1),(3.1,-.1),(3.3,.05)))
+        tu=kf(p,(H,-.55),(.70,.95),(1.50,1.0),(1.64,.35),(1.86,.35),(B1,.75),(3.08,.75),(3.24,.25)); lk=kf(p,(H-.02,(-1.,.6)),(H+.08,(1.25,-.1)),(1.48,(1.25,-.2)),(1.58,(-.35,0)),(1.86,(-.35,0)),(1.98,(1.1,-.2)),(3.06,(1.1,-.2)),(3.16,(-.55,.1)))
+        ey='open' if p<H+.12 else 'sly' if p<B0+.10 else 'open' if p<3.08 else 'slywink' if 3.30<=p<3.62 else 'sly'
+        act(m,p,turn=tu,look=lk,eyes=ey,mouth_='a' if p<H else 'shut' if p<.70 else 'smile' if p<B0 else 'shut' if p<c.at('h3') else mouth('h3',p-c.at('h3'),'smile'),brow=kf(p,(H,.0),(H+.08,.9),(.70,.7),(.90,.15),(1.50,.15),(1.62,.7),(B0,.4),(B1,1.),(3.05,1.),(3.2,.3)),seed=1,blink=.9<p<1.4)
+        z=smoother(t/c.dur); look(S,.0,1.30-.06*z,7.0-.18*z,.0,1.30-.07*z,2.6,fov=32,ap=.02,focus=3.6-.18*z)
+    return up

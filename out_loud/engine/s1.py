@@ -303,13 +303,46 @@ def meal(tb):
 def pill(p,hand,s=1.):
     """a red and cream capsule at the tips of a hand"""
     n=hand.node(z=-.118,d=.012,sx=s,sz=s); a=rrect(-.046,-.021,.092,.042,.021); q=p.S(n,a,'#fff3d8',d=0,th=.012,bevel=1.4); q2=p.S(n,clip(a,box(-1,-1,.0,1)),'#d8372a',d=.003,th=.010,bevel=1.4); return n
+def glass_in(p,hand,s=1.18):
+    """a glass of water held by an arm that comes from the side: palm behind it, thumb in front. returns the node of the glass (keep it upright: n.rot=-angle of the hand)"""
+    n=hand.node(z=-.088,d=.012); n.sx=n.sz=s; p.S(n,poly([(-.036,-.062),(.036,-.062),(.045,.063),(-.045,.063)]),'#d6e8ef',d=0,th=.02,trans=.6,ppu=900,gcon=.06); p.S(n,poly([(-.034,-.058),(.034,-.058),(.040,.030),(-.040,.030)]),'#8fc0d8',d=.004,th=.002,trans=.6,ppu=900,gcon=.06); p.S(n,ell(0,.030,.040,.006),'#e4f3f8',d=.006,th=0,wob=0,ppu=900); p.S(hand,stroke([(.030,-.022),(.030,-.055),(.018,-.090)],[.030,.030,.025]),mix(p.skin,SKIN2,.25),d=.030); return n
+def grip(m,bn,arm,k,w=.25,h=.32,low=-.05):
+    """his hand on the edge of the bag: k=-1 left, 1 right. The hand stays at the side of the bag whichever way the bag is turned"""
+    a=math.radians(bn.rot); vx,vz=k,low*4; ux,uz=vx*math.cos(a)+vz*math.sin(a),-vx*math.sin(a)+vz*math.cos(a); t=min(w*bn.sx/max(abs(ux),1e-3),h*bn.sz/max(abs(uz),1e-3)); return bn.x+vx*t,bn.z+vz*t
 @shot('s1f',exp=1.05)
 def s1f(c):
-    """the room at night, both at the low table in front of an untouched, steaming dinner. Constants: ROOM1. He holds the medicine bag under his brim: a bag with a hat. She is about to take the pill BEFORE eating; the shout stops it before her mouth"""
-    S=c.S; K=ROOM1; r=room(S,cal=K['cal'],lampk=1.); r.lamp.parent.x,r.lamp.parent.d=K['lamp'] if False else (r.lamp.parent.x,r.lamp.parent.d)
-    lp=r.lamp.parent if hasattr(r.lamp,'parent') else None; T=c.syl('h4'); ln=[q for q in r.table.kids if r.lamp in q.kids][0]; ln.x,ln.d=K['lamp']
-    me=meal(r.table); w=WF(S,x=K['w'][0],d=K['w'][1],ppu=620); w.sit(); m=HB(S,x=K['hb'][0],d=K['hb'][1],ppu=620); m.sit(); m.hatz(0); bag=medicine(m.hip.node(z=1.31,d=.14),ppu=700); bag.set(0.)
+    """the room at night, both at the low table in front of an untouched, steaming dinner. Constants: ROOM1. He holds the medicine bag under his brim: a bag with a hat. She is about to take the pill BEFORE eating; the shout stops it before her mouth.
+    bag: on its side .24-.76, upright 1.0, near 1.1-1.5, far 1.6-2.05, then it stands still and the brim leans over to her (2.2-2.9: he looks at her, not at the bag; s5h)"""
+    S=c.S; K=ROOM1; r=room(S,cal=K['cal'],lampk=1.); ln=r.lamp.parent; ln.x,ln.d=K['lamp']; T=c.syl('h4'); HIT=T[0]
+    me=meal(r.table); me.glass.visible=False; w=WF(S,x=K['w'][0],d=K['w'][1],ppu=620); w.sit(); pl=pill(w,w.armR['hand'],1.28); gl=glass_in(w,w.armL['hand'])
+    m=HB(S,x=K['hb'][0],d=K['hb'][1],ppu=620); m.sit(); m.hatz(0); bn=m.hip.node(d=.14); bag=medicine(bn,ppu=700); bag.set(0.); th=[m.S(m.hip.node(d=.185),stroke([(k*.050,-.012),(k*.012,.004),(-k*.040,.012)],[.046,.044,.034]),mix(m.skin,SKIN2,.3)) for k in (-1,1)]; thn=m.hip.kids[-2:]
+    sh=Shout(S,'식후삼십분',T,(.88,1.02),[(-.14,1.56,.35,-7),(.24,1.585,.35,5),(-.225,1.205,.32,6),(.12,1.225,.32,-4),(.475,1.195,.34,6)],d=1.62,hold=.75)
+    r.fill.power=5.2; r.lamp.a.color=r.lamp.b.color='#ffb868'; LP=(1.05,.62); face_light(S,-.36,1.30,2.35,1.05,r=.35,range=1.7); face_light(S,.60,1.22,2.45,1.25,r=.35,range=1.6,color='#ffc68c')
+    A=(0.,1.31,-3.,1.,-2.,0.,0.); B=(0.,1.365,90.,1.,11.,.0,-.02); U=(0.,1.31,0.,1.,0.,0.,0.); N=(.0,1.385,0.,.90,-3.,-.035,0.); F=(.0,1.245,0.,1.20,4.,.020,0.); P=(.0,1.30,2.,1.05,6.,.010,-.035)
+    REST=(.345,.690,315,.09,1.); SEE=(.215,.622,198,.125,1.); LOW=(.225,.590,202,.125,1.); LIPS=(.176,.770,236,.135,1.); STOP=(.232,.742,236,.135,1.)
+    drops=Bits(S,[ell(0,0,.013,.017),ell(0,0,.009,.012)],['#d3ecf7','#a9d3e8'],5,(-.885,.43),HIT,v=1.05,up=1.25,g=5.2,spread=(48,132),d=1.16,life=.42,ppu=900,seed=4,th=.01)
+    for x in T: c.snd('pop',x,1.,.2)
+    c.snd('paper',.22,.6,.45,'he turns the bag on its side'); c.snd('paper',.78,.55,.45,'and back'); c.snd('paper',1.10,.4,.45,'brings it up to his nose'); c.snd('paper',1.56,.6,.45,"holds it at arm's length"); c.snd('paper',HIT+.03,.9,.45,'the bag rattles with the shout'); c.snd('tap',HIT+.06,.5,0,'the dishes hop on the table'); c.snd('tap',K['pill_down'][1]-.03,.4,-.35,'she puts the pill down on the table')
     def up(t):
-        p=twos(t); face(w,p,turn=.5); act(m,p,turn=-.3,eyes='shut'); me.steam(p)
-        look(S,.10,1.22,7.6,.10,1.0,1.1,fov=29.5,ap=.02)
+        p=twos(t); pu=sum(math.exp(-(p-x)*8)*(p>=x) for x in T); fl=(-1)**int(round(p*12)); u=p-HIT
+        # he reads with his nose, then at arm's length, then ... he looks at her
+        bx,bz,br,bs,nr,nz,nx=kf(p,(.20,A),(.46,B),(.76,B),(1.00,U),(1.08,U),(1.28,N),(1.50,N),(1.80,F),(2.06,F),(2.32,P),(9,P),f=lambda q:over(q,1.15)); scan=.030*math.sin((p-1.28)*15)*(1.26<p<1.52); inh=ramp(p,2.84,3.02)*(1-ramp(p,3.06,3.14))
+        bn.x=bx+scan; bn.z=bz+.018*inh+.010*pu*fl; bn.rot=br+4.2*pu*fl-2*inh; bn.sx=bn.sz=bs*(1+.05*pu); m.hip.sz=1+.022*inh+.003*math.sin(p*2.1)-.012*(nz<-.01); m.neck.rot=nr+2.5*inh-3*pu; m.neck.z=1.265+nz+.02*inh; m.neck.x=nx+scan*.8; m.hat.rot=2.*pu*fl; m.hat.d=.165; m.hat.z=.385+.035*spring(u,2.6,5)*(u>0)
+        act(m,p,turn=-.3 if p<2.2 else -.9,eyes='shut',blink=False)
+        for k,arm,n in ((-1,m.armL,thn[0]),(1,m.armR,thn[1])): gx,gz=grip(m,bn,arm,k); n.x,n.z=gx-k*.012,gz; hand(m,arm,gx+k*.052,gz-.062,180-k*36,.100,elbow=-k)
+        # she
+        w_=kf(p,(.10,REST),(.42,SEE),(1.95,SEE),(2.12,LOW),(K['pill_at_lips'],LIPS)) if p<HIT else kf(p,(HIT,LIPS),(HIT+.12,STOP),(K['pill_down'][0],STOP),(K['pill_down'][1],REST)); hand(w,w.armR,w_[0]+.004*fl*(0<u<.5),w_[1],*w_[2:])
+        gz=.505+.05*ramp(p,2.0,2.7)-.03*ramp(p,4.4,4.8); hand(w,w.armL,-.135,gz+.02*math.exp(-max(0,u)*6)*(u>=0),84,.085); gl.rot=-84+7*spring(u,2.6,4)
+        back=ramp(p,2.10,2.78)*(u<0); hit=0 if u<0 else math.exp(-u*3.2); rice=ramp(p,T[2],T[2]+.16)-ramp(p,T[4]+.02,T[4]+.16); dn=ramp(p,K['pill_down'][0]+.02,K['pill_down'][0]+.22)
+        nod=kf(p,(0.,-1.),(.30,-.55),(2.00,-.55),(2.14,-.9),(2.78,1.),(HIT-.01,1.)) if u<0 else .25-1.15*rice-1.0*dn; w.feat.z=.021*nod; w.hf.z=.010*nod
+        lk=(1.4,-2.7) if p<.22 else (1.0,-2.6) if p<2.12 else (.2,.8) if u<.24 else (2.4,.6) if p<T[2]-.04 else (2.3,-2.7) if p<T[4] else (2.4,.5) if p<K['pill_down'][0] else (1.6,-2.8)
+        lid=kf(p,(0,.55),(2.2,.55),(2.46,.0),(HIT-.02,.0),(HIT,1.25),(T[2]-.06,1.2),(T[2]+.06,.72),(T[4]-.02,.72),(T[4]+.08,1.05),(4.45,1.0),(4.62,.6))
+        face(w,p,lid=lid,look=lk,turn=kf(p,(0,.42),(2.0,.42),(2.5,.30),(HIT,.30),(HIT+.10,.55),(T[2],.55),(T[2]+.16,.85),(T[4],.85),(T[4]+.14,.62),(4.5,.62),(4.7,.70)),mouth_='shut' if p<2.45 else 'o' if p<2.62 else 'a' if u<.40 else 'u' if u<.78 else 'shut',brow=kf(p,(0,.1),(2.3,.3),(HIT,.3),(HIT+.06,1.),(T[2],.9),(T[4]+.1,.6),(4.7,.2)),blink=.9<p<1.6,seed=4)
+        w.neck.rot=-5*(1-back)*(u<0)+9*back+(-8*rice-6*dn+5*hit if u>=0 else 0); w.hip.rot=4.5*hit*(u>=0)-1.5*rice+1.0*back; w.hip.z=.030*math.sin(math.pi*clamp(u/.18)); breathe(w,p); w.hf.rot=3.0*hit*(u>=0)+1.6*spring(u,3.,3.5)
+        for q in (w.hairb,w.head.sheets[1]): q.rot=2.4*hit*(u>=0)
+        # the lamp shade, the dishes and the steam feel the shout
+        js=sum(spring(p-x,3.1,6.5) for x in T); jz=sum(math.sin(math.pi*clamp((p-x)/.17))*(p>x) for x in T)
+        for q in (r.lamp.shade,r.lamp.sheets[3]): q.rot=9*js; q.x=.40*math.sin(math.radians(q.rot)); q.z=.060*jz
+        r.lamp.set(1.+.16*js); r.lamp.a.power*=LP[0]/1.6; r.lamp.b.power*=LP[1]/.88; me.z=r.table.h+.006+.010*jz; me.steam(p,min(.62,.75*sum(math.exp(-(p-x)*4)*(p>=x) for x in T))); sh.set(p); drops.set(p)
+        z=smoother(t/c.dur); look(S,.10,1.26,7.5-.30*z,.10,1.035,1.1,fov=27.9,ap=.02)
     return up

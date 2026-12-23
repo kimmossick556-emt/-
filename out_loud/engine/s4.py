@@ -279,3 +279,67 @@ def s4c(c):
         e=ramp(p,.02,.20)*(1-ramp(p,m1+.12,m1+.55)); hx=-.36+(hx+.36)*e; hz=.46+(hz-.46)*e; grip(w,w.armL,hx,hz,elbow=-1); w.front(w.armL,d=.09); grip(w,w.armR,.10,.40,elbow=1); w.front(w.armR,d=.08)
         up_=kf(p,(0,.35),(.35,.8),(1.2,.8),(2.4,1.)); w.feat.z=.020*up_; w.hf.z=.010*up_; w.neck.rot=3.5*up_; act(w,p,eyes='wide' if m1-.1<p<m1+.5 else 'open',mouth_='shut' if p<m1-.2 else 'smile',look=(-1.5,.4+1.0*up_),turn=-.62,brow=.5*ramp(p,.2,.5),seed=12); breathe(w,p,.006)
     return up
+# ------------------------------------------------------------------ s4d: the letter is he
+class Him(Husband):
+    """the husband as the letter ㅎ: the whole round face under a straight brim, the eyes stay in the shadow of the hat. s.grin 0..1"""
+    HZ=.362
+    def build(s):
+        s.grin=0.; super().build(); h=s.head; s.hat.z=s.HZ; s.hat.d=.052; s.facep.visible=False; h.sheets[0].visible=False; s.sideh.visible=False; s.scarfn.z-=.035; HEAD=union(ell(0,.165,.236,.236),rrect(-.224,.17,.448,.20,.07),ell(0,.345,.212,.085))
+        s.S(h,union(ell(-.242,.150,.038,.054),ell(.242,.150,.038,.054)),SKIN2,d=-.004); s.S(h,union(blob([(-.205,.36),(-.262,.33),(-.262,.21),(-.225,.165),(-.19,.25)]),blob([(.205,.36),(.262,.33),(.262,.21),(.225,.165),(.19,.25)])),'#d9d4cc',d=.018,bevel=1.2); s.facep=s.S(h,HEAD,s.skin,d=.01,bevel=1.2,round=.02)
+        a,b=raster(clip(HEAD.buffer(-.002),box(-1,.13,1,1)),700); z=np.linspace(b[3],b[1],a.shape[0])[:,None]; x=np.linspace(b[0],b[2],a.shape[1])[None]; k=np.clip((z-(.186+.35*x*x))/.085,0,1); s.shade=h.sheet(None,'#3b2018',rect=b,d=.041,th=0,flags=PUPPET,grain=-1,name='shade'); s.shade.alpha=mask_tex(a*(k*k*(3-2*k))*.88)
+    def draw_face(s):
+        F=s.feat; g=s.grin; s.hat.x=0
+        for k in (-1,1): s.S(F,ell(k*(.148+.004*g),.088+.012*g,.050,.037+.003*g),BLUSH,d=0,th=.003,wob=0,bevel=.3,trans=.2)
+        base=s.S(F,ell(0,.13,.2,.18),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lambda line,dot:[line([(k*.078,.096+.006*g),(k*(.114+.004*g),.060+.008*g),(k*(.114+.004*g),.014+.012*g)],.0055) for k in (-1,1)],'#b07a55')
+        s.S(F,blob([(-.028,.130),(-.041,.094),(0,.071),(.041,.094),(.028,.130),(0,.176)]),SKIN2,d=.008,th=.014,wob=0,bevel=1.3,round=.016)
+        for k in (-1,1): s.S(F,blob([(k*.003,.068),(k*.050,.069+.006*g),(k*.090,.052+.012*g),(k*(.112+.004*g),.030+.022*g),(k*.070,.030+.010*g),(k*.030,.034),(k*.003,.046)]),'#f1ece3',d=.012,th=.010,wob=0,bevel=1.2)
+        w=.046+.016*g; h=.012+.010*g; s.S(F,stroke([(w*u,.004+h*u*u) for u in (-1,-.5,0,.5,1)],[.005,.009,.011+.002*g,.009,.005]),'#8f4338',d=.004,th=.002,wob=0)
+def lamp_hood(p,ppu=420):
+    """a street lamp: tin hood with a warm bulb. n.set(level)"""
+    n=p.node(); n.sheet(rrect(-.007,.11,.014,1.6,0),'#1a1c33',d=-.01,ppu=120,th=0); n.sheet(blob([(-.035,.13,1),(.035,.13,1),(.06,.08),(.20,-.02,1),(-.20,-.02,1),(-.06,.08)]),'#33415e',d=.03,th=.05,ppu=ppu,bevel=1.4,round=.02); n.bulb=n.sheet(ell(0,-.035,.075,.062),'#ffe9b8',d=0,emi='#ffbf66',glow=1.6,glowlo=.8,ppu=ppu)
+    n.halo=n.sheet(None,'#ffffff',rect=(-.95,-1.0,.95,.90),d=-.03,flags=NOFOG|UNLIT|ADD|SHARP,grain=-1); n.halo.alpha=mask_tex(np.clip(1-np.hypot(*np.meshgrid(np.linspace(-1,1,256),np.linspace(-1,1,256))),0,1)**2.4)
+    def set_(k): n.bulb.glow=.12+1.7*k; n.halo.color=tuple(q*.62*k+1e-4 for q in lin('#ff9a3c'))
+    n.set=set_; set_(1.); return n
+HX,HD=0.,2.2; HNZ=1.265                          # he stands here; height of his neck
+FACE=dict(rx=.264,rz=.205,z=.100)                # the circle round his face, from the neck
+MOONRING=dict(x=MOON['x'],z=MOON['z'],d=MOON['d']+.08,s=MOON['r']*RINGK); C4D0=match(cam4c(5.),MOONRING,dict(x=HX,z=HNZ+FACE['z'],d=HD+.16,s=FACE['rx'])); C4D1=front(HX,1.530,1.02,d=HD+.16)
+def tunnel(S):
+    """the lane at night, looked at along its length: house fronts left and right, one behind the other, like a tunnel book"""
+    r=np.random.default_rng(6)
+    for i,(d,x,h,c,rc) in enumerate(((1.0,.98,2.05,'#3a3a66','#232a4e'),(-.35,.92,1.95,'#33396a','#1f2850'),(-1.8,.74,1.90,'#2d376c','#1c2752'),(-3.4,.52,1.80,'#28346c','#1a2656'))):
+        for k in (-1,1):
+            n=S.node(x=k*x,d=d+.05*k); w=2.6; H=h+.10*r.uniform(-1,1); wx=.30+.12*r.random(); wz=1.05+.10*r.random(); hole=rrect(min(k*wx,k*(wx+.50)),wz,.50,.44,.01); n.sheet(cut(rrect(min(0,k*w),-.1,w,H+.1,.008),hole),c,d=0,ppu=130,th=.04)
+            n.sheet(None,'#f0c27a',rect=(min(k*wx,k*(wx+.50)),wz,max(k*wx,k*(wx+.50)),wz+.44),d=-.06,emi='#ff9d3e',glow=.60,flags=0,name=f'tw{i}{k}'); n.sheet(lattice(min(k*wx,k*(wx+.50)),wz,.50,.44,3,3,.02,.035),'#241a26',d=.02,ppu=160)
+            tiles(n,min(-.22*k,k*w),max(-.22*k,k*w),H-.03,3,r=.10,color=rc,d=.26,seed=i*2+(k>0)); n.light(Light(k*(wx+.25),wz+.2,.45,.60,'#ff9d3c',r=.3,range=2.2))
+def held_brim(p,arm,ppu=900):
+    """the hand that takes the end of the brim: palm behind it, thumb and one fingertip in front"""
+    n=arm['hand']; n.sheets[0].visible=False; w=.115; k=-1 if arm is p.armL else 1
+    p.S(n,union(ell(0,-w*.42,w*.47,w*.52),*[stroke([(a*w*.20,-w*.55),(a*w*.27,-w*(1.16-.10*abs(a+.3)))],[w*.25,w*.21]) for a in (-1.5,-.45,.6,1.55)]),p.skin,d=0,ppu=ppu,bevel=1.2)
+    n.thumb=p.S(n,stroke([(k*w*.34,-w*.16),(k*w*.56,-w*.50),(k*w*.50,-w*.92)],[w*.32,w*.30,w*.24]),mix(p.skin,SKIN2,.35),d=.088,ppu=ppu,bevel=1.3); return n
+@shot('s4d',exp=1.08)
+def s4d(c):
+    S=c.S; night(S,fill=.30); sky(S,moon=None,stars=80,hills=(('#26397a',2.2,-5.0),)); ground(S,'#4a4560'); tunnel(S)
+    m=Him(S,x=HX,d=HD,ppu=820); LX,LZ,LD=-.74,1.93,HD-.62; lp=lamp_hood(S.node(x=LX,z=LZ,d=LD)); key=S.light(Light(-1.05,2.75,HD+2.0,9,'#ffb56a',r=.5)); warm=S.light(Light(LX+.12,LZ-.10,HD+.25,1.5,'#ffa24a',r=.25,range=3.2)); fill=S.light(Light(1.5,1.4,HD+3.2,3,'#ffc79a',r=1.0)); rim=S.light(Light(1.0,2.45,HD-.9,2.2,'#8fb0ff',r=.35,range=2.0)); cold=S.light(Light(-.6,2.1,HD+3.4,7,'#c9d6ff',r=.9))
+    T=c.syl('n12'); held_brim(m,m.armL)
+    old=Line(m.head.node(z=FACE['z'],d=.10,sx=FACE['rx']/(MOON['r']*RINGK),sz=FACE['rx']/(MOON['r']*RINGK)),(-.62,-.62,.62,.62),.092,R=420,seed=5,glow=1.05); OP=np.array(ringpts(0,0,MOON['r']*RINGK,a0=82,n=60))
+    top=Line(m.hat,(-.42,-.08,.42,.32),.039,d=.06,R=860,seed=31,glow=.95); ring=Line(m.head,(-.36,-.19,.36,.41),.039,d=.10,R=860,seed=32,glow=.95)
+    A=path([(-.088,.208),(.0,.216),(.092,.228)]); B=path([(-.340,.018),(-.18,-.004),(0,-.011),(.18,-.004),(.340,.020)]); C=np.array(ringpts(0,FACE['z'],FACE['rx'],FACE['rz'],a0=96,n=70))
+    d0=Dust(m.head,34,d=.13,seed=41,size=.0085,speed=.26,life=1.0,glow=.8); d1=Dust(m.hat,16,d=.09,seed=42,size=.0075,speed=.30,life=1.0,glow=.8); d2=Dust(m.head,26,d=.13,seed=43,size=.0075,speed=.28,life=1.1,glow=.8)
+    on=.22; ta,tb,tc=T[3],T[4]+.05,T[4]+.31; te=tc+.44; OPF=OP*FACE['rx']/(MOON['r']*RINGK)+np.array([0,FACE['z']])
+    # the greeting: the hand takes the brim on "모자", the hat is up on "당신" and settles
+    g0,g1,g2,g3,g4=2.66,2.84,T[8]-.02,T[9]+.18,3.90
+    c.snd('lamp_on',on,.6,-.4,'the street lamp comes on: he is there'); c.snd('chalk',ta,.6,0,'short stroke over the hat'); c.snd('chalk',tb,.8,0,'long stroke along the brim'); c.snd('chalk',tc,.9,0,'circle round his face, until %.2f'%te); c.snd('cloth',2.12,.35,-.2,'he raises his hand'); c.snd('cloth',g1,.45,-.1,'the hat is lifted, the two chalk strokes with it'); c.snd('tap',g4-.04,.40,0,'the hat settles')
+    def up(t):
+        p=twos(t); k=smoother(clamp((t-.08)/2.9)); shoot(S,lerpc(C4D0,C4D1,k),ap=.055,focus=None); w=0 if p<on else (.55 if p<on+.08 else (.80 if p<on+.16 else 1.)); lp.set(w); lp.rot=.8*math.sin(p*1.1); warm.power=1.5*w; key.power=.8+10.5*w; cold.power=7.5-6.3*w; fill.power=1.2+1.8*w; S.ambk=.30-.05*w
+        # chalk: the ring of the moon wears off, the letter is written
+        old.draw([OP],thin=ramp(p,on+.02,on+.34)); d0.set(p-on-.04,OPF); a,b,u=ramp(p,ta,ta+.09),ramp(p,tb,tb+.20),ramp(p,tc,te,eas)
+        top.draw(([part(A,0,a)] if a>0 else [])+([part(B,0,b)] if b>0 else [])); ring.draw([part(C,0,u)] if u>0 else []); gl=.95+.8*math.exp(-max(0,p-te)*3.5)*(p>=te); top.q.glow=ring.q.glow=gl; d1.set(p-tb-.10,B); d2.set(p-te+.16,C)
+        # greeting
+        L=kf(p,(g0,0),(g1,-.16),(g2,1.),(g3-.10,.93),(g3,.98),(g4-.02,-.05),(g4+.06,0)); press=.010*math.exp(-max(0,p-ta-.02)*14)*(p>=ta+.02)+.006*math.exp(-max(0,p-tb-.18)*14)*(p>=tb+.18); m.hat.z=m.HZ+.088*L-press; m.hat.rot=-11*max(0,L); m.hat.x=.016*max(0,L)
+        nod=ramp(p,g1,g2)-ramp(p,g3,g4); m.neck.rot=1.2*math.sin(p*1.15+.6)-1.6*ramp(p,ta,te)+1.0*ramp(p,te,te+.5)-2.6*nod; m.hip.rot=.5*math.sin(p*.9)-.8*nod; m.head.z=.006*w-.012*nod
+        # his left hand on the picture: rest, up to the brim, holds it
+        q=ramp(p,2.12,g0,smoother); r=math.radians(m.hat.rot); ex,ez=-.352,.004; bx=m.hat.x+ex*math.cos(r)-ez*math.sin(r); bz=HNZ+m.head.z+m.hat.z+ex*math.sin(r)+ez*math.cos(r); 
+        if q<=0: m.bend(m.armL,-7,6,0)
+        else: x0,z0=-.275,.64; x=x0+(bx-.030-x0)*q-.20*math.sin(math.pi*q)*(1-.35*q); z=z0+(bz-.055-z0)*q; m.reach(m.armL,x,z,elbow=1); m.armL['hand'].rot=(-160*q+0*(1-q))-m.armL['up'].rot-m.armL['lo'].rot
+        m.front(m.armL,q>.02,d=.080); m.grin=round(.30+.20*w*ramp(p,on,on+.4)+.35*ramp(p,tc,te)+.15*nod,1); m.face(); breathe(m,p,.004)
+    return up
