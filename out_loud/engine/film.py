@@ -140,7 +140,7 @@ def stills(name,times,q='half',path=None):
     sh,c,up=prepare(name); im=[frame(sh,c,up,min(int(t*FPS),round(sh['dur']*FPS)-1),q) for t in times]; k=min(3,len(im)); 
     while len(im)%k: im.append(np.zeros_like(im[0]))
     s=np.vstack([np.hstack(im[i:i+k]) for i in range(0,len(im),k)]); G.save(path or f'{OUTD}/{name}.png',s); lib.hanji_forget(); return path
-MODS=('s1','s2','s3','s4','s5','s5r','s6')
+MODS=('s1','s2','s3','s4','s5','s5r','s6','s7')
 def load(only=None):
     for m in MODS:
         if (only is None or m in only) and os.path.exists(f'{HERE}/{m}.py'): importlib.import_module(m)

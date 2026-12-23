@@ -1,0 +1,310 @@
+"""scene 5, the replay - the same sounds as in scene 1, seen from his side. Everything written can be read, and for the first time we see his eyes."""
+from sets import *
+# ------------------------------------------------------------------ puppets whose heads turn like a ball, so that nobody can miss where they look
+def ball(x,z,R,ZC,th,nu,up=0.):
+    """a point of the face seen from the front -> where it sits on the turned head, and how much it faces us (1 full, 0 edge)"""
+    ro=math.sqrt(max(1e-4,R*R-(z-ZC)**2)); f=math.asin(max(-1.,min(1.,x/ro)))+th; return (ro+up)*math.sin(f),z+nu*math.cos(f),math.cos(f)
+def barrel(x,b,R=.25): return R*math.sin(math.asin(max(-1.,min(1.,x/R)))+math.radians(b*23.5))
+class Hub(Husband):
+    """turn: 0 front, 1 as in the other scenes, 2 looks over his shoulder, 3.4 profile. nod -1 down .. 1 up. bt: the coat faces right (+) or left (-).
+    more eyes: warm (open and smiling), wide (whites show), wink, squeeze; `look` moves the pupils further than in the other scenes"""
+    R=.225; ZC=.215; DEG=23.5
+    def __init__(s,*a,bt=0.,plain=False,**k): s.bt,s.plain,s.nod=bt,plain,0.; super().__init__(*a,**k)
+    def build(s):
+        super().build(); s.earz=s.head.sheets[0]; b=s.bt; h=s.hip
+        if b or s.plain:
+            X=lambda x:barrel(x,b,.256); body,la,lb=h.sheets[:3]; h.sheets=[body]
+            if not s.plain:
+                inked(body,s.ppu,lambda line,dot:(line([(X(.012),1.2),(X(.02),.85),(X(.012),.445)],.007,taper=False),[dot(X(.06),z,.014) for z in (.98,.82,.66)],line([(X(-.19),.74),(X(-.09),.74)],.008,taper=False),abs(X(.13)-X(.21))>.03 and line([(X(.13),.74),(X(.21),.74)],.008,taper=False)),'#74532f')
+                for k in (-1,1): s.S(h,blob([(X(k*.02),1.24,1),(X(k*.13),1.26,1),(X(k*.17),1.05,1),(X(k*.075),.93,1),(X(k*.015),1.05,1)]),'#c49b6c',d=.014)
+            else: inked(body,s.ppu,lambda line,dot:line([(X(.13),1.18),(X(.15),.8),(X(.14),.45)],.007,taper=False),'#74532f')
+            s.scarfn.sheets[1].x=barrel(-.095,b,.17)+.095; near,far=(s.armL,s.armR) if b>0 else (s.armR,s.armL); q=abs(b)
+            for a,x,d in ((near,-.235+.055*q,.050),(far,.235-.02*q,-.034)): a['x']=a['up'].x=x*(1 if b>0 else -1); a['up'].d=a['d0']=d
+    def draw_face(s):
+        F=s.feat; th=math.radians(max(-84,min(84,s.turn*s.DEG))); nu=s.nod*.050; lx,lz=s.look; R,ZC=s.R,s.ZC; ct,st=math.cos(th),math.sin(th); disc=ell(0,ZC,R-.003,R-.003); sg=1 if th>=0 else -1; big=abs(s.turn)>1.02; bare=not s.hat.visible
+        sph=lambda x,z,up=0.:ball(x,z,R,ZC,th,nu,up); P=lambda pts,up=0.:[sph(x,z,up)[:2]+tuple(p) for x,z,*p in pts]; s.hat.x=st*.03; s.earz.visible=s.sideh.visible=not big; s.earz.z=s.sideh.z=-nu*.5
+        if big:   # ears and white hair wander round the head
+            for k in (-1,1):
+                ex,ez,c=sph(k*R*.999,.205)
+                if c>-.12 and k*sg<0: s.S(F,ell(ex-k*.004,.2-nu*.5,.034,.055),SKIN2,d=.016,bevel=1.3); s.S(F,ell(ex-k*.008,.2-nu*.5,.016,.033),mix(SKIN2,'#a05a3c',.35),d=.019,th=0,wob=0,bevel=0,flags=0)
+                elif k*sg>0 and c>-.5: s.S(F,ell(k*.226*min(1,1.12+c*.6),.2-nu*.5,.030,.050),SKIN2,d=-.032)
+            zs=np.linspace(.075,.40,13); f0=math.radians(-101)*sg; ro=lambda z:math.sqrt(max(1e-4,(R+.012)**2-(z-ZC)**2)); edge=[(ro(z)*math.sin(f0*(1 if z<.29 else 1-.10*(z-.29)/.11)+th),z) for z in zs]; rim=[(-sg*ro(z)*1.02,z) for z in zs]
+            if abs(edge[6][0]-rim[6][0])>.012: s.S(F,poly(edge+rim[::-1]),'#d9d4cc',d=.008,bevel=1.2,th=.012)
+        for k in (-1,1):
+            x,z,c=sph(k*.145,.13)
+            if c>.08:
+                g=clip(ell(x,z,.044*max(.3,c),.034),disc)
+                if not g.is_empty: s.S(F,g,BLUSH,d=0,th=.003,wob=0,bevel=.3)
+        def lines(line,dot):
+            for k in (-1,1):
+                if sph(k*.105,.10)[2]>.25: line(P([(k*.07,.13),(k*.105,.10),(k*.108,.062)]),.0055)
+                if sph(k*.15,.22)[2]>.2: [line(P([(k*.135,.225-j*.016),(k*.163,.232-j*.03)]),.005,n=4) for j in (0,1)]
+                if s.eyes in('warm','wink') and sph(k*.08,.2)[2]>.25: line(P([(k*.048,.192),(k*.080,.183),(k*.114,.194)]),.0052)
+                if s.eyes=='squeeze' and sph(k*.03,.25)[2]>.2: line(P([(k*.014,.262),(k*.020,.236)]),.006,n=4)
+        base=s.S(F,ell(0,.2,.215,.205),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lines,'#b07a55')
+        for k in (-1,1):
+            ex,ez,c=sph(k*.080,.222); br=s.brow; e=s.eyes
+            if c<.10: continue
+            w=max(.42,c); bx=[(k*.032,.268+br*.02),(k*.075,.294+br*.012),(k*.128,.268-br*.012),(k*.118,.252-br*.012),(k*.075,.268+br*.012),(k*.036,.254+br*.02)]; lift=.022 if e=='wide' else -.008 if e=='squeeze' else 0.; s.S(F,blob(P([(a,b+lift) for a,b in bx],.006)),'#e4dfd6',d=.026 if big else .006,th=.006,wob=0)
+            if e=='wink': e='smile' if k==getattr(s,'winks',1) else 'warm'
+            if e=='shut': s.S(F,stroke([(ex-.03*w,ez),(ex,ez-.013),(ex+.03*w,ez)],[.006,.012,.006]),INKC,d=.004,th=.002,wob=0)
+            elif e=='smile': s.S(F,stroke([(ex-.032*w,ez-.012),(ex,ez+.013),(ex+.032*w,ez-.012)],[.006,.013,.006]),INKC,d=.004,th=.002,wob=0)
+            elif e=='squeeze': s.S(F,stroke([(ex+k*.028*w,ez+.018),(ex-k*.022*w,ez),(ex+k*.028*w,ez-.018)],[.007,.013,.007],tension=.2),INKC,d=.004,th=.002,wob=0)
+            else:
+                rx,rz=(.0175,.021)
+                if e=='wide': s.S(F,clip(ell(ex,ez+.004,.037*w,.041),disc),'#fffaf0',d=.004,th=.004,wob=0,bevel=.4); rx,rz=.0150,.0170; px,pz=ex+lx*.018*w,ez+.004+lz*.018
+                else: px,pz=ex+lx*.013*w,ez+lz*.013
+                s.S(F,ell(px,pz,rx*max(.62,w),rz),INKC,d=.008,th=.002,wob=0,gcon=.02); s.S(F,ell(px-.005,pz+.007,.0058),'#fff8ec',d=.011,th=0,wob=0,emi='#ffffff',glow=.12,flags=0)
+                if e=='warm': s.S(F,ell(px+.005,pz-.008,.0030),'#fff8ec',d=.011,th=0,wob=0,emi='#ffffff',glow=.08,flags=0)
+        nx,nz,_=sph(0,.135,.022); tx,tz,_=sph(0,.200); s.S(F,blob([(nx-.030+st*.002,nz+.022),(nx-.037,nz-.005),(nx,nz-.023),(nx+.037,nz-.005),(nx+.030+st*.002,nz+.022),(tx,tz)]),SKIN2,d=.030 if big else .008,th=.01,wob=0,bevel=1.2)
+        for k in (-1,1):
+            if sph(k*.05,.09)[2]>-.05: s.S(F,blob(P([(k*.004,.108),(k*.05,.104),(k*.088,.082),(k*.045,.083),(k*.004,.092)],.010)),'#e4dfd6',d=.028 if big else .012,th=.006,wob=0)
+        mx,mz,mc=sph(0,.056); w=max(.38,abs(mc)); m=s.mouth; mx-=st*.012*(big and abs(st)>.75); d=.014
+        if m=='shut': s.S(F,stroke([(mx-.03*w,mz+.005),(mx,mz),(mx+.03*w,mz+.005)],[.005,.009,.005]),'#8f4338',d=d,th=.002,wob=0)
+        elif m=='smile': s.S(F,stroke([(mx-.045*w,mz+.013),(mx,mz-.010),(mx+.045*w,mz+.013)],[.006,.011,.006]),'#8f4338',d=d,th=.002,wob=0)
+        elif m=='sad': s.S(F,stroke([(mx-.034*w,mz-.006),(mx,mz+.006),(mx+.034*w,mz-.006)],[.005,.010,.005]),'#8f4338',d=d,th=.002,wob=0)
+        else:
+            rx,rz={'a':(.046,.046),'e':(.05,.026),'o':(.030,.036),'i':(.044,.015),'u':(.024,.022)}.get(m,(.03,.03)); rx*=w; s.S(F,clip(ell(mx,mz-.004,rx,rz),disc),'#6f211b',d=d,th=.002,wob=0)
+            if m in('a','e'):
+                g=clip(clip(ell(mx,mz-.004-rz*.6,rx*.7,rz*.5),ell(mx,mz-.004,rx*.92,rz*.92)),disc)
+                if not g.is_empty: s.S(F,g,'#d2655b',d=d+.002,th=0,wob=0,flags=0)
+class Wif(Wife):
+    """the wife with the same kind of head. nod -1 (looks down at what she holds) .. 1 (looks up at a sign). more eyes: warm, laugh"""
+    R=.262; ZC=.225; DEG=23.5
+    def __init__(s,*a,bt=0.,**k): s.bt,s.nod=bt,0.; super().__init__(*a,**k)
+    def build(s,**k):
+        super().build(**k); s.hf0=list(s.hf.sheets); s.fp0=s.facep; s.hfc={}; b=s.bt; h=s.hip
+        if b:
+            n=len(h.sheets); body=s.body; c=barrel(0,b,.30); h.sheets=h.sheets[:1]; half=lambda k:clip(body.buffer(.006),blob([(c+k*.035,.86,1),(k*.40 if k*b<0 or 1 else 0,.86,1),(k*.40,.2,1),(c+k*.02,.2,1),(c+k*.02,.5)]))
+            for k in (-1,1):
+                v=s.S(h,half(k),s.vestc,d=.018); inked(v,s.ppu,lambda line,dot,k=k:[line([(c+k*.03,z),((c+k*.33)/2,z-.02),(k*.33,z+.0)],.006,taper=False) for z in (.34,.44,.54,.64,.74)],s.vestc2)
+            flowers(h,union(half(-1),half(1)).buffer(-.02),.026,['#f2b8bf','#f0d9a6','#e98fa0'],r=.032,gap=.14,seed=11,ppu=s.ppu); s.S(h,move(union(blob([(-.11,.83),(-.02,.72),(-.0,.79),(-.02,.86)]),blob([(.11,.83),(.02,.72),(.0,.79),(.02,.86)])),c*.8),'#f7e9ea',d=.03)
+            near,far=(s.armL,s.armR) if b>0 else (s.armR,s.armL); q=abs(b)
+            for a,x,d in ((near,-.235+.05*q,.050),(far,.235-.02*q,-.034)): a['x']=a['up'].x=x*(1 if b>0 else -1); a['d0']=d
+            s.behind(); near['up'].d=.050
+    def headshape(s,t):
+        """face and front hair for a head turned further than usual"""
+        t=round(t*8)/8; 
+        if t not in s.hfc:
+            th=math.radians(t*s.DEG); st=math.sin(th); sg=1 if t>0 else -1; R,ZC=s.R,s.ZC; X=lambda x,z:ball(x,z,R+.004,ZC,th,0)
+            def ed(x,z): f=math.asin(max(-1.,min(1.,x/(R+.004))))+th; return (R+.004)*math.sin(max(-1.57,min(1.57,f)))+(.05*sg if f*sg>1.5 else 0.)
+            g=lambda z:max(0.,1-max(z,0)/.24); face=blob([(x+st*.075*g(z),z) for x,z in ((-.262,.27),(-.255,.13),(-.16,.02),(0,-.015),(.16,.02),(.255,.13),(.262,.27),(.2,.42),(0,.47),(-.2,.42))]); f=s.S(Node(),face,s.skin,d=.022)
+            side=cloud(-sg*.215,.205,.135,.215,11,.33,seed=17); top=cloud(0,.45,.335,.215,12,.31,seed=9); op=blob([(ed(x,z),z) for x,z in ((-.235,.10),(-.235,.20),(-.215,.33),(-.1,.385),(.04,.36),(.13,.39),(.215,.33),(.235,.20),(.235,.10))]+[(ed(.12,-.1)+.02*sg,-.12),(ed(-.12,-.1),-.12)]); hs=s.S(Node(),cut(union(top,side),op),HAIR,d=0)
+            def curls(line,dot):
+                rng=np.random.default_rng(3)
+                for i in range(17):
+                    a=rng.uniform(.1,3.04); r=rng.uniform(.5,1.05); x,z=math.cos(a)*.30*r,.45+math.sin(a)*.19*r
+                    if i>12: x,z=-sg*(.20+rng.uniform(-.05,.05)),.06+.075*(i-13)
+                    q=rng.uniform(.028,.042); p=rng.uniform(0,6); line([(x+math.cos(p+u)*q*(1-u/7),z+math.sin(p+u)*q*(1-u/7)) for u in np.linspace(0,4.4,9)],.0065)
+            inked(hs,s.ppu,curls,HAIR2); s.hfc[t]=(f,hs)
+        return s.hfc[t]
+    def draw_face(s):
+        F=s.feat; th=math.radians(max(-70,min(70,s.turn*s.DEG))); nu=s.nod*.055; lx,lz=s.look; R,ZC=s.R,s.ZC; st=math.sin(th); big=abs(s.turn)>1.05; H=s.head.sheets; e=s.eyes; dn=.012 if big else 0
+        sph=lambda x,z,up=0.:ball(x,z,R,ZC,th,nu,up); P=lambda pts,up=0.:[sph(x,z,up)[:2]+tuple(p) for x,z,*p in pts]
+        if hasattr(s,'hf0'):
+            f,hs=s.headshape(s.turn) if big else (s.fp0,s.hf0[0]); s.hf.sheets=[hs]; i=next(i for i,q in enumerate(H) if q is s.facep); H[i]=f; s.facep=f; f.visible=s.feat.visible; s.hf.x=0. if big else s.turn*.022; s.hf.z=nu*.25
+            disc=f.g
+        else: disc=ell(0,ZC,R,R+.02)
+        for k in (-1,1):
+            x,z,c=sph(k*.165,.135)
+            if c>.05:
+                g=clip(ell(x,z,.058*max(.35,c),.044),disc)
+                if not g.is_empty: s.S(F,g,BLUSH,d=.0,th=.003,wob=0,bevel=.3,trans=.2)
+        def lines(line,dot):
+            for k in (-1,1):
+                if sph(k*.115,.085)[2]>.25: line(P([(k*.082,.115),(k*.115,.085),(k*.118,.055)]),.0055)
+                if e in('open','sad','wide') and sph(k*.09,.2)[2]>.2: line(P([(k*.06,.198),(k*.095,.19),(k*.125,.2)]),.0045)
+                if e in('warm','laugh') and sph(k*.09,.2)[2]>.2: line(P([(k*.056,.194),(k*.093,.183),(k*.130,.197)]),.0055)
+                if sph(k*.17,.23)[2]>.15: [line(P([(k*.158,.232-j*.017),(k*.186,.238-j*.03)]),.005,n=4) for j in (0,1)]
+            line(P([(-.075,.355),(0,.364),(.075,.355)]),.0045); line(P([(-.055,.332),(0,.34),(.055,.332)]),.004)
+        base=s.S(F,ell(0,.2,.25,.21),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lines,'#b87f5c')
+        for k in (-1,1):
+            ex,ez,c=sph(k*.092,.232); br=s.brow; w=max(.45,c)
+            if c<.10: continue
+            s.S(F,stroke(P([(k*.052,.292+br*.03),(k*.095,.308+br*.012),(k*.137,.29-br*.012)],.004),[.012,.019,.010]),'#a9a099',d=.004,th=.003,wob=0)
+            if e=='shut': s.S(F,stroke([(ex-.034*w,ez+.002),(ex,ez-.015),(ex+.034*w,ez+.002)],[.007,.013,.007]),INKC,d=.004,th=.002,wob=0)
+            elif e in('smile','laugh'): q=1.25 if e=='laugh' else 1.; s.S(F,stroke([(ex-.034*w*q,ez-.012*q),(ex,ez+.014*q),(ex+.034*w*q,ez-.012*q)],[.007,.014*q,.007]),INKC,d=.004,th=.002,wob=0)
+            else:
+                rx,rz=(.0245*.86,.0245) if e=='wide' else (.021*.86,.021); px,pz=ex+lx*.015*w,ez+lz*.014
+                if e=='wide': s.S(F,clip(ell(ex,ez+.004,.040*w,.043),disc),'#fffaf0',d=.003,th=.004,wob=0,bevel=.4); rx,rz=.0155,.0180
+                s.S(F,ell(px,pz,rx*max(.66,w),rz),INKC,d=.006,th=.002,wob=0,gcon=.02); s.S(F,ell(px-.006,pz+.008,.0062),'#fff8ec',d=.009,th=0,wob=0,emi='#ffffff',glow=.10,flags=0)
+                if e!='wide': lid=.031 if lz>-.5 else .024; s.S(F,stroke([(ex-.034*w,ez+.012+lz*.008),(ex-.004*w,ez+lid+lz*.008),(ex+.034*w,ez+(.008 if e!='sad' else .0)+lz*.008)],[.006,.011,.006]),INKC,d=.008,th=.002,wob=0)
+        nx,nz,_=sph(0,.135,.022); tx,tz,_=sph(0,.178); s.S(F,blob([(nx-.022,nz+.018),(nx-.030,nz-.007),(nx,nz-.023),(nx+.030,nz-.007),(nx+.022,nz+.018),(tx,tz)]),SKIN2,d=.018 if big else .006,th=.008,wob=0,bevel=1.2)
+        mx,mz,mc=sph(0,.062); w=max(.42,mc); m=s.mouth
+        if m=='shut': s.S(F,stroke([(mx-.036*w,mz+.004),(mx,mz-.002),(mx+.036*w,mz+.004)],[.005,.010,.005]),'#9a4a40',d=.004,th=.002,wob=0)
+        elif m=='smile': s.S(F,stroke([(mx-.055*w,mz+.014),(mx,mz-.014),(mx+.055*w,mz+.014)],[.006,.012,.006]),'#9a4a40',d=.004,th=.002,wob=0)
+        elif m=='sad': s.S(F,stroke([(mx-.036*w,mz-.010),(mx,mz+.002),(mx+.036*w,mz-.010)],[.005,.010,.005]),'#9a4a40',d=.004,th=.002,wob=0)
+        else:
+            rx,rz={'a':(.040,.040),'e':(.046,.022),'o':(.026,.032),'i':(.040,.013),'u':(.020,.020)}.get(m,(.03,.03)); rx*=w; s.S(F,clip(ell(mx,mz-.002,rx,rz),disc),'#7a2620',d=.004,th=.002,wob=0)
+            if m in('a','e'):
+                g=clip(clip(ell(mx,mz-.002-rz*.55,rx*.7,rz*.55),ell(mx,mz-.002,rx*.92,rz*.92)),disc)
+                if not g.is_empty: s.S(F,g,'#d86b62',d=.006,th=0,wob=0,flags=0)
+def nod(p,v,turn=None):
+    """look down (-1) or up (+1) with the whole head"""
+    v=round(v,2)
+    if p.nod!=v: p.nod=v; p._st=None
+# ------------------------------------------------------------------ the other side of the lane: what the shops see
+def across(S,fill=1.,moonk=1.,wallx=0.,tree=True,poster='불조심',houses=True,wall_h=.98):
+    """same lane, same night, camera on the side of the shops: old stone wall, persimmon tree, sleeping roofs, no moon (it stands behind us)"""
+    a=R_(); S.amb='#4a5fae'; S.ambk=.27; S.top='#6a86d8'; S.topk=.20; S.bg='#0b1236'; S.fog='#22316e'; S.fogk=.030; S.fog0=8; S.ao=.78
+    sky(S,moon=None,stars=60,seed=7,hills=(('#26397a',2.15,-4.6),('#1b2d63',1.75,-3.8))); a.ground=ground(S,'#6a5a58')
+    a.moon=S.light(Light(-4.6,5.2,3.2,20*moonk,'#9db8ff',r=1.5)); a.warm=S.light(Light(.4,1.5,7.6,11.*fill,'#ffc48a',r=1.7)); w=a.wall=S.node(x=wallx,d=-.55); rng=np.random.default_rng(5)
+    a.H=S.node()
+    if houses:
+        for i,(x,wd,h,c,rf,wins) in enumerate(((-3.5,2.9,1.72,'#4b4a78','#2b3563',((.35,.42),(1.75,.36))),(.15,3.3,1.95,'#514b72','#30335e',((.55,.40),(2.15,.44))),(3.9,2.7,1.66,'#454a78','#2a3766',((.5,.4),)))):
+            n=a.H.node(x=x-wd/2,d=-2.1-.25*(i%2)); n.sheet(rrect(0,-.1,wd,h+.1,.01),c,d=0,ppu=110,th=.05)
+            for wx,ww in wins: lit(n,wx,h-.72,ww,.46,.62,name=f'aw{i}{wx}',d=.012); n.sheet(lattice(wx,h-.72,ww,.46,2,2,.026,.045),'#3a2c44',d=.03,ppu=150)
+            tiles(n,-.26,wd+.26,h-.02,3,color=rf,d=.42,seed=20+i)
+    # the stone wall with its little tiled roof
+    H=wall_h; w.sheet(rrect(-7,-.1,14,H+.1,.01),'#4a4660',d=0,ppu=110,th=.06); st=[]; rows=np.cumsum([0]+[r_/4.62*(H-.03) for r_ in (1.12,.98,.92,.84,.76)])
+    for r in range(5):
+        x=-6.9+rng.uniform(0,.2); h=rows[r+1]-rows[r]
+        while x<6.9:
+            q=rng.uniform(.13,.31); n_=7; ph=rng.uniform(0,.9); P=[]
+            for i in range(n_): b=ph+i*2*math.pi/n_+rng.uniform(-.16,.16); cb,sb=math.cos(b),math.sin(b); k_=1/max(abs(cb),abs(sb))**.62; P.append((x+q/2+cb*k_*q*.45*rng.uniform(.92,1.04),rows[r]+h*.5+.012+sb*k_*h*.43*rng.uniform(.90,1.04)))
+            st.append((blob(P,8,.42),int(rng.integers(0,4)))); x+=q+.012
+    for k,c in enumerate(('#7d7890','#8b8296','#6f6b86','#837a88')): w.sheet(union(*[g for g,j in st if j==k]),c,d=.02+.003*k,ppu=170,th=.05,bevel=1.3,round=.022,wob=.004)
+    tiles(w,-7,7,H+.06,2,color='#414f72',d=.20,seed=31,r=.09,rise=.07)
+    if tree:   # persimmon tree behind the wall, almost bare
+        t=a.tree=S.node(x=1.95+wallx,d=-.95); br='#2b2540'; t.sheet(stroke([(0,0),(.05,.9),(-.06,1.6),(-.32,2.25),(-.75,2.7)],[.20,.17,.13,.08,.03]),br,ppu=150,d=0); t.sheet(stroke([(-.02,1.45),(.35,2.0),(.85,2.32),(1.4,2.42)],[.11,.08,.05,.015]),br,ppu=150,d=-.01); t.sheet(stroke([(-.12,1.75),(-.6,1.95),(-1.15,1.92),(-1.5,1.76)],[.08,.055,.035,.012]),br,ppu=150,d=.01); t.sheet(stroke([(.5,2.12),(.62,2.5),(.95,2.85)],[.05,.035,.012]),br,ppu=150,d=.012); t.sheet(stroke([(-.42,2.4),(-.35,2.75),(-.1,3.05)],[.05,.035,.012]),br,ppu=150,d=.013)
+        a.fruit=[persimmon(t,x,z,.05,r=.085) for x,z in ((-1.16,1.80),(-.72,1.84),(1.12,2.27),(.72,2.14),(-.60,2.52),(.86,2.70))]; leaf=lambda x,z,r:move(blob([(-.085,0,1),(-.03,.045),(.085,0,1),(-.03,-.045)]),x,z,r)
+        for k,(c,L) in enumerate((('#b5562c',((-1.4,1.70,-60),(.35,1.92,-80),(1.35,2.34,-50),(-.2,2.96,40))),('#8c3d2c',((-.9,1.98,30),(.98,2.50,70),(-.72,2.78,120))))): t.sheet(union(*[leaf(*q) for q in L]),c,d=.03+.004*k,ppu=260,th=.008)
+    if poster:   # an old enamel plate on the wall: red letters, readable
+        p=a.poster=w.node(x=-1.28,z=.60,d=.075); q=p.sheet(rrect(-.29,-.115,.58,.23,.012),'#f1ead8',d=0,ppu=420,th=.012); inktext(q,poster,'black-han-sans-400',.155,1.,color='#b8332a',R=560); p.sheet(cut(rrect(-.30,-.125,.60,.25,.014),rrect(-.272,-.097,.544,.194,.008)),'#b8332a',d=.004,ppu=420,th=.004)
+    return a
+# ------------------------------------------------------------------ feet, seen from the side, with real steps: a foot that stands does not move
+class Feet:
+    """two legs in profile. dirn -1 walks to the left. steps=[(lands_at, x, swing_seconds)] alternate between the two feet; x0=(x,x) where they stand before.
+    set(t,hipx) -> positions; a step may bring its own timing u(t) instead of the swing length (a foot that hesitates in the air)"""
+    def __init__(s,parent,kind,steps,x0,dirn=-1,ppu=620,lift=.075,d=0.):
+        s.kind,s.steps,s.x0,s.g,s.lift=kind,steps,x0,dirn,lift; man=kind=='man'; s.L=[]; s.d=d; s.h=.665 if man else .345; s.ak=.095 if man else .070; fl=lambda pts:[(x*dirn,)+tuple(p) for x,*p in pts]; K=mix
+        for j in (0,1):
+            f=parent.node(d=d+(.075 if j==0 else -.075)); dk=0. if j==0 else .16; sh=f.node(); up=parent.node(d=d+(.066 if j==0 else -.084)); q=[]
+            if man:
+                q+=[sh.sheet(blob(fl([(-.092,.012,1),(.15,.010),(.196,.022),(.190,.050),(.135,.074),(.072,.090),(.040,.126),(-.088,.130),(-.100,.062)])),K('#4a3634','#0f0e20',dk),d=0,ppu=ppu,th=.03,bevel=1.6,round=.026,gcon=.08),sh.sheet(union(blob(fl([(-.098,.022,1),(-.02,.020),(.15,.018),(.202,.030,1),(.19,.004),(.02,.004),(-.012,.0,1)])),poly(fl([(-.098,-.004),(-.018,-.004),(-.014,.022),(-.098,.022)]))),K('#1a1416','#0a0a18',dk),d=.010,ppu=ppu,th=.03)]
+                inked(q[0],ppu,lambda line,dot:([line([(dirn*(.050+.026*i),.100-.012*i),(dirn*(.082+.026*i),.080-.010*i)],.007,taper=False,n=3) for i in range(3)],line([(dirn*.128,.074),(dirn*.122,.045),(dirn*.130,.020)],.005)),'#8a7568'); sh.sheet(blob(fl([(.146,.052),(.170,.044),(.178,.036),(.160,.044)])),'#c7b3a8',d=.014,ppu=ppu,th=0,flags=0)
+                q.append(up.sheet(rrect(-.1,0,.2,.3),K('#5a534d','#12132c',dk),d=.012,ppu=ppu,th=.03,bevel=1.3,round=.02)); up.d=0.; th=q[-1]; th.d=d+(.078 if j==0 else -.072)
+            else:
+                q+=[sh.sheet(blob(fl([(-.066,.020),(-.070,.095),(-.050,.150),(.040,.150),(.046,.090),(.085,.050),(.05,.02)])),K('#fbf8f0','#1a2050',dk),d=0,ppu=ppu,th=.03,bevel=1.4,round=.02),sh.sheet(blob(fl([(-.072,.004),(.03,-.001),(.105,.006),(.150,.034),(.168,.060,1),(.128,.052),(.085,.040),(.046,.050),(.0,.046),(-.046,.066),(-.086,.070,1),(-.094,.032)])),K('#f6f3ec','#1a2050',dk),d=.012,ppu=ppu,th=.03,bevel=1.5,round=.022,gcon=.05)]
+                inked(q[1],ppu,lambda line,dot:(line([(dirn*-.088,.060),(dirn*-.046,.056),(dirn*.0,.037),(dirn*.046,.041),(dirn*.085,.032),(dirn*.128,.043),(dirn*.160,.055)],.0045,taper=False),line([(dirn*-.074,.011),(dirn*.03,.007),(dirn*.11,.015),(dirn*.150,.036)],.0045)),'#a9adbd'); th=None
+                g=blob([(-.070,-.030),(-.105,.055),(-.120,.17),(-.105,.32,1),(.105,.32,1),(.120,.17),(.105,.055),(.070,-.030),(.0,-.045)]); q.append(up.sheet(g,K('#313a5e','#0c1030',dk),d=.012,ppu=ppu,th=.03,bevel=1.3,round=.02)); inked(q[-1],ppu,lambda line,dot:([line([(x*.55,-.028),(x*1.0,.05),(x*1.05,.12)],.005) for x in (-.07,-.025,.025,.07)],line([(-.072,-.018),(0,-.030),(.072,-.018)],.007)),'#1d2443'); flowers(up,g.buffer(-.02),.026,['#b8a7d6','#d98aa0','#f0d9a6'],r=.024,gap=.085,seed=5+j,ppu=ppu,center='#f6d77a')
+            for a in q: a.flags|=PUPPET
+            s.L.append((f,sh,up,th))
+    def foot(s,j,t):
+        """-> x, height, toe angle of foot j"""
+        x=s.x0[j]; my=[(k,q) for k,q in enumerate(s.steps) if k%2==j]
+        for k,(ld,xx,sw) in my:
+            if callable(sw): u=sw(t)
+            else: u=(t-(ld-sw))/sw
+            if u<=0:
+                pre=clamp(1+u*sw/.10) if not callable(sw) else 0.; return x,0.,s.g*-1*14*smooth(pre) if pre>0 else 0.
+            if u<1: e=smooth(u)*.6+u*.4; return x+(xx-x)*e,s.lift*math.sin(math.pi*u**.8)*(1. if u<.9 else 1.),-s.g*kf(u,(0,14.),(.22,30.),(.55,4.),(.86,-15.),(1.,-7.))
+            v=(t-ld)/.09; x=xx
+            if v<1: return x,0.,s.g*7*(1-smooth(v))
+        return x,0.,0.
+    def set(s,t,hipx,bob=0.):
+        for j,(f,sh,up,th) in enumerate(s.L):
+            x,z,r=s.foot(j,t); f.x=x; sh.rot=r; toe=.17 if s.kind=='man' else .14; heel=.09; a=math.radians(r)*s.g; f.z=z+(toe*math.sin(-a) if a<0 else heel*math.sin(a)); ca,sa=math.cos(math.radians(r)),math.sin(math.radians(r)); ax,az=x-s.ak*sa,f.z+s.ak*ca; hx,hz=hipx,s.h+bob; dx,dz=hx-ax,hz-az; D=math.hypot(dx,dz)
+            if th is None: up.x,up.z=ax,az; up.rot=-math.degrees(math.atan2(dx,dz)); up.sz=D/(s.h-s.ak)
+            else:   # one piece of cloth from the shoe over the knee to the hip
+                A=B=.292; D=min(D,A+B-.001); b=math.acos(clamp((A*A+D*D-B*B)/(2*A*D),-1,1)); w=math.atan2(dx,dz)+s.g*b; kx,kz=ax+A*math.sin(w),az+A*math.cos(w); key=tuple(np.round((ax,az,kx,kz,hx,hz),3))
+                if getattr(th,'_k',None)!=key:
+                    th._k=key; lw=math.atan2(kx-ax,kz-az); px,pz=ax-.060*math.sin(lw),az-.060*math.cos(lw); n=(math.cos(lw),-math.sin(lw)); L=curve([(px,pz),(ax+(kx-ax)*.55,az+(kz-az)*.55),(kx,kz),(kx+(hx-kx)*.5,kz+(hz-kz)*.5),(hx,hz)],8,.5,False); W=np.interp(np.linspace(0,1,len(L)),(0,.25,.5,.75,1),(.150,.136,.150,.156,.165)); T=np.gradient(L,axis=0); T/=np.linalg.norm(T,axis=1)[:,None]; N=np.stack([T[:,1],-T[:,0]],1)
+                    g=Polygon(np.vstack([L+N*W[:,None]/2,(L-N*W[:,None]/2)[::-1]])).buffer(0).buffer(.012).buffer(-.012); th.alpha,th.b=shape_tex(g,620,.02); inked(th,360,lambda line,dot:(line([tuple(q+N[i]*W[i]*.16*(-1 if s.g>0 else -1)) for i,q in list(enumerate(L))[2:-2:4]],.006,taper=False),line([(px-n[0]*.070,pz-n[1]*.070+.014),(px+n[0]*.070,pz+n[1]*.070+.014)],.006,taper=False)),'#37322e')
+# ================================================================ s5f
+def wleaf(S,x,d,rot=0,c='#b5562c',s=1.):
+    """a fallen persimmon leaf lying on the ground"""
+    n=S.node(x=x,z=.008,d=d,pitch=-78,rot=rot,sx=s,sz=s); q=n.sheet(blob([(-.085,0,1),(-.03,.045),(.085,0,1),(-.03,-.045)]),c,ppu=420,th=.008); inked(q,420,lambda line,dot:line([(-.075,0),(.07,0)],.005),mix(c,'#000000',.4)); return n
+def note(p,hand,txt='행복\n약국',w=.19,h=.215,d=.03,size=.098,font='gamja-flower-400',flip=True):
+    """the slip in her hand: seen with his eyes it says what is written on the sign"""
+    n=hand.node(z=-.125,d=d,rot=180 if flip else 0); q=p.S(n,rrect(-w/2,-h/2,w,h,.004),'#fbf6ea',d=0,th=.008,bevel=.4,ppu=900); inktext(q,txt,font,size,1.,color='#25243a',R=1100,line=1.02); return n
+def aim(arm,ang): arm['hand'].rot=ang-arm['up'].rot-arm['lo'].rot          # direction of the hand on the picture: 0 down, 90 right, 180 up
+def hand_to(p,arm,x,z,ang=None,d=None,elbow=None):
+    """wrist to (x,z) in the space of the hip, hand pointing to `ang`"""
+    p.reach(arm,x,z,0,elbow)
+    if ang is not None: aim(arm,ang)
+    if d is not None: arm['up'].d=d
+def spring(u,f=3.,k=6.): return 0. if u<=0 else math.exp(-u*k)*math.sin(u*f*2*math.pi)
+@shot('s5f',exp=1.12)
+def s5f(c):
+    """replay of s1a from the side of the shops: HB is the near one (left), W the far one (right). 0-2.0 feet: hers stop 1.2, his hesitates in the air and stops 1.6. 2.0-6.6 he looks back at her, sees that she cannot read the sign, and reads it for her"""
+    S=c.S; a=across(S); CUT=2.0; T=c.syl('h1'); t0=c.at('h1'); A=S.node(); B=S.node()
+    # --- feet
+    hes=lambda t:kf(t,(1.17,0.),(1.31,.60),(1.45,.66),(1.60,1.)); HM=[(.17,.10,.30),(.64,-.19,.30),(1.11,-.48,.30),(1.60,-.43,hes)]; WM=[(.05,.98,.24),(.43,.78,.24),(.81,.58,.24),(1.20,.62,.24)]
+    fm=Feet(A,'man',HM,(.38,.67),d=1.0); fw=Feet(A,'wife',WM,(1.36,1.18),d=.95,lift=.05); mb=Hub(A,d=1.10,ppu=420,bt=-1.1); wb=Wif(A,d=1.05,ppu=420,bt=-1.0); wb.slip=note(wb,wb.armR['hand'],flip=False)
+    for q in (mb,wb):
+        for l in q.legs: l.visible=False
+    for x,d,r,k,s_ in ((-.72,1.52,20,0,1.),(.10,1.80,-35,1,1.1),(1.05,1.35,70,0,.9),(-1.6,1.2,10,1,1.),(.30,.45,-15,0,1.),(1.9,1.6,40,0,1.),(.62,1.62,150,0,.8)): wleaf(A,x,d,r,('#c2602f','#8f4030')[k],s_)
+    A.light(Light(-.5,.75,2.9,1.5,'#ffb566',r=.22,range=5)); A.light(Light(1.0,.85,2.7,.9,'#ffb566',r=.22,range=4))
+    for ld,x,_ in HM: c.snd('step_shoe',ld,.8 if ld<1.5 else .5,-.35,'' if ld<1.5 else 'his last step: he listens, then sets the foot down softly')
+    for ld,x,_ in WM: c.snd('step_rubber',ld,.7,.35)
+    # --- he looks back
+    m=Hub(B,x=-.62,d=2.7,ppu=900,bt=-.8); w=Wif(B,x=1.09,d=1.45,ppu=700,bt=-.5); UPW=.17; w.slip=note(w,w.armR['hand']); L=Lanterns(B,'행복약국',.38,2.03,d=1.0,seed=3,cord=.40)
+    sh=Shout(B,'행복약국',T,(-.34,1.40),[(-.175,1.235,.215,-8),(.030,1.150,.235,5),(.250,1.095,.240,-5),(.500,1.055,.275,7)],d=0.,hold=.95); DL=(2.86,2.56,2.24,1.90)
+    for n,*_ in sh.L:
+        for q in n.sheets: q.glow*=.45
+    glow=[B.light(Light(.38+(-.67+.45*i),1.78,1.62,0.,'#ffb867',r=.35,range=4.5)) for i in range(4)]; lift=face_light(B,1.0,1.65,3.3,0.,color='#ffc27a',r=.5,range=3.); key=face_light(B,.2,1.55,5.2,2.2,r=.5,range=5); fw_=face_light(B,.75,1.35,2.9,.75,r=.35,range=2.6)
+    for i,x in enumerate(T): c.snd('pop',x,.9,-.1+.12*i); c.snd('lamp_on',x+.04,.6,-.15+.12*i)
+    c.snd('cloth',3.40,.5,-.35,'his head and coat whip round to the front')
+    def up(t):
+        p=twos(t); one=t<CUT; A.visible=one; B.visible=not one; a.poster.visible=one; a.poster.x=-1.75; a.H.x=0. if one else -.62
+        if one:
+            for F_,P,off in ((fm,mb,-.02),(fw,wb,-.01)):
+                f=[F_.foot(j,t) for j in (0,1)]; x=(f[0][0]+f[1][0])/2+off; F_.set(p,x); P.root.x=x; P.hip.z=.012*max(f[0][1],f[1][1])/.07; P.hip.rot=1.2*math.sin((x-.1)*9)*(1-ramp(p,1.2,1.6))
+            sw=math.sin(p*math.pi/.47)*(1-ramp(p,1.15,1.5)); mb.bend(mb.armR,5+13*sw,-8-4*sw); mb.bend(mb.armL,-5+13*sw,6); k=ramp(p,1.28,1.62); sl=math.sin(p*math.pi/.38)*(1-ramp(p,1.0,1.25)); hand_to(wb,wb.armR,.235-.10*k,.475+.02*sl+.30*k,-10*(1-k)+175*k+8*sl,.07); wb.bend(wb.armL,-10,40)
+            u=min(t,1.75); xc=.085+.62*(max(0.,.75-u)+.5*(1.75-max(u,.75))**2); look(S,xc,.20,4.45,xc,.165,1.,fov=28.,ap=.02,focus=3.4); return
+        # he: her - the sign she looks at - her again; a soft smile; quickly to the front; and out loud
+        k=over(ramp(p,t0-.16,t0+.06,lambda x:x),1.5) if p>t0-.16 else 0.; pu=sum(math.exp(-abs(p-x)*9) for x in T); end=ramp(p,T[3]+.32,T[3]+.55); an=ramp(p,3.20,3.32)-ramp(p,3.36,3.48)
+        tu=kf(p,(2.0,1.55),(2.14,2.12),(2.30,2.0),(3.32,2.05),(3.50,-.95),(3.62,.35),(6.6,.42)); lk=kf(p,(2.0,(1.1,-.3)),(2.62,(1.1,-.3)),(2.74,(1.1,1.5)),(2.92,(1.1,1.5)),(3.04,(1.2,-.4)),(3.34,(1.2,-.4)),(3.48,(-1.,.4)),(3.6,(.5,1.4)),(T[3]+.30,(.5,1.4)),(T[3]+.42,(2.0,-.5)))
+        m.nod=round(kf(p,(2.0,-.1),(2.62,-.15),(2.76,.25),(2.92,.25),(3.06,-.3),(3.34,-.2),(3.5,.1),(3.62,.95),(6.1,.85),(6.4,.45)),2)
+        ey='open' if p<3.10 else 'warm' if p<3.34 else 'shut' if p<3.44 else 'open' if p<T[3]+.40 else 'warm'; act(m,p,eyes=ey,mouth_='shut' if p<3.0 else 'smile' if p<3.42 else mouth('h1',p-t0) if p<T[3]+.42 else 'smile',look=lk,turn=tu,brow=.5*ramp(p,3.0,3.15)-.5*ramp(p,3.36,3.46)+.6*k*(1-end),seed=11,blink=2.2<p<3.3)
+        m.bend(m.armR,8+126*k*(1-.0*end)+4*pu,-6-8*k); m.bend(m.armL,-6-3*k,8); m.neck.rot=kf(p,(2.0,-1),(2.6,-2),(2.76,1.5),(2.92,1.5),(3.1,-5),(3.3,-5),(3.48,4),(3.62,7),(6.1,6),(6.4,1))-3*pu*(p>t0-.2); m.hip.sz=1+.016*an+.004*math.sin(p*2.); m.hip.rot=-1.2*k+1.*an; m.hat.rot=2*pu*(p>t0-.2); m.neck.z=1.265+.02*an
+        # she: slip, sign, slip, lost. A word, and light with it
+        st=0 if p<T[0] else spring(p-T[0],2.2,7); w.nod=round(kf(p,(2.0,-1.),(2.40,-1.),(2.56,1.),(2.96,1.),(3.12,-1.),(3.72,-.9),(3.92,.9),(5.95,1.),(6.08,-.8),(6.3,-.5)),2); wt=kf(p,(2.0,-.45),(2.40,-.45),(2.56,-1.),(2.96,-1.),(3.12,-.40),(3.72,-.4),(3.92,-1.),(5.95,-.95),(6.10,-.45))
+        wl=kf(p,(2.0,(-.2,-1.2)),(2.36,(-.2,-1.2)),(2.50,(-1.2,1.3)),(2.72,(-.9,1.3)),(2.92,(-.3,1.3)),(3.06,(-.2,-1.2)),(3.68,(-.2,-1.2)),(3.86,(-1.2,1.3)),(5.92,(-.5,1.3)),(6.04,(-.2,-1.2)))
+        act(w,p,eyes='open' if p<T[0]+.02 or p>T[0]+.42 and p<6.16 else 'wide' if p<6.1 else 'warm',mouth_='sad' if p<T[0] else 'u' if p<T[0]+.4 else 'shut' if p<6.12 else 'smile',look=wl,turn=wt,brow=.9 if p<T[0]+.4 else .5,blink=False) if not (2.40<=p<2.50 or 3.02<=p<3.12 or 4.40<=p<4.5 or 5.98<=p<6.08) else act(w,p,eyes='shut',mouth_='sad' if p<T[0] else 'shut',look=wl,turn=wt,brow=.6); w.neck.rot=kf(p,(2.0,5),(2.4,5),(2.56,-6),(2.96,-6),(3.12,6),(3.3,3),(3.45,8),(3.7,6),(3.92,-6),(5.95,-6),(6.1,5),(6.25,2),(6.38,6))+3*st; w.root.z=UPW+.05*max(0,math.sin(math.pi*clamp((p-T[0]-.02)/.18)))*(p>T[0]+.02); breathe(w,p)
+        hand_to(w,w.armR,.115,.570+.03*ramp(p,2.95,3.12)-.02*ramp(p,2.40,2.55)+.008*math.sin(p*3),172+6*math.sin(p*2.3),.085); hand_to(w,w.armL,-.06,.52,112,.02)
+        for i,g in enumerate(L.L): v=p-T[i]; j=0 if v<0 else 1.35-.35*clamp(v/.25) if v>.05 else .6; g.set(1.1*j,1.); g.hang.rot=0 if v<0 else 5*math.sin(v*8)*math.exp(-v*2.2); glow[i].power=.36*j
+        lift.power=.27*sum(ramp(p,x,x+.12) for x in T); sh.set(p)
+        for i,(n,*_) in enumerate(sh.L): n.d=2.95+(DL[i]-2.95)*out((p-T[i])/.17,3)
+        z=smoother((t-CUT)/(c.dur-CUT)); look(S,.12+.05*z,1.28,6.25-.30*z,.12+.05*z,1.415,1.,fov=36,ap=.022,focus=3.9-.3*z)
+    return up
+# ================================================================ s5g
+def hatjump(m,u,h=.12,T=.42,tilt=9):
+    """the hat hops off his head and falls back: u seconds after the shock"""
+    v=u/T; on=0<v<1; y=4*v*(1-v) if on else 0.; m.hatup=y; m.hat.z=.385+h*y+(.0 if v<1 else -.022*math.exp(-(v-1)*6)*math.cos((v-1)*14) if v<4 else 0.); m.hat.rot=tilt*math.sin(math.pi*clamp(v))*(1 if on else 0)+(0 if v<1 else -5*math.exp(-(v-1)*3)*math.sin((v-1)*9)); m.bald.visible=on
+@shot('s5g',exp=1.08)
+def s5g(c):
+    """replay of s1c, camera at his side of the doors. She comes striding in from the right, sure of herself, her hand (armL, as in s1c) is already on the curtain of 남탕; he sees her, sees the curtain, the hat jumps; 여탕! She does not even stop: she walks on, past him, as if she had always meant to"""
+    S=c.S; b=bath(S,1.); T=c.syl('h2'); t0=c.at('h2'); YAW=17.; HANDON=1.10; STOP=T[0]+.06; GO=2.02
+    m=Hub(S,x=-.44,d=1.30,ppu=760,bt=.7); m.root.yaw=YAW; w=Wif(S,x=2.2,d=.62,ppu=700,bt=-.7); w.root.yaw=YAW
+    sh=Shout(S,'여탕',T,(-.25,1.38),[(.30,2.02,.42,-7),(.80,2.08,.42,6)],d=1.35,hold=1.2); key=face_light(S,-.7,1.75,3.1,1.7,r=.45,range=3.2); kw=face_light(S,1.2,1.5,2.4,1.0,r=.4,range=2.4)
+    for x in T: c.snd('pop',x,1.,-.1)
+    c.snd('cloth',HANDON,.4,.4,'her hand on the door curtain'); c.snd('hat',.98,.4,-.4,'his hat jumps: a small felt hop'); c.snd('cloth',GO,.35,.4,'the curtain swings back')
+    # way of the wife: x(t), nearer to us when she passes him
+    X=lambda t:kf(t,(0.,2.30),(1.06,1.60),(STOP,1.50),(GO,1.50),(c.dur,.10),f=lambda u:u) if t>1.06 else kf(t,(0.,2.30),(1.06,1.60),f=lambda u:u); D=lambda t:.62+.98*smooth((t-GO)/.85)
+    k0=None
+    for i in range(int(c.dur*24)):
+        k=math.floor((2.3-X(i/24))/.20-.5)
+        if k0 is not None and k!=k0: c.snd('step_rubber',i/24,.6,.3)
+        k0=k
+    def up(t):
+        p=twos(t); x=X(p); w.root.x=x; w.root.d=D(p); mov=(p<1.10) or p>GO; dist=2.3-x
+        if mov: walk(w,p,dist,step=.20,sway=4.,lift=.05,legs=20)
+        else: stand(w)
+        j=p-T[0]; pr=ramp(p,GO-.12,GO+.15)
+        # she: proud and blind, then caught, then prouder still
+        w.nod=round(kf(p,(0,.55),(T[0],.5),(T[0]+.10,.0),(GO-.25,.0),(GO+.1,.75),(c.dur,.6)),2); sm=p<T[0]+.03
+        act(w,p,eyes='smile' if sm else 'wide' if p<GO-.30 else 'open' if p<GO-.08 else 'shut',mouth_='smile' if sm else 'u' if p<GO-.12 else 'shut',look=(-1.,.1) if p<1.62 else (-.6,1.2) if p<1.80 else (-1.2,0),turn=-1.1 if p<GO-.3 else -1.35,brow=.3 if sm else .9 if p<GO-.1 else .4,seed=3,blink=False)
+        w.neck.rot=-4 if sm else kf(p,(T[0]+.03,-4),(T[0]+.12,3),(GO-.15,2),(GO+.12,-8),(c.dur,-6)); w.root.z=.05*math.sin(math.pi*clamp((j-.02)/.18)) if 0<j<.3 else 0.
+        r=ramp(p,.82,HANDON,lambda u:over(u,1.2)); off=ramp(p,GO-.06,GO+.22); a=math.sin(dist/.20*math.pi)
+        hx,hz=kf(p,(.80,(-.30,.46)),(HANDON,(-.40,1.00)),(GO-.06,(-.42,.98)),(GO+.25,(-.30,.46))); hand_to(w,w.armL,hx+.05*a*(1-r+off),hz+.02*abs(a)*(1-r+off),-150*r*(1-off)-10,.06 if r>0 else -.02); hand_to(w,w.armR,.27-.07*a,.46,8-14*a,.05)
+        for i,pn in enumerate(b.cur[1].panels): q=ramp(p,HANDON-.02,HANDON+.22)*(1-ramp(p,GO,GO+.10)); s_=p-GO-.05; pn.rot=-(9 if i else 4)*q+(0 if s_<0 else 7*(1 if i else .6)*math.exp(-s_*2.4)*math.sin(s_*8))
+        # he: contented, sees her, sees the curtain, the hat jumps, points the other way, breathes out
+        SH=.96; u=p-SH; k=over(ramp(p,T[0]-.18,T[0]+.04,lambda q:q),1.5) if p>T[0]-.18 else 0.; an=ramp(p,SH,SH+.14)*(1-ramp(p,T[0]-.10,T[0]+.02)); pu=sum(math.exp(-abs(p-q)*9) for q in T); rel=ramp(p,2.10,2.45); fo=kf(p,(GO,1.95),(c.dur-.1,.35))
+        hatjump(m,u); tu=kf(p,(0,.4),(.30,.4),(.46,1.9),(GO,1.95)) if p<GO else fo; lk=(1,0) if p<.66 else (1.3,.3) if p<.84 else (1.2,-.1) if p<GO else (1.1,-.7)
+        m.nod=round(kf(p,(0,.35),(.3,.35),(.46,-.1),(SH,-.1),(SH+.1,.25),(T[0],.2),(GO,0),(2.6,-.35)),2); act(m,p,eyes='warm' if p<.62 else 'open' if p<SH else 'wide' if p<2.06 else 'shut' if p<2.36 else 'warm',mouth_='smile' if p<.7 else 'shut' if p<SH else 'u' if p<T[0]-.06 else mouth('h2',p-t0) if p<T[1]+.4 else 'o' if p<2.36 else 'smile',look=lk,turn=tu,brow=.2+.8*(SH<p<2.06),seed=8,blink=False)
+        m.root.z=.055*math.sin(math.pi*clamp(u/.16)) if 0<u<.16 else 0.; m.hip.sz=1+.03*an-.02*rel*(1-ramp(p,2.6,3.0)); m.hip.rot=-1.5*an+3.5*k*(1-rel)+.8*pu; m.neck.rot=-2*an+2.5*pu*(p>T[0]-.2)-3*rel
+        m.bend(m.armL,-8-92*k*(1-rel)-5*pu*(p>T[0]-.2)*(1-rel),6-4*k*(1-rel)); hh=kf(p,(0,(.26,.66)),(SH,(.26,.66)),(SH+.14,(.30,.86)),(T[0]-.05,(.27,.92)),(T[0]+.05,(.25,1.24)),(2.1,(.25,1.24)),(2.45,(.10,.98)),(c.dur,(.10,.98))); hand_to(m,m.armR,hh[0],hh[1],kf(p,(0,5),(SH,5),(SH+.14,30),(T[0]-.05,40),(T[0]+.05,190),(2.1,190),(2.45,280)) if p<2.12 else kf(p,(2.12,190),(2.45,262)),.10)
+        sh.set(p); z=smoother(t/c.dur); cx=-1.30-.10*z; look(S,cx,1.36,4.95-.15*z,.50-.22*z,1.36,.4,fov=33,ap=.02,focus=4.4)
+    return up

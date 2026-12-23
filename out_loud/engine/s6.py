@@ -1,0 +1,261 @@
+"""scene 6 - out loud: the first daylight. She has become the loud one."""
+from sets import *
+SNOWC='#f7f9fe'; BLUEP='#3d6fae'
+# ------------------------------------------------------------------ snow on things
+def snowcap(n,x0,x1,z,h=.06,d=0.,seed=0,drip=.012,ppu=260,color=SNOWC,step=.09,**k):
+    """a soft cushion of snow lying on an edge at height z"""
+    r=np.random.default_rng(seed+77); m=max(4,int((x1-x0)/step)); xs=np.linspace(x0,x1,m+1); u=np.linspace(0,1,m+1); up=[(x,z+h*(.35+.65*math.sin(math.pi*min(max(a,.0),1))**.45)*r.uniform(.82,1.1)) for x,a in zip(xs,u)]; lo=[(x,z-drip*r.uniform(.2,1.4)) for x in xs[::-1]]
+    k.setdefault('th',.05); return n.sheet(blob(up+lo),color,d=d,ppu=ppu,round=.022,bevel=1.35,gcon=.07,wob=0,**k)
+def mound(S,x,d,w,h,seed=0,color=SNOWC,ppu=150):
+    """a drift of snow on the ground"""
+    r=np.random.default_rng(seed); m=7; P=[(-w/2,-.06,1)]+[(-w/2+w*(i+.5)/m,h*(math.sin(math.pi*(i+.5)/m)**.7)*r.uniform(.75,1.1)) for i in range(m)]+[(w/2,-.06,1)]; return S.node(x=x,d=d).sheet(blob(P),color,ppu=ppu,round=.05,bevel=1.3,gcon=.07,th=.08,wob=0)
+def disc_sun(S,x,z,r,k=1.):
+    H=mask_tex(np.clip(1-np.hypot(*np.meshgrid(np.linspace(-1,1,256),np.linspace(-1,1,256))),0,1)**2.0); n=S.node(d=-5.85); h=n.sheet(None,'#ffffff',rect=(x-r*5.5,z-r*5.5,x+r*5.5,z+r*5.5),flags=NOFOG|UNLIT|ADD|SHARP,grain=-1); h.alpha=H; h.color=tuple(c*.62*k for c in lin('#ffdf9e')); s=n.sheet(ell(x,z,r),'#fff6dc',d=.03,emi='#ffefc2',glow=1.5*k,glowlo=.95,ppu=220,wob=.006,flags=NOFOG|SHARP,gcon=.12); n.halo=h; n.disc=s; return n
+# ------------------------------------------------------------------ the lane on the morning after the snow
+def lane6(c,salon=-5.55,snow=.12,ts=1.,sun=1.,stop=True):
+    S=c.S
+    sky(S,stops=((0,'#ffe3bd'),(.24,'#fff0dc'),(.40,'#cfe5f7'),(.75,'#86bdf0'),(1,'#5fa3e6')),moon=None,stars=0,hills=(),glow=1.55); disc_sun(S,2.62,3.88,.40)
+    for i,(cl,z,d) in enumerate((('#a9c8ea',2.05,-4.6),('#c6daf0',1.50,-3.6))): S.sheet(blob([(-16,-1,1)]+[(-16+k*2.2,z+.42*math.sin(k*1.7+i*2)+.16*math.sin(k*3.1+i)) for k in range(16)]+[(17,-1,1)]),cl,d=d,ppu=70,wob=.01,bevel=1.2,round=.06,gcon=.08)
+    S.amb='#b4cef6'; S.ambk=.50; S.top='#dbe8ff'; S.topk=.30; S.bg='#dbe8f4'; S.fog='#e8eff7'; S.fogk=.008; S.fog0=9; S.ao=.72
+    S.sun=S.light(Light(.78,.60,.86,1.45*sun,'#ffdda6',r=.03,sun=True)); S.fillL=S.light(Light(-3.5,3.0,8.,9,'#e8efff',r=2.))
+    S.gr=snowground(S,'#f4f6fc'); R=street(S,night=False,snow=snow); R['salon'].x=salon; R['soup'].visible=False
+    for n in ('pharm','tofu','rice','salon','soup'):
+        for q in R[n].sheets:
+            if q.name[:1] in 'dw' and q.name[1:].isdigit(): q.color=lin('#f6e6c2'); q.glow=.16
+    for s in R['signs'].values(): s.set(0,ts)
+    # snow on lanterns, signs, sills
+    for i,g in enumerate(R['signs']['행복약국'].L): g.snow=g.hang.node(z=g.h/2+.062,d=.075); g.snow.s=snowcap(g.snow,-.155,.155,0,.075,seed=i,ppu=420)
+    for k,(nm,w) in enumerate((('두부',.98),('미용실',1.22),('국밥',1.02))): g=R['signs'][nm]; snowcap(g.n,-w/2-.05,w/2+.05,g.h/2+.03,.07,d=.05,seed=10+k)
+    snowcap(R['pharm'],1.05,2.35,.385,.05,d=.13,seed=20); mound(S,-.35,.16,1.5,.13,3); mound(S,1.35,.30,.9,.20,4); mound(S,-1.36,.12,.7,.24,5); mound(S,3.6,.3,1.2,.2,6)
+    return S,R
+def nopots(R):
+    for k in R['pharm'].kids[-2:]: k.visible=False
+class Stop:
+    """bus stop: board with three routes (digits readable, names not) and a round sign with a picture of a bus"""
+    NAMES=('기차역','시장','은행'); COL=('#3d6fae','#4c9a68','#e9ad33')
+    def __init__(s,S,x=-2.10,d=.50,t=0.):
+        n=s.n=S.node(x=x,d=d); W,Z0,H=1.22,1.18,1.06; s.W=W
+        for k in (-1,1): n.sheet(rrect(k*.47-.035,-.05,.07,2.32,.012),'#5d6b78',d=-.03,th=.06,ppu=160)
+        n.sheet(rrect(-W/2-.035,Z0-.035,W+.07,H+.07,.05),'#34567f',d=0,th=.06,ppu=260); s.panel=n.sheet(rrect(-W/2,Z0,W,H,.03),'#fbfaf4',d=.02,th=.01,ppu=300,gcon=.10)
+        s.head=n.sheet(rrect(-W/2,Z0+H-.235,W,.235,.03),BLUEP,d=.03,th=.008,ppu=420); s.header(t); s.bus=n.sheet(self_bus(.17),'#fbfaf4',d=.04,ppu=520,th=.004,z=Z0+H-.118,x=-.46)
+        s.rows=[]; s.nums=[]
+        for i,(nm,cl) in enumerate(zip(s.NAMES,s.COL)):
+            z=Z0+H-.235-.138-.272*i; b=n.node(x=-.41,z=z,d=.032); b.sheet(ell(0,0,.105),cl,d=0,th=.014,ppu=460); q=b.sheet(rrect(-.09,-.09,.18,.18,0),cl,d=.004,th=0,ppu=300,flags=0,wob=0,bevel=0); q.visible=False; f=b.sheet(ell(0,0,.088),cl,d=.006,th=0,ppu=460,flags=0,wob=0,bevel=0); f.ink=mask_tex(glyph.text((int((f.b[2]-f.b[0])*1400),)*2,str(i+1),'black-han-sans-400',.135*1400,1)); f.inkcolor=lin('#ffffff'); s.nums.append(b)
+            r=n.node(x=.13,z=z,d=.030); q=r.sheet(None,'#fbfaf4',rect=(-.42,-.125,.42,.125),d=0,flags=0,th=0,gcon=.10); r.q=q; s.rows.append(r)
+            if i<2: n.sheet(rrect(-W/2+.06,z-.139,W-.12,.006,0),'#c9d2da',d=.026,th=0,ppu=200,flags=0,wob=0)
+        s.set(t); snowcap(n,-W/2-.05,W/2+.05,Z0+H+.03,.10,d=.03,seed=31); s.mast=n.sheet(rrect(-.03,Z0+H,.06,.16,.01),'#5d6b78',d=-.02,th=.04,ppu=160); m=s.sign=n.node(z=Z0+H+.27,d=.05); m.sheet(ell(0,0,.20),'#f8f9fb',d=0,th=.04,ppu=300); m.sheet(ell(0,0,.176),BLUEP,d=.012,th=.004,ppu=300); m.sheet(self_bus(.23),'#fbfaf4',d=.02,th=.006,ppu=420); snowcap(m,-.12,.12,.155,.06,d=.03,seed=32)
+    def header(s,t): inktext(s.head,'행복약국 앞','do-hyeon-400',.135,t,color='#fbfaf4',R=900,seed=131,x=.10)
+    def set(s,t):
+        for i,(r,nm) in enumerate(zip(s.rows,s.NAMES)): inktext(r.q,nm,'jua-400',.205,t[i] if hasattr(t,'__len__') else t,color='#1d2230',R=900,seed=141+i)
+        return s
+class Bus:
+    """bus number 3: yellow, round, friendly. It drives to the left on the road in front of the shops, so its doors are on the far side (Korea drives on the right) and we look through its windows at the people who wait.
+    b.n.x = place, b.set(travel,nod,lift); people inside stand on z=.28 at d=-.15 of b.n"""
+    L=4.3; W0,WH=.90,.74; WIN=((-1.25,.88),(-.25,.88),(.75,.88)); DRV=(-1.98,.60)
+    def __init__(s,S,x=0,d=2.5,col='#f5b935',top='#fdf3dc',name='은행',ppu=400):
+        n=s.n=S.node(x=x,d=d); b=s.b=n.node(); L=s.L; W0,WH=s.W0,s.WH; y0,y1=.20,2.09; rim='#c98a26'; WS=[s.DRV]+list(s.WIN)
+        body=union(rrect(-L/2,y0,L,y1-y0,.30),rrect(-L/2+.02,y0,L-.04,.5,.10)); H=[rrect(a,W0,w,WH,.11) for a,w in WS]; arch=[ell(k*1.32,.21,.33) for k in (-1,1)]; face_=cut(body.buffer(-.004),*H)
+        b.sheet(cut(body,*H),top,d=0,th=.07,ppu=ppu,gcon=.12,bevel=1.2,round=.03); b.sheet(clip(cut(face_,*arch),box(-9,-1,9,.80)),col,d=.012,th=.012,ppu=ppu,gcon=.14); b.sheet(clip(face_,box(-9,1.70,9,3)),col,d=.012,th=.012,ppu=ppu,gcon=.14); b.sheet(clip(face_,box(-9,.755,9,.825)),'#4f86a8',d=.022,th=.006,ppu=ppu)
+        for g in H: b.sheet(cut(g.buffer(.034),g.buffer(-.004)),rim,d=.028,th=.02,ppu=ppu)
+        b.sheet(cut(rrect(-L/2+.05,y0-.06,L-.10,.10,.03),*arch),'#5a5148',d=-.02,th=.06,ppu=200)
+        # the far side: the same windows, a floor, seats, a pole to hold on to
+        b.sheet(cut(rrect(-L/2+.06,.24,L-.12,1.76,.2),*[rrect(a+.02,W0+.02,w-.04,WH-.04,.10) for a,w in WS]),'#ead2a4',d=-.34,th=.05,ppu=200); b.sheet(rrect(-L/2+.08,.22,L-.16,.06,0),'#8a6a48',d=-.10,ppu=120,th=.2); b.sheet(union(*[rrect(a,.45,.36,.62,.10) for a in (.84,1.24)]),'#5f93a2',d=-.27,ppu=200,th=.05,bevel=1.3); s.pole=b.sheet(rrect(-.33,.3,.026,1.5,.012),'#e9c25a',d=-.07,ppu=300,th=.02)
+        m=b.node(x=.19,z=.50,d=.03); m.sheet(ell(0,0,.235),'#fffaf0',d=0,th=.02,ppu=600,wob=.002); q=s.three=m.sheet(ell(0,0,.205),'#fffaf0',d=.01,th=0,ppu=300,flags=0,wob=0,bevel=0); K=1100; w_=int((q.b[2]-q.b[0])*K); q.ink=mask_tex(glyph.text((w_,w_),'3','black-han-sans-400',.34*K,1)); q.inkcolor=lin('#7a3b1e')
+        q=s.plate=b.sheet(rrect(-.40,1.735,1.18,.185,.05),'#fffaf0',d=.03,th=.012,ppu=600,wob=.002); inktext(q,'3 '+name,'jua-400',.155,1.,color='#7a3b1e',R=1100,seed=171)
+        s.lampf=b.sheet(ell(-L/2+.11,.52,.085,.10),'#fff3cc',d=.034,th=.03,emi='#ffe9b0',glow=.9,glowlo=.8,ppu=400); b.sheet(cut(ell(-L/2+.11,.52,.105,.12),ell(-L/2+.11,.52,.082,.096)),rim,d=.04,th=.02,ppu=400); b.sheet(rrect(L/2-.14,.46,.08,.17,.03),'#c8452f',d=.03,th=.015,ppu=400); s.glow=halo(b,.5,color='#ffe0a0',d=.06,x=-L/2+.02,z=.52)
+        s.snow=b.node(z=2.09,d=.03); snowcap(s.snow,-L/2+.10,L/2-.10,-.03,.17,d=0,seed=41,drip=.05,ppu=300,step=.22); [snowcap(b,a+.05,a+w-.05,W0-.035,.035,d=.05,seed=42+k,ppu=400) for k,(a,w) in enumerate(WS) if k!=1]
+        s.wheels=[]
+        for k in (-1,1): n.sheet(ell(k*1.32,.21,.30),'#4a4038',d=.018,th=0,ppu=200,flags=0); q=n.node(x=k*1.32,z=.235,d=.05); q.sheet(ell(0,0,.235),'#3b3a42',d=0,th=.07,ppu=400); q.sheet(cut(ell(0,0,.13),*[ell(.078*math.cos(a),.078*math.sin(a),.022) for a in np.linspace(0,2*math.pi,6)[:-1]]),'#e6eaee',d=.02,th=.02,ppu=500); s.wheels.append(q)
+        s.set(0)
+    def set(s,travel=0.,nod=0.,lift=0.):
+        """travel: how far it has driven (units, to the left); nod: nose down when it brakes, degrees; lift: springs"""
+        for q in s.wheels: q.rot=math.degrees(travel/.235)%360
+        s.b.rot=nod; s.b.z=lift; s.snow.x=-.05*nod; return s
+def self_bus(w):
+    """pictogram of a bus seen from the front side: everybody can read it"""
+    h=w*.80; return cut(union(rrect(-w/2,-h*.36,w,h*.86,w*.13),ell(-w*.27,-h*.38,w*.12),ell(w*.27,-h*.38,w*.12)),rrect(-w*.38,h*.02,w*.76,h*.30,w*.05),ell(-w*.30,-h*.17,w*.055),ell(w*.30,-h*.17,w*.055))
+@functools.lru_cache(None)
+def halo_mask(p=2.2): return mask_tex(np.clip(1-np.hypot(*np.meshgrid(np.linspace(-1,1,128),np.linspace(-1,1,128))),0,1)**p)
+def halo(n,r,color='#ffb054',d=0.,x=0.,z=0.,rz=None):
+    """soft light around a lamp, visible in daylight too; .gain = strength"""
+    q=n.sheet(None,color,rect=(x-r,z-(rz or r),x+r,z+(rz or r)),d=d,flags=UNLIT|ADD|NOFOG|NOSHADOW,grain=-1,th=0,bevel=0); q.alpha=halo_mask(); q.gain=0.; q.visible=False; return q
+def hsets(q,k): q.gain=k; q.visible=k>.004
+def snowbranch(S,x,z,d,flip=1,s=1.,persims=((-1.75,-.62),),ppu=200,color='#4a3d44'):
+    """bare branch with snow on it and the last persimmon"""
+    b=S.node(x=x,z=z,d=d,sx=s*flip,sz=s); P=[(.3,.12),(-.8,-.45),(-1.6,-.4),(-2.4,-.75)]; Q=[(-1.0,-.42),(-1.3,-.75),(-1.7,-.95)]; U=[(-.5,-.30),(-.9,-.05),(-1.5,.10)]
+    for L,w in ((P,[.12,.09,.06,.02]),(Q,[.05,.035,.012]),(U,[.05,.03,.012])): b.sheet(stroke(L,w),color,ppu=ppu,d=.0 if L is P else -.012,th=.03)
+    for L,w in ((P,[.02,.075,.06,.015]),(U,[.02,.05,.015])): b.sheet(stroke([(a,c+.045) for a,c in L],w),SNOWC,ppu=ppu,d=.02 if L is P else .01,th=.04,bevel=1.4,round=.02,gcon=.06)
+    for a,c in persims: q=persimmon(b,a,c-.14,.03,r=.105); q.sheet(stroke([(0,.06),(.004,.19)],.012),color,d=.0,ppu=ppu); snowcap(q,-.075,.075,.055,.045,d=.05,ppu=ppu)
+    return b
+# ------------------------------------------------------------------ acting helpers
+def stretch(a,k=1.):
+    """a sleeve that grows while the arm reaches out (only the cloth gets longer, the hand keeps its shape)"""
+    if 'l0' not in a: a['l0']=(a['L1'],a['L2'])
+    a['L1'],a['L2']=a['l0'][0]*k,a['l0'][1]*k; a['lo'].z=-a['L1']; a['hand'].z=-a['L2']
+    for q in a['up'].sheets+a['lo'].sheets: q.sz=k
+def steps(f,step,t0,t1):
+    """[(time, x, foot 0/1)] every moment a foot lands, for a walk whose place is f(t) (fits film.walk)"""
+    o=[]; x0=f(t0); T=np.arange(t0,t1+1e-6,1/96); D=[abs(f(t)-x0) for t in T]; k=0
+    for t,d in zip(T,D):
+        if d>=step*(k+.5): o.append((float(t),f(t),k%2)); k+=1
+    return o
+class Beam:
+    """a shaft of winter sun with a few glittering flakes in it: the light that stands where he would stand"""
+    def __init__(s,S,x,d,w=.62,h=3.3,lean=-22,n=16,color='#ffe6b4',seed=3):
+        a=np.linspace(-1,1,96); g=np.exp(-(a/.60)**6)[None,:]*np.interp(np.linspace(1,0,192),[0,.02,.25,1],[.5,.95,1,.45])[:,None]; s.n=S.node(x=x,z=0,d=d,rot=lean); s.q=s.n.sheet(None,color,rect=(-w,-.05,w,h),flags=UNLIT|ADD|NOFOG|NOSHADOW,grain=-1,th=0,bevel=0); s.q.alpha=mask_tex(g.astype(np.float32)); s.q.gain=0; s.pool=S.node(x=x,z=.012,d=d,pitch=-90); s.pl=halo(s.pool,w*1.5,color=color,rz=w*.95)
+        r=np.random.default_rng(seed); s.P=[]; e=ell(0,0,1,.8)
+        for i in range(n): q=s.n.sheet(e,'#ffffff',ppu=26,wob=0,th=0,flags=NOSHADOW|NOFOG,grain=-1,bevel=0,round=.2,d=.02+.004*i,emi='#fff3d6',glow=1.2,glowlo=1.); s.P.append((q,*r.uniform(0,1,5)))
+        s.h,s.w=h,w
+    def set(s,t,k):
+        s.q.gain=.40*k; s.q.visible=k>.01; hsets(s.pl,.5*k)
+        for q,a,b,c,e,f in s.P: z=s.h*((b-t*(.045+.05*c))%1); u=.5+.5*math.sin(t*(2.2+2*e)+f*6.28); q.x=(a*2-1)*s.w*.62+.07*math.sin(t*(.7+c)+f*6); q.z=z; q.sx=q.sz=(.006+.013*e)*(.45+.75*u*u)*max(k,.01); q.visible=k>.05
+class Prints:
+    """footprints in the snow, one for every landed foot"""
+    def __init__(s,S,L,d,color='#b9cbe8',w=.085,h=.06,dirx=1): s.L=[(t,S.node(x=x+(.10+(.09 if k else -.09))*dirx,z=.006+.0006*i,d=d+(.05 if k else -.05),pitch=-90)) for i,(t,x,k) in enumerate(L)]; [n.sheet(union(ell(-.02,0,w,h*.8),ell(.045,0,w*.62,h)),color,th=0,flags=0,ppu=200,wob=.002,gcon=.05,bevel=1.6,round=.02) for _,n in s.L]
+    def set(s,t):
+        for a,n in s.L: n.visible=t>=a
+class Powder:
+    """a handful of snow that is shaken loose at time t0 and trickles down"""
+    def __init__(s,S,x,z,d,t0,n=7,w=.14,seed=0,floor=.02,up=.5,r=(.014,.034),side=.25):
+        g=np.random.default_rng(seed+500); s.t0=t0; s.z=z; s.fl=floor; s.P=[]
+        for i in range(n): q=S.sheet(ell(0,0,1,.8),'#ffffff',ppu=26,wob=0,th=0,flags=0,grain=-1,bevel=.6,d=d+.012*i,round=.2); q.sx=q.sz=g.uniform(*r); s.P.append((q,x+g.uniform(-w,w),g.uniform(-side,side),g.uniform(.1,up),g.uniform(0,.10),q.sx))
+    def set(s,t):
+        for q,x,vx,vz,dl,k in s.P:
+            u=t-s.t0-dl; z=s.z+vz*u-2.1*u*u; q.visible=u>=0 and z>s.fl
+            if q.visible: q.x=x+vx*u*(1-.3*u); q.z=z; q.sx=q.sz=k*(1-.35*clamp(u/.8))
+def noshade(sh,t):
+    """a letter that is just leaving her mouth must not darken her face"""
+    for n,x,z,rot,i in sh.L:
+        for q in n.sheets: q.flags=(q.flags|1) if t-sh.times[i]>.22 else (q.flags&~1)
+def loud(p,k=1.45):
+    """open her mouth wider than usual (call after act): she shouts now"""
+    m=p.mouth
+    if m in('shut','smile','sad'): return
+    mx=p.turn*.117
+    for q in p.feat.sheets[-(2 if m in('a','e') else 1):]: q.sx=q.sz=k; q.x=mx*(1-k); q.z=.062*(1-k)
+def tail(p,t,k=1.,seed=0): p.scarfn.sheets[1].rot=k*(3.*math.sin(t*2.6+seed)+1.6*math.sin(t*4.3+seed*2))
+def spring(u,f=9.,k=5.): return math.sin(u*f)*math.exp(-u*k) if u>0 else 0.
+def backview(n,arms=True):
+    """seen from behind with the hands in front of her (only the elbows show)"""
+    n.back(True); 
+    for q in n.backv.sheets[-4:]: q.visible=False
+    for a in (n.armL,n.armR): a['up'].visible=arms
+    return n
+@shot('s6b',exp=1.04,sat=1.16)
+def s6b(c):
+    S,R=lane6(c,ts=0.); st=Stop(S); br=snowbranch(S,1.98,3.10,3.4,s=.62); A,B=2.45,3.60
+    a=Neighbour(S,x=-2.3,d=1.45); backview(a); b=Neighbour(S,x=-2.62,d=1.30,ppu=760); bandage(b,b.armR); R['signs']['미용실'].n.visible=False; XC=-3.02
+    fx=lambda t: kf(t,(.30,-2.42),(1.00,-1.70),(1.42,-1.70),(2.15,-2.52)); ST=steps(fx,.26,.30,1.0)+steps(fx,.26,1.42,2.15); old=Prints(S,[(-1,-2.9+.21*i,i%2) for i in range(7)]+[(-1,-1.75+.17*i,i%2) for i in range(4)],1.62); pr=Prints(S,ST,1.45)
+    for t,x,k in ST: c.snd('step_snow',t,.4,clamp(x/3,-1,1),'small undecided steps')
+    c.snd('cloth',A+.15,.5,0,'she plucks at the clean bandage'); [c.snd('step_snow',4.35+.27*i,.30+.12*i,-.9,'brisk steps coming from the left, off screen') for i in range(4)]; c.snd('cloth',4.62,.4,-.1,'the hand disappears behind her back')
+    def up(t):
+        p=twos(t); 
+        for g in R['signs'].values(): pass
+        a.root.visible=t<A; b.root.visible=t>=A; old.set(p if t<A else -9); pr.set(p if t<A else -9)
+        if t<A:     # from behind: a small woman and a big board, only the numbers can be read
+            st.n.sx=st.n.sz=1.30; x=fx(p); a.root.x=x; stand(a); mv=p<1.0 and p>.3 or 1.42<p<2.15
+            if mv: walk(a,p,abs(x-(-2.42 if p<1.2 else -1.70)),step=.26,sway=2.6)
+            else: breathe(a,p)
+            up_=kf(p,(0,.6),(.3,0),(.95,0),(1.12,1),(1.36,1),(1.5,0),(2.1,0),(2.28,1)); a.neck.rot=(-11 if .9<p<1.6 else 11)*up_; a.hip.rot+=(-2.5 if .9<p<1.6 else 2.5)*up_; a.cap.z=-.03*up_; a.head.z=.012*up_; a.behind()
+            z=t/c.dur; look(S,-1.78+.05*z,1.75,11.7-.6*z,-1.78+.05*z,1.50,.6,fov=31,ap=.03,focus=10.2-.6*z)
+        else:
+            st.n.sx=st.n.sz=1.; b.root.x=XC; stand(b)
+            if t<B:   # the hand
+                u=p-A; b.front(b.armR,True,.10); b.front(b.armL,True,.080); tug=math.sin(math.pi*clamp((u-.25)/.22))+.8*math.sin(math.pi*clamp((u-.62)/.2)); b.reach(b.armR,.085,.605+.006*tug,h=8-9*tug); b.reach(b.armL,-.115+.012*tug,.545+.012*tug,h=22-10*tug,elbow=-1)
+                act(b,p,eyes='sad',turn=.05,look=(0,-1),seed=5,blink=False); b.neck.rot=0; z=(t-A)/(B-A); look(S,XC,.72,4.05-.10*z,XC,.62,1.35,fov=19,ap=.02,focus=2.7-.1*z)
+            else:     # who can she ask? ... somebody is coming: hide it
+                u=p-B; hide=ramp(p,4.55,4.80); st_=over(ramp(p,4.42,4.62,lambda x:x)) if p>4.42 else 0; b.armR['up'].d=.10 if hide<.5 else -.03; b.armL['up'].d=.08 if hide<.5 else -.03
+                b.reach(b.armR,.085+.24*hide,.605-.12*hide,h=8) if hide<1 else b.bend(b.armR,16,-70); b.reach(b.armL,-.115-.21*hide,.545-.06*hide,h=22*(1-hide),elbow=-1) if hide<1 else b.bend(b.armL,-16,70)
+                lk=kf(p,(B,.9),(B+.30,.9),(B+.42,-.9),(4.40,-.9),(4.50,-1),(5.0,-1),(5.10,.2),f=smooth); b.root.z=.05*math.sin(math.pi*clamp((p-4.42)/.16)); b.hip.sz=1+.03*hide
+                act(b,p,eyes='wide' if 4.42<p<5.0 else 'open',turn=lk*.55 if p<5.02 else .15,look=(lk,.1 if p<5.02 else .9),mouth_='shut' if p<5.05 else 'smile',brow=.6 if p<5.02 else .9,seed=5,blink=p<4.2); b.neck.rot=-3*lk*(p<5.02); z=(t-B)/(c.dur-B); look(S,-2.47,1.24,7.2-.2*z,-2.47,1.30,1.1,fov=28,ap=.035,focus=5.85-.2*z)
+    return up
+@shot('s6c',exp=1.04,sat=1.16)
+def s6c(c):
+    S,R=lane6(c,ts=0.); st=Stop(S); T=c.syl('w5'); L=R['signs']['행복약국'].L; X1=-1.30
+    w=Wife(S,x=X1,d=1.38); w.scarfn.visible=True; n=Neighbour(S,x=-2.62,d=1.22); bandage(n,n.armR)
+    sh=Shout(S,'행복약국',T,(X1+.26,.92),[(-.36,1.00,.42,-7),(.12,.86,.44,5),(.63,.97,.42,-4),(1.12,.84,.46,8)],d=1.85)
+    for g in L: g.glow0=1.9; g.power=1.15; g.halo=.38; g.aura=halo(g.hang,.62,d=-.02)
+    br=snowbranch(S,1.98,3.10,3.4,s=.62)
+    pw=[Powder(S,-.675+.45*i,1.98,.80,T[i]+.03,seed=i) for i in range(4)]
+    fx=lambda t: -3.42+(X1+3.42)*(1-(1-clamp(t/1.40))**1.35); ST=steps(fx,.36,0,1.4); pr=Prints(S,ST,1.38)
+    for t,x,k in ST: c.snd('step_snow',t,.7,clamp(x/3,-1,1),'her quick steps in the snow; the last one at 1.4, then one second of nothing')
+    for i,t in enumerate(T): c.snd('pop',t,.9,-.2+.2*i,'orange letter'); c.snd('lamp_on',t,.6,-.2+.13*i); c.snd('fold',t+.06,.8,-.2+.13*i,'the lantern becomes readable'); c.snd('whoosh',t+.15,.15,-.2+.13*i,'a little snow slides off the lantern')
+    def up(t):
+        p=twos(t); x=fx(p); w.root.x=x; stand(w); stand(n)
+        if p<1.4: walk(w,p,x-fx(0),step=.36)
+        k=over(ramp(p,2.16,2.48,lambda x:x),1.5) if p>2.16 else 0; an=ramp(p,1.98,2.14)*(1-ramp(p,2.16,2.30)); pu=sum(math.exp(-(p-x)*8) for x in T if p>=x)
+        stretch(w.armR,1+.85*clamp(k)); w.behind(); 
+        if k>0: w.armR['up'].d=-.012; w.bend(w.armR,16+122*k+4*pu,-70+60*k)
+        w.hip.sz=1+.055*clamp(k)-.05*an+.02*pu; w.hip.rot+=3.2*k-2.5*an+1.2*pu; w.neck.rot=4*k-2.5*pu-3*an; tail(w,p,1+.8*pu)
+        peek=1.62<=p<2.02; act(w,p,turn=.10 if peek else .45+.2*k,look=(-1,0) if peek else (.8,.5*k),mouth_=mouth('w5',p-c.at('w5'),rest='smile' if 1.7<p else 'shut'),brow=.5*k,seed=2,blink=not(1.5<p<2.6)); loud(w); breathe(w,p) if k<=0 and an<=0 else None
+        # the neighbour: follows her with her eyes, starts, then reads along from lantern to lantern
+        j=sum(1 for a in T if p>=a+.12); u=p-T[0]; jump=max(0,math.sin(math.pi*clamp(u/.24)))*.10 if u>0 else 0; n.root.z=jump; dx=clamp((x+2.62)/1.2,-1,1)
+        n.hip.rot=(4.5*math.exp(-u*3.2)*math.cos(u*6) if u>0 else 0); n.neck.rot=(3*math.exp(-u*4) if u>0 else 0)+(-1.5*j if j else 0)
+        act(n,p,eyes='wide' if j or u>0 else 'open',turn=(.35+.10*j) if j else .30*dx,look=(.65+.08*j,.9) if j else (dx,.1),mouth_='shut' if u<0 else ('o' if p<T[1]+.35 else ('smile' if j>=4 else 'shut')),brow=.8 if u>0 else .15,seed=5,blink=not(-.3<u<.6)); breathe(n,p)
+        for i,g in enumerate(L):
+            v=p-T[i]; g.set(0 if v<0 else (.7 if v<.05 else 1.35-.35*clamp((v-.05)/.3)),0 if v<.04 else clamp((v-.04)/.42)); g.hang.rot=6*spring(v,8,2.2); hsets(g.aura,0 if v<0 else .55*(1.5-.5*clamp(v/.35)+.03*math.sin(p*3+i))); q=g.snow; y=v-.03; q.visible=y<.20; q.z=g.h/2+.062+(1.5*y-7*y*y if y>0 else 0); q.rot=60*y if y>0 else 0; q.d=.075+(.05 if y>0 else 0)
+        for q in pw: q.set(p)
+        sh.set(p); noshade(sh,p); pr.set(p); z=smoother(t/c.dur); look(S,-.78+.16*z,1.50,10.9-.55*z,-.78+.16*z,1.62,.6,fov=33.5,ap=.045,focus=9.4-.5*z)
+    return up
+
+class Fly:
+    """shouted letters that fly out of her mouth, knock on the board and drop: where they hit, the strokes jump into place"""
+    def __init__(s,S,text,times,mouth,spots,size=.23,d0=1.62,d1=.66,font='jua-400',ppu=520,lag=.15,arc=.16):
+        s.L=[]; s.arc=arc; s.T=times; s.m=mouth; s.sp=spots; s.d0,s.d1,s.lag=d0,d1,lag
+        for i,ch in enumerate(text):
+            g=affinity.scale(letter(ch,font),size,size,origin=(0,0)); n=S.node(); n.sheet(g.buffer(size*.06,quad_segs=8),'#fff1dc',d=0,ppu=ppu,wob=0,th=.014,round=.012); n.sheet(g,PERSIMMON,d=.02,ppu=ppu,wob=0,th=.02,round=.014,bevel=1.3,emi=PERSIMMON,glow=.14,glowlo=1.); n.visible=False; s.L.append(n)
+            for q in n.sheets: q.flags|=PUPPET
+    def hit(s,i): return s.T[i]+s.lag
+    def set(s,t):
+        for i,n in enumerate(s.L):
+            u=t-s.T[i]; x1,z1=s.sp[i]; r=rnd('fly',i,round(x1*100)); n.visible=0<=u<1.5
+            if not n.visible: continue
+            if u<s.lag: a=u/s.lag; b=a*a*(3-2*a); n.x=s.m[0]+(x1-s.m[0])*b; n.z=s.m[1]+(z1-s.m[1])*b+s.arc*math.sin(math.pi*a); n.d=s.d0+(s.d1-s.d0)*b; n.sx=n.sz=.45+.75*a; n.rot=-50*(1-a); n.yaw=0; n.pitch=0
+            else:
+                v=u-s.lag; q=max(0,v-.10); n.x=x1+(r.uniform(-.05,.05))*q; n.z=z1+.55*q-2.6*q*q; n.d=s.d1+min(.5,1.9*q); n.sx=n.sz=1.2-.2*clamp(v/.08); n.rot=q*r.uniform(-90,90); n.yaw=50*math.sin(q*7+i)*min(1,q*4); n.pitch=-20*min(1,q*2)
+@shot('s6d',exp=1.04,sat=1.16)
+def s6d(c):
+    S,R=lane6(c,ts=0.); st=Stop(S); st.n.z=-.25; st.header(1.); R['pharm'].x+=.80; st.sign.visible=False; st.mast.visible=False; R['signs']['행복약국'].set(1,1); nopots(R); L=R['signs']['행복약국'].L
+    for g in L: g.snow.visible=False; g.glow0=1.7; g.power=.9; g.halo=.3; g.set(1,1); g.aura=halo(g.hang,.62,d=-.02); hsets(g.aura,.5)
+    T=c.syl('w6'); X=-2.10; w=Wife(S,x=-.98,d=1.24); w.scarfn.visible=True; n=Neighbour(S,x=-3.10,d=1.20); bandage(n,n.armR); n.front(n.armR)
+    RZ=[st.rows[i].z-.25 for i in range(3)]; W3=[T[2:5],T[7:9],T[11:13]]; NM=[T[0],T[5],T[9]]; F=[]; cw=.205*.93
+    for i,(nm,q) in enumerate(zip(st.NAMES,W3)): F.append(Fly(S,nm,q,(-1.12,.88),[(X+.13+(k-(len(nm)-1)/2)*cw,RZ[i]) for k in range(len(nm))],arc=(.16,.20,.42)[i]))
+    for i in range(3): c.snd('tap',NM[i],.35,0,'finger points at the number'); [c.snd('pop',t,.6,.2,'small orange letter flies to the board') for t in W3[i]]; [c.snd('fold',f_,.9,0,'the word on the board becomes readable') for f_ in [F[i].hit(k) for k in range(len(W3[i]))]]
+    c.snd('cloth',5.35,.25,-.5,'the bandaged hand slips behind her back')
+    rel=T[12]+.10; st.rows[0].d+=.001
+    def up(t):
+        p=twos(t); stand(w); stand(n); breathe(w,p)
+        # W points at each line, the other hand on her hip: a real market crier
+        hx,hz=kf(p,(.14,(-.36,.66)),(.42,(-.545,RZ[0])),(NM[1]-.28,(-.545,RZ[0])),(NM[1]-.02,(-.545,RZ[1])),(NM[2]-.28,(-.545,RZ[1])),(NM[2]-.02,(-.545,RZ[2]+.01)),(5.62,(-.545,RZ[2]+.01)),(6.0,(-.36,.60)))
+        tip=.08*ramp(p,.22,.42)*(1-ramp(p,NM[1]-.3,NM[1])); w.hip.z=tip; w.root.z=0; pk=sum(math.sin(math.pi*clamp((p-a)/.16)) for a in NM); hz-=tip; hx-=.03*pk
+        need=math.hypot(hx-w.armL['x'],hz-w.armL['z']); stretch(w.armL,max(1.,(need*1.015)/.37)); w.armL['up'].d=-.012; w.reach(w.armL,hx,hz,h=8,elbow=1); w.armR['up'].d=.03; w.reach(w.armR,.285,.44,h=20,elbow=1)
+        pu=sum(math.exp(-(p-x)*8) for q in W3 for x in q if p>=x); w.neck.rot=3.5-2*pu; w.hip.rot=1.5
+        away=ramp(p,5.50,5.56); act(w,p,turn=-.45 if p<5.75 else -.15,look=(-1,.25) if p<5.42 else ((-1,-1) if p<5.80 else (-.3,.3)),mouth_=mouth('w6',p-c.at('w6'),rest='smile'),eyes='open' if p<5.88 else 'smile',brow=.35,seed=2,blink=p<5.2); loud(w,1.35); tail(w,p,.7)
+        lv=[[clamp((p-F[i].hit(k))/.26) if p>F[i].hit(k) else 0. for k in range(len(W3[i]))] for i in range(3)]
+        for i in range(3): inktext(st.rows[i].q,st.NAMES[i],'jua-400',.205,lv[i],color='#1d2230',R=900,seed=141+i); u=p-NM[i]; st.nums[i].sx=st.nums[i].sz=1+(.40*math.exp(-u*4)*abs(math.cos(u*9)) if u>=0 else 0); h=p-F[i].hit(0); st.rows[i].rot=1.6*spring(h,22,7)
+        for f in F: f.set(p)
+        # the neighbour reads along; on the last word her shoulders drop and the bandaged hand goes away
+        k=max([-1]+[i for i in range(3) if p>=NM[i]+.12]); rd=[p>=W3[i][0]+.2 for i in range(3)]; u=p-rel; dn=ramp(p,rel+.02,rel+.34); hid=ramp(p,5.42,5.86)
+        nod=sum(math.sin(math.pi*clamp((p-W3[i][-1]-.22)/.30)) for i in range(2)); n.neck.rot=-2.5*(k>=0)-2.*nod+2*dn; n.head.z=-.012*nod-.02*dn; n.hip.sz=1+.03*ramp(p,W3[2][0]-.35,W3[2][0])-.055*dn+.004*math.sin(p*1.8)
+        a=(.12,.70); b=(.30,.50); q=(a[0]+(b[0]-a[0])*hid,a[1]+(b[1]-a[1])*hid); n.front(n.armR,hid<.55); n.armR['up'].d=.075 if hid<.55 else -.04; n.reach(n.armR,q[0]-.05*(hid>.55)*(hid-.55)/.45,q[1],h=0) if hid<.98 else (n.bend(n.armR,16,-70,0))
+        act(n,p,turn=.5 if k>=0 else .62,look=(1,[.9,.35,-.15][k]) if k>=0 else (1,.1),eyes='smile' if p>rel+.12 else ('wide' if any(p>=W3[i][0]+.12 and p<W3[i][-1]+.9 for i in range(3)) else 'open'),mouth_='smile' if p>rel+.1 else ('o' if any(W3[i][0]+.15<=p<W3[i][-1]+.45 for i in range(2)) else 'shut'),brow=.7 if k>=0 and p<rel else .1,seed=5,blink=not(rel-.5<p))
+        z=smoother(t/c.dur); look(S,-2.07,1.32,7.4-.25*z,-2.07,1.34,.8,fov=30,ap=.03,focus=6.1-.25*z)
+    return up
+
+@shot('s6f',exp=1.06,sat=1.14)
+def s6f(c):
+    S,R=lane6(c,ts=1.,salon=-6.6); st=Stop(S,x=-3.62,t=1.); L=R['signs']['행복약국'].L; HX,TS,TG=-1.36,.50,1.62; WX=-1.18
+    for g in L: g.snow.visible=False; g.glow0=1.7; g.power=.9; g.halo=.3; g.set(1,1); g.aura=halo(g.hang,.62,d=-.02); hsets(g.aura,.5)
+    b=Bus(S,x=HX); w=Wife(S,x=WX,d=1.62,ppu=420); w.scarfn.visible=True; n=Neighbour(S,x=-2.0,d=1.45,ppu=420); bandage(n,n.armR); dr=Man2(b.b,x=-1.64,d=-.16,ppu=360); dr.root.z=.12; act(dr,0,turn=-.5,look=(-1,0),mouth_='smile'); bm=Beam(S,-.30,1.15,w=.50); sn=Snow(S,54,(-4.2,2.6,0,3.6,.7,4.2),r=(.012,.026),speed=.26,seed=9)
+    bx=lambda t: HX+1.05*(1-out(t/TS,2.)) if t<TS else HX-(1.12*max(0,t-TG)**2 if t<TG+1.8 else 1.12*1.8**2+4.03*(t-TG-1.8))
+    c.snd('bus_come',0.,.9,.5,'bus 3 rolls the last metre and stops: brakes hiss at .45, folding doors on the far side at .6'); c.snd('bus_go',1.25,.9,-.2,'doors close at 1.3, it drives off slowly at 1.62 and is gone to the left at 3.8'); c.snd('step_snow',.70,.4,-.4); c.snd('tap',.95,.4,-.5,'she climbs the step of the bus')
+    def up(t):
+        p=twos(t); X=bx(t); b.n.x=X; a=spring(t-TS+.05,10,5); b.set(HX+1.05-X,nod=(.9*ramp(t,.12,TS-.05)*(1-ramp(t,TS-.05,TS+.12))-.5*a) if t<TG else -.8*ramp(t,TG,TG+.25)*(1-ramp(t,TG+.4,TG+.9)),lift=.012*abs(spring(t-TS,16,5))+.005*math.sin(t*38)*(1 if t<TS or t>TG else .5)); hsets(b.glow,.5); b.n.visible=X>-5.6
+        # the neighbour climbs in on the far side, turns round and waves with the hand she used to hide
+        u=clamp((p-.62)/.55); hop=abs(math.sin(math.pi*2*clamp(u)))*.05; nx=-2.0+(HX-.95+2.0)*smooth(u) if t<TG else X-.95; n.root.x=nx; n.root.z=.28*smooth(u)+hop+b.b.z; n.root.d=1.45 if u<.5 else 2.35; stand(n); wv=ramp(p,1.20,1.40); a_=n.armR; a_['up'].d=.10; stretch(a_,1+.20*wv); n.reach(a_,.24+.165*wv+.035*math.sin(p*13)*wv,.52+.48*wv,h=(8+22*math.sin(p*13+.6))*wv,elbow=1)
+        act(n,p,turn=-.2 if u<1 else .42,look=(-.5,.2) if u<1 else (1,-.3),eyes='open' if p<1.4 else 'smile',mouth_='smile',brow=.3,seed=5); n.neck.rot=-3*wv+1.5*math.sin(p*6.5)*wv
+        gone=ramp(p,3.10,3.42); h=ramp(p,1.45,1.65)*(1-ramp(p,3.34,3.62)); w.behind(); w.armR['up'].d=.10 if h>.35 else -.03; w.reach(w.armR,.30+.09*h+.03*math.sin(p*11)*h,.45+.53*h,h=16*math.sin(p*11+.5)*h,elbow=1) if h>0 else None
+        up_=ramp(p,4.12,4.40); act(w,p,turn=-.42*(1-gone)+(.52-.12*up_)*gone,look=(-1,.5) if gone<.5 else ((1,-.45) if p<4.16 else (.75,1)),mouth_='smile',brow=.25+.35*up_,seed=2,blink=not(3.0<p<4.6)); breathe(w,p,amt=.006); w.neck.rot=3.*(1-gone)-3.5*gone*(1-up_)+3.5*up_; tail(w,p,1.3)
+        L[0].hang.rot=2.2*spring(p-4.45,5,1.2); bm.set(t,ramp(t,2.9,4.0)); sn.set(t)
+        z=smoother(t/c.dur); look(S,-1.34+.86*z,1.42,11.5-2.0*z,-1.34+.86*z,1.24+.03*z,.6,fov=30,ap=.03,focus=9.9-2.0*z); c.grade=dict(exp=1.05+.09*ramp(t,2.6,4.6),warm=.10*ramp(t,2.6,4.6))
+    return up
