@@ -17,10 +17,13 @@ def s1a(c):
     S,R=lane(c); m,w=pair(S,-1.42,-2.55); branch(S); t0=c.at('h1'); T=syl('h1',t0); sh=Shout(S,'행복약국',T,(-1.2,1.52),[(-.72,1.16,.40,-7),(-.22,1.02,.42,5),(.30,1.12,.40,-4),(.80,1.0,.44,8)],d=2.0)
     for n,s in R['signs'].items(): s.set(0,0)
     pole(S,-3.6,1.9,color='#2a2f52'); wire(S,(-7,4.3),(-3.6,4.05)); wire(S,(-3.6,4.05),(6,4.3),.5)
+    # her steps stop (.75), then his (.917), then nothing is heard until he shouts. In this silence he looks back at her (1.08-1.42; s5f tells why)
+    HX=lambda t:.95*out(clamp(t/.95),1.6); WX=lambda t:.85*out(clamp(t/.76),1.6); steps_of(c,HX,.34,0,.88,'step_shoe',.9,-.35); c.snd('step_shoe',.917,.8,-.3,'his last step, after hers'); steps_of(c,WX,.26,0,.72,'step_rubber',.6,-.6); c.snd('step_rubber',.75,.6,-.55,'her last step')
     def up(t):
-        p=twos(t); u=out(clamp(p/.95),1.6); hx=-2.35+.95*u; wx=-3.55+1.0*out(clamp((p-.05)/.95),1.6); m.root.x=hx; w.root.x=wx; stand(m); stand(w)
-        if p<.95: walk(m,p,hx+2.35); walk(w,p,wx+3.55,step=.26)
-        k=over(ramp(p,t0-.25,t0+.05,lambda x:x)) if p>t0-.25 else 0; punch=sum(math.exp(-abs(p-x)*9) for x in T); m.bend(m.armR,8+128*k+4*punch,-6-8*k); m.neck.rot=5*k-3*punch; m.hip.rot+=-1.5*k; act(m,p,turn=.25+.35*k,mouth_=mouth('h1',p-t0),seed=1); m.hat.rot=2*punch
+        p=twos(t); hx=-2.35+HX(p); wx=-3.40+WX(p); m.root.x=hx; w.root.x=wx; stand(m); stand(w); bk=ramp(p,1.02,1.17)-ramp(p,1.415,1.50)
+        if p<.90: walk(m,p,hx+2.35)
+        if p<.74: walk(w,p,wx+3.40,step=.26)
+        k=over(ramp(p,t0-.25,t0+.05,lambda x:x)) if p>t0-.25 else 0; punch=sum(math.exp(-abs(p-x)*9) for x in T); m.bend(m.armR,8+128*k+4*punch,-6-8*k); m.neck.rot=5*k-3*punch+3*bk; m.hip.rot+=-1.5*k; act(m,p,turn=.25+.35*k-1.40*bk,mouth_=mouth('h1',p-t0),seed=1); m.hat.rot=2*punch
         act(w,p,turn=.45,look=(.8,.5) if p<t0 else (.6,.2),eyes='open',seed=2,brow=-.2 if p>t0+.6 else 0); breathe(w,p)
         light_up(R,'행복약국',T,p); sh.set(p); 
         for i,n in enumerate(('두부','미용실','쌀','국밥')): R['signs'][n].set(.55*ramp(p,T[3]+.1+.12*i,T[3]+.5+.12*i),0)
@@ -36,7 +39,7 @@ BATH=dict(hb=(0.,.42),w0=(1.16,.40),w1=(-.86,.86),hand_on_curtain=.60,shout=.85,
 # s1e two-shot on the lane: W left, HB right.
 TALK=dict(w=(-.52,1.60),hb=(.60,1.25),shift=-5.0,steps_up=(0.,.36),finger=.36,he_turns=.62,bend=(1.95,2.45),ear=2.42,puff=(3.12,3.45),gives_up=3.5)   # background: S,R,_=lane_walk(c,shift=-5.0) (soup shop behind her, salon behind him)
 # s1f the room: room(S,cal='21'), table where it always is (x=.10, d=1.30, top z=.40). W sits left, HB right, dinner untouched on the table.
-ROOM1=dict(cal='21',w=(-.84,1.00),hb=(1.04,1.00),lamp=(-.02,-.40),shout=3.10,pill_at_lips=2.95,pill_stops=3.13,pill_down=(4.45,4.85))   # both sit(); lamp = r.lamp.parent.x,.d on the table; dinner = meal(r.table); her pill = pill(hand) in armR (the hand towards him); bag held under his brim, hat up (hatz 0)
+ROOM1=dict(cal='21',w=(-.84,1.00),hb=(1.04,1.00),lamp=(-.02,-.40),shout=3.10,pill_at_lips=2.95,pill_stops=3.13,pill_down=(4.45,4.85))   # both sit(); lamp = r.lamp.parent.x,.d on the table; dinner = meal(r.table); her pill = pill(hand) in armR (the hand towards him), the glass of water = glass_in(hand) in armL from the start (meal().glass is hidden); bag held under his brim, hat up (hatz 0); from 2.2 on the bag is still and the brim leans over to her: he looks at her, not at the bag
 # s1g the low gate: stands across the lane, turned 50 degrees (right post near us). Beam lowered to his forehead.
 GATE=dict(x=.62,d=1.30,yaw=50.,h=1.78,beam=1.54,hb0=(-1.35,1.30),hb_bump=(.30,1.30),w=(-1.05,1.42),shout=.50,looks_back=.80,bump=1.75,oikku=2.15,crouched=2.45,w_turns=(1.95,2.25))
 # =====================================================================================================================
@@ -333,10 +336,11 @@ def s1f(c):
         w_=kf(p,(.10,REST),(.42,SEE),(1.95,SEE),(2.12,LOW),(K['pill_at_lips'],LIPS)) if p<HIT else kf(p,(HIT,LIPS),(HIT+.12,STOP),(K['pill_down'][0],STOP),(K['pill_down'][1],REST)); hand(w,w.armR,w_[0]+.004*fl*(0<u<.5),w_[1],*w_[2:])
         gz=.505+.05*ramp(p,2.0,2.7)-.03*ramp(p,4.4,4.8); hand(w,w.armL,-.135,gz+.02*math.exp(-max(0,u)*6)*(u>=0),84,.085); gl.rot=-84+7*spring(u,2.6,4)
         back=ramp(p,2.10,2.78)*(u<0); hit=0 if u<0 else math.exp(-u*3.2); rice=ramp(p,T[2],T[2]+.16)-ramp(p,T[4]+.02,T[4]+.16); dn=ramp(p,K['pill_down'][0]+.02,K['pill_down'][0]+.22)
-        nod=kf(p,(0.,-1.),(.30,-.55),(2.00,-.55),(2.14,-.9),(2.78,1.),(HIT-.01,1.)) if u<0 else .25-1.15*rice-1.0*dn; w.feat.z=.021*nod; w.hf.z=.010*nod
-        lk=(1.4,-2.7) if p<.22 else (1.0,-2.6) if p<2.12 else (.2,.8) if u<.24 else (2.4,.6) if p<T[2]-.04 else (2.3,-2.7) if p<T[4] else (2.4,.5) if p<K['pill_down'][0] else (1.6,-2.8)
-        lid=kf(p,(0,.55),(2.2,.55),(2.46,.0),(HIT-.02,.0),(HIT,1.25),(T[2]-.06,1.2),(T[2]+.06,.72),(T[4]-.02,.72),(T[4]+.08,1.05),(4.45,1.0),(4.62,.6))
-        face(w,p,lid=lid,look=lk,turn=kf(p,(0,.42),(2.0,.42),(2.5,.30),(HIT,.30),(HIT+.10,.55),(T[2],.55),(T[2]+.16,.85),(T[4],.85),(T[4]+.14,.62),(4.5,.62),(4.7,.70)),mouth_='shut' if p<2.45 else 'o' if p<2.62 else 'a' if u<.40 else 'u' if u<.78 else 'shut' if p<K['pill_down'][0] else 'sad',brow=kf(p,(0,.1),(2.3,.3),(HIT,.3),(HIT+.06,1.),(T[2],.9),(T[4]+.1,.6),(4.7,.2)),blink=.9<p<1.6,seed=4)
+        gl_=ramp(p,1.0,1.10)-ramp(p,1.50,1.60)          # a sidelong glance: what is he rustling with?
+        nod=kf(p,(0.,-1.),(.30,-.55),(2.00,-.55),(2.14,-.9),(2.78,1.),(HIT-.01,1.))+.70*gl_ if u<0 else .25-1.15*rice-1.0*dn; w.feat.z=.021*nod; w.hf.z=.010*nod
+        lk=(1.4,-2.7) if p<.22 else (2.6,.4) if 1.04<p<1.54 else (1.0,-2.6) if p<2.12 else (.2,.8) if u<.24 else (2.4,.6) if p<T[2]-.04 else (2.3,-2.7) if p<T[4] else (2.4,.5) if p<K['pill_down'][0] else (1.6,-2.8)
+        lid=0. if abs(p-1.0)<.03 or abs(p-1.583)<.03 else .95 if 1.04<p<1.54 else kf(p,(0,.55),(2.2,.55),(2.46,.0),(HIT-.02,.0),(HIT,1.25),(T[2]-.06,1.2),(T[2]+.06,.72),(T[4]-.02,.72),(T[4]+.08,1.05),(4.45,1.0),(4.62,.6))
+        face(w,p,lid=lid,look=lk,turn=.16*gl_+kf(p,(0,.42),(2.0,.42),(2.5,.30),(HIT,.30),(HIT+.10,.55),(T[2],.55),(T[2]+.16,.85),(T[4],.85),(T[4]+.14,.62),(4.5,.62),(4.7,.70)),mouth_='shut' if p<2.45 else 'o' if p<2.62 else 'a' if u<.40 else 'u' if u<.78 else 'shut' if p<K['pill_down'][0] else 'sad',brow=.35*gl_+kf(p,(0,.1),(2.3,.3),(HIT,.3),(HIT+.06,1.),(T[2],.9),(T[4]+.1,.6),(4.7,.2)),blink=False)
         w.neck.rot=-5*(1-back)*(u<0)+9*back+(-8*rice-6*dn+5*hit if u>=0 else 0); w.hip.rot=4.5*hit*(u>=0)-1.5*rice+1.0*back; w.hip.z=.030*math.sin(math.pi*clamp(u/.18)); breathe(w,p); w.hf.rot=3.0*hit*(u>=0)+1.6*spring(u,3.,3.5)
         for q in (w.hairb,w.head.sheets[1]): q.rot=2.4*hit*(u>=0)
         # the lamp shade, the dishes and the steam feel the shout
@@ -379,19 +383,23 @@ def s1g(c):
     X=lambda t:kf(t,(0.,K['hb0'][0]),(BU,K['hb_bump'][0]),f=lambda u:u); XW=lambda t:kf(t,(0.,WX),(WS,K['w'][0]),f=lambda u:u)
     # the warning lands on the little roof of the wall and falls behind it when the beam is hit
     L=[(block(S,ch,.34,d=.30),x,z,r) for ch,x,z,r in zip('머리조심',(-1.89,-1.55,-1.215,-.875),(1.925,1.950,1.945,1.925),(-6,4,-3,5))]
-    boom=S.node(x=.52,z=1.63,d=1.66); [boom.sheet(star(r,n_,k_),col,d=.02*i,ppu=480,th=.02,wob=0,emi=col,glow=gl_,glowlo=1.) for i,(r,n_,k_,col,gl_) in enumerate(((.30,11,.62,'#fff1dc',.34),(.19,9,.58,'#ffb13d',.40)))]
-    stars=Bits(S,[star(.080),star(.058),star(.070),star(.052)],['#ffcf5a','#ffe9a8','#ff9d5c','#ffcf5a'],5,(.50,1.66),BU,v=1.85,up=.95,g=3.2,spread=(24,160),size=(.95,1.15),d=1.74,life=.95,seed=6,ppu=520,emi=.28)
+    # the blow: first at the beam, then it stays on his forehead as long as the hat is in the air (nobody may see his eyes before s5d)
+    boom=S.node(x=.475,z=1.61,d=2.14); pain=m.head.node(x=.02,z=.292,d=.34); flash=face_light(S,.42,1.62,2.05,0.,color='#ffd9a0',r=.30,range=2.4)
+    for q in (boom,pain): [q.sheet(star(r,n_,k_),col,d=.02*i,ppu=520,th=.02,wob=0,emi=col,glow=gl_,glowlo=1.,flags=PUPPET) for i,(r,n_,k_,col,gl_) in enumerate(((.240,11,.63,'#fff1dc',.34),(.150,9,.58,'#ffb13d',.40)))]
+    stars=Bits(S,[star(.080),star(.058),star(.070),star(.052)],['#ffcf5a','#ffe9a8','#ff9d5c','#ffcf5a'],5,(.50,1.66),BU,v=1.85,up=.95,g=3.2,spread=(24,160),size=(.95,1.15),d=2.02,life=.95,seed=6,ppu=520,emi=.28)
     rg=np.random.default_rng(12); chips=[]          # crumbs of old plaster and straw from the roof, one by one along the beam
     for j in range(15): sh_=[blob([(-.020,0),(0,.012),(.022,.003),(.004,-.013)]),ell(0,0,.012,.008),blob([(-.013,-.006),(.002,.012),(.015,-.004)]),stroke([(-.026,0),(0,.004),(.026,-.002)],.007)][j%4]; q=g.sheet(sh_,('#cbbb9a','#e4d8bc','#a89878')[j%3],d=.50+.012*(j%5),ppu=420,th=.006,wob=0,flags=CAST|PUPPET); q.visible=False; chips.append((q,-.98+1.96*(j+rg.uniform(.1,.9))/15,BU+rg.uniform(.0,.30),rg.uniform(.85,1.35),rg.uniform(-400,400),rg.uniform(1.5,2.6),rg.uniform(0,6)))
-    yy,xx=np.mgrid[0:96,0:128]; rr=np.hypot((xx-63.5)/60.,(yy-47.5)/44.); soft=mask_tex((np.clip(1-rr,0,1)**1.3*(.75+.25*np.sin(xx*.16+1.3*np.sin(yy*.11)))).astype(np.float32)); puffs=[]          # soft clouds of dust in the lamplight
-    for j,(x_,z_,k_) in enumerate(((-.70,1.74,.8),(-.36,1.70,1.),(-.02,1.73,1.15),(.34,1.70,1.),(.72,1.74,.85))): q=g.sheet(None,'#ffffff',rect=(-.20,-.15,.20,.15),d=.50+.01*j,flags=UNLIT|ADD|NOFOG,grain=-1); q.alpha=soft; puffs.append((q,x_,z_,k_,BU+.015*abs(j-2)))
+    yy,xx=np.mgrid[0:96,0:128]; soft=np.zeros((96,128),np.float32)          # soft clouds of dust in the lamplight
+    for q_ in range(16): a_,b_=rg.uniform(0,2*math.pi),rg.uniform(0,1)**.6; r_=rg.uniform(9,17); soft+=rg.uniform(.5,1.)*np.exp(-((xx-63.5-34*b_*math.cos(a_))**2+(yy-47.5-21*b_*math.sin(a_))**2)/(2*r_*r_))
+    soft=mask_tex((np.clip(soft/soft.max(),0,1)**1.25*np.clip(1.6*(1-np.hypot((xx-63.5)/63.,(yy-47.5)/47.)),0,1)).astype(np.float32)); puffs=[]
+    for j,(x_,z_,k_) in enumerate(((-.74,1.72,1.5),(-.40,1.69,1.9),(-.02,1.71,2.1),(.36,1.69,1.9),(.74,1.72,1.6))): q=g.sheet(None,'#ffffff',rect=(-.20,-.15,.20,.15),d=.50+.01*j,flags=UNLIT|ADD|NOFOG,grain=-1); q.alpha=soft; puffs.append((q,x_,z_,k_,BU+.015*abs(j-2)))
     def puff(p):
         for q,x_,t0,k_,w_,g_,a_ in chips:
             v=p-t0; z_=1.75-.5*g_*v*v; q.visible=v>=0 and z_>.03
             if q.visible: q.x=x_+.03*math.sin(v*7+a_); q.z=z_; q.rot=w_*v; q.yaw=55*math.sin(v*9+a_); q.sx=q.sz=k_*min(1,v/.08+.3)
         for q,x_,z_,k_,t0 in puffs:
             v=(p-t0)/1.25; q.visible=0<=v<1
-            if q.visible: q.x=x_+.05*math.sin(x_*9+v*3); q.z=z_-.62*v**1.25; q.sx=q.sz=k_*(.35+1.25*out(v,2)); f=.36*smooth(v/.06)*(1-v)**1.6; q.color=tuple(f*c_ for c_ in lin('#d9b98a'))
+            if q.visible: q.x=x_+.05*math.sin(x_*9+v*3); q.z=z_-.62*v**1.25; q.sx=q.sz=k_*(.35+1.25*out(v,2)); f=.20*smooth(v/.06)*(1-v)**1.4; q.color=tuple(f*c_ for c_ in lin('#ffe2bd'))
     face_light(S,.35,1.65,3.2,1.5,r=.45,range=2.6); face_light(S,-1.2,1.6,3.0,.8,r=.45,range=2.2); low=face_light(S,.45,1.05,2.9,0.,r=.40,range=2.2)
     for x in T: c.snd('pop',x,.9,-.3)
     steps_of(c,lambda t:X(t)-K['hb0'][0],.45,0,BU-.01,'step_shoe',.9,.05); steps_of(c,lambda t:XW(t)-WX,.30,0,WS,'step_rubber',.6,-.4); c.snd('step_rubber',WS,.6,-.35,'she stops')
@@ -408,16 +416,16 @@ def s1g(c):
         p6=sum(math.exp(-abs(p-q)*10) for q in T6); m.neck.rot=-2.5*p6*(p>2.1)+kf(p,(BU,16.),(BU+.09,20.),(BU+.18,12.),(2.08,3.),(2.16,1.),(CR,-13.),(CR+.12,-10.),(3.24,-10.),(3.50,3.)) if after else 3.5*back-3*pu*(1-back); m.neck.z=1.265-(.05*math.exp(-u*7) if after else 0.); m.hip.sz=1+.004*math.sin(p*3)*(p>CR)
         # the hat
         v=u/.31; fly=.05<v<1; m.hatz(0 if fly else 1); y=4*v*(1-v) if fly else 0.
-        if fly: m.hat.z=.235+.27*y; m.hat.rot=30*math.sin(math.pi*v)+8*v; m.hat.d=.16
+        if fly: m.hat.z=.235+.42*y; m.hat.rot=30*math.sin(math.pi*v)+8*v; m.hat.d=.16
         else: m.hat.rot=(8+4*spring(u-.31,2.4,4) if v>=1 else 0.)+(1.5*pu if not after else 0.); m.hat.z=.235-(.02*math.exp(-(v-1)*4) if v>=1 else 0.)
         m.bald.visible=fly
         act(m,p,turn=kf(p,(.78,.35),(.93,-1.1),(1.58,-1.1),(1.67,.75)) if not after else kf(p,(BU,.75),(2.2,.35),(3.24,.30),(3.50,-1.1)),eyes='shut',mouth_=mouth('h5',p-c.at('h5'),'shut' if p<1.58 else 'u') if not after else 'a' if p<2.0 else mouth('h6',p-c.at('h6'),'shut'),brow=-1. if fly else 0.,seed=1)
-        if not after: m.armR['up'].d=.02; m.bend(m.armR,kf(p,(0.,92.),(.34,107.),(1.58,104.),(1.67,112.))+4*pu,-6); s_=math.sin((x-K['hb0'][0])/.45*math.pi); m.bend(m.armL,-9-15*s_,8)
+        if not after: m.armR['up'].d=.02; m.armL['up'].d=-.012; m.armR['hand'].sx=m.armR['hand'].sz=1.; m.bend(m.armR,kf(p,(0.,92.),(.34,107.),(1.58,104.),(1.67,112.))+4*pu,-6); s_=math.sin((x-K['hb0'][0])/.45*math.pi); m.bend(m.armL,-9-15*s_,8)
         else: hand(m,m.armR,*kf(p,(BU,(.66,1.30,120,.02,1.)),(BU+.09,(.50,1.40,140,.10,1.05)),(2.0,BR)),elbow=1 if u<.10 else -1); hand(m,m.armL,*kf(p,(BU,FLAIL),(BU+.18,FLAIL),(2.16,SIDEL),(CR,KNEE)))
         fi.visible=not after
         # the gate: beam, tag, stars, dust, letters
         g.rot=1.15*shk; g.z=.010*shk; sw=17*spring(u,1.45,1.0); g.sign.n.rot=sw; g.sign.n.x=.605+.13*math.sin(math.radians(sw)); g.sign.n.z=K['beam']-.17+.13*(1-math.cos(math.radians(sw)))
-        boom.visible=0<=u<.24; boom.sx=boom.sz=kf(p,(BU,.80),(BU+.083,1.12),(BU+.167,.82),(BU+.25,.4)); boom.rot=14*k_; stars.set(p); puff(p)
+        boom.visible=0<=u<.04; pain.visible=fly; pain.sx=pain.sz=kf(p,(BU+.08,1.12),(BU+.17,1.0),(BU+.25,.97)); boom.rot=pain.rot=14*k_; stars.set(p); puff(p)
         for i,(n,lx,lz,lr) in enumerate(L):
             v_=p-T[i]; n.visible=v_>=0 and u<.60
             if not n.visible: continue
@@ -425,7 +433,7 @@ def s1g(c):
             if u>=0: f=max(0.,u-.035*i); n.z+=.10*math.sin(math.pi*clamp(f/.17))-3.6*max(0,f-.10)**2; n.rot+=(60 if i%2 else -50)*f; n.pitch=-60*clamp(f/.4)
         # she
         w.root.x=XW(p); fl=math.exp(-(p-T[0])*7)*(p>=T[0]); q=ramp(p,TA,TB+.02,lambda z_:z_); ang=180*smooth(q); bk=ang>=90; w.back(bk); w.root.yaw=ang-180 if bk else ang
-        for a in (w.armL,w.armR): a['up'].visible=True; a['up'].z=.74
+        for a in (w.armL,w.armR): a['up'].visible=True; a['up'].z=.74; a['hand'].sx=a['hand'].sz=1.06
         if p<WS: walk(w,p,XW(p)-WX,step=.30,sway=3.6,lift=.05,legs=20)
         else: stand(w)
         hop=math.sin(math.pi*clamp((u-.04)/.20)); w.root.z=.050*hop*(u>0)
@@ -440,8 +448,8 @@ def s1g(c):
                 w.neck.d=.035; w.neck.z=.80; w.neck.rot=-3; w.hip.sz=1.; w.hip.rot=2.; face(w,p,lid=1.25,look=(1.6,.6),turn=.55*(1-q),brow=1.,mouth_='u',blink=False)
             else:
                 # bursts follow the recording: 2.80-3.0, 3.34-3.56, 3.96-4.56; a breath before each
-                A=.45+.75*sum(ramp(p,a-.06,a+.02)*(1-ramp(p,b-.12*(b-a)-.05,b+.10)) for a,b in ((2.78,3.04),(3.34,3.58),(3.94,4.62))); inh=sum(ramp(p,a-.26,a-.06)*(1-ramp(p,a,a+.12)) for a in (3.34,3.94)); set_=ramp(p,TB-.08,TB+.30)
-                e=alt*A*set_; w.hip.sz=1-.012*set_+.016*inh+.011*e; w.neck.z=.80-.070*set_+.022*inh+.012*e; w.neck.d=-.075; w.neck.rot=-3.*set_+1.3*e; w.hip.rot=-1.2*set_+.5*e; w.backhair.sz=1+.012*e
-                for a,sg in ((w.armL,-1),(w.armR,1)): a['up'].z=.752+.018*inh+.019*e; a['up'].d=-.03; w.bend(a,sg*(58-5*inh+3*e),sg*166)
-        low.power=1.5*ramp(p,2.1,2.5); k=ramp(t,1.75,4.4,smoother); z=smoother(t/c.dur); look(S,-.08-.26*k,1.36-.10*k,8.35-.12*z-.75*k,-.08-.26*k,1.13-.06*k,1.3,fov=34,ap=.02)
+                A=.48+.66*sum(ramp(p,a-.06,a+.02)*(1-ramp(p,b-.12*(b-a)-.05,b+.10)) for a,b in ((2.78,3.04),(3.34,3.58),(3.94,4.62))); inh=sum(ramp(p,a-.26,a-.06)*(1-ramp(p,a,a+.12)) for a in (3.34,3.94)); set_=ramp(p,TB-.08,TB+.30)
+                e=alt*A*set_; w.hip.sz=1-.012*set_+.014*inh+.008*e; w.neck.z=.80-.070*set_+.020*inh+.012*e; w.neck.d=-.075; w.neck.rot=-3.*set_+1.3*e; w.hip.rot=-1.2*set_+.5*e; w.backhair.sz=1+.012*e
+                for a,sg in ((w.armL,-1),(w.armR,1)): a['up'].z=.752+.018*inh+.026*e; a['up'].d=-.03; w.bend(a,sg*(58-5*inh+4.5*e),sg*166)
+        low.power=1.5*ramp(p,2.1,2.5); flash.power=1.25*math.exp(-u*7)*after; k=ramp(t,1.75,4.4,smoother); z=smoother(t/c.dur); look(S,-.08-.26*k,1.36-.10*k,8.35-.12*z-.75*k,-.08-.26*k,1.13-.06*k,1.3,fov=34,ap=.02)
     return up

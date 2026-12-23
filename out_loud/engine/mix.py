@@ -102,7 +102,7 @@ _t,_o=ls_('s3a','h1x'),ls_('s3b','n7')
 EXTRA=[('s3a','step_shoe',.10,.6,-.1),('s3a','step_rubber',.20,.6,-.3)]+[('s3a','pop',x,1.,-.25+.2*i) for i,x in enumerate(_t[:3])]+[('s3a','lamp_on',x+.04,.6,-.2+.13*i) for i,x in enumerate(_t[:3])]+[   # (shot, name, time, gain, pan) added by hand in the mix
     ('s3a','wind',3.55,.95,-.2),('s3a','cloth',4.66,.8,-.1),('s3a','flutter',4.70,.9,.15),('s3a','paper',4.86,.8,.1),('s3a','whoosh',5.10,.7,.45),('s3a','cloth',5.86,.4,-.1),
     ('s3b','lamp_off',_o[7],1.,-.25),('s3b','lamp_off',_o[10],1.,0.),('s3b','lamp_off',_o[11],1.,.25),
-    ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2d','pen',3.02,.8,.35)]
+    ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2c','pen',3.02,.8,.35)]
 FXG=5.   # all effects a little louder
 def effects(log=print):
     B=bank(); t=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}; cnt={}; miss={}

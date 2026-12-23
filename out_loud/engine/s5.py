@@ -347,29 +347,31 @@ def s5d(c):
         her.set(wind,low=.55+.12*math.sin(p*.9),reach=1-ramp(p,3.6,4.4))
         x0=kf(p,(2.2,.212),(2.9,.170),(HATON,.150),(CUP,.035),(c.dur,.030)); x1=kf(p,(2.2,.362),(2.9,.372),(CUP,.352),(c.dur,.345)); beam.set(x0,x1,1+.07*math.sin(wind)*busy,shade=(x0-.02,1.50+.22*math.sin(wind+.8),.20*busy))
         room_.glow=.35*(1-.14*busy*(.5+.5*math.sin(wind+.8)))
-        # camera: close on the eyes; when they go down it draws back and finds the hat; then it leans in again
-        z=smoother((t-1.45)/1.75); y=smoother((t-3.6)/(c.dur-3.6)); w=1.24+.46*z-.10*y; d=w/2/math.tan(math.radians(11.7)); cx=.105+.125*z; cz=1.495-.070*z+.010*y; look(S,cx,cz,.62+d,cx,cz,.62,fov=23.4,ap=.045,focus=d-.03)
+        # camera: close on the eyes; when they go down it draws back and finds the hat (clear of the caption), rises with it, then leans in again
+        z=smoother((t-1.45)/1.75); y=smoother((t-3.6)/(c.dur-3.6)); w=1.24+.46*z-.10*y; d=w/2/math.tan(math.radians(11.7)); cx=.105+.125*z; cz=1.495-.070*z+.010*y-.050*smooth((t-2.0)/.95)*(1-smooth((t-3.35)/.62)); look(S,cx,cz,.62+d,cx,cz,.62,fov=23.4,ap=.045,focus=d-.03)
     return up
 # s5d>>
 # <<s5j
 # ---------------------------------------------------------------- the last line, seen through her tears (s5j)
 class Swim:
     """a written syllable whose strokes can drift like in water and lose their edges. set(a,p): a 0 written, sharp .. 1 adrift, most of the way to the scattered places (same scatter and seed as everywhere); p = time, for the drift"""
-    SIG=(0,1.6,3.2,5.2,8.,11.5,16.)
+    SIG=(0,1.4,2.8,4.4,6.4,8.8,11.5)
     def __init__(s,parent,ch,x,z,seed,em=EM,rot=0.):
-        s.n=parent.node(x=x,z=z,d=.0024,rot=rot); s.ch,s.x,s.z=ch,x,z; cell=em/(1-2*glyph.PAD); u=cell/512; s.cell=cell; P,_=pieces(ch); T=glyph.scatter(HAND,ch,seed) if ch not in glyph.PLAIN else [(0,1.,.5,.5)]*len(P); s.P=[]; B=50; rg=np.random.default_rng(seed)
+        s.n=parent.node(x=x,z=z,d=.0024,rot=rot); s.ch,s.x,s.z=ch,x,z; cell=em/(1-2*glyph.PAD); u=cell/512; s.cell=cell; P,(m,x0,y0,x1,y1,cx,cy)=pieces(ch); s.whole=s.n.sheet(None,INK_,rect=((x0-cx)*u,(cy-y1)*u,(x1-cx)*u,(cy-y0)*u),d=0,th=0,flags=0,gcon=.05,name='ink'); s.whole.alpha=mask_tex(m); T=glyph.scatter(HAND,ch,seed) if ch not in glyph.PLAIN else [(0,1.,.5,.5)]*len(P); s.P=[]; B=50; rg=np.random.default_rng(seed)
         for i,((m,x0,y0,x1,y1,cx,cy),(a,f,tx,ty)) in enumerate(zip(P,T)):
             n=s.n.node(d=.0002*i); q=n.sheet(None,INK_,rect=((x0-B-cx)*u,(cy-y1-B)*u,(x1+B-cx)*u,(cy-y0+B)*u),d=0,th=0,flags=0,gcon=.05,name='ink'); M=np.pad(m,B).astype(np.float32)
             L=[mask_tex(M)]+[mask_tex(np.clip(cv2.GaussianBlur(M,(0,0),g)*(1+.03*g),0,1)) for g in s.SIG[1:]]; q.alpha=L[0]; ro=((-a if f<0 else a)+180)%360-180
             s.P.append((n,q,L,(cx-256)*u,(256-cy)*u,(tx-.5)*cell,(.5-ty)*cell,ro,rg.uniform(0,6.28,4)))
-    def set(s,a,p,k=.66):
-        b=clamp(a); w=1.9*p
+    def set(s,a,p,k=.72,far=1.42):
+        b=clamp(a); w=1.9*p; s.whole.visible=still=abs(a)<.004
         for n,q,L,hx,hz,sx,sz,ro,ph in s.P:
-            n.x=hx+a*k*(sx-hx)+b*s.cell*.060*math.sin(w+ph[0]); n.z=hz+a*k*(sz-hz)+b*s.cell*.055*math.sin(.83*w+ph[1]); n.rot=a*.42*ro+b*9*math.sin(.7*w+ph[2]); i=int(round(clamp(b*(.86+.14*math.sin(1.3*w+ph[3])))*(len(L)-1)))
+            n.visible=not still
+            if still: continue
+            n.x=hx+a*k*(sx*far-hx)+b*s.cell*.060*math.sin(w+ph[0]); n.z=hz+a*k*(sz*far*.9-hz)+b*s.cell*.055*math.sin(.83*w+ph[1]); n.rot=a*.42*ro+b*9*math.sin(.7*w+ph[2]); i=int(round(clamp(b*(.86+.14*math.sin(1.3*w+ph[3])))*(len(L)-1)))
             if q.alpha is not L[i]: q.alpha=L[i]
 class Tears:
     """what water in the eye does to a picture. Works on the finished linear image: slow refraction, soft edges, light that gathers in lines, and one ring that runs out from the place where the drop fell. amt 0..1; clear = how far (0..1 of the width) the picture is wiped dry"""
-    WV=((.62,20,.55,.0062),(.45,115,-.7,.0052),(.33,64,.9,.0040),(.26,158,-1.15,.0030),(.19,95,1.5,.0018))   # wave length (frame widths), direction, speed, shift
+    WV=((.62,20,.55,.0080),(.45,115,-.7,.0070),(.33,64,.9,.0052),(.26,158,-1.15,.0038),(.19,95,1.5,.0022))   # wave length (frame widths), direction, speed, shift
     def __init__(s,S):
         s.amt=0.; s.t=0.; s.clear=-1.; s.ring=0.; s.R=0.; s.at=(0.,0.); base=S.render
         def render(*a,**k): im=base(*a,**k); return s.apply(im) if s.amt>.003 or s.ring>.003 else im
@@ -386,16 +388,17 @@ class Tears:
         up=lambda a:cv2.resize(a.astype(np.float32),(W,H),interpolation=cv2.INTER_CUBIC); dx,dy,L,m=up(dx)*W,up(dy)*W,up(L),np.clip(up(m),0,1)[...,None]; gx,gy=np.meshgrid(np.arange(W,dtype=np.float32),np.arange(H,dtype=np.float32))
         lo=cv2.GaussianBlur(im,(0,0),.0042*W); src=im*(1-.85*m)+lo*(.85*m); o=np.stack([cv2.remap(src[...,c],gx+dx*(1+.10*(c-1)),gy+dy*(1+.10*(c-1)),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT) for c in range(3)],-1)
         return (o*np.clip(1/(1+1.15*L),.70,1.75)[...,None]).astype(np.float32)
-def screen(S,n,x,z,d=0.,asp=16/9):
-    """where a point of node n stands in the picture: (-.5...5 across, the same unit down)"""
-    M=np.eye(4)
+def world(S,n,x,z,d=0.):
+    """stage point (x,z,d) of a point of node n"""
     for nd,K in S.walk():
-        if nd is n: M=K
-    P=(M@np.array([x,z,d,1.]))[:3]; k=S.cam; o=np.array((k['x'],k['z'],k['d']),float); f=np.array((k['tx'],k['tz'],k['td']),float)-o; f/=np.linalg.norm(f); r=np.cross(f,(0,1.,0)); r/=np.linalg.norm(r); u=np.cross(r,f); v=P-o; q=2*math.tan(math.radians(k['fov']/2))*(v@f); return (v@r)/q,-(v@u)/q
+        if nd is n: return (K@np.array([x,z,d,1.]))[:3]
+def screen(S,n,x,z,d=0.):
+    """where a point of node n stands in the picture: (-.5...5 across, the same unit down)"""
+    P=world(S,n,x,z,d); k=S.cam; o=np.array((k['x'],k['z'],k['d']),float); f=np.array((k['tx'],k['tz'],k['td']),float)-o; f/=np.linalg.norm(f); r=np.cross(f,(0,1.,0)); r/=np.linalg.norm(r); u=np.cross(r,f); v=P-o; q=2*math.tan(math.radians(k['fov']/2))*(v@f); return (v@r)/q,-(v@u)/q
 def wetspot(parent,x,z,R=.076,seed=4):
     """a tear on paper: the dark round stain (soft, a little uneven, darker rim) and the bead of water on it. .set(u,w): u size, w water still standing"""
-    n=parent.node(x=x,z=z,d=.0012); N=300; g=(np.arange(N)+.5)/N*2-1; X,Z=np.meshgrid(g,-g); r=np.hypot(X,Z)*1.45*R; th=np.arctan2(Z,X); rg=np.random.default_rng(seed); r0=R*(1+sum(a*np.cos(k*th+p) for k,a,p in ((2,.030,.4),(3,.028,2.1),(5,.022,4.),(9,.012,1.),(14,.010,3.)))); f=cv2.GaussianBlur(rg.standard_normal((N,N)).astype(np.float32),(0,0),2.2); f=f/f.std()*.0016; e=np.clip((r0-r+f)/.013+.5,0,1); e=e*e*(3-2*e)
-    a=e*(.40+.05*np.clip(r/R,0,1))+.17*np.exp(-((r-r0+.006+f)/.0050)**2); s_=n.sheet(None,'#80592f',rect=(-1.45*R,)*2+(1.45*R,)*2,d=0,th=0,flags=0,gcon=.10,name='stain'); s_.alpha=mask_tex(np.clip(a,0,1).astype(np.float32))
+    n=parent.node(x=x,z=z,d=.0012); N=300; g=(np.arange(N)+.5)/N*2-1; X,Z=np.meshgrid(g,-g); r=np.hypot(X,Z)*1.45*R; th=np.arctan2(Z,X); rg=np.random.default_rng(seed); r0=R*(1+sum(a*np.cos(k*th+p) for k,a,p in ((2,.030,.4),(3,.022,2.1),(5,.010,4.),(11,.005,1.),(17,.004,3.)))); f=cv2.GaussianBlur(rg.standard_normal((N,N)).astype(np.float32),(0,0),2.2); f=f/f.std()*.0016; e=np.clip((r0-r+f)/.018+.5,0,1); e=e*e*(3-2*e)
+    a=e*(.50+.06*np.clip(r/R,0,1))+.12*np.exp(-((r-r0+.006+f)/.0050)**2); s_=n.sheet(None,'#7a522b',rect=(-1.45*R,)*2+(1.45*R,)*2,d=0,th=0,flags=0,gcon=.10,name='stain'); s_.alpha=mask_tex(np.clip(a,0,1).astype(np.float32))
     b=n.node(d=.0040); k=dict(th=0,wob=0,flags=0,ppu=2600); b.sheet(cut(ell(0,0,.030,.028),ell(-.004,.005,.0275,.0245)),'#5a3a1c',d=0,**k).gain=1.; b.sheet(cut(ell(.004,-.006,.0215,.0195),ell(-.004,.005,.0225,.021)),'#fff0cf',d=.0004,emi='#ffd79a',glow=.55,glowlo=1.,**k); b.sheet(ell(-.0105,.0115,.0062,.0046,30),'#fffaf0',d=.0008,emi='#fff4e0',glow=1.3,glowlo=1.,**k)
     def set_(u,w): n.visible=u>.01; n.sx=n.sz=max(u,.02); b.visible=w>.02; q=max(w,.05)/max(u,.02); b.sx=b.sz=q
     n.set=set_; set_(0,0); return n
@@ -406,45 +409,85 @@ def lens_sleeve(parent,F):
     inked(q,k['ppu'],lambda line,dot:[line(f([(x0,.12),(x0+b,-.12),(x0+b*.4,-.42),(x0+1.4*b,-.8)]),w*F) for x0,b,w in ((-.27,.05,.012),(-.13,-.04,.016),(.02,.05,.012),(.15,-.03,.018),(.27,.04,.012))]+[line(f([(-.30,-.10-.2*i),(-.05,-.16-.2*i),(.16,-.12-.2*i)]),.010*F) for i in range(3)],'#b4768a')
     c=n.sheet(rrect(-.385*F,.14*F,.75*F,.125*F,.03*F),'#f4e6e6',d=.02*F,th=.10*F,round=.05*F,**k); inked(c,k['ppu'],lambda line,dot:[line(f([(-.37,z),(0,z-.006),(.35,z)]),.007*F,taper=False) for z in (.165,.238)],'#cfa9b2')
     n.sheet(blob(f([(-.27,.22,1),(.24,.22,1),(.30,.42),(.25,.8,1),(-.28,.8,1),(-.32,.42)])),'#efc39c',d=-.02*F,th=.10*F,round=.10*F,**k); n.visible=False; return n
+class HerNear(Wife):
+    """her face for the last close-up: tears stand in the open eyes (glints that tremble, the lamp in the iris, one bead on the lower lid) and a smile that is only just there. mouth = (smile 0..1, tremble x, tremble z, bead 0..1)"""
+    def draw_face(s):
+        P=s.S; e=s.eyes; own=e in('open','down'); drop=('#9a4a40',)+((INKC,) if own else ()); sm,qx,qz,bead=s.mouth if isinstance(s.mouth,tuple) else (0.,0.,0.,0.); mo=s.mouth
+        s.S=lambda n,g,col,d=0.,**k: None if n is s.feat and col in drop else P(n,g,col,d,**k); s.mouth='shut'
+        if own: s.eyes='shut'
+        try: Wife.draw_face(s)
+        finally: del s.S; s.eyes,s.mouth=e,mo
+        F=s.feat; t=s.turn; lx,lz=s.look; sq=1-.22*abs(t); k0=dict(th=.002,wob=0); k1=dict(th=0,wob=0,flags=0); X=lambda x:x*sq+t*.105; mx=X(0)+t*.012; w=(.034+.013*sm)*sq
+        s.S(F,stroke([(mx-w,.0640+.0125*sm),(mx-w*.55,.0605-.0010*sm),(mx,.0595-.0050*sm),(mx+w*.55,.0605-.0010*sm),(mx+w,.0640+.0125*sm)],[.0035,.0085,.0105,.0085,.0035]),'#9a4a40',d=.004,**k0)
+        if sm>.3:
+            for k in (-1,1): s.S(F,stroke([(mx+k*(w+.004),.0640+.0225*sm),(mx+k*(w+.0095),.0590+.0140*sm),(mx+k*(w+.007),.0540+.0100*sm)],[.0015,.0032*sm,.0015]),'#b87f5c',d=.003,**k0)
+        if not own: return
+        for k in (-1,1):
+            ex,ez=X(k*.092),.232
+            if e=='down':
+                x=ex+lx*.012; s.S(F,clip(ell(x,ez-.014,.0195,.0205),box(x-.1,ez-.1,x+.1,ez-.002)),INKC,d=.004,**k0); s.S(F,stroke([(ex-.037,ez+.006),(ex-.018,ez-.002),(ex+.018,ez-.003),(ex+.037,ez+.004)],[.006,.012,.012,.006]),INKC,d=.006,**k0); s.S(F,stroke([(ex-.031,ez+.024),(ex,ez+.029),(ex+.031,ez+.022)],[.002,.005,.002]),'#b87f5c',d=.004,**k0); z0=ez-.0345; gl=((x-.006+.4*qx,ez-.0150+.3*qz,.0046),)
+            else:
+                x,z=ex+lx*.012,ez+lz*.010; s.S(F,ell(x,z,.0222,.0250),INKC,d=.004,gcon=.02,**k0); s.S(F,clip(cut(ell(x,z,.0190,.0218),ell(x-.001,z+.0085,.0215,.0200)),ell(x,z,.0190,.0218)),'#8a4a20',d=.0055,emi='#c8742c',glow=.10,glowlo=1.,**k1)
+                s.S(F,stroke([(ex-.036,ez+.011),(ex-.020,ez+.0265),(ex-.002,ez+.0325),(ex+.020,ez+.0245),(ex+.036,ez+.006)],[.0045,.0095,.0115,.0095,.0045]),INKC,d=.007,**k0); s.S(F,stroke([(ex-.030,ez-.0355),(ex,ez-.0405),(ex+.030,ez-.0365)],[.0015,.0036,.0015]),'#b87f5c',d=.003,**k0); z0=ez-.0262+lz*.004; gl=((x-.0075+qx,z+.0095+qz,.0078),(x+.0085-.6*qx,z-.0105-.5*qz,.0036))
+            s.S(F,stroke([(ex-.029,z0+.0110),(ex-.014,z0+.0025),(ex+.002,z0),(ex+.016,z0+.0030),(ex+.029,z0+.0105)],[.0015,.0046,.0058+.4*abs(qx),.0046,.0015]),'#ffeeda',d=.0085,emi='#ffd9a8',glow=.20,glowlo=1.,**k1)
+            for a,b,r in gl: s.S(F,ell(a,b,r*.92,r),'#fffaf2',d=.009,emi='#ffffff',glow=.34,glowlo=1.,**k1)
+            if k>0 and bead>.02:
+                bx,bz,r=ex+.0225,z0+.0010-.004*bead,.0085*bead; s.S(F,blob([(bx,bz+1.5*r),(bx-.72*r,bz+.1*r),(bx-.55*r,bz-.75*r),(bx,bz-1.05*r),(bx+.55*r,bz-.75*r),(bx+.72*r,bz+.1*r)]),'#ffe9cf',d=.0095,emi='#ffcf98',glow=.13,glowlo=1.,**k1); s.S(F,cut(ell(bx,bz-.1*r,.72*r,.98*r),ell(bx-.10*r,bz+.12*r,.70*r,.95*r)),'#b0703c',d=.0100,**k1); s.S(F,ell(bx-.22*r,bz+.18*r,.21*r,.28*r),'#ffffff',d=.0105,emi='#ffffff',glow=.9,glowlo=1.,**k1)
 @shot('s5j',exp=.98)
 def s5j(c):
-    S=c.S; t0=c.at('l3'); HIT=t0+.867; W0,W1=3.36,4.06; CUT=4.72; tears=Tears(S)
+    S=c.S; t0=c.at('l3'); HIT=t0+.867; W0,W1=3.36,4.06; CUT=4.745; tears=Tears(S)
     # ---- the page: his last sentence, big
-    A=S.node(); W=A.node(pitch=-20); desk(W); pg=W.node(rot=1.2); P=Page(pg,{8:0},z0=.292,x0=-.62,fold=-.38,pitch=.210); Y=[]; txt=LINES_[9]
-    for row,ks in enumerate(((0,1),range(3,10))):
-        x=-.62; z=.292-.210*(row+1)
-        for k in ks: r=np.random.default_rng(9*31+k); a=ADV*.8 if txt[k]=='?' else ADV; pn=P.panels[0]; Y.append(Swim(pn,txt[k],x+a/2+r.normal(0,.004),z-P.fold+r.normal(0,.006),seed=880+k,rot=r.normal(0,1.4))); x+=a
+    A=S.node(); W=A.node(pitch=-20); desk(W); pg=W.node(rot=1.2); P=Page(pg,{},z0=.292,x0=-.62,fold=-.38,pitch=.210); Y=[]
+    for row,(li,ks) in enumerate(((8,range(7)),(9,(0,1)),(9,range(3,10)))):
+        x=-.62; z=.292-.210*row
+        for k in ks:
+            ch=LINES_[li][k]; r=np.random.default_rng(li*31+k); a=SPC if ch==' ' else ADV*.8 if ch=='?' else ADV
+            if ch!=' ': Y.append(Swim(P.panels[0],ch,x+a/2+r.normal(0,.004),z-P.fold+r.normal(0,.006),seed=700+li*20+k,rot=r.normal(0,1.4)))
+            x+=a
     TX,TZ=-.085,.066-P.fold; spot=wetspot(P.panels[0],TX,TZ); sat=[wetspot(P.panels[0],TX+a,TZ+b,R=q,seed=7+i) for i,(a,b,q) in enumerate(((.118,.030,.0085),(-.020,-.112,.0065),(.075,-.092,.0050)))]
-    k=dict(th=0,wob=0,flags=0,ppu=1800); drop=A.node(); drop.sheet(ell(0,0,.0165,.0185),'#d9c7a8',d=0,emi='#ffd9a0',glow=.10,glowlo=1.,**k).gain=1.; drop.sheet(cut(ell(0,0,.0165,.0185),ell(-.002,.002,.0135,.0155)),'#6b4a2a',d=.0003,**k); drop.sheet(ell(-.006,.007,.0042,.0050),'#fffaf0',d=.0006,emi='#fff6e6',glow=2.2,glowlo=1.,**k)
+    k=dict(th=0,wob=0,flags=0,ppu=1800); drop=A.node(); g=(np.arange(160)+.5)/80-1; rr=np.hypot(*np.meshgrid(g*1.06,-g)); da=np.clip((1-rr)/.06,0,1)*(.42+.50*np.clip(rr,0,1)**3); dq=drop.sheet(None,'#000000',rect=(-.0185,-.0195,.0185,.0195),d=0,th=0,flags=UNLIT,emi='#e2c08a',glow=.62,glowlo=1.); dq.alpha=mask_tex(da.astype(np.float32)); drop.sheet(cut(ell(.0,-.001,.0150,.0160),ell(-.004,.005,.0150,.0160)),'#000000',d=.0004,emi='#fff0d0',glow=.95,glowlo=1.,**k); drop.sheet(ell(-.0062,.0075,.0036,.0046,-30),'#fffaf0',d=.0008,emi='#fff8ea',glow=2.6,glowlo=1.,**k)
     rg=np.random.default_rng(6); spl=[(P.panels[0].node(),rg.uniform(0,6.28)*.15+i*6.28/8,rg.uniform(.075,.13),rg.uniform(.030,.075)) for i in range(8)]
     for n,*_ in spl: q=rg.uniform(.0035,.0062); n.sheet(ell(0,0,q,q),'#cdb48e',d=0,emi='#ffe0ae',glow=.35,glowlo=1.,**k)
     la=[W.light(Light(-1.25,1.05,.90,3.0,'#ffc27c',r=.20)),W.light(Light(.9,-.2,2.2,1.5,'#ffd3a4',r=.8)),pg.light(Light(-.25,.10,.48,.10,'#ffdcaa',r=.14,range=1.1))]
-    FOV=32; CD=2.50; SD=.55; F=2*SD*math.tan(math.radians(FOV/2)); slv=lens_sleeve(A,F); sl=S.light(Light(0,0,0,0.,'#ffc890',r=.12,range=1.2))
+    g=(np.arange(128)+.5)/64-1; dim=pg.sheet(None,'#000000',rect=(-1.1,-.62,1.1,.62),d=.10,th=0,flags=UNLIT|NOSHADOW,name='her shadow'); dim.alpha=mask_tex(np.clip(1.05*np.exp(-2.6*(g[None]**2+g[:,None]**2))-.08,0,1).astype(np.float32)*.55)   # she bends over the page
+    FOV=32; CD=2.50; SD=.55; F=2*SD*math.tan(math.radians(FOV/2)); slv=lens_sleeve(A,F); sl=S.light(Light(0,0,0,0.,'#ffe6d2',r=.12,range=1.2))
     c.snd('drop',HIT,.9,-.1,'one tear on paper, in the pause of his voice'); c.snd('cloth',W0+.02,.9,0,'her sleeve wipes over her eyes, close, from left to right')
+    c.snd('cloth',CUT+.02,.4,-.2,'the sleeve once more, at her eye'); c.snd('paper',CUT+.62,.22,-.1,'her hand comes back to the letter'); c.snd('wind',CUT,.2,-.5,'soft, snow outside the window')
     ex=lambda t:-1.12+2.24*(.45*clamp((t-W0)/(W1-W0))+.55*smooth((t-W0)/(W1-W0)))    # middle of the sleeve, in picture widths
     TT=np.linspace(W0,W1,200); XX=np.array([ex(a) for a in TT]); dry=lambda u:float(np.interp(u,XX-.46,TT))   # when the back edge of the sleeve has passed the place u
     S.cam.update(x=0,z=0,d=CD,tx=0,tz=0,td=0,fov=FOV); U=[screen(S,P.panels[0],q.x,q.z)[0] for q in Y]; D=[math.hypot(q.x-TX,q.z-TZ) for q in Y]
     for i,u in enumerate(U): c.snd('fold',dry(u)+.10,.20,u,'strokes settle back on the paper, tiny')
-    mA=dict(amb=S.amb,ambk=S.ambk,top=S.top,topk=S.topk,bg=S.bg,ao=S.ao,aor=S.aor,fogk=S.fogk); mA.update(amb='#6a6fb0',ambk=.17,top='#8a90d0',topk=.06,bg='#1a0e0a',ao=.6,aor=.18)
+    mA=dict(amb=S.amb,ambk=S.ambk,top=S.top,topk=S.topk,bg=S.bg,ao=S.ao,aor=S.aor,fogk=S.fogk); m0=dict(mA); mA.update(amb='#6a6fb0',ambk=.17,top='#8a90d0',topk=.06,bg='#1a0e0a',ao=.6,aor=.18)
     def page(t,p):
         tau=t-HIT; wob=.55*tau if tau>0 else 0.
         for q,d,u in zip(Y,D,U):
-            s=HIT+.06+d*.95; a=smooth((p-s)/.95); e=dry(u); b=(p-e+.05)/.26; a*=1-over(clamp(b),1.6) if b>0 else 1.; q.set(a,p)
-        z=(1-(clamp((t-HIT+.29)/.29))**2); drop.visible=HIT-.285<=t<HIT-.01; hx,hz=TX,TZ
-        if drop.visible: drop.d=.05+(CD-.30)*z; drop.x=-.075-.02*z; drop.z=.085+.02*z
+            s=HIT+.06+d*.95; a=smooth((p-s)/.95); e=dry(u); b=(p-e+.01)/.30; a*=1-over(clamp(b),1.6) if b>0 else 1.; q.set(a,p)
+        z=1-clamp((t-HIT+.29)/.29)**2; drop.visible=HIT-.285<=t<HIT-.01; hx,hz=TX,TZ
+        if drop.visible: H=world(S,P.panels[0],TX,TZ,.02); drop.x,drop.z,drop.d=[float(a+(b-a)*z) for a,b in zip(H,(-.030,-.004,CD-.34))]
         g=1-math.exp(-max(0,p-HIT)*2.4); spot.set(.40+.60*g if t>=HIT-.01 else 0.,(1.12-.5*ramp(p,HIT+.05,HIT+1.3)) if t>=HIT-.01 else 0.)
         for i,q in enumerate(sat): q.set(1. if tau>.14+.02*i else 0.,.5*(1-ramp(p,HIT+.3,HIT+.9)) if tau>.14 else 0.)
         v=tau/.25
         for n,a,R,h in spl: n.visible=0<=v<1; n.x,n.z,n.d=TX+math.cos(a)*(.02+R*v),TZ+math.sin(a)*(.02+R*v),.004+h*4*v*(1-v)
         k=math.exp(-max(0,tau)*9)*(tau>=0); W.z=-.005*k*math.cos(tau*40); W.rot=.10*k
-        cz=.004*math.sin(t*1.1); z=smoother(t/3.2); look(S,.0,cz,CD-.05*z,.0,cz,0,fov=FOV,ap=.020,focus=CD-.05*z)
+        cz=-.050+.004*math.sin(t*1.1); z=smoother(t/3.2); look(S,.0,cz,CD-.05*z,.0,cz,0,fov=FOV,ap=.020,focus=CD-.05*z)
+        lean=kf(p,(.35,0.),(1.25,1.),(W1,1.),(W1+.35,.55),(c.dur,.55)); dim.x=.16+.012*math.sin(p*1.3); dim.z=-1.18+.62*lean
         # through the water in her eyes
         tears.t=t; tears.amt=smooth((p-HIT-.12)/1.05)*(t<W1+.05); tears.clear=ex(t)+.5-.12 if t>=W0 else -1.; tears.R=.02+.62*max(0,tau); tears.ring=(math.exp(-tau*2.6) if tau>=0 else 0.)*(t<W0); tears.at=screen(S,P.panels[0],TX,TZ)
         # the sleeve
-        on=W0-.01<=t<=W1+.02; slv.visible=on; u=clamp((t-W0)/(W1-W0)); slv.x,slv.z,slv.d,slv.rot=ex(t)*F,cz+F*(-.05+.05*math.cos(6.28*u)),CD-.05-SD,17-13*u; sl.power=.55 if on else 0.; sl.x,sl.z,sl.d=slv.x-.25,.28,slv.d+.32
+        on=W0-.01<=t<=W1+.02; slv.visible=on; u=clamp((t-W0)/(W1-W0)); slv.x,slv.z,slv.d,slv.rot=ex(t)*F,cz+F*(-.05+.05*math.cos(6.28*u)),CD-.05-SD,17-13*u; sl.power=.26 if on else 0.; sl.x,sl.z,sl.d=slv.x-.25,.28,slv.d+.32
+    # ---- the room: her face, the scarf on the nail
+    B=S.node(); r=nightroom(B); mB={k_:getattr(B,k_,v) for k_,v in m0.items()}; r.cal.x,r.cal.z=.32,1.27; r.fill.power=2.0; r.lamp.x-=.36; B.sheet(rrect(.80,1.84,1.75,.30,0),'#24150f',d=-.105,ppu=120,wob=0); B.sheet(rrect(.95,1.912,1.30,.06,0),'#2f1d13',d=.014,ppu=150,wob=0); B.sheet(rrect(.945,1.896,1.31,.045,0),'#3c2518',d=.060,th=0,bevel=0,flags=0,ppu=150,wob=0); r.sickle.z+=.5; w=HerNear(B,x=.16,d=.70,ppu=1000); w.sit(); w.root.z=-.03; w.lap.visible=False; L=Held(B); L.set(1.); glow=B.light(Light(.16,.66,.93,.10,'#ffc98c',r=.12,range=.8,facing=(0,.55,-1),wide=.3))
+    def her(t,p):
+        q=p-CUT; r.snow.set(t); n=L.n; n.x,n.z,n.d,n.pitch,n.rot=.20,.475,.92,30,2+1.2*math.sin(p*1.6)
+        turn=kf(p,(5.36,0.),(5.78,.52),(c.dur,.50)); nod=kf(p,(5.30,.75),(5.70,-.25),(5.96,-.25),(6.10,-.62),(6.32,1.55),(6.40,1.50),(6.68,-.34),(6.86,-.16),(c.dur,-.20)); bow(w,nod); yes=kf(p,(5.96,0.),(6.10,-.25),(6.32,1.),(6.40,.97),(6.68,-.08),(6.86,0.)); w.neck.rot=kf(p,(5.36,2.),(5.78,-4.),(6.10,-4.5),(6.32,-3.),(6.62,-4.5),(c.dur,-4.)); w.neck.z=.80-.012*nod-.020*yes; w.neck.d=.035+.03*max(0,yes); w.hip.sz=1+.005*math.sin(p*2.1)+.012*ramp(p,5.75,6.10)*(1-ramp(p,6.15,6.7))
+        ey='shut' if p<5.02 or 5.24<p<5.34 or 6.18<p<6.50 else 'down' if p<5.3 else 'open'; lk=kf(p,(5.20,(0.,-1.)),(5.34,(1.,.75)),(5.80,(.75,.75)),(6.1,(.75,.75)),(6.45,(.8,.75))); sm=kf(p,(4.98,0.),(5.45,.45),(6.05,.55),(6.5,1.),(c.dur,.92)); act(w,p,eyes=ey,mouth_=(round(sm,1),round(.0011*math.sin(p*9.1)+.0006*math.sin(p*17),4),round(.0010*math.sin(p*7.3+1),4),1.),look=lk,turn=turn,brow=kf(p,(4.7,.35),(5.5,.6),(c.dur,.5)),seed=5,blink=False)
+        x,z=kf(p,(CUT-.06,(.045,.950)),(CUT+.20,(-.045,.935)),(CUT+.50,(-.10,.60)),(CUT+.68,(-.10,.56))); hold(w,w.armL,x,z,du=.10,dl=.20,elbow=1); hold(w,w.armR,n.x+.215,n.z-.06,dl=.22,elbow=1)
+        e=smoother((t-5.2)/1.1); look(S,-.50+.04*e,.45,3.35,.20+.23*e,1.07+.07*e,.70,fov=31+5.6*e,ap=.03,focus=2.80)
     def up(t):
-        p=twos(t); page(t,p); la_=1
-        for k_,v in mA.items(): setattr(S,k_,v)
-        c.grade=dict(exp=1.0,bl=.10,th=1.3)
+        p=twos(t); a=t<CUT; A.visible=a; B.visible=not a; sl.power=0.
+        for k_,v in (mA if a else mB).items(): setattr(S,k_,v)
+        c.grade=dict(exp=1.0,bl=.10,th=1.3) if a else {}
+        if a: page(t,p)
+        else: tears.amt=tears.ring=0.; her(t,p)
     return up
 # s5j>>

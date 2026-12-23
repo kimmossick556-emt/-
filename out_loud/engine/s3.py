@@ -441,13 +441,13 @@ def s3d(c):
         if p<1.92: x,z,d=kf(p,*KH); r=-6*(1-ramp(p,.70,.98))-7*math.sin(math.pi*clamp((p-1.25)/.42))
         elif p<TS: u=(p-1.92)/(TS-1.92); x,z,d=PX,PZ+.235*(1-u*u),.21*(1-u*u); r=0.
         elif p<TL: x,z,d,r=PX,PZ,.0,1.3*math.sin((p-TS)*15)
-        else: u=p-TL; k=smooth(u/.17); m=smooth((u-.08)/.40); x,z,d=PX+.02*k+1.30*m,PZ+.23*k-.10*m,.17*k+.14*m; r=-8*k*(1-m)-10*m
+        else: u=p-TL; k=smooth(u/.17); m=smooth((u-.08)/.54); x,z,d=PX+.02*k+1.30*m,PZ+.25*k-.10*m,.17*k+.14*m; r=-8*k*(1-m)-10*m
         hs.x,hs.z,hs.d,hs.rot=x,z,.010+d,r; hs.visible=x<1.58; a=TI<=p<TI+.10; sq=(1-ramp(p,TL-.05,TL+.05)) if p>=TS else .5*a; hs.sz=1-.034*sq; hs.sx=1+.012*sq; grip.z=-.014*sq
         pr.n.visible=p>=TS
         w=p-TS; j=math.exp(-w*13)*math.cos(w*45) if w>=0 else 0.; ev.d=.112+.012*max(0,j); ev.rot=1.2-.5*j; pp.rot=-1.4+.35*j         # the table feels it
         # left hand: counts the three letters, waits, goes from the first to its twin and on
         x,z=kf(p,*KL); hop=lambda a:math.sin(math.pi*clamp((p-a+.06)/.30)); far=clamp((p-2.90)/(T2[0]-.02-2.90))
-        air=.5*(1-smooth((p+.12)/.28))+math.sin(math.pi*clamp((p-1.0)/.42))+math.sin(math.pi*far)+.45*sum(math.sin(math.pi*clamp((p-b+.17)/.17)) for b in T1[1:]+T2[1:]); lw.x,lw.z=x,z+.020*air; dn=smooth((x-.0)/.13); lw.d=.128-.112*dn+.05*air; lh.pitch=-3-27*dn;      # over the edge of the scarf the hand stays above it and only the finger goes down to the paper
+        air=.5*(1-smooth((p+.12)/.28))+math.sin(math.pi*clamp((p-1.0)/.42))+.40*math.sin(math.pi*clamp((p-2.50)/.30))+math.sin(math.pi*far)+.45*sum(math.sin(math.pi*clamp((p-b+.17)/.17)) for b in T1[1:]+T2[1:]); lw.x,lw.z=x,z+.020*air; dn=smooth((x-.0)/.13); lw.d=.128-.112*dn+.05*air; lh.pitch=-3-27*dn;      # over the edge of the scarf the hand stays above it and only the finger goes down to the paper
         lw.rot=-math.degrees(math.atan2(x+.95,z+2.1)); lh.idx.rot=1.2*math.sin(p*4.7)*(1-min(1,air))
         for i in range(3):
             a,b=hop(T1[i]),hop(T2[i]); o=E[i]; o.sx=o.sz=1+.12*a+.24*b; o.rot=3.5*b; o.z=o.z0+.010*b; o=pr.L[i]; o.sx=o.sz=1+.24*b; o.rot=3.5*b; o.z=o.z0+.009*b
@@ -492,33 +492,39 @@ def aura(n,r,color='#ffb054',d=0.):
 @shot('s4f',exp=1.12)
 def s4f(c):
     """she stands on the place where he always stood (s1a) and does what he did - in a whisper. The lanterns answer"""
-    S=c.S; sun,fil=spring_evening(S); ground(S,'#7d7488'); R=street(S,glow=.10,persims=False); G=R['signs']; L=G['행복약국'].L; X1,D=-1.10,1.35
+    S=c.S; sun,fil=spring_evening(S); ground(S,'#7d7488'); R=street(S,glow=.03,persims=False); G=R['signs']; L=G['행복약국'].L; X1,D=-1.10,1.35
     for n in ('rice','soup'): R[n].visible=False
     for n,q in G.items(): q.set(0,0)
-    for g in L: paper(g,.42); g.au=aura(g.hang,.66,d=.12)
-    for n in ('미용실','두부'): paper(G[n],.55)
-    TA,TK,TM=c.at('w3')+.03,c.at('w3')+1.45,c.at('w3')+2.57; T=(TA,TK)
+    for g in L: paper(g,.42); g.au=aura(g.hang,.70,d=-.05)
+    pane=[(q,q.color) for q in R['pharm'].sheets if q.name in('d1','w1')]
+    for q in R['salon'].sheets:
+        if q.name in('d4','w4'): q.color=mix(q.color,'#7f74a8',.45)
+    G['미용실'].n.visible=False                 # only its blank end would look into the frame
+    paper(G['두부'],.55)
+    TA,TK=c.at('w3')+.03,c.at('w3')+1.45; T=(TA,TK)                 # her two syllables
     ST=[.06,.34,.60]; tr=Tread(ST,X1,step=.30,last=.12); w=Wif(S,x=X1,d=D,ppu=640); w.mk=.80
     for i,a in enumerate(ST): c.snd('step_rubber',a,(.6,.6,.42)[i],-.55,'alone, light steps; the last one stops under the lanterns')
     for i,a in enumerate(T): c.snd('fold',a,.8,.12+.2*i,'the strokes of the lantern fold into a letter she can read'); c.snd('lamp_on',a+.05,.55,.12+.2*i,'and it lights up, warm, as an answer')
-    key=[S.light(Light(x,1.72,2.45,0.,'#ffb566',r=.22,range=3.6,facing=(-1.1,-.62,-.85),wide=.15)) for x in (-.05,.25)]; fc=S.light(Light(X1+.75,1.30,3.6,.95,'#ffd9dc',r=.5,range=3.2,facing=(-.5,-.15,-1),wide=-.35))
-    ch=cherry(S,.0,1.17,2.55); pe=[Petals(S,9,-1.9,1.5,.2,2.5,1.0,2.2,seed=2),Petals(S,3,-1.2,.9,.4,2.1,3.2,3.7,r=.026,seed=7,drift=-.8)]
+    key=[S.light(Light(x,1.72,2.45,0.,'#ffb566',r=.22,range=3.6,facing=(-1.1,-.62,-.85),wide=.15)) for x in (-.05,.25)]; fc=S.light(Light(X1+.75,1.30,3.6,1.75,'#ffdcd6',r=.5,range=3.2,facing=(-.5,-.15,-1),wide=-.35))
+    ch=cherry(S,.0,1.17,2.55); pe=[Petals(S,8,-1.7,1.9,.2,2.6,.85,1.18,seed=245),Petals(S,3,-.1,1.4,.3,2.2,1.7,2.3,r=.027,seed=199,drift=-.35)]      # seeds whose paths keep away from the two lit letters and from her face
     def up(t):
         p=twos(t); tr.set(w,p)
         on=[0. if p<a else (.55 if p<a+.05 else 1.40-.40*clamp((p-a-.05)/.3)) for a in T]
         for j,g in enumerate(L):
-            v=p-T[j-2] if j>1 else -1.; lv=on[j-2] if j>1 else 0.; g.set(lv*(1+.02*math.sin(p*7+j)),0 if v<0 else clamp((v+.04)/.40)); swing(g,(5.*spring(v,1.5,1.7) if v>0 else 0.)+.7*math.sin(p*1.5+j)); q=g.au; q.gain=.30*lv; q.visible=lv>.01
+            v=p-T[j-2] if j>1 else -1.; lv=on[j-2] if j>1 else 0.; g.set(lv*(1+.02*math.sin(p*7+j)),0 if v<0 else clamp((v+.04)/.40)); swing(g,(2.3*spring(v,1.5,1.7) if v>0 else 0.)+.5*math.sin(p*1.5+j*.5)); q=g.au; q.gain=.42*lv; q.visible=lv>.01
+            if j<2: paper(g,.42+.36*on[0]*min(1,on[0])*(.6 if j==0 else 1.)+.08*on[1])
         for l,k in zip(key,on): l.power=1.25*k
+        for q,k0 in pane: q.color=mix(k0,'#7f74a8',.55-.12*on[0]-.12*on[1])
         # where she looks: back over her shoulder, to the other side, up; the letter answers; to the next one; at both; to herself
-        tn=kf(p,(.0,-.2),(.12,-1.0),(.42,-1.0),(.60,1.0),(.82,1.0),(1.02,.62),(2.0,.62),(2.25,.92),(3.10,.92),(3.30,.62),(3.50,.86),(3.75,.5),(5.0,.42)); nz=kf(p,(.0,0.),(.82,.05),(1.02,.85),(1.36,1.),(2.0,.85),(2.25,.8),(3.1,.9),(3.6,.85),(3.77,.45),(3.95,.1),(4.2,.65),(5.,.6))
+        tn=kf(p,(.0,-.2),(.12,-1.0),(.38,-1.0),(.62,1.0),(.82,1.0),(1.02,.62),(2.0,.62),(2.25,.92),(3.10,.92),(3.30,.62),(3.50,.86),(3.75,.5),(5.0,.42)); nz=kf(p,(.0,0.),(.82,.05),(1.02,.85),(1.36,1.),(2.0,.85),(2.25,.8),(3.1,.9),(3.6,.85),(3.77,.45),(3.95,.1),(4.2,.65),(5.,.6))
         lk=kf(p,(.0,(-1.,0.)),(.40,(-1.1,.1)),(.50,(1.1,0.)),(.82,(1.1,.1)),(.92,(.9,1.1)),(1.95,(.9,1.1)),(2.10,(1.2,1.1)),(3.02,(1.2,1.1)),(3.14,(.5,1.1)),(3.34,(1.2,1.1)),(3.6,(1.,1.)),(5.,(1.,1.)))
         wow=(TA+.10<=p<TA+.62) or (TK+.10<=p<TK+.40); joy=p>=TK+.40; mth=mouth('w3',p-c.at('w3'),'smile' if joy else 'shut')
-        nod(w,nz); act(w,p,turn=tn,look=lk,eyes='wide' if wow else 'smile' if p>=4.10 else 'warm' if joy else 'open',mouth_=mth,seed=3,brow=.2+.7*wow+.2*joy)
+        nod(w,nz); act(w,p,turn=tn,look=lk,eyes='wide' if wow else 'smile' if p>=4.10 else 'warm' if joy else 'open',mouth_=mth,seed=3,brow=.2+.7*wow+.2*joy,blink=1.9<p<2.0 or 3.45<p<3.6)
         bob=sum(math.sin(math.pi*clamp((p-a)/.25)) for a in (4.39,4.72)); tip=ramp(p,.95,1.15)*(1-ramp(p,TA+.12,TA+.30))+ramp(p,2.35,2.58)*(1-ramp(p,TK+.12,TK+.35)); st=(spring(p-TA-.08,1.6,5) if p>TA+.08 else 0.)
         w.root.z=.022*tip+.020*bob; w.hip.rot=w.hip.rot*(p<.95)-2.6*tip+1.6*st; w.neck.rot=-3.5*tip+2.5*st+1.5*ramp(p,3.6,3.9); breathe(w,p,.006)
         # the hand beside the mouth, so that nobody hears; it forgets itself when the lantern answers; both hands find each other
         a=ramp(p,.74,.98)*(1-ramp(p,TA+.18,TA+.60)); b=ramp(p,2.85,3.30); w.front(w.armL,d=.095); w.front(w.armR,d=.085)
-        hand_to(w,w.armL,-.10+.00*a+.075*b,.50+.33*a+.075*b,120+50*a+10*b,.095); hand_to(w,w.armR,.10-.065*b,.47+.105*b,-120-25*b,.085)
+        hand_to(w,w.armL,-.10+.00*a+.075*b,.50+.33*a+.140*b,120+50*a+10*b,.095); hand_to(w,w.armR,.10-.065*b,.47+.170*b,-120-25*b,.085)
         ch.rot=1.1*math.sin(p*1.3); [q.set(p) for q in pe]
-        z=smoother(t/4.4); look(S,-.24+.02*z,1.20-.02*z,6.35-.75*z,-.24+.02*z,1.20-.02*z,.62,fov=33.5,ap=.045,focus=6.35-.75*z-D)
+        z=smoother(t/4.4); look(S,-.27-.03*z,1.18-.01*z,6.55-.60*z,-.27-.03*z,1.18-.01*z,.62,fov=33.5,ap=.045,focus=6.55-.60*z-D)
     return up
