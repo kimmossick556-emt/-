@@ -1,56 +1,66 @@
-"""까막눈 글자: every syllable has a readable shape and an unreadable one; `t` 0..1 morphs between them (SDF morph).
-Unreadable shapes are built from mirrored / turned pieces of real syllables, so they look like Hangul and say nothing."""
-import numpy as np, cv2, functools, os, zlib
+"""Letters as seen by someone who cannot read yet: the strokes of the real syllable are all there, only their places are wrong.
+t=0 scattered strokes, t=1 the real letter; in between the strokes slide, turn and flip into place. The same sign always
+scatters the same way. Digits, punctuation and pictures are always readable."""
+import numpy as np, cv2, functools, os, zlib, math
 from PIL import Image, ImageDraw, ImageFont
-from scipy.ndimage import distance_transform_edt, gaussian_filter
-HERE=os.path.dirname(os.path.abspath(__file__)); S=192; PAD=.22
-POOL='가각간강거건검경고곡골관교국군궁권귀근글길꽃나날남내너널노논농누눈다단달담당대도독동두등라락란랑려력로록론료루류리림마만말망매면명모목몽무문물미민바박반발방백벌변별병보복본봄부북분불비빈사산살삼상새색생서석선설성소속손송수순술숲시식신실심아악안알암앙애야약양어억언얼업여역연열염영예오옥온올왕외요용우운울원월위유육은을음읍의이인일임입자작잔장재저전절점정제조족존종좌주죽준중지직진질집차착찬창처천철청체초촌총추축춘출충취치칠침타탁탄탑태토통퇴투파판팔패편평포표품풍피필하학한할함합항해행향허험혁현협형호혹혼홍화환활황회효후훈휴흉흑흥희'
-@functools.lru_cache(64)
+HERE=os.path.dirname(os.path.abspath(__file__)); PAD=.24
+PLAIN=set('0123456789 .,!?·~"\'()%:-/♨')
+@functools.lru_cache(128)
 def font(name,size): return ImageFont.truetype(f'{HERE}/fonts/{name}.ttf',size)
-@functools.lru_cache(4096)
-def mask(name,ch):
-    f=font(name,int(S*(1-2*PAD)*1.12)); im=Image.new('L',(S,S)); d=ImageDraw.Draw(im); adv=f.getlength(ch); a,ds=f.getmetrics()
-    d.text(((S-adv)/2,S/2),ch,font=f,fill=255,anchor='lm'); return np.asarray(im,np.float32)/255
-def sdf(m):
-    b=m>.5
-    if not b.any(): return np.full(m.shape,-S*.5,np.float32)
-    return (distance_transform_edt(b)-distance_transform_edt(~b)).astype(np.float32)
-@functools.lru_cache(4096)
-def good(name,ch): return sdf(mask(name,ch))
-@functools.lru_cache(8192)
-def bad(name,ch,seed):
-    """unreadable twin of `ch`"""
-    rng=np.random.default_rng(zlib.crc32(f'{ch}{seed}'.encode())); m=mask(name,ch); ink=max(m.mean(),.03); best=None
-    if ch in ' .,!?·~"\'()': return good(name,ch)
-    for tr in range(5):
-        out=np.zeros((S,S),np.float32); cx=int(S*rng.uniform(.42,.58)); cz=int(S*rng.uniform(.45,.60)); vert=rng.random()<.5
-        def piece():
-            p=mask(name,POOL[rng.integers(len(POOL))]); k=rng.integers(6)
-            return [p[:,::-1],p[::-1],np.rot90(p),np.rot90(p,3),p[::-1,::-1],np.rot90(p)[:,::-1]][k]
-        regs=[(slice(0,cz),slice(0,cx)),(slice(0,cz),slice(cx,S)),(slice(cz,S),slice(0,S))] if vert else [(slice(0,S),slice(0,cx)),(slice(0,cz),slice(cx,S)),(slice(cz,S),slice(cx,S))]
-        for r in regs: out[r]=np.maximum(out[r],piece()[r])
-        q=gaussian_filter(out,2.4); th=.42; q=(q>th).astype(np.float32)
-        n=cv2.connectedComponentsWithStats(q.astype(np.uint8),connectivity=8); 
-        for i in range(1,n[0]):
-            if n[2][i,4]<S*S*.0022: q[n[1]==i]=0
-        e=abs(q.mean()/ink-1)
-        if best is None or e<best[0]: best=(e,q)
-    q=best[1]; dx=gaussian_filter(rng.standard_normal((S,S)),16)*16*9; dy=gaussian_filter(rng.standard_normal((S,S)),16)*16*9; yy,xx=np.mgrid[0:S,0:S].astype(np.float32)
-    q=cv2.remap(q,(xx+dx*.35).astype(np.float32),(yy+dy*.35).astype(np.float32),cv2.INTER_LINEAR); return sdf(gaussian_filter(q,1.6))
+@functools.lru_cache(2048)
+def mask(name,ch,S=256):
+    f=font(name,int(S*(1-2*PAD)*1.12)); im=Image.new('L',(S,S)); d=ImageDraw.Draw(im); d.text(((S-f.getlength(ch))/2,S/2),ch,font=f,fill=255,anchor='lm'); return np.asarray(im,np.float32)/255
+@functools.lru_cache(2048)
+def strokes(name,ch,S=256):
+    """[(soft mask, cx, cy)] - the separate pieces of a syllable"""
+    m=mask(name,ch,S); n,l,st,ce=cv2.connectedComponentsWithStats((m>.35).astype(np.uint8),connectivity=8); P=[]
+    for i in range(1,n):
+        if st[i,4]<S*S*.0008: continue
+        r=cv2.dilate((l==i).astype(np.uint8),np.ones((5,5),np.uint8)); o=((l>0)&(l!=i)).astype(np.uint8); P.append((m*r*(1-o),float(ce[i][0]),float(ce[i][1]),int(st[i,4])))
+    while len(P)<3:   # too few pieces to scatter: cut the biggest across its longer side
+        P.sort(key=lambda p:-p[3]); a,cx,cy,_=P.pop(0); ys,xs=np.nonzero(a>.4); 
+        if len(xs)<40: P.append((a,cx,cy,1)); break
+        yy,xx=np.mgrid[0:S,0:S]; side=(xx<np.median(xs)) if np.ptp(xs)>np.ptp(ys) else (yy<np.median(ys))
+        for q in (side,~side):
+            b=a*q; y,x=np.nonzero(b>.4)
+            if len(x): P.append((b.astype(np.float32),float(x.mean()),float(y.mean()),len(x)))
+    return P
+def _aff(cx,cy,ang,fx,tx,ty,k=1.):
+    a=math.radians(ang); c,s=math.cos(a)*k,math.sin(a)*k; A=np.array([[c*fx,s],[-s*fx,c]],np.float64); return np.hstack([A,np.array([[tx],[ty]])-A@np.array([[cx],[cy]])]).astype(np.float32)
+@functools.lru_cache(2048)
+def scatter(name,ch,seed):
+    """where each stroke sits when the letter cannot be read: [(angle, flip, x, y)] in units of the cell"""
+    S=96; P=strokes(name,ch,256); q=S/256; small=[(cv2.resize(p[0],(S,S),interpolation=cv2.INTER_AREA),p[1]*q,p[2]*q) for p in P]; rng=np.random.default_rng(zlib.crc32(f'{ch}|{seed}'.encode())); base=cv2.resize(mask(name,ch,256),(S,S),interpolation=cv2.INTER_AREA); ink=base.sum(); ys,xs=np.nonzero(base>.3); lo=np.array([xs.min(),ys.min()]);hi=np.array([xs.max(),ys.max()]); best=None
+    for k in range(90):
+        order=rng.permutation(len(P)); T=[]; acc=np.zeros((S,S),np.float32)
+        for i,(m,cx,cy) in enumerate(small):
+            j=order[i]; ang=float(rng.choice([90,-90,180,0 if rng.random()<.15 else 90,-90])+rng.normal(0,7)); fl=-1. if rng.random()<.5 else 1.; tx=small[j][1]*.8+S*.5*.2+rng.normal(0,S*.06); ty=small[j][2]*.8+S*.5*.2+rng.normal(0,S*.06); T.append((ang,fl,tx/S,ty/S)); acc+=cv2.warpAffine(m,_aff(cx,cy,ang,fl,tx,ty),(S,S),flags=cv2.INTER_LINEAR)
+        over=np.clip(acc-1,0,None).sum()/ink; near=(cv2.dilate(acc,np.ones((3,3)))>.3).sum(); lost=max(0,1-acc.sum()/ink); y,x=np.nonzero(acc>.3); box=abs(np.array([x.min(),y.min()])-lo).sum()+abs(np.array([x.max(),y.max()])-hi).sum() if len(x) else 99; same=np.minimum(acc,base).sum()/ink
+        e=over*6+lost*6+box/S*1.6+max(0,same-.45)*4
+        if best is None or e<best[0]: best=(e,T)
+    return best[1]
 def ease(t): t=min(max(t,0),1); return t*t*(3-2*t)
-def shape(name,ch,t,phase=0.,seed=0,crawl=.9):
-    """SDF of a syllable at readability t; the unreadable form slowly changes with `phase` like AI-made text."""
-    if ch==' ': return None
-    if t>=1: return good(name,ch)
-    i=int(np.floor(phase)); f=ease((phase-i)*1.6-.3); g=bad(name,ch,seed*31+i)*(1-f)+bad(name,ch,seed*31+i+1)*f
-    k=ease(t); s=g*(1-k)+good(name,ch)*k
-    a=(1-k)*crawl*3.2+np.sin(np.pi*k)*7
-    if a>.05:
-        yy,xx=np.mgrid[0:S,0:S].astype(np.float32); p=phase*2.1+seed*1.7
-        s=cv2.remap(s.astype(np.float32),(xx+a*np.sin(yy/23+p)+a*.5*np.sin(yy/9-p*1.7)).astype(np.float32),(yy+a*np.cos(xx/21-p*1.3)).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
-    return s+np.sin(np.pi*k)*2.6
+def back(t,s=1.4): t=min(max(t,0),1)-1; return t*t*((s+1)*t+s)+1
+def cell(name,ch,t,seed,n):
+    """ink of one syllable in an n x n cell"""
+    S=256 if n<=340 else (512 if n<=700 else 1024); k=n/S
+    if t>=1 or ch in PLAIN: m=mask(name,ch,S); return cv2.resize(m,(n,n),interpolation=cv2.INTER_AREA if k<1 else cv2.INTER_CUBIC)
+    P=strokes(name,ch,S) if S==256 else _big(name,ch,S); T=scatter(name,ch,seed); out=np.zeros((n,n),np.float32); m_=len(P)
+    for i,(p,cx,cy,_) in enumerate(P):
+        a,f,tx,ty=T[i]; w=.45; u=back((t-(1-w)*i/max(1,m_-1))/w,1.1) if t>0 else 0.; fx=f+(1-f)*min(max(u,0),1); x=tx*S+(cx-tx*S)*u; y=ty*S+(cy-ty*S)*u-math.sin(math.pi*min(max(u,0),1))*S*.05; ang=a*(1-u)
+        if abs(fx)<.22: fx=.22 if fx>=0 else -.22
+        A=_aff(cx,cy,ang,fx,x,y); A=np.vstack([A,[0,0,1]]); K=np.array([[k,0,(k-1)/2],[0,k,(k-1)/2],[0,0,1]]); src=p if k>=1 else cv2.GaussianBlur(p,(0,0),max(.01,.38/k-.3)) if k<.8 else p
+        out=np.maximum(out,cv2.warpAffine(src,(K@A)[:2].astype(np.float32),(n,n),flags=cv2.INTER_LINEAR))
+    return out
+@functools.lru_cache(256)
+def _big(name,ch,S):
+    """the same pieces, in the same order, at a higher resolution"""
+    m=mask(name,ch,S); q=S//256; out=[]
+    lab=np.stack([cv2.resize(cv2.GaussianBlur(p[0],(0,0),1.2),(S,S),interpolation=cv2.INTER_LINEAR) for p in strokes(name,ch,256)]); own=lab.argmax(0)
+    for i,p in enumerate(strokes(name,ch,256)): out.append((m*(own==i),p[1]*q,p[2]*q,p[3]))
+    return out
 def layout(text,name,size,track=0.,vertical=False,line=1.3,x=0,y=0,align='c'):
-    """-> [(ch,cx,cy,size)] centred at x,y (pixels). '\n' breaks lines (columns if vertical)."""
+    """-> [(ch,cx,cy,size)] centred at x,y (pixels). A newline breaks lines (columns if vertical)."""
     out=[]; f=font(name,200); L=text.split('\n')
     for li,row in enumerate(L):
         if vertical:
@@ -60,25 +70,23 @@ def layout(text,name,size,track=0.,vertical=False,line=1.3,x=0,y=0,align='c'):
             w=[f.getlength(c)/200*size+track*size for c in row]; W=sum(w); px=x-W/2 if align=='c' else x
             for c,a in zip(row,w): out.append((c,px+a/2,y+(li-(len(L)-1)/2 if align=='c' else li)*size*line,size)); px+=a
     return out
-def draw(wh,items,t=1.,phase=0.,seed=0,crawl=.9,soft=1.,wob=0.):
-    """ink coverage 0..1. t: float or list per item"""
-    W,H=wh; can=np.full((H,W),-1e3,np.float32); 
+class Items(list): fontname='jua-400'
+@functools.lru_cache(4096)
+def _still(name,ch,on,seed,n): return cell(name,ch,1. if on else 0.,seed,n)
+def draw(wh,items,t=1.,seed=0,**_):
+    """ink coverage 0..1. t: one number, or one per item"""
+    W,H=wh; can=np.zeros((H,W),np.float32); name=items.fontname
     for i,(ch,cx,cy,sz) in enumerate(items):
-        ti=t[i] if hasattr(t,'__len__') else t; name=items_font(items,i)
-        s=shape(name,ch,ti,phase+(i*.37)%1,seed*97+i,crawl)
-        if s is None: continue
-        q=sz/(S*(1-2*PAD)); n=max(4,int(round(S*q))); r=cv2.resize(s,(n,n),interpolation=cv2.INTER_AREA if q<1 else cv2.INTER_CUBIC)*q
+        ti=float(t[i] if hasattr(t,'__len__') else t)
+        if ch==' ': continue
+        n=max(6,int(round(sz/(1-2*PAD)))); s=_still(name,ch,ti>=1,seed*97+i,n) if ti<=0 or ti>=1 else cell(name,ch,ti,seed*97+i,n)
         x0=int(round(cx-n/2)); y0=int(round(cy-n/2)); X0,Y0=max(x0,0),max(y0,0); X1,Y1=min(x0+n,W),min(y0+n,H)
-        if X1<=X0 or Y1<=Y0: continue
-        can[Y0:Y1,X0:X1]=np.maximum(can[Y0:Y1,X0:X1],r[Y0-y0:Y1-y0,X0-x0:X1-x0])
-    return np.clip(can/soft+.5,0,1)
-class Items(list):
-    fontname='jua-400'
-def items_font(items,i): return items.fontname
-def text(wh,s,name,size,t=1.,phase=0.,seed=0,crawl=.9,**k):
-    it=Items(layout(s,name,size,x=wh[0]/2 if 'x' not in k else k.pop('x'),y=wh[1]/2 if 'y' not in k else k.pop('y'),**k)); it.fontname=name; return draw(wh,it,t,phase,seed,crawl)
+        if X1>X0 and Y1>Y0: can[Y0:Y1,X0:X1]=np.maximum(can[Y0:Y1,X0:X1],s[Y0-y0:Y1-y0,X0-x0:X1-x0])
+    return np.clip(can,0,1)
+def text(wh,s,name,size,t=1.,phase=0.,seed=0,crawl=0.,**k):
+    it=Items(layout(s,name,size,x=wh[0]/2 if 'x' not in k else k.pop('x'),y=wh[1]/2 if 'y' not in k else k.pop('y'),**k)); it.fontname=name; return draw(wh,it,t,seed)
 if __name__=='__main__':
+    import sys
     rows=[]
-    for s,f in (('양평약국','jua-400'),('두부 한 모','yeon-sung-400'),('정류장','do-hyeon-400'),('머리 조심','song-myung-400'),('임자 보시오','nanum-pen-script-400')):
-        rows.append(np.hstack([text((640,190),s,f,118,t,phase=.2+2*t*0,seed=3) for t in (0,.3,.55,.8,1)]))
-    im=np.vstack(rows); cv2.imwrite(f'/tmp/glyph_test.png',((1-im*.9)*245).astype(np.uint8))
+    for s,f in (('행복약국','jua-400'),('두부 1500','yeon-sung-400'),('미용실','do-hyeon-400'),('머리 조심','song-myung-400'),('여탕 남탕','black-han-sans-400'),('김영희','nanum-pen-script-400')): rows.append(np.hstack([text((620,190),s,f,120,t,seed=3) for t in (0,.35,.6,.85,1)]))
+    cv2.imwrite(sys.argv[1],((1-np.vstack(rows)*.9)*245).astype(np.uint8))

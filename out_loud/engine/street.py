@@ -47,3 +47,12 @@ def street(S,night=True,snow=0.,glow=.5,persims=True):
     [n.sheet(rrect(.25+i*.29,.80,.27,.33,.01),'#8c2f2a',d=.13,th=.01,warp=.12) for i in range(3)]
     if persims and not snow: crate(n,1.62,0,.42,seed=3); crate(S,1.30,0,.62,seed=5)
     return R
+
+def gate(S,x=0,d=.9,w=2.1,h=1.98,beam=1.74,tag='머리 조심',snow=0.,worn=True,power=1.):
+    """a low wooden gate across the lane. The beam is just at the husband's forehead (he is 1.9 tall with his hat) and well above the wife (1.45)."""
+    n=S.node(x=x,d=d); 
+    for k in (-1,1): n.sheet(rrect(k*w/2-.09,-.02,.18,h+.05,.012),'#6a4630',d=0,th=.10,ppu=220); n.sheet(rrect(k*w/2-.13,-.02,.26,.13,.012),'#8c8478',d=.03,th=.10,ppu=160)
+    b=n.sheet(rrect(-w/2-.22,beam,w+.44,.20,.02),'#7b5237',d=.06,th=.16,ppu=300); inked(b,300,lambda line,dot:[line([(-w/2-.2,beam+z),(-.2,beam+z+.012),(w/2+.2,beam+z-.004)],.005,taper=False) for z in (.045,.10,.155)],'#4d3020'); n.beam=b
+    if worn: q=n.sheet(ell(-.10,beam+.075,.15,.055),'#b98a5e',d=.068,th=.0,ppu=300,flags=0,round=.03,gcon=.05); n.worn=q
+    tiles(n,-w/2-.42,w/2+.42,h+.03,3,color='#3f4a5e',d=.40,seed=9,snow=snow); n.sheet(rrect(-w/2-.15,h-.05,w+.3,.10,.01),'#4a3022',d=.05,th=.2)
+    n.sheet(union(rrect(.40,beam-.05,.01,.09,0),rrect(.80,beam-.05,.01,.09,0)),'#241812',d=.09,ppu=200); n.sign=Sign(n,tag,'song-myung-400',.605,beam-.17,.10,.62,.25,size=.155,seed=61,power=.7*power,glow=1.1 if power else 0.,fw=.022); return n

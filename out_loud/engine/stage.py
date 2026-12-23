@@ -95,14 +95,14 @@ def shape_tex(g,ppu,round_=.012):
         a,b=raster(g,ppu); h=.65*gaussian_filter(a,max(.7,round_*ppu*.55))+.35*gaussian_filter(a,max(1.,round_*ppu*2.6)); gx=np.gradient(h,axis=1)*round_*ppu*1.5; gz=-np.gradient(h,axis=0)*round_*ppu*1.5
         _shape[k]=(Tex((np.clip(np.stack([a,.5-gx*.5,.5-gz*.5],-1),0,1)*65535).astype(np.uint16)),b)
     return _shape[k]
-CAST,UNLIT,ADD,NOAO,NOFOG,NOSHADOW=1,2,4,8,16,32
+CAST,UNLIT,ADD,NOAO,NOFOG,NOSHADOW,PUPPET,SHARP=1,2,4,8,16,32,64,128
 class Sheet:
-    def __init__(s,g,color='#cccccc',d=0.,x=0.,z=0.,rot=0.,ppu=300,wob=.004,th=.012,grain=None,gscale=.42,gcon=.16,gbump=.55,bevel=.9,round=.012,trans=0.,emi=None,glow=1.,glowlo=.35,edge=None,lm=44,flags=CAST,ink=None,inkcolor='#17110f',tex=None,warp=.0,seed=None,step=.03,gain=1.,rect=None,yaw=0.,pitch=0.,name='',node=None):
+    def __init__(s,g,color='#cccccc',d=0.,x=0.,z=0.,rot=0.,ppu=300,wob=.004,th=.012,grain=None,gscale=.42,gcon=.16,gbump=.55,bevel=.9,round=.012,trans=0.,emi=None,glow=1.,glowlo=.35,edge=None,lm=44,flags=CAST,ink=None,inkcolor='#17110f',tex=None,warp=.0,seed=None,step=.03,gain=1.,rect=None,yaw=0.,pitch=0.,name='',node=None,reach=None):
         s.seed=zlib.crc32(repr((name,color,d,x,z)).encode())%9973 if seed is None else seed; s.name=name; s.node=node; s.d,s.x,s.z,s.rot,s.yaw,s.pitch=d,x,z,rot,yaw,pitch; s.visible=True; s.sx=s.sz=1.
         if rect is not None: s.alpha,s.b=None,rect
         else: s.g=handcut(g,wob,step,s.seed); s.alpha,s.b=shape_tex(s.g,ppu,round)
         s.color=lin(color); s.trans,s.emi,s.glow,s.glowlo=trans,lin(emi) if emi else (0,0,0),glow if emi else 0.,glowlo; s.edge=lin(edge) if edge else mix(color,'#efe6d2',.42); s.grain=s.seed%3 if grain is None else grain
-        s.gscale,s.gcon,s.gbump,s.bevel,s.th,s.lm,s.flags,s.warp,s.gain=gscale,gcon,gbump,bevel,th,lm,flags,warp,gain; s.ink,s.inkcolor,s.tex=ink,lin(inkcolor),tex; r=np.random.default_rng(s.seed); s.go=(r.random(),r.random(),r.uniform(0,6.28))
+        s.gscale,s.gcon,s.gbump,s.bevel,s.th,s.lm,s.flags,s.warp,s.gain=gscale,gcon,gbump,bevel,th,lm,flags,warp,gain; s.ink,s.inkcolor,s.tex=ink,lin(inkcolor),tex; s.reach=(.22 if th<=.0065 else 0.) if reach is None else reach; r=np.random.default_rng(s.seed); s.go=(r.random(),r.random(),r.uniform(0,6.28))
 def _rot(x=0,z=0,d=0,rot=0,yaw=0,pitch=0,sx=1,sz=1):
     r,y,p=map(math.radians,(rot,yaw,pitch)); cr,sr,cy,sy,cp,sp=math.cos(r),math.sin(r),math.cos(y),math.sin(y),math.cos(p),math.sin(p)
     R=np.array([[cr,-sr,0],[sr,cr,0],[0,0,1.]]); P=np.array([[1,0,0],[0,cp,-sp],[0,sp,cp]]); Y=np.array([[cy,0,-sy],[0,1,0],[sy,0,cy]]); M=np.eye(4); M[:3,:3]=Y@P@R@np.diag([sx,sz,1]); M[:3,3]=(x,z,d); return M
@@ -131,7 +131,7 @@ class Stage(Node):
             for q in nd.sheets:
                 if not q.visible: continue
                 K=M@_rot(q.x,q.z,q.d,q.rot,q.yaw,q.pitch,q.sx,q.sz); U,V,o=K[:3,0],K[:3,1],K[:3,3]; c=CS(); c.o[:]=_w(o);c.u[:]=_w(U);c.v[:]=_w(V); c.x0,c.z0,c.x1,c.z1=q.b; c.alpha=q.alpha.id if q.alpha else -1; c.color=q.tex.id if q.tex else -1; c.ink=q.ink.id if q.ink else -1; c.grain=grain(q.grain).id if q.grain>=0 else -1
-                c.rgb[:]=q.color;c.inkrgb[:]=q.inkcolor;c.ergb[:]=q.edge;c.emi[:]=[e*q.glow for e in q.emi]; c.glowlo,c.trans,c.gscale,c.gcon,c.gbump,c.bevel,c.warp,c.th,c.lm,c.gain=q.glowlo,q.trans,q.gscale,q.gcon,q.gbump,q.bevel,q.warp,q.th,q.lm,q.gain; c.gox,c.goz,c.grot=q.go; c.flags,c.seed=q.flags,q.seed; Q.append(c); keep.append(q)
+                c.rgb[:]=q.color;c.inkrgb[:]=q.inkcolor;c.ergb[:]=q.edge;c.emi[:]=[e*q.glow for e in q.emi]; c.glowlo,c.trans,c.gscale,c.gcon,c.gbump,c.bevel,c.warp,c.th,c.lm,c.gain=q.glowlo,q.trans,q.gscale,q.gcon,q.gbump,q.bevel,q.warp,q.th,q.lm,q.gain; c.gox,c.goz,c.grot=q.go; c.flags,c.seed,c.pad=q.flags,q.seed,q.reach; Q.append(c); keep.append(q)
             for l in nd.lights:
                 if l.power<=1e-5: continue
                 c=CL(); p=M@np.array([l.x,l.z,l.d,1.]); 

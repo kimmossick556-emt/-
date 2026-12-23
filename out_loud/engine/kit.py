@@ -2,14 +2,14 @@
 from stage import *
 from cast import inked, ink_tex, flower, flowers, INKC, PERSIMMON
 import glyph
-WOOD='#5a3a26'; WOODD='#3a2418'; AMBER='#ffa64a'
+WOOD='#5a3a26'; WOODD='#3a2418'; AMBER='#ffb566'; LAMP='#ff9f45'
 class Sign:
     """paper sign with a lamp inside. t: 0 unreadable .. 1 readable (float, or one value per syllable); level: lamp 0..1"""
     def __init__(s,parent,txt,font='jua-400',x=0,z=0,d=.3,w=1.,h=.32,size=None,R=460,color=AMBER,paper='#f2dfb2',ink='#1b1210',glow=1.25,power=1.,frame=WOODD,fw=.035,seed=0,vertical=False,round_=False,halo=.55,rot=0,wall=.5,track=0.,shape=None):
         s.n=parent.node(x=x,z=z,d=d,rot=rot); s.txt,s.font,s.w,s.h,s.R,s.seed,s.vertical,s.track=txt,font,w,h,R,seed,vertical,track; s.size=size or (min(h*.74,w/max(1,len(txt))*.92) if not vertical else min(w*.76,h/max(1,len(txt))*.9)); s.glow0,s.power,s.halo,s.wall=glow,power,halo,wall
         g=shape or (ell(0,0,w/2,h/2) if round_ else rrect(-w/2,-h/2,w,h,.012)); s.face=s.n.sheet(g,paper,emi=color,glow=glow,trans=.35,ppu=300,name=txt+str(seed),gcon=.18,inkcolor=ink,lm=40,glowlo=.45)
         if frame: s.n.sheet(cut(g.buffer(fw),g.buffer(-.004)),frame,d=.03,th=.05,wob=.003)
-        s.front=s.n.light(Light(0,0,.18,power,color,r=min(w,h)*.6+.06,facing=(0,-.25,1),wide=.45)); s.air=s.n.light(Light(0,-h*.2,.62,power*halo,color,r=.35,range=3.2)); s.level=None; s.set(1,0,0)
+        s.lampc=LAMP if color==AMBER else color; s.front=s.n.light(Light(0,0,.18,power,s.lampc,r=min(w,h)*.6+.06,facing=(0,-.25,1),wide=.45)); s.air=s.n.light(Light(0,-h*.2,.62,power*halo,s.lampc,r=.35,range=3.6)); s.level=None; s.set(1,0,0)
     def set(s,level=None,t=None,phase=0.,crawl=.9):
         if level is not None: s.level=level; s.face.glow=s.glow0*level; s.front.power=s.power*level; s.air.power=s.power*s.halo*level
         if t is not None:
@@ -44,10 +44,17 @@ def planks(n,x,z,w,h,color,k=6,d=0,seed=0,holes=()):
         g=rrect(x+i*w/k+.004,z,w/k-.008,h,.006)
         if holes: g=cut(g,*holes)
         if not g.is_empty: n.sheet(g,mix(color,'#000000' if (i*7+seed)%3==0 else '#ffffff',.06*((i*5+seed)%3)),d=d+.004*((i+seed)%2),th=.03,ppu=160)
-def sky(S,top='#101a44',moon=(2.6,3.3,.34),stars=60,hills=(('#22346b',1.9,-4.2),('#182a59',1.5,-3.2)),W=11,seed=1,moonglow=.8,z1=7):
-    S.sheet(None,top,rect=(-W*1.6,-2,W*1.6,z1),d=-6,flags=NOFOG,name='sky',gcon=.10,gscale=.12); rng=np.random.default_rng(seed); n=S.node(d=-5.9)
-    if stars: n.sheet(union(*[ell(rng.uniform(-W*1.4,W*1.4),rng.uniform(1.8,z1-.2),rng.uniform(.008,.02)) for _ in range(stars)]),'#ffffff',emi='#dfe8ff',glow=.9,ppu=110,wob=0,flags=NOFOG,th=0)
-    if moon: S.moon=n.sheet(ell(moon[0]*1.5,moon[1]*1.35,moon[2]*1.5),'#f7efd6',d=.05,emi='#fff0c4',glow=moonglow,glowlo=.8,ppu=200,wob=.006,flags=NOFOG|CAST,gcon=.3)
+def gradient(stops,w=4,h=256):
+    """vertical colour texture from [(height 0..1, colour)]"""
+    z=np.linspace(1,0,h); c=np.stack([np.interp(z,[s[0] for s in stops],[lin(s[1])[i] for s in stops]) for i in range(3)],-1); return color_tex(np.repeat(c[:,None],w,1).astype(np.float32))
+def sky(S,stops=((0,'#3a4a8c'),(.30,'#26367a'),(.62,'#141f52'),(1,'#0b1236')),moon=(2.6,3.3,.34),stars=70,hills=(('#26397a',1.9,-4.2),('#1b2d63',1.5,-3.2)),W=11,seed=1,moonglow=.62,z0=-1,z1=7,glow=1.,halo=.5):
+    q=S.sheet(None,'#ffffff',rect=(-W*1.6,z0,W*1.6,z1),d=-6,flags=NOFOG|UNLIT|SHARP,name='sky',gcon=.10,gscale=.12,gain=glow,tex=gradient(stops)); S.skysheet=q; rng=np.random.default_rng(seed); n=S.node(d=-5.9); S.skyn=n
+    if stars: 
+        for k,(r0,r1,g,m) in enumerate(((.010,.016,.55,stars),(.018,.026,1.0,stars//4))): n.sheet(union(*[ell(rng.uniform(-W*1.3,W*1.3),rng.uniform(1.8,z1-.2),rng.uniform(r0,r1)) for _ in range(m)]),'#ffffff',emi='#dfe8ff',glow=g,glowlo=1.,ppu=130,wob=0,flags=NOFOG|SHARP,th=0,grain=-1)
+    if moon:
+        x,z,r=moon[0]*1.5,moon[1]*1.35,moon[2]*1.5
+        if halo: H=mask_tex(np.clip(1-np.hypot(*np.meshgrid(np.linspace(-1,1,256),np.linspace(-1,1,256))),0,1)**2.2); h=n.sheet(None,'#ffffff',rect=(x-r*3.6,z-r*3.6,x+r*3.6,z+r*3.6),d=.02,flags=NOFOG|UNLIT|ADD|SHARP,grain=-1); h.alpha=H; h.color=tuple(c*halo for c in lin('#6f86d6')); S.moonhalo=h
+        S.moon=n.sheet(ell(x,z,r),'#f7efd6',d=.05,emi='#ffedc0',glow=moonglow,glowlo=.8,ppu=200,wob=.006,flags=NOFOG|SHARP,gcon=.32,gscale=.8)
     for i,(c,z,d) in enumerate(hills): S.sheet(blob([(-W*1.4,-1,1)]+[(-W*1.4+k*W*.2,z+.42*math.sin(k*1.7+i*2)+.16*math.sin(k*3.1+i)) for k in range(15)]+[(W*1.5,-1,1)]),c,d=d,ppu=70,wob=.01)
 def ground(S,color='#54453f',W=11,near=5.5,far=-4,rough=True):
     g=S.node(z=0,d=near,pitch=-90); g.sheet(None,color,rect=(-W,0,W,near-far),name='ground',gscale=.3,gcon=.3,warp=.05,lm=26); return g
@@ -64,3 +71,10 @@ class Snow:
     def set(s,t):
         x0,x1,z0,z1,d0,d1=s.b
         for q,a,b,c,p,w,v,k in s.P: z=z1-((b*(z1-z0)+t*s.speed*(.7+.6*v))%(z1-z0)); q.z=z; q.x=x0+(a*(x1-x0)+.22*math.sin(t*(.6+w)+p*6.3)+t*.10)%(x1-x0); q.d=d0+c*(d1-d0); q.rot=(p*360+t*50*(w-.5))%360; q.yaw=40*math.sin(t*(1+v)+p*6)
+
+# ---------------- light rigs
+def night(S,moon=1.,fill=1.):
+    """moon from upper left, a warm bounce from the lamps in front"""
+    S.amb='#4a5fae'; S.ambk=.26; S.top='#6a86d8'; S.topk=.20; S.bg='#0b1236'; S.fog='#22316e'; S.fogk=.028; S.fog0=8; S.ao=.78
+    a=S.light(Light(-4.2,6,4.6,24*moon,'#9db8ff',r=1.5)); b=S.light(Light(.6,2.0,7.2,7.5*fill,'#ffc48a',r=1.6)); return a,b
+def face_light(S,x,z,d,power=1.4,color='#ffcf9a',r=.35,range=2.6,facing=None): return S.light(Light(x,z,d,power,color,r=r,range=range,facing=facing,wide=.4))

@@ -12,7 +12,7 @@ def ink_tex(b,ppu,draw):
     draw(line,dot); return mask_tex(cv2.resize(np.asarray(im),(w,h),interpolation=cv2.INTER_AREA).astype(np.float32)/255)
 def inked(sh,ppu,draw,color=INKC,alpha=1.): sh.ink=ink_tex(sh.b,ppu,draw); sh.inkcolor=lin(color); return sh
 def flower(x,z,r,rot=0,n=5): return union(*[ell(x+math.cos(rot+i*2*math.pi/n)*r*.62,z+math.sin(rot+i*2*math.pi/n)*r*.62,r*.5) for i in range(n)])
-def flowers(node,area,d,colors,r=.035,gap=.13,seed=0,ppu=300,center='#f6d77a'):
+def flowers(node,area,d,colors,r=.035,gap=.13,seed=0,ppu=300,center='#f6d77a',flags=CAST|PUPPET):
     """small cut-out blossoms scattered inside `area`"""
     rng=np.random.default_rng(seed); x0,z0,x1,z1=area.bounds; P=[]
     for i in range(400):
@@ -20,13 +20,16 @@ def flowers(node,area,d,colors,r=.035,gap=.13,seed=0,ppu=300,center='#f6d77a'):
         if area.buffer(-r*.7).contains(Point(x,z)) and all(math.hypot(x-a,z-b)>gap for a,b in P): P.append((x,z))
     for k,c in enumerate(colors):
         g=[flower(x,z,r*rng.uniform(.8,1.15),rng.uniform(0,6)) for i,(x,z) in enumerate(P) if i%len(colors)==k]
-        if g: node.sheet(clip(union(*g),area),c,d=d,th=.004,ppu=ppu,wob=0,bevel=.5)
-    if center and P: node.sheet(clip(union(*[ell(x,z,r*.24) for x,z in P]),area),center,d=d+.003,th=.003,ppu=ppu,wob=0)
+        if g: node.sheet(clip(union(*g),area),c,d=d,th=.004,ppu=ppu,wob=0,bevel=.5,flags=flags)
+    if center and P: node.sheet(clip(union(*[ell(x,z,r*.24) for x,z in P]),area),center,d=d+.003,th=.003,ppu=ppu,wob=0,flags=0)
 
 class Puppet:
     """shared rig: root > hip > (body, arms, neck > head > face); legs hang from root."""
-    def __init__(s,parent,x=0,d=0,ppu=320,scale=1.): s.root=parent.node(x=x,d=d,sx=scale,sz=scale); s.ppu=ppu; s.hip=s.root.node(); s.t=0; s.eyes='open'; s.mouth='shut'; s.look=(0.,0.); s.turn=0.; s.brow=0.; s.build(); s.face()
-    def S(s,n,g,c,d=0.,**k): k.setdefault('ppu',s.ppu); return n.sheet(g,c,d=d,**k)
+    def __init__(s,parent,x=0,d=0,ppu=320,scale=1.):
+        s.root=parent.node(x=x,d=d,sx=scale,sz=scale); s.ppu=ppu; s.hip=s.root.node(); s.t=0; s.eyes='open'; s.mouth='shut'; s.look=(0.,0.); s.turn=0.; s.brow=0.; s.build(); s.face()
+        for lg in s.legs: lg._z=lg.z
+    def S(s,n,g,c,d=0.,**k):
+        k.setdefault('ppu',s.ppu); q=n.sheet(g,c,d=d,**k); q.flags|=PUPPET; return q
     def arm(s,x,z,color,L1,L2,w,d,hand=SKIN,cuff=None):
         up=s.hip.node(x=x,z=z,d=d); s.S(up,stroke([(0,.02),(0,-L1*.5),(0,-L1)],[w*1.05,w,w*.92]),color,d=0); lo=up.node(z=-L1,d=.012); s.S(lo,stroke([(0,.01),(0,-L2*.5),(0,-L2)],[w*.92,w*.9,w*.86]),color,d=0); hd=lo.node(z=-L2,d=-.006); s.S(hd,s.hand_shape(w),hand,d=0)
         if cuff: s.S(lo,rrect(-w*.47,-L2-.012,w*.94,.05,.012),cuff,d=.006)
@@ -119,11 +122,21 @@ class Husband(Puppet):
         s.neck=h.node(z=1.265,d=.04); s.head=s.neck.node(); s.S(s.head,union(ell(-.232,.2,.04,.055),ell(.232,.2,.04,.055)),SKIN2,d=-.004); s.sideh=s.S(s.head,union(ell(-.205,.29,.05,.08),ell(.205,.29,.05,.08)),'#d9d4cc',d=.004); s.facep=s.S(s.head,ell(0,.215,.225,.225),s.skin,d=.01); s.feat=s.head.node(d=.024)
         s.backhair=s.S(s.head,blob([(-.236,.40),(-.24,.2),(-.2,.075),(-.1,.035),(0,.06),(.1,.035),(.2,.075),(.24,.2),(.236,.40)]),'#d9d4cc',d=.03); s.backhair.visible=False; inked(s.backhair,s.ppu,lambda line,dot:[line([(x,.33),(x*1.05,.2),(x*.9,.08)],.005) for x in (-.17,-.1,-.03,.04,.11,.18)],'#bdb6ad')
         s.hat=s.head.node(z=.385,d=.045); s.S(s.hat,blob([(-.175,.0,1),(-.165,.12),(-.12,.185),(-.02,.165),(.02,.165),(.12,.185),(.165,.12),(.175,.0,1)]),'#4b4348',d=0); s.S(s.hat,rrect(-.176,.0,.352,.05,.005),'#2b2427',d=.008,th=.004); s.S(s.hat,blob([(-.36,.012),(-.2,-.028),(0,-.036),(.2,-.028),(.36,.012),(.2,.026),(0,.03),(-.2,.026)]),'#544b51',d=.02)
-        s.paper=s.armR['hand'].node(z=-.05,rot=80); s.S(s.paper,rrect(-.05,-.22,.10,.46,.03),'#ddd6c6',d=.014); s.paper.visible=False; s.bend(s.armL,-7,6); s.bend(s.armR,7,-6)
+        s.S(s.hat,blob([(-.36,.012),(-.2,-.028),(0,-.036),(.2,-.028),(.36,.012),(.2,-.012),(0,-.02),(-.2,-.012)]),'#3d363a',d=.026,th=.004)
+        s.bald=s.S(s.head,blob([(-.2,.30),(-.17,.40),(-.08,.452),(.02,.45),(.1,.44),(.17,.40),(.2,.30),(.1,.36),(0,.375),(-.1,.36)]),'#d9d4cc',d=.018); s.bald.visible=False; s.backtop=s.S(s.head,blob([(-.238,.36),(-.20,.43),(-.1,.462),(0,.47),(.1,.462),(.20,.43),(.238,.36),(0,.30)]),'#d9d4cc',d=.029); s.backtop.visible=False; s.hatz(0); s.bend(s.armL,-7,6); s.bend(s.armR,7,-6)
+    def hatz(s,down=0.,tilt=0.):
+        """down=1: the brim hides his eyes. The brim and the round face make the letter ㅎ either way."""
+        s.hat.z=.385-.150*down; s.hat.d=.045+.02*down; s.hat.rot=tilt; return s
+    def hatoff(s,on=True):
+        """no hat on his head (he is holding it)"""
+        s.hat.visible=not on; s.bald.visible=on; s.backtop.visible=on and s.backhair.visible; return s
+    def held_hat(s,hand):
+        """a second hat, hanging from the given hand"""
+        n=hand.node(z=-.1,d=.03); s.S(n,blob([(-.175,.0,1),(-.165,.12),(-.12,.185),(-.02,.165),(.02,.165),(.12,.185),(.165,.12),(.175,.0,1)]),'#4b4348',d=0); s.S(n,rrect(-.176,.0,.352,.05,.005),'#2b2427',d=.008,th=.004); s.S(n,blob([(-.36,.012),(-.2,-.028),(0,-.036),(.2,-.028),(.36,.012),(.2,.026),(0,.03),(-.2,.026)]),'#544b51',d=.02); return n
     def back(s,on=True):
         if not hasattr(s,'backv'):
             n=s.backv=s.hip.node(); c=s.S(n,s.body.buffer(.006),'#b48c5e',d=.034); inked(c,s.ppu,lambda line,dot:(line([(0,1.2),(0,.8),(0,.45)],.007,taper=False),line([(-.13,.86),(.13,.86)],.012,taper=False),dot(-.11,.86,.012),dot(.11,.86,.012)),'#74532f'); s.S(n,blob([(-.15,1.24),(0,1.21),(.15,1.24),(.12,1.3),(-.12,1.3)]),'#c49b6c',d=.044)
-        s.backv.visible=on; s.backhair.visible=on; s.feat.visible=not on; s.scarfn.sheets[1].visible=not on; return s
+        s.backv.visible=on; s.backhair.visible=on; s.backtop.visible=on and not s.hat.visible; s.feat.visible=not on; s.scarfn.sheets[1].visible=not on; return s
     def draw_face(s):
         F=s.feat; t=s.turn; lx,lz=s.look; sq=1-.2*abs(t); X=lambda x:x*sq+t*.088; s.hat.x=t*.012
         for k in (-1,1): s.S(F,ell(X(k*.145),.13,.044*sq,.034),BLUSH,d=0,th=.003,wob=0,bevel=.3)
@@ -141,3 +154,56 @@ class Husband(Puppet):
         else:
             rx,rz={'a':(.046,.046),'e':(.05,.026),'o':(.030,.036),'i':(.044,.015),'u':(.024,.022)}.get(m,(.03,.03)); s.S(F,ell(mx,.052,rx,rz),'#6f211b',d=.004,th=.002,wob=0)
             if m in('a','e'): s.S(F,clip(ell(mx,.052-rz*.6,rx*.7,rz*.5),ell(mx,.052,rx*.92,rz*.92)),'#d2655b',d=.006,th=0,wob=0,flags=0)
+
+class Neighbour(Wife):
+    """the other grandmother: knitted cap, long green coat, round glasses"""
+    def build(s):
+        super().build(vest='#3f6f5c',vest2='#2c5143',hair='#b7b0a8',hair2='#948d86')
+        cap=s.head.node(d=.066); s.S(cap,blob([(-.315,.36),(-.30,.53),(-.17,.67),(0,.71),(.17,.67),(.30,.53),(.315,.36),(0,.40)]),'#5d6f9c',d=0); band=s.S(cap,blob([(-.335,.30),(-.33,.385),(0,.43),(.33,.385),(.335,.30),(0,.345)]),'#7d90bd',d=.014,bevel=1.2); inked(band,s.ppu,lambda line,dot:[line([(x,.30+.045*(1-(x/.33)**2)),(x,.385+.045*(1-(x/.33)**2))],.006,taper=False) for x in np.linspace(-.3,.3,17)],'#5d6f9c'); s.S(cap,cloud(0,.735,.075,.07,9,.3,seed=6),'#dfe4f0',d=.01); s.cap=cap
+    def draw_face(s):
+        super().draw_face(); t=s.turn; sq=1-.22*abs(t); X=lambda x:x*sq+t*.105
+        for k in (-1,1): s.S(s.feat,cut(ell(X(k*.094),.228,.066*(1-.08*abs(t)),.060),ell(X(k*.094),.228,.056*(1-.08*abs(t)),.050)),'#6a4a3a',d=.012,th=.006,wob=0)
+        s.S(s.feat,stroke([(X(-.03),.236),(X(0)+t*.02,.244),(X(.03),.236)],.010),'#6a4a3a',d=.012,th=.006,wob=0)
+
+class Young(Puppet):
+    """bank clerk / teacher: medium height, plain and friendly. style: 'clerk' or 'teacher'"""
+    H=1.85
+    def build(s,style=None):
+        s.style=style or s.style; cl=s.style=='clerk'; h=s.hip; s.skin='#f3cfae'; top,trim=('#34508a','#f0c14b') if cl else ('#c98a4b','#f4ead6'); hair='#2c2220' if cl else '#5a3a2a'
+        s.legs=[]
+        for k in (-1,1): lg=s.root.node(x=k*.085,z=.55,d=-.02); s.legs.append(lg); s.S(lg,blob([(-.075,.08,1),(-.07,-.25),(-.055,-.49,1),(.055,-.49,1),(.07,-.25),(.075,.08,1)]),'#2b3350' if cl else '#4b5668',d=0); s.S(lg,rrect(-.07 if k>0 else -.09,-.545,.16,.075,.03),'#26201e',d=.012)
+        s.armL=s.arm(-.215,1.10,top,.26,.24,.10,-.012,hand=s.skin,cuff=trim); s.armR=s.arm(.215,1.10,top,.26,.24,.10,-.012,hand=s.skin,cuff=trim)
+        body=blob([(-.225,.46,1),(-.222,.8),(-.215,1.02),(-.12,1.17),(.12,1.17),(.215,1.02),(.222,.8),(.225,.46,1),(0,.44)]); b=s.S(h,body,top,d=0); inked(b,s.ppu,lambda line,dot:(line([(0,1.0),(0,.45)],.007,taper=False),[dot(.035,z,.012) for z in (.92,.78,.64)]),'#22345c' if cl else '#8a5a2c')
+        s.S(h,blob([(-.09,1.17,1),(.09,1.17,1),(0,.98,1)]),'#f7f1e6',d=.012)
+        if cl: s.S(h,union(blob([(-.10,1.15),(0,1.10),(.10,1.15),(.06,1.19),(-.06,1.19)]),blob([(-.015,1.11,1),(-.06,.98,1),(.0,1.0,1)]),blob([(.015,1.11,1),(.07,.97,1),(.01,1.0,1)])),trim,d=.024); s.S(h,rrect(.07,.90,.10,.045,.008),'#f7f1e6',d=.012,th=.004)
+        s.neck=h.node(z=1.17,d=.03); s.head=s.neck.node(); s.S(s.head,rrect(-.05,-.05,.10,.12,.02),mix(s.skin,'#b87f5c',.3),d=-.012)
+        s.hairb=s.S(s.head,blob([(-.265,.10),(-.275,.32),(-.16,.50),(0,.535),(.16,.50),(.275,.32),(.265,.10),(.2,.02),(-.2,.02)]) if cl else union(blob([(-.245,.18),(-.25,.34),(-.15,.49),(0,.52),(.15,.49),(.25,.34),(.245,.18)]),ell(.0,.55,.12,.10)),hair,d=-.006)
+        s.facep=s.S(s.head,blob([(-.215,.27),(-.20,.13),(-.1,.03),(0,.005),(.1,.03),(.20,.13),(.215,.27),(.16,.42),(0,.46),(-.16,.42)]),s.skin,d=.01); s.feat=s.head.node(d=.024)
+        s.hf=s.S(s.head,cut(blob([(-.245,.20),(-.25,.36),(-.14,.50),(0,.525),(.14,.50),(.25,.36),(.245,.20),(.2,.22),(0,.24),(-.2,.22)]),blob([(-.205,.12),(-.19,.31),(-.05,.375),(.10,.36),(.195,.29),(.205,.12),(0,-.1)])),hair,d=.036)
+        s.backhair=s.S(s.head,blob([(-.262,.10),(-.27,.32),(-.16,.495),(0,.53),(.16,.495),(.27,.32),(.262,.10),(.2,.03),(-.2,.03)]),hair,d=.05); s.backhair.visible=False; s.bend(s.armL,-6,5); s.bend(s.armR,6,-5)
+    def back(s,on=True): s.backhair.visible=on; s.feat.visible=not on; return s
+    def draw_face(s):
+        F=s.feat; t=s.turn; lx,lz=s.look; sq=1-.2*abs(t); X=lambda x:x*sq+t*.085; s.hf.x=t*.014; mx=X(0)+t*.014
+        for k in (-1,1):
+            s.S(F,ell(X(k*.135),.125,.040*sq,.030),'#f0a08c',d=0,th=.003,wob=0,bevel=.3); ex,ez=X(k*.080),.215
+            s.S(F,stroke([(X(k*.045),.282+s.brow*.02),(X(k*.08),.294),(X(k*.118),.280)],[.008,.012,.007]),'#4a3630',d=.004,th=.002,wob=0)
+            if s.eyes in('shut','smile'): z=1 if s.eyes=='smile' else -1; s.S(F,stroke([(ex-.030,ez-.010*z),(ex,ez+.012*z),(ex+.030,ez-.010*z)],[.006,.012,.006]),INKC,d=.004,th=.002,wob=0)
+            else: s.S(F,ell(ex+lx*.012,ez+lz*.01,.018,.024),INKC,d=.004,th=.002,wob=0,gcon=.02); s.S(F,ell(ex+lx*.012-.005,ez+lz*.01+.009,.0062),'#fff8ec',d=.007,th=0,wob=0,emi='#ffffff',glow=.1,flags=0)
+            if s.style=='teacher': s.S(F,cut(ell(ex,ez,.060,.055),ell(ex,ez,.052,.047)),'#3a2a26',d=.012,th=.005,wob=0)
+        if s.style=='teacher': s.S(F,stroke([(X(-.028),.222),(mx,.230),(X(.028),.222)],.009),'#3a2a26',d=.012,th=.005,wob=0)
+        s.S(F,ell(mx+t*.012,.145,.017,.020),'#e6ab88',d=.006,th=.006,wob=0,bevel=1.2); m=s.mouth
+        if m in('shut','smile'): q=.012 if m=='shut' else .024; s.S(F,stroke([(mx-.036,.080+q*.4),(mx,.080-q*.5),(mx+.036,.080+q*.4)],[.005,.010,.005]),'#b0524a',d=.004,th=.002,wob=0)
+        else:
+            rx,rz={'a':(.034,.034),'e':(.040,.020),'o':(.022,.028),'i':(.036,.012),'u':(.018,.018)}.get(m,(.03,.03)); s.S(F,ell(mx,.078,rx,rz),'#7a2620',d=.004,th=.002,wob=0)
+            if m in('a','e'): s.S(F,clip(ell(mx,.078-rz*.55,rx*.7,rz*.55),ell(mx,.078,rx*.92,rz*.92)),'#d86b62',d=.006,th=0,wob=0,flags=0)
+class Clerk(Young): style='clerk'
+class Teacher(Young): style='teacher'
+
+def slip(p,hand,w=.13,h=.17,color='#fbf6ea',lines=True,d=.03):
+    """a small piece of paper held in a hand"""
+    n=hand.node(z=-.10,d=d); q=p.S(n,rrect(-w/2,-h/2,w,h,.004),color,d=0,th=.006,bevel=.3)
+    if lines: inked(q,p.ppu,lambda line,dot:[line([(-w*.34,z),(w*(.34 if i%2 else .2),z)],.008,taper=False) for i,z in enumerate((h*.28,h*.08,-h*.12,-h*.3))],'#7a746c')
+    return n
+def bandage(p,arm,w=.115):
+    """white cloth round a hand"""
+    n=arm['hand'].node(d=.012); g=ell(0,-w*.46,w*.60,w*.66); q=p.S(n,g,'#fbfaf5',d=0,th=.02,bevel=1.3); inked(q,p.ppu,lambda line,dot:[line([(-w*.6,-w*(.1+.26*i)),(0,-w*(.18+.26*i)),(w*.6,-w*(.02+.26*i))],.006) for i in range(4)],'#c9c4b8'); p.S(n,union(poly([(w*.1,-w*.1),(w*.55,w*.22),(w*.35,w*.32)]),poly([(w*.1,-w*.1),(w*.05,w*.40),(w*.25,w*.38)])),'#fbfaf5',d=.012,th=.006); n.visible=True; return n
