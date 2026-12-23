@@ -24,6 +24,7 @@ G={
 'gran3':('aIyfYczcAioGTbdEA7R1',dict(stability=.5,speed=.95),[('g3','[old woman in a classroom, reading letters aloud, loud and earnest]','기역!'),('x3','','니은! 디귿! 리을!')]),
 'gran4':('SrkN8J8D7m8bAtmS0uiq',dict(stability=.5,speed=.92),[('g4','[old woman in a classroom, reading letters aloud, loud and earnest]','기역!'),('x4','','니은! 디귿! 리을!')]),
 'neigh':('qNaZx6wRiQJf4VSKTneI',dict(stability=.5,speed=.9),[('x5','[shy old woman, small voice]','아이고, 삼 번이구나.'),('o1','[shy, quiet, grateful]','저… 고맙습니다.')]),
+'signH':(HUSB,dict(stability=.35,speed=1.0),[('h7','[old man shouting cheerfully, reading shop signs aloud]','두부!'),('h8','[shouting]','쌀!'),('h9','[shouting]','국밥!')]),
 'lett3':(HUSB,dict(stability=.5,speed=.8),[('l3','[very softly, slowly, tender, smiling]','많이… 시끄러웠지요?')]),
 'lettH':(HUSB,dict(stability=.5,speed=.9),[('l1','[softly, warm, amused]','은행 갈 때마다, 다친 손이 바뀝디다.'),('l2','[softly, tender, a little shy]','안다고는 말 못 하고… 나도, 멀쩡한 귀로 귀먹은 척했소.')]),
 }
@@ -32,21 +33,42 @@ from parselmouth.praat import call
 def wav(p): 
     w=p[:-4]+'.wav'; subprocess.run(['ffmpeg','-y','-loglevel','error','-i',p,'-ac','1','-ar','48000',w],check=True); return w
 def norm(s): return re.sub(r'\[[^\]]*\]|[^가-힣0-9]','',s)
+def env(x,sr,hop=.005):
+    n=int(hop*sr); m=len(x)//n; return np.sqrt((x[:m*n].reshape(m,n)**2).mean(1)),hop
 def cut(group,take):
-    """-> {id:(samples, sr, char times)} using the character alignment"""
-    v,st,L=G[group]; text='\n\n'.join(f'{t} {s}' for _,t,s in L); p=tts(text,v,f'{group}_{take}',seed=100+take,**st); d=json.load(open(p[:-4]+'.json')); al=d['al']; ch=al['characters']; a=al['character_start_times_seconds']; b=al['character_end_times_seconds']; x,sr=sf.read(wav(p)); full=''.join(ch); pos=0; res={}; spans=[]
+    """-> {id:(samples, sr, char times)}. Lines are separated at the real silences (the alignment runs late on the first word after a style tag)."""
+    v,st,L=G[group]; text='\n\n'.join(f'{t} {s}' for _,t,s in L); p=tts(text,v,f'{group}_{take}',seed=100+take,**st); d=json.load(open(p[:-4]+'.json')); al=d['al']; ch=al['characters']; a=al['character_start_times_seconds']; b=al['character_end_times_seconds']; x,sr=sf.read(wav(p)); full=''.join(ch); pos=0; res={}; sp=[]
     for id_,tag,s in L:
-        k=full.index(s,pos); pos=k+len(s); idx=[i for i in range(k,k+len(s)) if ch[i].strip() and ch[i] not in '[].,!?…']; body=s; spans.append((id_,s,k,k+len(s)))
-    for i,(id_,s,k,e) in enumerate(spans):
-        inside=[j for j in range(k,e) if re.match(r'[가-힣0-9]',full[j])]; 
-        if '[' in s: inside=[j for j in inside if full.rfind('[',k,j)<=full.rfind(']',k,j)]
-        t0,t1=a[inside[0]],b[inside[-1]]; prev=0. if i==0 else endp; nxt=(a[next(j for j in range(spans[i+1][2],spans[i+1][3]) if re.match(r'[가-힣]',full[j]))] if i+1<len(spans) else len(x)/sr)
-        lo=max(prev,t0-.12); hi=min(t1+.45,max(t1+.05,nxt-.10)); 
-        if i==len(spans)-1: hi=len(x)/sr
-        seg=x[int(lo*sr):int(hi*sr)].copy(); endp=hi; res[id_]=(seg,sr,[(full[j],a[j]-lo,b[j]-lo) for j in inside],s)
+        k=full.index(s,pos); pos=k+len(s); I=[j for j in range(k,pos) if re.match(r'[가-힣0-9]',full[j])]
+        if '[' in s: I=[j for j in I if full.rfind('[',k,j)<=full.rfind(']',k,j)]
+        sp.append((id_,s,I))
+    e,h=env(x,sr); e=np.convolve(e,np.ones(5)/5,'same'); th=max(.006,.035*np.percentile(e,97)); quiet=e<th
+    def silence(t0,t1):
+        """longest quiet stretch between two times"""
+        i0,i1=max(0,int(t0/h)),min(len(e),int(t1/h)+1); best=(0,None); k=i0
+        while k<i1:
+            if quiet[k]:
+                j=k
+                while j<i1 and quiet[j]: j+=1
+                if j-k>best[0]: best=(j-k,(k*h,j*h))
+                k=j
+            else: k+=1
+        return best[1]
+    edges=[(0.,0.)]
+    for (_,_,I),(_,_,J) in zip(sp[:-1],sp[1:]): q=silence(a[I[-1]]+.05,a[J[0]]+.12) or (b[I[-1]],a[J[0]]); edges.append(q)
+    edges.append((len(x)/sr,len(x)/sr))
+    for i,(id_,s,I) in enumerate(sp):
+        lo=max(edges[i][0]+.02,edges[i][1]-.10) if i else 0.; hi=min(edges[i+1][0]+.30,edges[i+1][1]-.02) if i+1<len(sp) else len(x)/sr; lo=min(lo,hi-.05)
+        k0=int(lo/h); on=next((k for k in range(k0,min(len(e),int(hi/h))) if e[k]>th),k0)*h; T=[a[j] for j in I]; m=1
+        while m<len(T) and T[m]-T[m-1]<.05: m+=1   # squeezed first word: spread it from the real onset to the next trusted time
+        if m<len(T) and on<T[m]: T[:m]=[on+(T[m]-on)*q/m for q in range(m)]
+        else: T[0]=min(T[0],on) if m<len(T) else on
+        if m>=len(T) and len(T)>1:   # nothing trustworthy at all: even syllables over the voiced part
+            off=max((k for k in range(k0,min(len(e),int(hi/h))) if e[k]>th),default=k0)*h; T=[on+(off-on)*q/len(T) for q in range(len(T))]
+        E=T[1:]+[max(T[-1]+.12,b[I[-1]])]; res[id_]=(x[int(lo*sr):int(hi*sr)].copy(),sr,[(full[j],t-lo,min(u,t+.6)-lo) for j,t,u in zip(I,T,E)],s)
     return res,p
-PICK=dict(narrA=0,narrB=0,narrC=0,narrD=0,narrE=0,readA=0,readB=0,scold=1,shoutW=1,cardW=1,shoutH=1,whatH=0,lettH=1,clerk=0,teach=0,gran1=0,gran2=0,gran3=0,gran4=0,neigh=0,lett3=0)
-PICK1=dict(w2=1,w7=0)   # single lines taken from another take
+PICK=dict(narrA=0,narrB=0,narrC=0,narrD=0,narrE=0,readA=0,readB=0,scold=1,shoutW=1,cardW=1,shoutH=1,whatH=0,lettH=1,clerk=0,teach=0,gran1=0,gran2=0,gran3=0,gran4=0,neigh=0,lett3=0,signH=0)
+PICK1=dict(w2=0,w7=0)   # single lines taken from another take
 def finish(x,sr,db=-20.):
     """trim, gentle high-pass, level to a common loudness, soft ends"""
     from scipy.signal import butter,sosfiltfilt
@@ -54,8 +76,23 @@ def finish(x,sr,db=-20.):
 def export():
     info={}
     for g,t in PICK.items():
-        for id_ in [l[0] for l in G[g][2] if l[0][0]!='x']:
+        for id_ in [l[0] for l in G[g][2] if l[0][0]!='x' and g!='signH']:
             res,_=cut(g,PICK1.get(id_,t)); x,sr,c,s=res[id_]; x,off=finish(x,sr); sf.write(f'{OUT}/{id_}.wav',x.astype(np.float32),sr,subtype='PCM_16'); info[id_]=dict(text=re.sub(r'\s*\[[^\]]*\]','',s),dur=round(len(x)/sr,3),chars=[(a,round(max(0,b-off),3),round(e-off,3)) for a,b,e in c])
+    # the three shop signs he reads while walking: one clip, syllables timed by the pauses
+    p=tts('\n\n'.join(f'{t} {q}' for _,t,q in G['signH'][2]),G['signH'][0],'signH_0',seed=100,**G['signH'][1]); x,sr=sf.read(wav(p)); x,_=finish(x,sr); e,h=env(x,sr); e=np.convolve(e,np.ones(7)/7,'same'); on=e>.05*e.max(); seg=[]; k=0
+    while k<len(on):
+        if on[k]:
+            j=k
+            while j<len(on) and on[j]: j+=1
+            if seg and k*h-seg[-1][1]<.10: seg[-1]=(seg[-1][0],j*h)
+            else: seg.append((k*h,j*h))
+            k=j
+        else: k+=1
+    seg=sorted(sorted(seg,key=lambda q:q[0]-q[1])[:3]); print('signs',seg); ch=[('두',seg[0][0]),('부',(seg[0][0]*.55+seg[0][1]*.45)),('쌀',seg[1][0]),('국',seg[2][0]),('밥',seg[2][0]*.55+seg[2][1]*.45)]; sf.write(f'{OUT}/h7.wav',x.astype(np.float32),sr,subtype='PCM_16'); info['h7']=dict(text='두부! 쌀! 국밥!',dur=round(len(x)/sr,3),chars=[(a,round(b,3),round(b+.25,3)) for a,b in ch])
+    # her name, syllable by syllable: shorten the first long pause
+    x,sr=sf.read(f'{OUT}/w2.wav'); i=info['w2']; c=i['chars']; cutlen=max(0,c[1][1]-1.9); m=c[1][1]-.35; a_,b_=int((m-cutlen)*sr),int(m*sr); f=int(.03*sr); y=np.concatenate([x[:a_],x[a_:a_+f]*np.linspace(1,0,f)+x[b_:b_+f]*np.linspace(0,1,f),x[b_+f:]]); sf.write(f'{OUT}/w2.wav',y.astype(np.float32),sr,subtype='PCM_16'); i['dur']=round(len(y)/sr,3); i['chars']=[c[0]]+[(q,round(a-cutlen,3),round(b-cutlen,3)) for q,a,b in c[1:]]
+    # the call that breaks off: only three syllables
+    x,sr=sf.read(f'{OUT}/h1.wav'); i=info['h1']; n=int((i['chars'][3][1]-.05)*sr); y=x[:n].copy(); f=int(.05*sr); y[-f:]*=np.linspace(1,0,f); sf.write(f'{OUT}/h1x.wav',y.astype(np.float32),sr,subtype='PCM_16'); info['h1x']=dict(text='행! 복! 약!',dur=round(n/sr,3),chars=i['chars'][:3])
     json.dump(info,open(OUT+'/lines.json','w'),ensure_ascii=False,indent=0); return info
 def analyse(x,sr):
     s=parselmouth.Sound(x,sr); f=s.to_pitch(None,75,600).selected_array['frequency']; f=f[f>0]; r=20*np.log10(np.sqrt((x**2).mean())+1e-9); return dict(dur=round(len(x)/sr,2),f0=int(np.median(f)) if len(f) else 0,rms=round(r,1),peak=round(float(abs(x).max()),2))

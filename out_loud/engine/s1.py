@@ -1,6 +1,5 @@
 """scene 1 - the noisy man"""
-from film import *; from street import *
-MAN='man'
+from film import *; from street import *; from sets import *
 def lane(c,moon=(1.75,2.95,.27),fill=1.,**k):
     S=c.S; night(S,fill=fill); sky(S,moon=moon); ground(S,'#6a5a58'); R=street(S,**k); return S,R
 def branch(S,x0=4.3,z0=4.0,s=1.,d=2.3):
@@ -13,7 +12,7 @@ def light_up(R,name,times,t,on=1.,off=.0,ts=0):
     for i,g in enumerate(L):
         u=t-times[min(i,len(times)-1)]; k=off if u<0 else on*(1.45-.45*clamp(u/.25) if u>.05 else .6); g.set(k,ts[i] if hasattr(ts,'__len__') else ts)
         if hasattr(g,'hang'): g.hang.rot=0 if u<0 else 5*math.sin(u*8)*math.exp(-u*2.2)
-@shot('s1a',5.4,cues=[('h1',1.75)],exp=1.12)
+@shot('s1a',exp=1.12)
 def s1a(c):
     S,R=lane(c); m,w=pair(S,-1.42,-2.55); branch(S); t0=c.at('h1'); T=syl('h1',t0); sh=Shout(S,'행복약국',T,(-1.2,1.52),[(-.72,1.16,.40,-7),(-.22,1.02,.42,5),(.30,1.12,.40,-4),(.80,1.0,.44,8)],d=2.0)
     for n,s in R['signs'].items(): s.set(0,0)
@@ -25,5 +24,5 @@ def s1a(c):
         act(w,p,turn=.45,look=(.8,.5) if p<t0 else (.6,.2),eyes='open',seed=2,brow=-.2 if p>t0+.6 else 0); breathe(w,p)
         light_up(R,'행복약국',T,p); sh.set(p); 
         for i,n in enumerate(('두부','미용실','쌀','국밥')): R['signs'][n].set(.55*ramp(p,T[3]+.1+.12*i,T[3]+.5+.12*i),0)
-        z=smoother(t/5.4); look(S,-.35+.25*z,1.50,10.6-.55*z,-.35+.25*z,1.62,.6,fov=33.5,ap=.045,focus=9.2)
+        z=smoother(t/c.dur); look(S,-.35+.25*z,1.50,10.6-.55*z,-.35+.25*z,1.62,.6,fov=33.5,ap=.045,focus=9.2)
     return up

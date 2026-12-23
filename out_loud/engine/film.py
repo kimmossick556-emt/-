@@ -5,17 +5,20 @@ import numpy as np, cv2
 from stage import *; from kit import *; from cast import *; import grade as G, glyph
 FPS=24; OUTD=os.path.join(CACHE,'shots'); os.makedirs(OUTD,exist_ok=True)
 VOICE=ROOT+'/audio/voice'; LINES=json.load(open(VOICE+'/lines.json')) if os.path.exists(VOICE+'/lines.json') else {}
+import timeline
 SHOTS={}   # name -> dict(fn, dur, cues, grade)
-ORDER=[]
-def shot(name,dur,cues=(),trans=None,**gradek):
-    """@shot('s1a',6.0,cues=[('h1',1.9)]) def f(c): ...build...; return update"""
-    def deco(fn): SHOTS[name]=dict(name=name,fn=fn,dur=dur,cues=list(cues),trans=trans,grade=gradek); return fn
+def shot(name,**gradek):
+    """@shot('s1a',exp=1.1) def f(c): ...build...; return update      length and voice cues come from timeline.py"""
+    dur,cues=timeline.BY.get(name,(4.,[]))
+    def deco(fn): SHOTS[name]=dict(name=name,fn=fn,dur=dur,cues=list(cues),grade=gradek); return fn
     return deco
 class Ctx:
-    """what a shot knows: its cue times and duration"""
-    def __init__(s,sh): s.dur=sh['dur']; s.cues={k:v for k,v,*_ in sh['cues']}; s.S=Stage()
+    """what a shot knows: its stage, cue times and length; it also collects the sounds that belong to visible events"""
+    def __init__(s,sh): s.dur=sh['dur']; s.cues={k[0]:k[1] for k in sh['cues']}; s.S=Stage(); s.snds=[]
     def at(s,id_): return s.cues[id_]
     def end(s,id_): return s.cues[id_]+LINES[id_]['dur']
+    def syl(s,id_): return [s.cues[id_]+a for _,a,_ in LINES[id_]['chars']]
+    def snd(s,name,t,gain=1.,pan=0.,note=''): s.snds.append((name,round(float(t),3),float(gain),float(pan),note)); return t
 # ---------- timing helpers
 def clamp(x,a=0.,b=1.): return a if x<a else b if x>b else x
 def smooth(t): t=clamp(t); return t*t*(3-2*t)
@@ -120,7 +123,7 @@ def syl(id_,t0): return [t0+a for _,a,_ in LINES[id_]['chars']]
 Q=dict(final=(1920,1080,8,40),half=(960,540,6,16),small=(640,360,4,10))
 def prepare(name): sh=SHOTS[name]; c=Ctx(sh); up=sh['fn'](c); return sh,c,up
 def frame(sh,c,up,f,q='half'):
-    W,H,a,b=Q[q]; t=f/FPS; up(t); im=c.S.render(W,H,a,b,frame=f); g=dict(sh['grade']); 
+    W,H,a,b=Q[q]; t=f/FPS; up(t); im=c.S.render(W,H,a,b,frame=f,threads=int(os.environ.get('HANJI_THREADS',0))); g=dict(sh['grade']); 
     if hasattr(c,'grade'): g.update(c.grade)
     y=G.grade(im,seed=f,**g)
     fade=getattr(c,'fade',1.); 
@@ -137,14 +140,15 @@ def stills(name,times,q='half',path=None):
     sh,c,up=prepare(name); im=[frame(sh,c,up,min(int(t*FPS),round(sh['dur']*FPS)-1),q) for t in times]; k=min(3,len(im)); 
     while len(im)%k: im.append(np.zeros_like(im[0]))
     s=np.vstack([np.hstack(im[i:i+k]) for i in range(0,len(im),k)]); G.save(path or f'{OUTD}/{name}.png',s); lib.hanji_forget(); return path
-def load():
-    for m in ('s1','s2','s3','s4','s5','s6'):
-        if os.path.exists(f'{HERE}/{m}.py'): importlib.import_module(m)
+MODS=('s1','s2','s3','s4','s5','s5r','s6')
+def load(only=None):
+    for m in MODS:
+        if (only is None or m in only) and os.path.exists(f'{HERE}/{m}.py'): importlib.import_module(m)
 if __name__=='__main__':
-    import film; film.load(); a=sys.argv[1:]
+    import film; a=sys.argv[1:]; film.load(os.environ['FILM_MODS'].split(',') if os.environ.get('FILM_MODS') else None)
     if a[0]=='stills': film.stills(a[1],[float(x) for x in a[2].split(',')],a[3] if len(a)>3 else 'half',a[4] if len(a)>4 else None)
     elif a[0]=='render':
         for n in a[2:] or list(film.SHOTS): film.render(n,a[1])
     elif a[0]=='list':
         T=0
-        for n,s in film.SHOTS.items(): print(f'{T:7.2f} {s["dur"]:5.2f} {n:8s}',[k[:2] for k in s['cues']]); T+=s['dur']
+        for n,d,q in timeline.TL: print(f'{T:7.2f} {d:5.2f} {n:5s} {"ok " if n in film.SHOTS else "-- "}',q); T+=d

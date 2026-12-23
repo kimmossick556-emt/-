@@ -33,9 +33,21 @@ class Puppet:
     def arm(s,x,z,color,L1,L2,w,d,hand=SKIN,cuff=None):
         up=s.hip.node(x=x,z=z,d=d); s.S(up,stroke([(0,.02),(0,-L1*.5),(0,-L1)],[w*1.05,w,w*.92]),color,d=0); lo=up.node(z=-L1,d=.012); s.S(lo,stroke([(0,.01),(0,-L2*.5),(0,-L2)],[w*.92,w*.9,w*.86]),color,d=0); hd=lo.node(z=-L2,d=-.006); s.S(hd,s.hand_shape(w),hand,d=0)
         if cuff: s.S(lo,rrect(-w*.47,-L2-.012,w*.94,.05,.012),cuff,d=.006)
-        return dict(up=up,lo=lo,hand=hd)
+        return dict(up=up,lo=lo,hand=hd,x=x,z=z,L1=L1,L2=L2,d0=d)
     def hand_shape(s,w): return union(ell(0,-w*.42,w*.46,w*.56),stroke([(w*.28,-w*.12),(w*.56,-w*.38),(w*.55,-w*.62)],[w*.3,w*.3,w*.22]))
     def bend(s,arm,a,b=0,h=0): arm['up'].rot,arm['lo'].rot,arm['hand'].rot=a,b,h
+    def front(s,arm,on=True,d=.075): arm['up'].d=d if on else arm['d0']; return s
+    def reach(s,arm,x,z,h=0,elbow=None):
+        """put the wrist at (x,z), measured from the puppet's feet (hip space). elbow: +1/-1 which way it bends (default: outward). h: hand angle relative to the forearm"""
+        dx,dz=x-arm['x'],z-arm['z']; a,b=arm['L1'],arm['L2']; r=min(max(math.hypot(dx,dz),abs(a-b)+.02),a+b-.004); p=math.atan2(dx,-dz); e=(1 if arm is s.armR else -1) if elbow is None else elbow
+        g=math.acos(max(-1,min(1,(a*a+r*r-b*b)/(2*a*r)))); u=p+e*g; ex,ez=a*math.sin(u),-a*math.cos(u); tx,tz=r*math.sin(p),-r*math.cos(p); w=math.atan2(tx-ex,-(tz-ez)); s.bend(arm,math.degrees(u),math.degrees(w-u),h); return s
+    def sit(s,on=True):
+        """on the floor with folded legs"""
+        if not hasattr(s,'lap'):
+            w,c,z=s.LAP; s.lap=s.root.node(z=z,d=.05); q=s.S(s.lap,blob([(-w,.03),(-w*.98,.12),(-w*.6,.20),(0,.17),(w*.6,.20),(w*.98,.12),(w,.03),(w*.5,-.005),(0,.012),(-w*.5,-.005)]),c,d=0,bevel=1.3,round=.02); inked(q,s.ppu,lambda line,dot:[line([(-w*.75,.06),(-w*.2,.10),(w*.35,.05)],.008),line([(w*.75,.06),(w*.35,.09),(w*.1,.12)],.008)],'#1b2140' if s.LAP[1]=='#313a5e' else '#2c2825'); s.lapf=None
+        s.lap.visible=on; s.root.z=-s.LAP[2] if on else 0.
+        for l in s.legs: l.visible=not on
+        return s
     def face(s,eyes=None,mouth=None,look=None,turn=None,brow=None):
         """rebuild the features for this pose (cheap: textures are cached)"""
         if eyes is not None: s.eyes=eyes
@@ -47,7 +59,7 @@ class Puppet:
 
 class Wife(Puppet):
     """small, round, white perm, plum vest, hands usually behind her back"""
-    H=1.5
+    H=1.5; LAP=(.40,'#313a5e',.17)
     def build(s,vest=PLUM,vest2='#742440',hair=HAIR,hair2=HAIR2,scarf=False):
         h=s.hip; s.skin=SKIN; s.vestc,s.vestc2=vest,vest2; s.legs=[]
         for k in (-1,1):
@@ -109,7 +121,7 @@ class Wife(Puppet):
 
 class Husband(Puppet):
     """tall and thin; round face under a flat brim = the letter ㅎ"""
-    H=2.1
+    H=2.1; LAP=(.40,'#4a4540',.36)
     def build(s):
         h=s.hip; s.skin='#e9b78e'; s.legs=[]
         for k in (-1,1):
@@ -167,17 +179,18 @@ class Neighbour(Wife):
 
 class Young(Puppet):
     """bank clerk / teacher: medium height, plain and friendly. style: 'clerk' or 'teacher'"""
-    H=1.85
+    H=1.85; LAP=(.36,'#2b3350',.38)
+    STY=dict(clerk=('#34508a','#f0c14b','#2c2220','#2b3350'),teacher=('#c98a4b','#f4ead6','#5a3a2a','#4b5668'),man=('#5b7a58','#d9c89a','#2a2321','#3a3a44'),man2=('#7d6a8c','#e8dcc4','#4a4643','#41404c'),woman=('#d9a441','#f7ecd2','#3a2620','#6b4a5e'),kid=('#c9503f','#f7e3b8','#241c1a','#36466e'))
     def build(s,style=None):
-        s.style=style or s.style; cl=s.style=='clerk'; h=s.hip; s.skin='#f3cfae'; top,trim=('#34508a','#f0c14b') if cl else ('#c98a4b','#f4ead6'); hair='#2c2220' if cl else '#5a3a2a'
+        s.style=style or s.style; cl=s.style=='clerk'; h=s.hip; s.skin='#f3cfae'; top,trim,hair,legc=s.STY[s.style]; bun=s.style in('teacher',); short=s.style in('man','man2','kid')
         s.legs=[]
-        for k in (-1,1): lg=s.root.node(x=k*.085,z=.55,d=-.02); s.legs.append(lg); s.S(lg,blob([(-.075,.08,1),(-.07,-.25),(-.055,-.49,1),(.055,-.49,1),(.07,-.25),(.075,.08,1)]),'#2b3350' if cl else '#4b5668',d=0); s.S(lg,rrect(-.07 if k>0 else -.09,-.545,.16,.075,.03),'#26201e',d=.012)
+        for k in (-1,1): lg=s.root.node(x=k*.085,z=.55,d=-.02); s.legs.append(lg); s.S(lg,blob([(-.075,.08,1),(-.07,-.25),(-.055,-.49,1),(.055,-.49,1),(.07,-.25),(.075,.08,1)]),legc,d=0); s.S(lg,rrect(-.07 if k>0 else -.09,-.545,.16,.075,.03),'#26201e',d=.012)
         s.armL=s.arm(-.215,1.10,top,.26,.24,.10,-.012,hand=s.skin,cuff=trim); s.armR=s.arm(.215,1.10,top,.26,.24,.10,-.012,hand=s.skin,cuff=trim)
-        body=blob([(-.225,.46,1),(-.222,.8),(-.215,1.02),(-.12,1.17),(.12,1.17),(.215,1.02),(.222,.8),(.225,.46,1),(0,.44)]); b=s.S(h,body,top,d=0); inked(b,s.ppu,lambda line,dot:(line([(0,1.0),(0,.45)],.007,taper=False),[dot(.035,z,.012) for z in (.92,.78,.64)]),'#22345c' if cl else '#8a5a2c')
+        body=blob([(-.225,.46,1),(-.222,.8),(-.215,1.02),(-.12,1.17),(.12,1.17),(.215,1.02),(.222,.8),(.225,.46,1),(0,.44)]); b=s.S(h,body,top,d=0); inked(b,s.ppu,lambda line,dot:(line([(0,1.0),(0,.45)],.007,taper=False),[dot(.035,z,.012) for z in (.92,.78,.64)]),mix(top,'#000000',.45) if s.style!='teacher' else '#8a5a2c')
         s.S(h,blob([(-.09,1.17,1),(.09,1.17,1),(0,.98,1)]),'#f7f1e6',d=.012)
         if cl: s.S(h,union(blob([(-.10,1.15),(0,1.10),(.10,1.15),(.06,1.19),(-.06,1.19)]),blob([(-.015,1.11,1),(-.06,.98,1),(.0,1.0,1)]),blob([(.015,1.11,1),(.07,.97,1),(.01,1.0,1)])),trim,d=.024); s.S(h,rrect(.07,.90,.10,.045,.008),'#f7f1e6',d=.012,th=.004)
         s.neck=h.node(z=1.17,d=.03); s.head=s.neck.node(); s.S(s.head,rrect(-.05,-.05,.10,.12,.02),mix(s.skin,'#b87f5c',.3),d=-.012)
-        s.hairb=s.S(s.head,blob([(-.265,.10),(-.275,.32),(-.16,.50),(0,.535),(.16,.50),(.275,.32),(.265,.10),(.2,.02),(-.2,.02)]) if cl else union(blob([(-.245,.18),(-.25,.34),(-.15,.49),(0,.52),(.15,.49),(.25,.34),(.245,.18)]),ell(.0,.55,.12,.10)),hair,d=-.006)
+        s.hairb=s.S(s.head,blob([(-.265,.10),(-.275,.32),(-.16,.50),(0,.535),(.16,.50),(.275,.32),(.265,.10),(.2,.02),(-.2,.02)]) if cl or s.style=='woman' else union(blob([(-.245,.18),(-.25,.34),(-.15,.49),(0,.52),(.15,.49),(.25,.34),(.245,.18)]),ell(.0,.55,.12,.10) if bun else None),hair,d=-.006)
         s.facep=s.S(s.head,blob([(-.215,.27),(-.20,.13),(-.1,.03),(0,.005),(.1,.03),(.20,.13),(.215,.27),(.16,.42),(0,.46),(-.16,.42)]),s.skin,d=.01); s.feat=s.head.node(d=.024)
         s.hf=s.S(s.head,cut(blob([(-.245,.20),(-.25,.36),(-.14,.50),(0,.525),(.14,.50),(.25,.36),(.245,.20),(.2,.22),(0,.24),(-.2,.22)]),blob([(-.205,.12),(-.19,.31),(-.05,.375),(.10,.36),(.195,.29),(.205,.12),(0,-.1)])),hair,d=.036)
         s.backhair=s.S(s.head,blob([(-.262,.10),(-.27,.32),(-.16,.495),(0,.53),(.16,.495),(.27,.32),(.262,.10),(.2,.03),(-.2,.03)]),hair,d=.05); s.backhair.visible=False; s.bend(s.armL,-6,5); s.bend(s.armR,6,-5)
@@ -198,6 +211,10 @@ class Young(Puppet):
             if m in('a','e'): s.S(F,clip(ell(mx,.078-rz*.55,rx*.7,rz*.55),ell(mx,.078,rx*.92,rz*.92)),'#d86b62',d=.006,th=0,wob=0,flags=0)
 class Clerk(Young): style='clerk'
 class Teacher(Young): style='teacher'
+class Man(Young): style='man'
+class Man2(Young): style='man2'
+class Woman(Young): style='woman'
+class Kid(Young): style='kid'
 
 def slip(p,hand,w=.13,h=.17,color='#fbf6ea',lines=True,d=.03):
     """a small piece of paper held in a hand"""
