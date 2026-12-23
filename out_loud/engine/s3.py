@@ -77,6 +77,13 @@ class Piece:
     def fly(s,p,lean=0.,foot=0.):
         """lean: degrees the whole figure leans in the wind before it lets go"""
         t=clamp(p,s.t0,s.t1); a=math.radians(lean); dx,dz=s.p0[0]-foot,s.p0[1]; f=1-smooth((p-s.t0)/.5); s.o.x=float(s.f[0](t))+f*(dx*(math.cos(a)-1)-dz*math.sin(a)); s.o.z=float(s.f[1](t))+f*(dx*math.sin(a)+dz*(math.cos(a)-1)); s.o.d=s.p0[2]+s.gap*smooth((p-s.t0)/.25); s.o.rot=s.r0+lean+float(s.f[2](t)); a=smooth((p-s.t0)/.4)*s.amp; k=p-s.t0; s.o.yaw=30*a*math.sin(k*6+s.ph); s.o.pitch=22*a*math.sin(k*5+s.ph*1.7); s.o.sx=s.o.sz=1+(s.shrink-1)*smooth((p-s.t0)/.8)
+    def ride(s,C0,C,rot,k,yaw=0.,gap=0.,dz=0.,r2=0.):
+        """the piece travels with the whole figure: C0 middle of the standing figure, C where this middle is now, rot and k its turn and its size; dz, r2: what the piece does by itself"""
+        a=math.radians(rot); x=(s.p0[0]-C0[0])*math.cos(math.radians(yaw)); z=s.p0[1]-C0[1]+dz; s.o.x,s.o.z=C[0]+k*(x*math.cos(a)-z*math.sin(a)),C[1]+k*(x*math.sin(a)+z*math.cos(a)); s.o.d=s.p0[2]+gap; s.o.rot=s.r0+rot+r2; s.o.yaw=yaw; s.o.pitch=0.; s.o.sx=s.o.sz=k
+    def glow(s,g):
+        for _,st in s.B:
+            for q in st:
+                if q is not None: q.emi,q.glow,q.glowlo=lin('#ffedc0'),g,1.
 # ------------------------------------------------------------------ the scarf
 class Ribbon:
     """the orange scarf when nobody wears it: a strip that bends and twists. set(points of the middle line, twist in degrees at those points)"""
@@ -118,11 +125,22 @@ def s3a(c):
     tr=Node(None); tr.kids=list(m.legs); up_,lo_=m.armR['up'],m.armL['up']; m.sideh.visible=False
     pen={m.hip:lambda line,dot:(line([(.012,1.0),(.016,.8),(.012,.46)],.006,taper=False),line([(-.115,1.2),(-.075,.98),(.012,1.06)],.006),line([(.115,1.2),(.095,.98),(.012,1.06)],.006),line([(-.19,.74),(-.09,.74)],.006,taper=False),line([(.13,.74),(.21,.74)],.006,taper=False),[dot(.06,z,.010) for z in (.90,.80,.66)]),m.hat:lambda line,dot:(line([(-.17,.05),(0,.044),(.17,.05)],.006,taper=False),line([(-.176,.004),(0,-.004),(.176,.004)],.006,taper=False)),m.legs[0]:lambda line,dot:line([(0,.0),(0,-.5)],.005,taper=False),m.legs[1]:lambda line,dot:line([(0,.0),(0,-.5)],.005,taper=False)}
     for n,Mn,piv,skip,soft in ((m.hat,M[id(m.hat)],(0,.06),(),()),(m.head,M[id(m.head)],(0,.215),(m.hat,),(m.feat,)),(m.hip,M[id(m.hip)],(0,.90),(m.neck,m.scarfn),()),(tr,M[id(m.root)],(0,.38),(),())): Z.append(Piece(S,n,Mn,piv,STEP,skip,soft,pen))
-    m.sideh.visible=True; U=[4.67,4.71,4.80,4.88]     # hat, head, coat with its sleeves, trousers let go. They rise, linger at the moon (hat over a circle: the letter she will learn last) and are gone
-    Z[0].way(U[0],[(4.92,-1.42,1.90,-3),(5.17,-.92,2.36,-10),(5.42,.45,2.78,-12),(5.62,1.38,2.915,-3),(5.79,1.55,2.94,-1),(5.96,2.15,3.22,-18),(6.17,3.6,3.75,-40)],.24,.3,.35,.88)
-    Z[1].way(U[1],[(4.96,-1.41,1.62,3),(5.21,-.90,2.05,-6),(5.44,.45,2.47,-12),(5.63,1.40,2.65,-4),(5.80,1.55,2.68,-2),(5.98,2.10,2.88,-16),(6.17,3.6,3.35,-40)],.16,.9,.35,.88)
-    Z[2].way(U[2],[(5.05,-1.28,1.08,2),(5.30,-.72,1.58,-10),(5.54,.35,1.98,-26),(5.74,1.02,2.10,-22),(5.92,1.45,2.28,-30),(6.06,2.3,2.60,-46),(6.20,3.7,3.0,-60)],.14,.9,.8,.88)
-    Z[3].way(U[3],[(5.13,-1.34,.50,2),(5.38,-.88,1.00,-14),(5.62,-.05,1.42,-36),(5.82,.60,1.58,-34),(5.96,1.15,1.85,-46),(6.08,2.1,2.25,-62),(6.22,3.7,2.75,-80)],-.06,2.2,.8,.88)
+    m.sideh.visible=True; LO,AR,HB=4.92,6.36,7.12; U=[LO]*4; C0=(HX,.95)     # LO: he leaves the ground, a blank paper doll in one piece; AR: he has become so small that the moon takes him in. His hat stays on the moon for a moment (a hat over a circle: the letter she will learn last) and HB: is blown away
+    MM=next(M for n,M in S.walk() if S.moon in n.sheets); mx,mz,mr=(S.moon.g.bounds[0]+S.moon.g.bounds[2])/2,(S.moon.g.bounds[1]+S.moon.g.bounds[3])/2,(S.moon.g.bounds[2]-S.moon.g.bounds[0])/2; MW=MM@np.array([mx,mz,0,1.]); MR=mr*math.hypot(MM[0,0],MM[1,0])
+    hg=union(*[q.g for _,st in Z[0].B for q in st if q is not None and q.full]).bounds; HW=(hg[2]-hg[0])*math.hypot(M[id(m.hat)][0,0],M[id(m.hat)][1,0]); FD=Z[0].p0[2]+.22
+    def moonat():
+        """where the moon seems to stand in the plane in which he flies, and its radius there"""
+        q=S.cam; f=(q['d']-FD)/(q['d']-MW[2]); return q['x']+(MW[0]-q['x'])*f,q['z']+(MW[1]-q['z'])*f,MR*f
+    PK=[(LO,*C0,0.,1.),(5.20,-1.25,1.22,-6.,.97),(5.50,-.74,1.78,-13.,.86),(5.80,.14,2.26,-15.,.65),(6.10,1.00,2.52,-8.,.36),(AR,1.45,2.62,0.,.10)]; PF=[PchipInterpolator([q[0] for q in PK],[q[i] for q in PK]) for i in (1,2,3,4)]
+    def leave(p):
+        A=moonat(); w=smooth((p-5.40)/(AR-5.40)); x,z,r,k=(float(f(clamp(p,LO,AR))) for f in PF)
+        C=(x+(A[0]-x)*w,z+(A[1]-z)*w); a=p-LO; on=smooth(a/.3); yaw=16*on*math.sin(a*5.2); g=.22*smooth(a/.22); r+=3.*on*math.sin(a*7)
+        for q in Z[1:]: q.o.visible=q.o.visible and p<AR+.04; q.ride(C0,C,r,k,yaw,g); q.glow(.55*smooth((p-5.70)/.6))
+        # the hat greets her once, then it is the last thing that is left of him
+        h=smooth((p-5.16)/.24)*(1-smooth((p-5.66)/.24)); H=Z[0]; H.ride(C0,C,r,k,yaw,g,.17*h,-20*h); H.glow(.42*smooth((p-5.70)/.6)); v=smooth((p-5.90)/.44)
+        if v>0:
+            k2=2.45*A[2]/HW; X,Y=A[0],A[1]+.80*A[2]+.06*k2; b=max(0.,p-HB); X+=3.6*b**1.5+.15*b; Y+=1.0*b**1.2; H.o.x+=(X-H.o.x)*v; H.o.z+=(Y-H.o.z)*v; H.o.rot+=(-3-240*b+2*math.sin(p*3)*(b<=0)-H.o.rot)*v; H.o.yaw=H.o.yaw*(1-v)+50*math.sin(b*9)*min(1,b*5); H.o.sx=H.o.sz=H.o.sx+(k2-H.o.sx)*v
+        l1,l2=(Z[3].J[id(q)] for q in m.legs); l1.rot=-on*(7+6*math.sin(a*8)); l2.rot=on*(8+6*math.sin(a*8+1)); a1,a2=Z[2].J[id(up_)],Z[2].J[id(lo_)]; a1.rot=up_.rot+on*(22+13*math.sin(a*11)); a2.rot=lo_.rot-on*(22+10*math.sin(a*7))
     # the colours that leave him become dry leaves
     g=np.random.default_rng(8); coat=union(rrect(HX-.25,.45,.5,.80,.05),rrect(HX-.33,.65,.1,.5,.04),stroke([(HX+.25,1.2),(HX+.62,1.6)],.1),rrect(HX-.15,.1,.3,.4,.03)); SC=[]
     while len(SC)<13:
@@ -140,15 +158,16 @@ def s3a(c):
     KP=[(5.33,P0,TW[0]),(5.50,P1,TW[1]),(5.72,P2,TW[2]),(5.92,P3,TW[3]),(6.12,P4,TW[4])]
     lv=Leaves(S,12,lambda t:.40*t+5.6*smooth((t-4.0)/2.3),lambda t:ramp(t,4.1,4.7)*(1-.8*ramp(t,5.4,6.3)),seed=3,r=(.09,.15),calm=lambda t:smooth((t-5.0)/1.3))
     def up(t):
+        z=smoother(t/4.0); y=smoother((t-4.4)/1.85); k=smoother((t-5.1)/1.35); look(S,-.42,1.50+.05*y,10.6-.35*z+2.1*y,-.42+.05*y,1.62-.21*k,.6,fov=33.5,ap=.045,focus=9.25-.35*z+2.1*y)
         p=twos(t); sh.set(p); lv.set(p); wind=.25+ramp(p,4.0,4.5)*(1-.75*ramp(p,5.3,6.3)); go=p>=GU-1e-6
         for i,(n,x,z,rot,_) in enumerate(sh.L):
             if i<3 and p>GU: a=blown(n,p-GU-.09*(2-i),4.0,1.1,i*1.7,-80); n.x,n.z,n.rot,n.yaw,n.pitch=x+a[0],z+a[1],rot+a[2],a[3],a[4]; n.visible=n.x<4
         if not go: him(p)
         m.root.visible=not go; lean=-4*ramp(p,GU+.1,4.75); k=int(round((p-GU)*12))
         for i,q in enumerate(Z):
-            q.o.visible=go and p<q.t1
-            if go: q.turn(k); q.fly(p,lean+1.0*math.sin(p*31+i)*ramp(p,GU+.2,4.8),HX)
-        if go: f=ramp(p,U[2],U[2]+.3); a1,a2=Z[2].J[id(up_)],Z[2].J[id(lo_)]; a1.rot=up_.rot+f*(-16+20*math.sin((p-U[2])*10)); a2.rot=lo_.rot-f*(34+14*math.sin(p*8)); l1,l2=(Z[3].J[id(q)] for q in m.legs); f=ramp(p,U[3],U[3]+.3); l1.rot=-f*(9+7*math.sin(p*9)); l2.rot=f*(12+7*math.sin(p*9+1))
+            q.o.visible=go
+            if go and p<LO: q.turn(k); a=math.radians(lean+1.0*math.sin(p*31)*ramp(p,GU+.2,4.8)); q.ride((HX,0.),(HX,0.),math.degrees(a),1.)
+        if p>=LO: [q.turn(k) for q in Z]; leave(p)
         for q,x,z,a0,r,v,h,ph,dd in SC:
             a=p-a0; q.visible=0<=a<1.6
             if q.visible: b=blown(q,a,v,h,ph,-300); q.x,q.z,q.rot,q.yaw,q.pitch=x+b[0],z+b[1],ph*57+b[2],b[3],b[4]; q.d=dd; q.sx=q.sz=r*1.2*min(1,.4+a*5)
@@ -159,12 +178,11 @@ def s3a(c):
         # she
         wx=WX-.25+.25*out(clamp(p/.30),1.6); w.root.x=wx; stand(w)
         if p<.30: walk(w,p,wx-WX+.5,step=.26)
-        gz=kf(p,(3.4,(.8,.6)),(3.75,(.9,.6)),(3.9,(.8,.3)),(5.0,(.8,.4)),(5.4,(.9,1.)),(5.75,(.9,.9)),(6.05,(.7,-.9))); act(w,p,turn=.45+.25*ramp(p,4.3,4.6),look=gz,eyes='wide' if p>GU+.05 else 'open',mouth_='o' if GU+.1<p<5.75 else 'shut',brow=.5*ramp(p,GU,GU+.2),seed=2,blink=p<5.7); breathe(w,p); w.neck.rot=kf(p,(4.9,0.),(5.4,5.),(5.75,5.),(6.1,-4.)); w.hip.rot-=2.5*ramp(p,4.4,4.8)
+        gz=kf(p,(3.4,(.8,.6)),(3.75,(.9,.6)),(3.9,(.8,.3)),(5.0,(.8,.4)),(5.4,(.9,1.)),(7.26,(.9,.95)),(7.46,(.7,-.9))); act(w,p,turn=.45+.25*ramp(p,4.3,4.6),look=gz,eyes='wide' if p>GU+.05 else 'open',mouth_='o' if GU+.1<p<5.75 else 'shut',brow=.5*ramp(p,GU,GU+.2),seed=2,blink=p<5.7); breathe(w,p); w.neck.rot=kf(p,(4.9,0.),(5.4,5.),(7.24,6.),(7.54,-4.)); w.hip.rot-=2.5*ramp(p,4.4,4.8)
         k=over(ramp(p,4.55,4.90,lambda x:x)) if p>4.55 else 0; w.front(w.armR,k>0); w.bend(w.armR,16+72*k,-70+88*k,0) if k>0 else None
         for i,g in enumerate(L): u=p-(T+[99])[i]; lamp_up(g,u); swing(g,(2+6*wind)*math.sin(p*4.2+i*.8)*wind*.5+(4*math.sin(u*8)*math.exp(-u*2.2) if u>0 else 0))
         for i,g in enumerate(L): on=[p>=x for x in T]+[False]; paper(g,0. if on[i] else .30*sum(on))
         pool.power=3.4*ramp(p,5.2,6.0); warm.power=.55+.55*sum(ramp(p,x,x+.1) for x in T)
-        z=smoother(t/4.0); y=smoother((t-4.4)/1.85); k=smoother((t-5.1)/1.25); look(S,-.42,1.50+.05*y,10.6-.35*z+1.4*y,-.42-.03*y,1.62-.33*k,.6,fov=33.5,ap=.045,focus=9.25-.35*z+1.4*y)
     return up
 # ================================================================== s3b  the lamps go out
 def bundle(w,ppu=640):

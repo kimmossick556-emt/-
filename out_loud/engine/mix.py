@@ -99,11 +99,15 @@ def ls_(shot,id_):
     """syllable times of a clip inside its shot"""
     t=next(c[1] for n,_,q in timeline.TL if n==shot for c in q if c[0]==id_); return [t+a for _,a,_ in L[id_]['chars']]
 _t,_o=ls_('s3a','h1x'),ls_('s3b','n7')
-EXTRA=[('s3a','step_shoe',.10,.6,-.1),('s3a','step_rubber',.20,.6,-.3)]+[('s3a','pop',x,1.,-.25+.2*i) for i,x in enumerate(_t[:3])]+[('s3a','lamp_on',x+.04,.6,-.2+.13*i) for i,x in enumerate(_t[:3])]+[   # (shot, name, time, gain, pan) added by hand in the mix
-    ('s3a','wind',3.55,.95,-.2),('s3a','cloth',4.66,.8,-.1),('s3a','flutter',4.70,.9,.15),('s3a','paper',4.86,.8,.1),('s3a','whoosh',5.10,.7,.45),('s3a','cloth',5.86,.4,-.1),
+EXTRA=[('s1a','pop',x,.9,-.1+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s1a','lamp_on',x+.04,.6,-.15+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s3a','step_shoe',.10,.6,-.1),('s3a','step_rubber',.20,.6,-.3)]+[('s3a','pop',x,1.,-.25+.2*i) for i,x in enumerate(_t[:3])]+[('s3a','lamp_on',x+.04,.6,-.2+.13*i) for i,x in enumerate(_t[:3])]+[   # (shot, name, time, gain, pan) added by hand in the mix
+    ('s3a','wind',3.55,.95,-.2),('s3a','paper',4.18,.45,-.2),('s3a','paper',4.50,.4,.1),('s3a','cloth',4.86,.8,-.1),('s3a','flutter',4.96,.8,.1),('s3a','whoosh',5.16,.4,.3),('s3a','cloth',5.86,.4,-.1),('s3a','flutter',5.70,.35,.4),('s3a','whoosh',7.10,.35,.6),
     ('s3b','lamp_off',_o[7],1.,-.25),('s3b','lamp_off',_o[10],1.,0.),('s3b','lamp_off',_o[11],1.,.25),
     ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2c','pen',3.02,.8,.35)]
 FXG=5.   # all effects a little louder
+CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.}   # in s1g one must not know yet whether she laughs or cries
+def lowpass(x,fc):
+    from scipy.signal import butter,sosfiltfilt
+    return sosfiltfilt(butter(3,fc,'low',fs=SR,output='sos'),x,axis=0).astype(np.float32)
 def effects(log=print):
     B=bank(); t=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}; cnt={}; miss={}
     ev=[(n,*e) for n,q in shot_sounds().items() for e in q]+[(n,a,b,g,p,'') for n,a,b,g,p in EXTRA]
@@ -111,6 +115,10 @@ def effects(log=print):
         k=name if name in B else next((v for r,v in ALIAS if re.search(r,name.lower())),None) or next((v for r,v in ALIAS if re.search(r,(note or '').lower())),None)
         if k is None: miss[name]=note; continue
         q,_=B[k]; i=cnt.get(k,0); cnt[k]=i+1; x=q[(i*7+i//len(q))%len(q)]; x=pan(x,p)*.75+x*.25 if abs(p)>.05 else x; x=x*g*db(FXG)
+        if k in CUTS:   # a laugh or a pen must not run on into the next shot
+            m=int((S[n]+D[n]-S[n]-tt)*SR); f=int(.16*SR); m=max(m,f)
+            if len(x)>m: x=x[:m].copy(); x[-f:]*=np.linspace(1,0,f)[:,None]**1.5
+        if (n,k) in MUFFLED: x=lowpass(x,MUFFLED[(n,k)])
         if k not in('wind','bus_come','bus_go','rain','hush'): 
             room=WHERE.get(n,'room'); put(wet[room],x*ROOMS[room][1]*1.2,S[n]+tt-.012)
         put(t,x,S[n]+tt-.012)

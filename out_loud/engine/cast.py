@@ -21,7 +21,7 @@ def flowers(node,area,d,colors,r=.035,gap=.13,seed=0,ppu=300,center='#f6d77a',fl
     for k,c in enumerate(colors):
         g=[flower(x,z,r*rng.uniform(.8,1.15),rng.uniform(0,6)) for i,(x,z) in enumerate(P) if i%len(colors)==k]
         if g: node.sheet(clip(union(*g),area),c,d=d,th=.004,ppu=ppu,wob=0,bevel=.5,flags=flags)
-    if center and P: node.sheet(clip(union(*[ell(x,z,r*.24) for x,z in P]),area),center,d=d+.003,th=.003,ppu=ppu,wob=0,flags=0)
+    if center and P: node.sheet(clip(union(*[ell(x,z,r*.24) for x,z in P]),area),center,d=d+.003,th=.003,ppu=ppu,wob=0,flags=0).lm=190   # the dots are smaller than a cell of the light map: without this one of them can turn black
 
 class Puppet:
     """shared rig: root > hip > (body, arms, neck > head > face); legs hang from root."""

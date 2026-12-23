@@ -319,8 +319,8 @@ def s5d(c):
     c.snd('cloth',.15,.22,-.6,'her bandage, heard through the door'); c.snd('cloth',1.05,.18,-.6,'her bandage, through the door'); c.snd('cloth',T[13]-.05,.24,-.6,'her bandage again, very quiet: his ears are perfectly good')
     def up(t):
         p=twos(t); wind=2*math.pi*1.15*p; busy=1-ramp(p,2.2,3.0)
-        # he: a small step back from the gap
-        back=ramp(p,2.30,2.95); m.root.x=.300+.085*back; tilt=kf(p,(0,-1.5),(1.55,-1.),(2.3,-3.),(2.75,-1.),(3.3,-2.5),(3.6,1.),(HATON,1.),(HATON+.08,-1.5),(HATON+.22,1.),(T[13]+.10,5.),(CUP-.05,6.),(CUP+.08,9.),(T[18],8.),(T[20],9.5),(c.dur,9.)); m.neck.rot=tilt+.35*math.sin(p*2.1); m.hip.sz=1+.005*math.sin(p*2.0)-.006*ramp(p,1.7,2.3)+.006*ramp(p,3.2,3.5); m.head.pitch=kf(p,(1.5,0.),(2.2,6.),(2.6,6.),(2.9,11.),(3.3,11.),(HATON,3.),(HATON+.3,0.)); m.neck.z=1.265-.010*ramp(p,1.6,2.3)+.012*ramp(p,3.3,3.9)
+        # he: a small step back from the gap; at the end he leans to it again and his half smile comes into the light
+        back=ramp(p,2.30,2.95); m.root.x=.300+.085*back-.034*ramp(p,T[18]-.02,T[20]+.30); tilt=kf(p,(0,-1.5),(1.55,-1.),(2.3,-3.),(2.75,-1.),(3.3,-2.5),(3.6,1.),(HATON,1.),(HATON+.08,-1.5),(HATON+.22,1.),(T[13]+.10,5.),(CUP-.05,6.),(CUP+.08,9.),(T[18],8.),(T[20],9.5),(c.dur,9.)); m.neck.rot=tilt+.35*math.sin(p*2.1); m.hip.sz=1+.005*math.sin(p*2.0)-.006*ramp(p,1.7,2.3)+.006*ramp(p,3.2,3.5); m.head.pitch=kf(p,(1.5,0.),(2.2,6.),(2.6,6.),(2.9,11.),(3.3,11.),(HATON,3.),(HATON+.3,0.)); m.neck.z=1.265-.010*ramp(p,1.6,2.3)+.012*ramp(p,3.3,3.9)
         # face
         bl=max(math.exp(-((p-a)/.055)**2) for a in (1.02,)) if p<1.4 else 0.
         lid=kf(p,(0,.10),(1.50,.12),(2.05,.74),(2.45,.76),(2.66,.70),(3.30,.70),(3.46,.86),(3.58,1.),(HATON,1.),(HATON+.16,.02),(T[13],.05),(CUP-.1,.06),(CUP+.10,.12),(T[18],.10),(T[20],.13),(c.dur,.12))
@@ -345,7 +345,7 @@ def s5d(c):
         R=kf(p,(free+.10,gr),(free+.20,(.43,1.46,-158.)),(free+.32,(.44,1.10,-60.)),(free+.44,(.33,.78,-12.)),(free+.56,rest),(c.dur,rest),f=lambda x:x); wrist(m,m.armR,*R,hd-.045 if p<free+.10 else kf(p,(free+.10,hd-.045),(free+.44,-.012)),s=1.05,elbow=-1)
         # light: the strip, her shadow on the door
         her.set(wind,low=.55+.12*math.sin(p*.9),reach=1-ramp(p,3.6,4.4))
-        x0=kf(p,(2.2,.212),(2.9,.170),(HATON,.150),(CUP,.035),(c.dur,.030)); x1=kf(p,(2.2,.362),(2.9,.372),(CUP,.352),(c.dur,.345)); beam.set(x0,x1,1+.07*math.sin(wind)*busy,shade=(x0-.02,1.50+.22*math.sin(wind+.8),.20*busy))
+        x0=kf(p,(2.2,.212),(2.9,.170),(HATON,.150),(CUP,.035),(c.dur,.030)); x1=kf(p,(2.2,.362),(2.9,.372),(CUP,.352),(T[18],.352),(T[20]+.25,.392),(c.dur,.392)); beam.set(x0,x1,1+.07*math.sin(wind)*busy,shade=(x0-.02,1.50+.22*math.sin(wind+.8),.20*busy))
         room_.glow=.35*(1-.14*busy*(.5+.5*math.sin(wind+.8)))
         # camera: close on the eyes; when they go down it draws back and finds the hat (clear of the caption), rises with it, then leans in again
         z=smoother((t-1.45)/1.75); y=smoother((t-3.6)/(c.dur-3.6)); w=1.24+.46*z-.10*y; d=w/2/math.tan(math.radians(11.7)); cx=.105+.125*z; cz=1.495-.070*z+.010*y-.050*smooth((t-2.0)/.95)*(1-smooth((t-3.35)/.62)); look(S,cx,cz,.62+d,cx,cz,.62,fov=23.4,ap=.045,focus=d-.03)
@@ -459,7 +459,7 @@ def s5j(c):
     for i,u in enumerate(U): c.snd('fold',dry(u)+.10,.20,u,'strokes settle back on the paper, tiny')
     mA=dict(amb=S.amb,ambk=S.ambk,top=S.top,topk=S.topk,bg=S.bg,ao=S.ao,aor=S.aor,fogk=S.fogk); m0=dict(mA); mA.update(amb='#6a6fb0',ambk=.17,top='#8a90d0',topk=.06,bg='#1a0e0a',ao=.6,aor=.18)
     def page(t,p):
-        tau=t-HIT; wob=.55*tau if tau>0 else 0.
+        tau=t-HIT; k=math.exp(-max(0,tau)*9)*(tau>=0); W.z=-.005*k*math.cos(tau*40); W.rot=.10*k   # the page gives a little under the drop
         for q,d,u in zip(Y,D,U):
             s=HIT+.06+d*.95; a=smooth((p-s)/.95); e=dry(u); b=(p-e+.01)/.30; a*=1-over(clamp(b),1.6) if b>0 else 1.; q.set(a,p)
         z=1-clamp((t-HIT+.29)/.29)**2; drop.visible=HIT-.285<=t<HIT-.01; hx,hz=TX,TZ
@@ -468,7 +468,6 @@ def s5j(c):
         for i,q in enumerate(sat): q.set(1. if tau>.14+.02*i else 0.,.5*(1-ramp(p,HIT+.3,HIT+.9)) if tau>.14 else 0.)
         v=tau/.25
         for n,a,R,h in spl: n.visible=0<=v<1; n.x,n.z,n.d=TX+math.cos(a)*(.02+R*v),TZ+math.sin(a)*(.02+R*v),.004+h*4*v*(1-v)
-        k=math.exp(-max(0,tau)*9)*(tau>=0); W.z=-.005*k*math.cos(tau*40); W.rot=.10*k
         cz=-.050+.004*math.sin(t*1.1); z=smoother(t/3.2); look(S,.0,cz,CD-.05*z,.0,cz,0,fov=FOV,ap=.020,focus=CD-.05*z)
         lean=kf(p,(.35,0.),(1.25,1.),(W1,1.),(W1+.35,.55),(c.dur,.55)); dim.x=.16+.012*math.sin(p*1.3); dim.z=-1.18+.62*lean
         # through the water in her eyes

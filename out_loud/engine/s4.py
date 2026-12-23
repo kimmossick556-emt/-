@@ -316,7 +316,7 @@ def tunnel(S):
             tiles(n,min(-.22*k,k*w),max(-.22*k,k*w),H-.03,3,r=.10,color=rc,d=.26,seed=i*2+(k>0))
             roof=n.sheets[-4:] if k>0 else []; n.light(Light(k*(wx+.25),wz+.2,.45,.60,'#ff9d3c',r=.3,range=2.2))
             for q in n.sheets: q.edge=tuple(.86*a+.14*b for a,b in zip(q.color,q.edge)); q.bevel*=.6
-            for q in roof: q.color=q.edge=tuple(.42*x for x in q.color); q.bevel=0; q.th=.004; q.visible=q is not roof[-1]      # on the side of the moon its edges would be bright lines
+            for q in roof: q.color=q.edge=tuple(.42*x for x in q.color); q.bevel=0; q.th=.004; q.visible=q is not roof[-1] and not (i==0 and q is roof[0])      # the moon and the light behind him would draw bright lines on its edges
 def held_brim(p,arm,ppu=900):
     """the hand that takes the end of the brim: palm behind it, thumb and one fingertip in front"""
     n=arm['hand']; n.sheets[0].visible=False; w=.115; k=-1 if arm is p.armL else 1
@@ -333,7 +333,7 @@ def s4d(c):
     d0=Dust(m.head,56,d=.13,seed=41,size=.0046,speed=.26,life=1.0,glow=.8); d1=Dust(m.hat,20,d=.09,seed=42,size=.0046,speed=.30,life=1.0,glow=.8); d2=Dust(m.head,34,d=.13,seed=43,size=.0046,speed=.28,life=1.1,glow=.8)
     on=.22; ta,tb,tc=T[3],T[4]+.05,T[4]+.31; te=tc+.44; OPF=OP*FACE['rx']/(MOON['r']*RINGK)+np.array([0,FACE['z']])
     # the greeting: the hand takes the brim on "모자", the hat is up on "당신" and settles
-    g0,g1,g2,g3,g4=2.66,2.84,T[8]-.02,T[9]+.18,3.90
+    g0,g1,g2,g3,g4=2.66,2.84,T[8]-.02,T[9]+.30,4.04
     c.snd('lamp_on',on,.6,-.4,'the street lamp comes on: he is there'); c.snd('chalk',ta,.6,0,'short stroke over the hat'); c.snd('chalk',tb,.8,0,'long stroke along the brim'); c.snd('chalk',tc,.9,0,'circle round his face, until %.2f'%te); c.snd('cloth',2.12,.35,-.2,'he raises his hand'); c.snd('cloth',g1,.45,-.1,'the hat is lifted, the two chalk strokes with it'); c.snd('tap',g4-.04,.40,0,'the hat settles')
     def up(t):
         p=twos(t); k=smoother(clamp((t-.08)/2.9)); shoot(S,lerpc(C4D0,C4D1,k),ap=.055,focus=None); w=0 if p<on else (.55 if p<on+.08 else (.80 if p<on+.16 else 1.)); lp.set(w); lp.rot=.8*math.sin(p*1.1); warm.power=1.5*w; key.power=.5+7.6*w; cold.power=7.0-6.2*w; fill.power=.8+1.0*w; S.ambk=.30-.05*w
@@ -406,8 +406,10 @@ def drawstrokes(S_,box_):
     return cv2.resize(im,((x1-x0)*4,(y1-y0)*4),interpolation=cv2.INTER_AREA).astype(np.float32)/255
 @shot('s4e',exp=1.0)
 def s4e(c):
-    S=c.S; K=4.; S.ao=.7; S.aor=.22; W=c.syl('w2'); N=c.syl('n13'); S.sheet(None,'#4a3022',rect=(-3,-2,3,2),d=-.05,gcon=.25,gscale=.3,name='desk'); S.sheet(union(*[rrect(-3,z,6,.010,0) for z in (-1.02,-.42,.40,1.05)]),'#2f1d14',d=-.045,ppu=140,th=0,wob=.003)
-    E=S.node(sx=K,sz=K); e=envelope(E,ppu=700); f=e.face; R=3400; f.alpha,f.b=shape_tex(handcut(rrect(-.31,-.19,.62,.38,.004),.0006,.03,3),1100,.003); e.sheets[1].visible=False; f.th=.010; H_,W_=int((f.b[3]-f.b[1])*R),int((f.b[2]-f.b[0])*R); f.inkcolor=lin(INKN); f._key=None
+    S=c.S; K=4.; S.ao=.7; S.aor=.22; W=c.syl('w2'); N=c.syl('n13'); E=S.node(sx=K,sz=K)
+    # the letter lies on his folded scarf, as in s3d (scarfpad there)
+    pad=E.sheet(rrect(-.52,-.33,1.04,.66,.03),'#bd5f26',d=-.014,ppu=620,wob=.002,th=.02,gcon=.34,gbump=.9,name='scarf'); inked(pad,620,lambda line,dot:[line([(-.54,z),(-.42,z+.003),(-.32,z+.001),(0,z),(.32,z+.002),(.42,z-.001),(.54,z)],.0034,taper=False) for z in np.arange(-.318,.33,.0188)],'#9a4419',.55)
+    e=envelope(E,ppu=700); f=e.face; R=3400; f.alpha,f.b=shape_tex(handcut(rrect(-.31,-.19,.62,.38,.004),.0006,.03,3),1100,.003); e.sheets[1].visible=False; f.th=.010; H_,W_=int((f.b[3]-f.b[1])*R),int((f.b[2]-f.b[0])*R); f.inkcolor=lin(INKN); f._key=None
     big={ch:glyph._big(NAMEF,ch,1024) for ch in '김영희'}; xx,yy=np.meshgrid(np.arange(1024)/4,np.arange(1024)/4); RING=((xx<98)|((yy>104)&(xx<112))).astype(np.float32); BAR=(((xx>95.5)&(yy<105.5))|(xx>=112)).astype(np.float32)
     # every stroke of the three syllables: (mask, middle, its number in glyph.py, does a cut-out take its place?)
     PC=[[(big['김'][0],1.,0),(big['김'][1],1.,1),(big['김'][2],1.,1)],[(big['영'][0],1.,0),(big['영'][1],RING,1),(big['영'][1],BAR,0),(big['영'][2],1.,1)],[(big['희'][0],1.,1),(big['희'][1],1.,1),(big['희'][2],1.,0)]]; NO=((0,1,2),(0,1,1,2),(0,1,2))
@@ -492,6 +494,7 @@ def leaf(x,z,L,a,w=.46):
 def clear(x,d=1.55):
     """what falls in front of the porch makes room for her: x at the depth d, pushed aside where it would cross her face"""
     k=(7.3-d)/6.8; c,r,R=-.07-.79*k,.45*k,1.5*k; q=x-c; return x if abs(q)>=R else c+math.copysign(r+abs(q)*(R-r)/R,q)
+def seen(z,d,r=.05): return abs(z-1.285)<1.08*(7.3-d)/7.3+r      # s4g: inside the height of the picture (r = size of the thing)
 class Tree:
     """the tree in front of the porch, as one flat paper tree with sprigs at the ends of its twigs"""
     LIMBS=[([(1.40,-.20),(1.36,.45),(1.43,.95),(1.34,1.34)],(.27,.15)),([(1.35,1.24),(1.06,1.62),(.66,1.88),(.16,2.03),(-.36,2.10),(-.95,2.24)],(.125,.030)),([(1.36,1.22),(1.58,1.62),(1.72,2.02),(1.98,2.45)],(.115,.05)),([(1.33,1.30),(1.24,1.76),(1.06,2.14),(.96,2.6)],(.095,.045)),([(1.52,1.52),(1.78,1.66),(2.12,1.70)],(.055,.022)),([(.86,1.75),(.60,1.64),(.40,1.66)],(.040,.014)),([(.30,1.98),(.02,1.90),(-.18,1.93)],(.032,.012)),([(1.20,1.90),(1.42,2.10),(1.50,2.40)],(.045,.02)),([(1.12,1.56),(1.02,1.53),(.955,1.485)],(.030,.012))]
@@ -507,7 +510,7 @@ class Tree:
             s.tips.append((*q[-1],t))
         g=union(*G,*W); s.wood=s.n.sheet(g,'#6a4a3a',d=0,ppu=300,th=.05,bevel=1.3,gcon=.3,wob=.002); inked(s.wood,300,lambda line,dot:[line([(1.40+x+.02*math.sin(3*z+x*40),z) for z in np.linspace(a_,a_+l_,6)],.006) for x,a_,l_ in ((-.07,.0,.5),(-.02,.3,.55),(.04,.05,.42),(.06,.6,.4),(-.05,.72,.38),(.01,.95,.3))],'#3c2822')
         s.cap=s.n.sheet(move(union(*G,*[w.buffer(.004) for w in W]),0,.030),'#f7f9fd',d=-.006,ppu=300,th=.03,bevel=1.2,wob=.003,gcon=.06)
-        keep=[(x,z,a) for x,z,a in s.tips if -1.75<x<2.05 and z<2.5 and ((x+.86)/.62)**2+((z-1.52)/.50)**2>1]; s.K=[]
+        keep=[(x,z,a) for x,z,a in s.tips if -1.75<x<2.05 and z<2.34 and ((x+.86)/.62)**2+((z-1.52)/.50)**2>1]; s.K=[]
         for i,(x,z,a) in enumerate(keep):
             n=s.n.node(x=x,z=z,d=.02+.05*r.random()+(.04 if i%2 else 0)); R=r.uniform(.115,.150); b=n.node(); l=n.node(); ph=r.random(6)
             fl=union(*[flower(R*.62*math.cos(k*2*math.pi/5+ph[0]*6)*(0 if k==5 else 1),R*.62*math.sin(k*2*math.pi/5+ph[0]*6)*(0 if k==5 else 1),R*.40,k) for k in range(6)]); q=b.sheet(fl,('#f7c6d2','#fbe0e6','#f2adc0')[i%3],ppu=230,trans=.45,wob=.002,th=.008,bevel=1.0,round=.008,flags=CAST); inked(q,230,lambda line,dot:[dot(R*.62*math.cos(k*2*math.pi/5+ph[0]*6),R*.62*math.sin(k*2*math.pi/5+ph[0]*6),.009) for k in range(5)],'#c9607c')
@@ -525,7 +528,7 @@ class Tree:
         T1,T2,T3=s.T; sway=lambda ph,a=1.:a*(2.6*math.sin(1.9*t+ph*6)+1.4*math.sin(3.3*t+ph*9))
         for k in s.K:
             w,ph=k['w'],k['ph']; n=k['n']; a=T1-.26+.34*w; b_=1-ramp(t,a,a+.26); k['b'].visible=b_>.02; k['b'].sx=k['b'].sz=max(.02,b_); k['b'].rot=sway(ph[3])+60*(1-b_)
-            g=ramp(t,a+.10,a+.42,lambda v:v); f=ramp(t,T2-.28+.36*w,T2+.06+.36*w); d0=T3-.42+.46*(.55*w+.45*ph[4]); dt=max(0,t-d0); l=k['l']; l.visible=g>0 and k['z']-3.0*dt*dt>-.3; sc=over(g,2.2)*(1-.38*clamp(dt/.35)); l.sx=l.sz=max(.03,sc); l.rot=sway(ph[3])-55*(1-g)+dt*150*(1 if ph[0]>.5 else -1); l.yaw=k['y']*.6+(180*f if f<.5 else -180*(1-f))+(70*math.sin(7*dt+ph[1]*6) if dt>0 else 0); l.pitch=(40*math.sin(9*dt) if dt>0 else 0)
+            g=ramp(t,a+.10,a+.42,lambda v:v); f=ramp(t,T2-.28+.36*w,T2+.06+.36*w); d0=T3-.42+.46*(.55*w+.45*ph[4]); dt=max(0,t-d0); l=k['l']; l.visible=g>0 and (dt==0 or k['z']-3.0*dt*dt>.20); sc=over(g,2.2)*(1-.38*clamp(dt/.35)); l.sx=l.sz=max(.03,sc); l.rot=sway(ph[3])-55*(1-g)+dt*150*(1 if ph[0]>.5 else -1); l.yaw=k['y']*.6+(180*f if f<.5 else -180*(1-f))+(70*math.sin(7*dt+ph[1]*6) if dt>0 else 0); l.pitch=(40*math.sin(9*dt) if dt>0 else 0)
             k['p'].color=lin(k['g'] if f<.5 else k['a']); k['p'].inkcolor=lin('#35522f' if f<.5 else '#8a3423'); l.x=(-.34*dt+.10*math.sin(6*dt+ph[2]*6)) if dt>0 else 0.; q=k['x']+l.x; l.x+=(clear(q)-q)*smooth(dt/.38); l.z=-3.0*dt*dt; l.d=.25*dt
         for o in s.per:
             i=o['i']; a=T2+.10+.045*i; g=over(ramp(t,a,a+.26,lambda v:v),2.4)*(1 if i==0 else 1-ramp(t,T3-.40+.03*i,T3-.16+.03*i)); o['n'].visible=g>.03; o['n'].sx=o['n'].sz=max(.03,g); o['n'].x=o['x']*(1-o['n'].sx); o['n'].z=(o['z']+.12)*(1-o['n'].sz)
@@ -533,7 +536,7 @@ class Tree:
         for i,(h,a,b,x,z,ph) in enumerate(s.pt):
             late=i%3==2; t0=(T1-.24+.34*ph[0]) if not late else -1.4+2.2*ph[0]; dt=t-t0; v=.95 if not late else .55; sp=dt>0 and t<T2-.3; a.visible=sp; b.visible=False
             if t>=T2-.3: t0=T2+.10+1.05*ph[0]; dt=t-t0; v=.95; b.visible=dt>0
-            q=1-ramp(t,T1+.42,T1+.80) if a.visible else 1-ramp(t,T3+.25,T3+.60); h.sx=h.sz=max(.02,q); h.visible=q>.03 and (a.visible or b.visible) and z-v*dt*min(1,.5+dt)>-.1; h.x=clear(x-.20*dt+.09*math.sin(3.2*dt+ph[1]*6)); h.z=z-v*dt*min(1,.5+dt); h.rot=ph[2]*360+90*dt; h.yaw=65*math.sin(4.1*dt+ph[3]*6); h.pitch=35*math.sin(3.3*dt+ph[4]*6)
+            q=1-ramp(t,T1+.42,T1+.80) if a.visible else 1-ramp(t,T3+.25,T3+.60); h.sx=h.sz=max(.02,q); h.visible=q>.03 and (a.visible or b.visible) and seen(z-v*dt*min(1,.5+dt),1.52); h.x=clear(x-.20*dt+.09*math.sin(3.2*dt+ph[1]*6)); h.z=z-v*dt*min(1,.5+dt); h.rot=ph[2]*360+90*dt; h.yaw=65*math.sin(4.1*dt+ph[3]*6); h.pitch=35*math.sin(3.3*dt+ph[4]*6)
         u=ramp(t,T3-.05,T3+.75); s.cap.visible=u>0; s.cap.z=-.036*(1-u)
 def fan(p,r=.145):
     """the round fan with the three-coloured swirl; held at (0,0)"""
@@ -601,7 +604,7 @@ def s4g(c):
     for i,(t0,x) in enumerate(((T[0],'spring to summer'),(T[1],'summer to autumn'),(T[2],'autumn to winter'))): c.snd('tap',t0+.20,.28,.08,x+': notebooks land on the pile'); c.snd('paper',t0+.02,.30,.08,'notebooks')
     c.snd('pen',.30,.45,-.35,'she writes'); c.snd('pen',1.78,.45,-.35,'she writes'); c.snd('pen',3.02,.45,-.35,'she writes'); c.snd('flutter',T[0]-.22,.40,.3,'the petals fall'); c.snd('pop',T[0]+.02,.45,.4,'green leaves pop out'); c.snd('pop',T[0]+.20,.30,-.1,'more leaves'); c.snd('flutter',T[1]-.22,.55,.3,'the leaves turn over, red'); c.snd('pop',T[1]+.18,.35,.3,'persimmons'); c.snd('wind',T[2]-.45,.55,.2,'the leaves fall'); c.snd('flutter',T[2]-.20,.45,.2,'the leaves fall'); c.snd('cloth',T[0]+.12,.20,-.45,'she lifts her fan'); c.snd('cloth',T[1]+.02,.25,-.35,'a shawl'); c.snd('cloth',T[2]+.05,.35,-.35,'a quilt round her shoulders')
     def up(t):
-        p=twos(t); z=smooth(clamp(t/5.2)); shoot(S,front(-.02-.10*z,1.275+.02*z,1.96-.13*z),ap=.035,focus=None)
+        p=twos(t); z=smooth(clamp(t/c.dur)); shoot(S,front(-.02-.10*z,1.275+.02*z,1.96-.13*z),ap=.035,focus=None)
         v=sum(ramp(p,a-.28,a+.34) for a in T); key_=round(v,3)
         if sk['k']!=key_: sk['k']=key_; S.skysheet.tex=color_tex(seas(v,GR))
         hills[0].color=seas(v,('#cfd8c4','#8fbf9a','#bfae9c','#e3e9f2')); wood[0].color=seas(v,('#e8b7c4','#5fa468','#d8894a','#eef2f8')); wood[1].color=seas(v,('#f3d3da','#4a8f58','#c4553a','#dde5f0')); hills[1].color=seas(v,('#a9c096','#5f9a66','#b0986a','#cbd6e6')); yard.color=seas(v,('#a5946a','#86935a','#a88a5c','#eef2f8'))
@@ -612,7 +615,7 @@ def s4g(c):
         if snow.n.visible:
             snow.set(p)
             for q_,*_ in snow.P: q_.x=clear(q_.x,q_.d)
-            for i,(q_,a,b,*_) in enumerate(snow.P): q_.visible=p>T[2]+.0+.55*a and q_.z>.0
+            for i,(q_,a,b,*_) in enumerate(snow.P): q_.visible=p>T[2]+.55*a and seen(q_.z,q_.d)
         for n,t0,z0 in NB: dt=p-t0; n.visible=dt>=0; k=clamp(dt/.17); y=.42*(1-k*k)+(.030*math.sin(math.pi*clamp((dt-.17)/.13)) if dt>.17 else 0); n.z=z0+y; n.x=n.X+.03*(1-k); n.rot=n.R+9*(1-k)
         # she
         su=ramp(p,T[0]-.10,T[0]+.24); au=over(ramp(p,T[1]-.12,T[1]+.24,lambda x:x),1.2); wi=over(ramp(p,T[2]-.10,T[2]+.30,lambda x:x),1.2); vz=su-ramp(p,T[1]-.20,T[1]+.12); vn.z=-.95*vz; vn.visible=vz<.98; sh.visible=0<au and wi<.98; sh.z=-.95*(1-au)-.0*wi; bl.visible=wi>0; bl.z=-1.05*(1-wi)
