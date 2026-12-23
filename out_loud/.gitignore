@@ -1,0 +1,4 @@
+build/
+engine/hanji.so
+engine/fonts/
+__pycache__/
