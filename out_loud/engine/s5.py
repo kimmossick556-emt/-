@@ -71,16 +71,16 @@ def s5a(c):
         a=ramp(p,-.12,.34); b=ramp(p,.16,.66); o=over(ramp(p,.80,1.20,lambda x:x),1.1); L.set(min(o,1.03)); n=L.n
         n.x=(-.10+.10*a)*(1-b)+.16*b; n.z=(.421+.035*a)*(1-b)+(.60-.015*o+.012*br)*b+.05*math.sin(math.pi*b); n.d=(1.10-.12-.20*a)*(1-b)+.92*b; n.pitch=(-76+16*a)*(1-b)+(20+12*clamp(o))*b; n.rot=(7-9*a)*(1-b)+1.4*math.sin(p*1.7)*b
         # hands: left one keeps the envelope down, then takes the letter; right one pulls, then turns the upper half up
-        lx,lz=kf(p,(.30,(-.25,.455)),(.72,(n.x-.215,n.z-.09))); q=math.radians(n.pitch+172*(1-min(o,1)))
+        lx,lz=kf(p,(.30,(-.25,.51)),(.72,(n.x-.215,n.z-.09))); q=math.radians(n.pitch+172*(1-min(o,1)))
         rx,rz,fd=kf(p,(.0,(n.x+.215,n.z+.02,.0)),(.62,(n.x+.215,n.z-.08,.0)),(.80,(n.x+.185,n.z-.13,.03)),(1.0,(n.x+.235,.655,.16)),(1.36,(n.x+.215,n.z-.09,.0)))
-        hold(w,w.armL,lx,lz,dl=.22+.14*(1-ramp(p,.30,.72)),elbow=-1); hold(w,w.armR,rx,rz,dl=.22+fd,elbow=1)
+        hold(w,w.armL,lx,lz,dl=.22+.22*(1-ramp(p,.30,.72)),elbow=-1,h=-28*(1-ramp(p,.30,.72))); hold(w,w.armR,rx,rz,dl=.22+fd,elbow=1)
         # body and face: a breath with closed eyes, then the first word
         w.hip.sz=1+.024*br+.012*sniff+.004*math.sin(p*1.9); w.neck.rot=-1.5+1.2*math.sin(p*1.1)+3.0*br; w.neck.z=.80+.008*br-.008*ramp(p,2.05,2.35)
         m=lips(p-t0,(.03,.52,'o'),(.52,.70,'u'),(.80,1.18,'i'),(1.98,2.30,'i'),(1.24,1.78,'smile'),(2.30,9,'smile'))
         ey='shut' if 1.32<p<1.88 or 3.62<p<3.78 else 'down' if .25<p<1.32 or p>1.95 else 'open'; lk=(kf(p,(.2,-.6),(.6,0),(2.2,-.9),(2.9,-.2),(3.3,.3),(4.2,.8)),-1.); bow(w,kf(p,(0,.7),(1.2,.8),(1.7,-.35),(2.0,-.3),(2.35,.8),(3.5,.9),(4.1,.6),(4.4,.9)))
         act(w,p,eyes=ey,mouth_=m,look=lk,turn=-.12*(1-ramp(p,.2,.7)),brow=.35*ramp(p,3.3,3.7)+.2,seed=5,blink=False)
         glow.power=.16*clamp(o)*ramp(p,.8,1.3)
-        z=smoother(t/c.dur); look(S,-.14+.30*z,1.80-.10*z,6.35-1.05*z,-.14+.31*z,1.05-.0*z,.6,fov=36,ap=.03,focus=5.65-1.05*z)
+        z=smoother(t/c.dur); look(S,-.14+.30*z,1.80-.10*z,6.35-1.05*z,-.14+.31*z,1.05-.10*z,.6,fov=36,ap=.03,focus=5.65-1.05*z)
     return up
 # ---------------------------------------------------------------- the letter, close
 LINES_=('영희 씨','천천히 읽어요','나는 이제','바쁠 일이 없으니','은행 갈 때마다','다친 손이 바뀝디다','안다고는 말 못 하고','나도 멀쩡한 귀로','귀먹은 척했소','많이 시끄러웠지요?')
@@ -196,7 +196,7 @@ def s5c(c):
         lids.set(ramp(t,B0,B1)*(1-ramp(t,B2,B3))); q=p-(B2 if n2 else -.6); w.root.x=.14*k; r.lamp.x=-.50 if k>0 else 1.66; r.lamp.d=-.12      # behind the door, left on the first night, right on the other: nothing covers her face and her hands
        
         A,Bm=(w.armL,w.armR) if k>0 else (w.armR,w.armL); hx,hz=w.root.x-.085*k,.640+.006*math.sin(p*2.1); done=ramp(q,1.15,1.45) if n2 else 0.
-        hz+=.10*done; hx-=.05*done*k; f=2*math.pi*(q*1.15); ox,oz,od=hx+(.115+.02*math.cos(f*.5))*math.cos(f)*1.0*k+.05*k,hz+.020+.085*math.sin(f),.17+.10*math.cos(f+1.2)
+        hz+=.10*done; hx-=.05*done*k; f=2*math.pi*(q*1.15); ox,oz,od=hx+(.115+.02*math.cos(f*.5))*math.cos(f)*1.0*k+.05*k,hz+.020+.05*math.sin(f),.17+.10*math.cos(f+1.2)
         ox,oz,od=ox+(w.root.x+.20*k-ox)*done,oz+(.52-oz)*done,od+(.20-od)*done
         hold(w,A,hx,hz,du=.05,dl=.19,elbow=-k,h=10*k*math.sin(p*2.3)*(1-done)+8*k*math.sin(q*7)*done); hold(w,Bm,ox,oz,du=.04,dl=od,elbow=k); bd['L'].visible,bd['R'].visible=k>0,k<0; b=bd['L' if k>0 else 'R']; g=clamp(.45+.22*q) if n2 else clamp(.35+.20*q); b.sz=b.sx=.55+.45*g
         x0,z0,x1,z1=hx+.03*k,hz+.035,ox-.03*k,oz+.02; L=math.hypot(x1-x0,z1-z0); rib.x,rib.z,rib.rot,rib.sx,rib.d=(x0+x1)/2,(z0+z1)/2,math.degrees(math.atan2(z1-z0,x1-x0)),L,.70+(.19+od)/2+.02; roll.x,roll.z,roll.d,roll.rot=x1+.012*k,z1,.70+od+.03,-math.degrees(f)
@@ -211,7 +211,7 @@ def him():
     from s5r import Hub
     from shapely.ops import transform
     class Him(Hub):
-        lid=0.; sq=0.; wet=1.; sm=0.; half=0.; press=0.; earl=1.; shine=1.
+        lid=0.; sq=0.; wet=1.; sm=0.; half=0.; press=0.; earl=1.; shine=1.; glad=0.
         def build(s):
             super().build(); s.earz.visible=False; k=s.ppu; H=s.head; rg=np.random.default_rng(8)
             # a bald crown, white hair round the back of the head and a few long strands combed across it
@@ -233,7 +233,7 @@ def him():
         def pose(s,**k):
             """set and redraw only when something changed"""
             for a,v in k.items(): setattr(s,a,v)
-            st=tuple(float(x) for x in np.round([s.lid,s.sq,s.wet,s.sm,s.half,s.press,s.shine,s.turn,s.nod,s.brow,s.earl,*s.look],3))
+            st=tuple(float(x) for x in np.round([s.lid,s.sq,s.wet,s.sm,s.half,s.press,s.shine,s.glad,s.turn,s.nod,s.brow,s.earl,*s.look],3))
             if getattr(s,'_pst',None)!=st: s._pst=st; s.feat.sheets.clear(); s.draw_face()
             return s
         def draw_face(s):
@@ -256,6 +256,7 @@ def him():
             base=s.S(F,ell(0,.2,.215,.205),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lines,'#a86f4c')
             for q in (-1,1):
                 cx,cz=q*.081,.2205; U=lambda u,v:(cx+q*u,cz+v); op=[(-.037,-.005),(-.021,.0150),(.000,.0225),(.021,.0160),(.040,-.009)]; L=max(0.,min(1.,s.lid)); dn=clamp((L-.40)/.25)*(lz<-.5); lo=[(-.037,-.005),(-.018,-.0170-.004*dn),(.003,-.0205-.005*dn),(.023,-.0175-.004*dn),(.040,-.009)]; sh=[(-.037,-.006),(-.020,-.0145),(.001,-.0170),(.022,-.0150),(.040,-.010)]
+                if s.glad>0: ar=[(-.038,-.0125),(-.021,-.0025),(.001,.0018),(.022,-.0020),(.041,-.0135)]; sh,lo=[[(a+(c-a)*w_,b+(d-b)*w_) for (a,b),(c,d) in zip(q_,ar)] for q_,w_ in ((sh,s.glad),(lo,s.glad*L**2))]      # a smile pushes the lower lid up: the closed line bends like a hill
                 e=[(a[0],a[1]+(b[1]-a[1])*min(1.,L*(1+.12*math.sin(math.pi*L)*(1 if i==2 else 0)))) for i,(a,b) in enumerate(zip(op,sh))]; b_=[(a[0],min(a[1]+(.0125*s.sq*(1 if 0<i<4 else 0)),e[i][1]+.0005)) for i,a in enumerate(lo)]
                 eye=blob([U(*op[0])+(1,)]+[U(*a) for a in op[1:-1]]+[U(*op[-1])+(1,)]+[U(*a) for a in lo[-2:0:-1]]); x,z=cx+lx*.0135,cz+.001+lz*.0105; vis=L<.93
                 if vis:
@@ -269,7 +270,7 @@ def him():
                 s.S(F,W(blob([U(*b_[0])+(1,)]+[U(*a) for a in b_[1:-1]]+[U(*b_[-1])+(1,)]+[U(*a) for a in bot[::-1]])),mix(s.skin,'#c77e60',.16),d=.0095,th=.003,wob=0,bevel=.8,round=.006)
                 if vis:   # what makes them wet: a thin rim of water on the lower lid that gathers to a drop, and the lit gap of the door mirrored in the eye
                     y=lambda i,o:b_[i][1]+o; wl=[(b_[1][0]-.004,y(1,.0012)),(b_[2][0],y(2,.0017)),(b_[3][0],y(3,.0015)),(.034,y(4,-.0015))]; k1=dict(emi='#ffd9ae',glowlo=1.,**no); s.S(F,W(stroke([U(*a) for a in wl],[.0008,.0016+.0010*s.wet,.0020+.0012*s.wet,.0006])),mix('#e8c7a4','#8a6450',.6*dn),d=.0118,glow=.10*s.shine*(1-.8*dn),**k1); s.S(F,W(ell(*U(.0135,y(2,.0036)),.0042*s.wet,.0027*s.wet)),'#fff4e6',d=.0121,glow=.34*s.shine*(1-.25*dn),**k1)
-                    hx=x-.0085; dn<.55 and s.S(F,W(clip(stroke([(hx,z+.0125),(hx-.0012,z+.003),(hx,z-.0065)],[.0030,.0054,.0030]),eye)),'#fff4e0',d=.0082,emi='#ffd79c',glow=1.0*s.shine,glowlo=1.,**no); dn<.55 and s.S(F,W(clip(ell(x+.0078,z-.0085,.0030),eye)),'#fff8ec',d=.0082,emi='#ffffff',glow=.30,glowlo=1.,**no)
+                    hx=x-.0085; sees=lambda g:dn<.55 and not clip(g,eye).is_empty; g1,g2=stroke([(hx,z+.0125),(hx-.0012,z+.003),(hx,z-.0065)],[.0030,.0054,.0030]),ell(x+.0078,z-.0085,.0030); sees(g1) and s.S(F,W(clip(g1,eye)),'#fff4e0',d=.0082,emi='#ffd79c',glow=1.0*s.shine,glowlo=1.,**no); sees(g2) and s.S(F,W(clip(g2,eye)),'#fff8ec',d=.0082,emi='#ffffff',glow=.30,glowlo=1.,**no)
                 br=s.brow; s.S(F,blob(P([(q*.030,.268+br*.022),(q*.052,.287+br*.018),(q*.080,.297+br*.010),(q*.131,.268-br*.014),(q*.120,.254-br*.012),(q*.078,.273+br*.010),(q*.036,.254+br*.022)],.006)),'#e9e4db',d=.016,th=.007,wob=0,bevel=1.2)
             (nx,nz),(tx,tz)=mp(0,.135,.022),mp(0,.202); s.S(F,blob([(nx-.030,nz+.022),(nx-.038,nz-.005),(nx,nz-.024),(nx+.038,nz-.005),(nx+.030,nz+.022),(float(tx),float(tz))]),SKIN2,d=.020,th=.012,wob=0,bevel=1.3)
             # moustache and mouth: half = only the corner on the side of the gap goes up
@@ -307,7 +308,8 @@ class Shade:
 @shot('s5d',exp=1.12)
 def s5d(c):
     """the other side of the gap: his eyes. The strip of light tells it: first it shows the eye that watches her; then, when he steps back, the good ear, the hand behind it and half a smile"""
-    S=c.S; T=c.syl('l2'); GAP=.046; k=corridor(S,gap=GAP); HATON=T[10]+.27; CUP=T[16]
+    LOOK=.60; DUR=c.dur-LOOK      # .6 s more to look at him before he speaks: the first second runs slower, everything after it is that much later (times below are counted without it)
+    S=c.S; T=[a-LOOK for a in c.syl('l2')]; GAP=.046; k=corridor(S,gap=GAP); HATON=T[10]+.27; CUP=T[16]; END=c.end('l2')-LOOK; LOW,UP=END+.72,END+1.38      # LOW..UP: the lids sink to a smiling line, once
     for n in k.panels: n.sheets[0].glow=.27; n.sheets[0].emi=lin('#ff9a48'); n.sheets[0].trans=.02; n.sheets[0].color=lin('#a8814f'); n.sheets[0].glowlo=1.; n.sheets[0].ink=mask_tex(np.full((8,8),.93,np.float32)); n.sheets[0].inkcolor=lin('#1a0f0c')
     S.sheet(rrect(-2.2,1.90,2.2+GAP,.26,0),'#3f281a',d=.055,ppu=200,wob=0)
     room_=next(q for q in S.sheets if q.name=='inroom'); room_.glow=.35; k.fill.power=.085; k.fill.x,k.fill.d=.2,2.6; k.slit.power=.8; k.slit.range=2.6; k.moon.x,k.moon.z,k.moon.d,k.moon.power,k.moon.r,k.moon.color=2.7,2.9,2.4,1.30,.5,'#a6bcff'; S.ambk=.115; S.topk=.09; S.light(Light(.98,1.92,.36,.10,'#7c97ea',r=.35,range=1.9))
@@ -316,17 +318,17 @@ def s5d(c):
         for q in n.sheets: q.lm=230
     for q in m.hat.sheets: q.emi,q.glow,q.glowlo=lin('#7d7484'),.035,1.
     hs=[(q,q.flags) for n,_ in m.armL['hand'].walk() for q in n.sheets]; ht=[(q,q.flags) for q in m.hat.sheets]; her=Shade(k.panels[1].sheets[0],.668,1.425,k=.106); beam=Beam(S,(-1.25,1.52,2.35),(.20,1.50,.66),.66,power=17.,range=2.95)
-    c.snd('cloth',2.62,.35,0,'he lifts the hat he holds, felt and coat'); c.snd('cloth',T[10]-.30,.6,.1,'coat sleeve, the hat swings up'); c.snd('cloth',HATON,.45,0,'felt hat set on a head, soft and dull'); c.snd('cloth',CUP-.12,.5,-.2,'sleeve: a hand goes up behind the ear')
-    c.snd('cloth',.15,.22,-.6,'her bandage, heard through the door'); c.snd('cloth',1.05,.18,-.6,'her bandage, through the door'); c.snd('cloth',T[13]-.05,.24,-.6,'her bandage again, very quiet: his ears are perfectly good')
+    c.snd('cloth',LOOK+2.62,.35,0,'he lifts the hat he holds, felt and coat'); c.snd('cloth',LOOK+T[10]-.30,.6,.1,'coat sleeve, the hat swings up'); c.snd('cloth',LOOK+HATON,.45,0,'felt hat set on a head, soft and dull'); c.snd('cloth',LOOK+CUP-.12,.5,-.2,'sleeve: a hand goes up behind the ear')
+    c.snd('cloth',LOOK+.0,.22,-.6,'her bandage, heard through the door'); c.snd('cloth',LOOK+1.05,.18,-.6,'her bandage, through the door'); c.snd('cloth',LOOK+T[13]-.05,.24,-.6,'her bandage again, very quiet: his ears are perfectly good')
     def up(t):
-        p=twos(t); wind=2*math.pi*1.15*p; busy=1-ramp(p,2.2,3.0)
+        t=t*.40 if t<1.0 else t-LOOK; p=twos(t); wind=2*math.pi*1.15*p+2*math.pi*1.15*LOOK*min(1.,p/.4); busy=1-ramp(p,2.2,3.0)
         # he: a small step back from the gap; at the end he leans to it again and his half smile comes into the light
-        back=ramp(p,2.30,2.95); m.root.x=.300+.085*back-.034*ramp(p,T[18]-.02,T[20]+.30); tilt=kf(p,(0,-1.5),(1.55,-1.),(2.3,-3.),(2.75,-1.),(3.3,-2.5),(3.6,1.),(HATON,1.),(HATON+.08,-1.5),(HATON+.22,1.),(T[13]+.10,5.),(CUP-.05,6.),(CUP+.08,9.),(T[18],8.),(T[20],9.5),(c.dur,9.)); m.neck.rot=tilt+.35*math.sin(p*2.1); m.hip.sz=1+.005*math.sin(p*2.0)-.006*ramp(p,1.7,2.3)+.006*ramp(p,3.2,3.5); m.head.pitch=kf(p,(1.5,0.),(2.2,6.),(2.6,6.),(2.9,11.),(3.3,11.),(HATON,3.),(HATON+.3,0.)); m.neck.z=1.265-.010*ramp(p,1.6,2.3)+.012*ramp(p,3.3,3.9)
+        back=ramp(p,2.30,2.95); m.root.x=.300+.085*back-.034*ramp(p,T[18]-.02,T[20]+.30)-.010*ramp(p,END+.1,END+1.1); tilt=kf(p,(0,-1.5),(1.55,-1.),(2.3,-3.),(2.75,-1.),(3.3,-2.5),(3.6,1.),(HATON,1.),(HATON+.08,-1.5),(HATON+.22,1.),(T[13]+.10,5.),(CUP-.05,6.),(CUP+.08,9.),(T[18],8.),(T[20],9.5),(END+.30,9.3),(LOW+.34,10.8),(UP,10.8),(UP+.30,10.2),(DUR,10.1)); m.neck.rot=tilt+.35*math.sin(p*2.1); m.hip.sz=1+.005*math.sin(p*2.0)-.006*ramp(p,1.7,2.3)+.006*ramp(p,3.2,3.5)+.006*ramp(p,END+.05,END+.75)-.007*ramp(p,LOW+.1,UP+.1); m.head.pitch=kf(p,(1.5,0.),(2.2,6.),(2.6,6.),(2.9,11.),(3.3,11.),(HATON,3.),(HATON+.3,0.)); m.neck.z=1.265-.010*ramp(p,1.6,2.3)+.012*ramp(p,3.3,3.9)
         # face
         bl=max(math.exp(-((p-a)/.055)**2) for a in (1.02,)) if p<1.4 else 0.
-        lid=kf(p,(0,.10),(1.50,.12),(2.05,.74),(2.45,.76),(2.66,.70),(3.30,.70),(3.46,.86),(3.58,1.),(HATON,1.),(HATON+.16,.02),(T[13],.05),(CUP-.1,.06),(CUP+.10,.12),(T[18],.10),(T[20],.13),(c.dur,.12))
-        lk=kf(p,(0,(-1.,0.)),(1.50,(-1.,-.05)),(1.95,(-.55,-1.)),(2.45,(-.5,-1.)),(2.60,(-.2,-1.25)),(3.45,(-.1,-1.25)),(HATON,(-.3,.2)),(HATON+.12,(-.5,.2)),(HATON+.30,(-1.05,.05)),(c.dur,(-1.05,.0))); eye=(lk[0]+.10*math.cos(wind)*busy*(p<1.5),lk[1]+.16*math.sin(wind)*busy*(p<1.5))
-        m.pose(turn=round(kf(p,(0,-1.),(1.5,-1.),(2.1,-.80),(2.55,-.75),(2.85,-.18),(3.4,-.10),(HATON,-.05),(HATON+.35,-.40),(CUP,-.32),(c.dur,-.36)),2),nod=round(kf(p,(0,.05),(1.5,0.),(2.1,-.62),(2.55,-.60),(2.85,-.90),(3.35,-.85),(HATON,.0),(HATON+.12,-.15),(T[13]+.2,.0),(c.dur,.02)),2),lid=round(max(lid,bl),2),look=tuple(round(a,2) for a in eye),sq=round(kf(p,(0,.12),(2.9,.15),(HATON,.2),(CUP,.25),(T[18],.25),(T[20]+.1,.50),(c.dur,.46)),2),brow=round(kf(p,(0,.45),(1.1,.55),(1.8,.85),(2.6,.7),(3.3,.5),(HATON+.2,.35),(CUP+.1,.55),(T[20],.55),(c.dur,.62)),2),sm=round(kf(p,(0,.12),(1.1,.0),(1.8,-.45),(2.6,-.25),(3.2,.05),(HATON,.0),(T[18]-.05,.05),(T[20]+.05,1.),(c.dur,.92)),2),half=.72,press=round(ramp(p,1.1,1.5)*(1-ramp(p,2.5,2.8)),2),shine=round(1+.18*math.sin(p*5.3)+.08*math.sin(p*11),2),wet=round(kf(p,(0,.8),(2.2,1.15),(c.dur,1.)),2),earl=round(1+.16*ramp(p,HATON+.3,CUP),2))
+        lid=kf(p,(0,.10),(1.50,.12),(2.05,.74),(2.45,.76),(2.66,.70),(3.30,.70),(3.46,.86),(3.58,1.),(HATON,1.),(HATON+.16,.02),(T[13],.05),(CUP-.1,.06),(CUP+.10,.12),(T[18],.10),(T[20],.10),(END+.2,.10),(LOW,.18),(LOW+.32,1.),(UP,1.),(UP+.26,.22),(DUR,.20)); glad=ramp(p,LOW-.05,LOW+.25)*(1-ramp(p,UP,UP+.24))
+        lk=kf(p,(0,(-1.,0.)),(1.50,(-1.,-.05)),(1.95,(-.55,-1.)),(2.45,(-.5,-1.)),(2.60,(-.2,-1.25)),(3.45,(-.1,-1.25)),(HATON,(-.3,.2)),(HATON+.12,(-.5,.2)),(HATON+.30,(-1.05,.05)),(DUR,(-1.05,.0))); eye=(lk[0]+.10*math.cos(wind)*busy*(p<1.5),lk[1]+.16*math.sin(wind)*busy*(p<1.5))
+        m.pose(turn=round(kf(p,(0,-1.),(1.5,-1.),(2.1,-.80),(2.55,-.75),(2.85,-.18),(3.4,-.10),(HATON,-.05),(HATON+.35,-.40),(CUP,-.32),(END,-.35),(LOW+.3,-.42),(DUR,-.42)),2),nod=round(kf(p,(0,.05),(1.5,0.),(2.1,-.62),(2.55,-.60),(2.85,-.90),(3.35,-.85),(HATON,.0),(HATON+.12,-.15),(T[13]+.2,.0),(LOW-.1,.02),(LOW+.34,-.16),(UP,-.16),(UP+.3,.02),(DUR,.02)),2),lid=round(max(lid,bl),2),look=tuple(round(a,2) for a in eye),sq=round(kf(p,(0,.12),(2.9,.15),(HATON,.2),(CUP,.25),(T[18],.25),(T[20]+.1,.45),(END+.2,.45),(LOW+.25,1.),(UP,1.),(UP+.3,.72),(DUR,.70)),2),brow=round(kf(p,(0,.45),(1.1,.55),(1.8,.85),(2.6,.7),(3.3,.5),(HATON+.2,.35),(CUP+.1,.55),(T[20],.55),(END+.6,.68),(LOW+.3,.80),(DUR,.72)),2),sm=round(kf(p,(0,.12),(1.1,.0),(1.8,-.45),(2.6,-.25),(3.2,.05),(HATON,.0),(T[18]-.05,.05),(T[20]+.05,.55),(END+.15,.55),(LOW+.20,1.),(DUR,.96)),2),half=round(.72-.32*ramp(p,END+.25,LOW+.3),2),glad=round(glad,2),press=round(ramp(p,1.1,1.5)*(1-ramp(p,2.5,2.8)),2),shine=round(1+.18*math.sin(p*5.3)+.08*math.sin(p*11),2),wet=round(kf(p,(0,.8),(2.2,1.15),(4.6,1.),(END,1.05),(LOW,1.3),(DUR,1.3)),2),earl=round(1+.16*ramp(p,HATON+.3,CUP),2))
         # the hat: held low, lifted to be looked at, put on
         on=p>=HATON; r=math.radians(m.neck.rot); hx=m.hat.x; tx,tz=-math.sin(r)*.385+math.cos(r)*hx,m.neck.z+math.cos(r)*.385+math.sin(r)*hx
         hat.visible=not on; m.hat.visible=on; w=2.2*math.sin(p*1.7)*(1-ramp(p,3.2,3.4)); m.hat.z=.385-.010*math.exp(-max(0,p-HATON)*9)*(p<HATON+.6)
@@ -340,16 +342,16 @@ def s5d(c):
         rest=(.27,.70,-6.); free=HATON+.10; cup=p>CUP-.10; m.cupped(cup)
         for q,f0 in ht: q.flags=f0&~CAST if 3.40<p<HATON-.06 else f0
         for q,f0 in hs: q.flags=f0&~CAST if 3.40<p<CUP-.10 else f0   # no blot of shadow on the white hair while the hand passes it
-        L=kf(p,(free,gl),(CUP-.12,(-.355,1.34,176.)),(CUP,(-.330,1.285,184.)),(T[18],(-.330,1.285,184.)),(T[18]+.10,(-.322,1.300,180.)),(c.dur,(-.322,1.300,180.)))
+        L=kf(p,(free,gl),(CUP-.12,(-.355,1.34,176.)),(CUP,(-.330,1.285,184.)),(T[18],(-.330,1.285,184.)),(T[18]+.10,(-.322,1.300,180.)),(DUR,(-.322,1.300,180.)))
         if cup: wrist(m,m.armL,*L,.085,dl=.012,dh=-.062,s=1.12,elbow=1)
         else: wrist(m,m.armL,*L,hd-.045,s=1.05,elbow=1)
-        R=kf(p,(free+.10,gr),(free+.20,(.43,1.46,-158.)),(free+.32,(.44,1.10,-60.)),(free+.44,(.33,.78,-12.)),(free+.56,rest),(c.dur,rest),f=lambda x:x); wrist(m,m.armR,*R,hd-.045 if p<free+.10 else kf(p,(free+.10,hd-.045),(free+.44,-.012)),s=1.05,elbow=-1)
+        R=kf(p,(free+.10,gr),(free+.20,(.43,1.46,-158.)),(free+.32,(.44,1.10,-60.)),(free+.44,(.33,.78,-12.)),(free+.56,rest),(DUR,rest),f=lambda x:x); wrist(m,m.armR,*R,hd-.045 if p<free+.10 else kf(p,(free+.10,hd-.045),(free+.44,-.012)),s=1.05,elbow=-1)
         # light: the strip, her shadow on the door
         her.set(wind,low=.55+.12*math.sin(p*.9),reach=1-ramp(p,3.6,4.4))
-        x0=kf(p,(2.2,.212),(2.9,.170),(HATON,.150),(CUP,.035),(c.dur,.030)); x1=kf(p,(2.2,.362),(2.9,.372),(CUP,.352),(T[18],.352),(T[20]+.25,.392),(c.dur,.392)); beam.set(x0,x1,1+.07*math.sin(wind)*busy,shade=(x0-.02,1.50+.22*math.sin(wind+.8),.20*busy))
+        x0=kf(p,(2.2,.212),(2.9,.170),(HATON,.150),(CUP,.035),(DUR,.030)); x1=kf(p,(2.2,.362),(2.9,.372),(CUP,.352),(T[18],.352),(T[20]+.25,.392),(END+1.2,.402),(DUR,.402)); beam.set(x0,x1,1+.07*math.sin(wind)*busy,shade=(x0-.02,1.50+.22*math.sin(wind+.8),.20*busy))
         room_.glow=.35*(1-.14*busy*(.5+.5*math.sin(wind+.8)))
         # camera: close on the eyes; when they go down it draws back and finds the hat (clear of the caption), rises with it, then leans in again
-        z=smoother((t-1.45)/1.75); y=smoother((t-3.6)/(c.dur-3.6)); w=1.24+.46*z-.10*y; d=w/2/math.tan(math.radians(11.7)); cx=.105+.125*z; cz=1.495-.070*z+.010*y-.050*smooth((t-2.0)/.95)*(1-smooth((t-3.35)/.62)); look(S,cx,cz,.62+d,cx,cz,.62,fov=23.4,ap=.045,focus=d-.03)
+        z=smoother((t-1.45)/1.75); y=smoother((t-3.6)/(DUR-3.6)); w=1.24+.46*z-.17*y; d=w/2/math.tan(math.radians(11.7)); cx=.105+.125*z; cz=1.495-.070*z+.030*y-.050*smooth((t-2.0)/.95)*(1-smooth((t-3.35)/.62)); look(S,cx,cz,.62+d,cx,cz,.62,fov=23.4,ap=.045,focus=d-.03)
     return up
 # s5d>>
 # <<s5j
@@ -436,15 +438,18 @@ class HerNear(Wife):
                 bx,bz,r=ex+.0225,z0+.0010-.004*bead,.0085*bead; s.S(F,blob([(bx,bz+1.5*r),(bx-.72*r,bz+.1*r),(bx-.55*r,bz-.75*r),(bx,bz-1.05*r),(bx+.55*r,bz-.75*r),(bx+.72*r,bz+.1*r)]),'#ffe9cf',d=.0095,emi='#ffcf98',glow=.13,glowlo=1.,**k1); s.S(F,cut(ell(bx,bz-.1*r,.72*r,.98*r),ell(bx-.10*r,bz+.12*r,.70*r,.95*r)),'#b0703c',d=.0100,**k1); s.S(F,ell(bx-.22*r,bz+.18*r,.21*r,.28*r),'#ffffff',d=.0105,emi='#ffffff',glow=.9,glowlo=1.,**k1)
 @shot('s5j',exp=.98)
 def s5j(c):
-    S=c.S; t0=c.at('l3'); HIT=t0+.867; W0,W1=3.36,4.06; CUT=4.745; tears=Tears(S)
+    S=c.S; T3=c.syl('l3'); T3=T3+[T3[-1]+.20]; HIT=3.69; W0,W1=4.27,4.83; CUT0,CUT=4.75,5.5; tears=Tears(S)      # T3: when each of the eight signs is folded, the '?' last; HIT: the tear lands; W0..W1: the sleeve; CUT: her face
+    # his last line has no caption: his voice folds it together on the paper, sign by sign (Syl, as in s5b); from the tear on the same strokes swim (Swim)
     # ---- the page: his last sentence, big
-    A=S.node(); W=A.node(pitch=-20); desk(W); pg=W.node(rot=1.2); P=Page(pg,{},z0=.292,x0=-.62,fold=-.38,pitch=.210); Y=[]
-    for row,(li,ks) in enumerate(((8,range(7)),(9,(0,1)),(9,range(3,10)))):
-        x=-.62; z=.292-.210*row
+    A=S.node(); W=A.node(pitch=-20); desk(W); pg=W.node(rot=1.2); P=Page(pg,{},z0=.292,x0=-.62,fold=-.38,pitch=.210); Y=[]; V=[]
+    for row,(li,ks) in enumerate(((9,(0,1)),(9,range(3,10)))):      # a line of its own, with an empty line above it
+        x=-.62; z=.082-.210*row
         for k in ks:
             ch=LINES_[li][k]; r=np.random.default_rng(li*31+k); a=SPC if ch==' ' else ADV*.8 if ch=='?' else ADV
-            if ch!=' ': Y.append(Swim(P.panels[0],ch,x+a/2+r.normal(0,.004),z-P.fold+r.normal(0,.006),seed=700+li*20+k,rot=r.normal(0,1.4)))
-            x+=a
+            X,Z,ro=x+a/2+r.normal(0,.004),z-P.fold+r.normal(0,.006),r.normal(0,1.4); Y.append(Swim(P.panels[0],ch,X,Z,seed=700+li*20+k,rot=ro)); V.append(Syl(P.panels[0],ch,X,Z,seed=700+li*20+k,rot=ro)); x+=a
+    c0=V[-1].cell; ro=-112; co,si=math.cos(math.radians(ro)),math.sin(math.radians(ro)); QM=[(-.075*c0,-.150*c0,0.)]+[(.005*c0+co*hx-si*(hz-.066*c0),.030*c0+si*hx+co*(hz-.066*c0),ro) for _,_,hx,hz,*_ in V[-1].P[1:]]      # the '?' is folded too, last of all: the hook lies on its side, the dot next to it
+    Y[-1].P=[a[:5]+(x,z,ro)+a[8:] for a,(x,z,ro) in zip(Y[-1].P,QM)]; V[-1].P=[a[:4]+(x,z,ro)+a[7:] for a,(x,z,ro) in zip(V[-1].P,QM)]
+    for q in V: q.P=[a[:8]+(a[8]*1.6,) for a in q.P]      # a turning stroke stays above the paper with its longer side too
     TX,TZ=-.085,.066-P.fold; spot=wetspot(P.panels[0],TX,TZ); sat=[wetspot(P.panels[0],TX+a,TZ+b,R=q,seed=7+i) for i,(a,b,q) in enumerate(((.118,.030,.0085),(-.020,-.112,.0065),(.075,-.092,.0050)))]
     k=dict(th=0,wob=0,flags=0,ppu=1800); drop=A.node(); g=(np.arange(160)+.5)/80-1; rr=np.hypot(*np.meshgrid(g*1.06,-g)); da=np.clip((1-rr)/.06,0,1)*(.42+.50*np.clip(rr,0,1)**3); dq=drop.sheet(None,'#000000',rect=(-.0185,-.0195,.0185,.0195),d=0,th=0,flags=UNLIT,emi='#e2c08a',glow=.62,glowlo=1.); dq.alpha=mask_tex(da.astype(np.float32)); drop.sheet(cut(ell(.0,-.001,.0150,.0160),ell(-.004,.005,.0150,.0160)),'#000000',d=.0004,emi='#fff0d0',glow=.95,glowlo=1.,**k); drop.sheet(ell(-.0062,.0075,.0036,.0046,-30),'#fffaf0',d=.0008,emi='#fff8ea',glow=2.6,glowlo=1.,**k)
     rg=np.random.default_rng(6); spl=[(P.panels[0].node(),rg.uniform(0,6.28)*.15+i*6.28/8,rg.uniform(.075,.13),rg.uniform(.030,.075)) for i in range(8)]
@@ -452,7 +457,7 @@ def s5j(c):
     la=[W.light(Light(-1.25,1.05,.90,3.0,'#ffc27c',r=.20)),W.light(Light(.9,-.2,2.2,1.5,'#ffd3a4',r=.8)),pg.light(Light(-.25,.10,.48,.10,'#ffdcaa',r=.14,range=1.1))]
     g=(np.arange(128)+.5)/64-1; dim=pg.sheet(None,'#000000',rect=(-1.1,-.62,1.1,.62),d=.10,th=0,flags=UNLIT|NOSHADOW,name='her shadow'); dim.alpha=mask_tex(np.clip(1.05*np.exp(-2.6*(g[None]**2+g[:,None]**2))-.08,0,1).astype(np.float32)*.55)   # she bends over the page
     FOV=32; CD=2.50; SD=.55; F=2*SD*math.tan(math.radians(FOV/2)); slv=lens_sleeve(A,F); sl=S.light(Light(0,0,0,0.,'#ffe6d2',r=.12,range=1.2))
-    c.snd('drop',HIT,.9,-.1,'one tear on paper, in the pause of his voice'); c.snd('cloth',W0+.02,.9,0,'her sleeve wipes over her eyes, close, from left to right')
+    [c.snd('fold',a,.35,q.x*.6,'strokes of one handwritten syllable settle on paper, tiny') for q,a in zip(Y,T3)]; c.snd('drop',HIT,.9,-.1,'one tear on paper, after his last word'); c.snd('cloth',W0+.02,.9,0,'her sleeve wipes over her eyes, close, from left to right')
     c.snd('cloth',CUT+.02,.4,-.2,'the sleeve once more, at her eye'); c.snd('paper',CUT+.62,.22,-.1,'her hand comes back to the letter'); c.snd('wind',CUT,.2,-.5,'soft, snow outside the window')
     ex=lambda t:-1.12+2.24*(.45*clamp((t-W0)/(W1-W0))+.55*smooth((t-W0)/(W1-W0)))    # middle of the sleeve, in picture widths
     TT=np.linspace(W0,W1,200); XX=np.array([ex(a) for a in TT]); dry=lambda u:float(np.interp(u,XX-.46,TT))   # when the back edge of the sleeve has passed the place u
@@ -461,33 +466,35 @@ def s5j(c):
     mA=dict(amb=S.amb,ambk=S.ambk,top=S.top,topk=S.topk,bg=S.bg,ao=S.ao,aor=S.aor,fogk=S.fogk); m0=dict(mA); mA.update(amb='#6a6fb0',ambk=.17,top='#8a90d0',topk=.06,bg='#1a0e0a',ao=.6,aor=.18)
     def page(t,p):
         tau=t-HIT; k=math.exp(-max(0,tau)*9)*(tau>=0); W.z=-.005*k*math.cos(tau*40); W.rot=.10*k   # the page gives a little under the drop
+        for q,v,a in zip(Y,V,T3): v.n.visible=t<HIT; q.n.visible=not v.n.visible; v.n.visible and v.set(clamp((p-a+.12)/.42))
         for q,d,u in zip(Y,D,U):
-            s=HIT+.06+d*.95; a=smooth((p-s)/.95); e=dry(u); b=(p-e+.01)/.30; a*=1-over(clamp(b),1.6) if b>0 else 1.; q.set(a,p)
-        z=1-clamp((t-HIT+.29)/.29)**2; drop.visible=HIT-.285<=t<HIT-.01; hx,hz=TX,TZ
-        if drop.visible: H=world(S,P.panels[0],TX,TZ,.02); drop.x,drop.z,drop.d=[float(a+(b-a)*z) for a,b in zip(H,(-.030,-.004,CD-.34))]
+            if t<HIT: continue
+            s=HIT+.05+d*.34; a=smooth((p-s)/.52); e=dry(u); b=(p-e+.06)/.24; a*=1-out(b,3) if b>0 else 1.; q.set(a if a>.012 else 0.,p)
+        z=1-clamp((t-HIT+.25)/.25)**2; drop.visible=HIT-.245<=t<HIT-.01; hx,hz=TX,TZ
+        if drop.visible: H=world(S,P.panels[0],TX,TZ,.02); drop.x,drop.z,drop.d=[float(a+(b-a)*z) for a,b in zip(H,(.060,.190,CD-1.30))]
         g=1-math.exp(-max(0,p-HIT)*2.4); spot.set(.40+.60*g if t>=HIT-.01 else 0.,(1.12-.5*ramp(p,HIT+.05,HIT+1.3)) if t>=HIT-.01 else 0.)
         for i,q in enumerate(sat): q.set(1. if tau>.14+.02*i else 0.,.5*(1-ramp(p,HIT+.3,HIT+.9)) if tau>.14 else 0.)
         v=tau/.25
         for n,a,R,h in spl: n.visible=0<=v<1; n.x,n.z,n.d=TX+math.cos(a)*(.02+R*v),TZ+math.sin(a)*(.02+R*v),.004+h*4*v*(1-v)
-        cz=-.050+.004*math.sin(t*1.1); z=smoother(t/3.2); look(S,.0,cz,CD-.05*z,.0,cz,0,fov=FOV,ap=.020,focus=CD-.05*z)
-        lean=kf(p,(.35,0.),(1.25,1.),(W1,1.),(W1+.35,.55),(c.dur,.55)); dim.x=.16+.012*math.sin(p*1.3); dim.z=-1.18+.62*lean
+        cz=-.036+.004*math.sin(t*1.1); z=smoother(t/5.4); look(S,.0,cz,CD-.05*z,.0,cz,0,fov=FOV,ap=.020,focus=CD-.05*z)
+        lean=kf(p,(2.75,0.),(3.55,1.),(W1,1.),(W1+.35,.55),(c.dur,.55)); dim.x=.16+.012*math.sin(p*1.3); dim.z=-1.18+.62*lean
         # through the water in her eyes
-        tears.t=t; tears.amt=smooth((p-HIT-.12)/1.05)*(t<W1+.05); tears.clear=ex(t)+.5-.12 if t>=W0 else -1.; tears.R=.02+.62*max(0,tau); tears.ring=(math.exp(-tau*2.6) if tau>=0 else 0.)*(t<W0); tears.at=screen(S,P.panels[0],TX,TZ)
+        tears.t=t; tears.amt=smooth((p-HIT-.08)/.62)*(t<W1+.05); tears.clear=ex(t)+.5-.12 if t>=W0 else -1.; tears.R=.02+.70*max(0,tau); tears.ring=(math.exp(-tau*2.9) if tau>=0 else 0.)*(t<W0); tears.at=screen(S,P.panels[0],TX,TZ)
         # the sleeve
         on=W0-.01<=t<=W1+.02; slv.visible=on; u=clamp((t-W0)/(W1-W0)); slv.x,slv.z,slv.d,slv.rot=ex(t)*F,cz+F*(-.05+.05*math.cos(6.28*u)),CD-.05-SD,17-13*u; sl.power=.26 if on else 0.; sl.x,sl.z,sl.d=slv.x-.25,.28,slv.d+.32
     # ---- the room: her face, the scarf on the nail
     B=S.node(); r=nightroom(B); mB={k_:getattr(B,k_,v) for k_,v in m0.items()}; r.cal.x,r.cal.z=.32,1.27; r.fill.power=2.0; r.lamp.x-=.36; B.sheet(rrect(.80,1.84,1.75,.30,0),'#24150f',d=-.105,ppu=120,wob=0); B.sheet(rrect(.95,1.912,1.30,.06,0),'#2f1d13',d=.014,ppu=150,wob=0); B.sheet(rrect(.945,1.896,1.31,.045,0),'#3c2518',d=.060,th=0,bevel=0,flags=0,ppu=150,wob=0); r.sickle.z+=.5; w=HerNear(B,x=.16,d=.70,ppu=1000); w.sit(); w.root.z=-.03; w.lap.visible=False; L=Held(B); L.set(1.); glow=B.light(Light(.16,.66,.93,.10,'#ffc98c',r=.12,range=.8,facing=(0,.55,-1),wide=.3))
-    def her(t,p):
-        q=p-CUT; r.snow.set(t); n=L.n; n.x,n.z,n.d,n.pitch,n.rot=.20,.475,.92,30,2+1.2*math.sin(p*1.6)
+    def her(t,p):      # runs on its own clock: CUT0 = the first picture
+        q=p-CUT0; r.snow.set(t); n=L.n; n.x,n.z,n.d,n.pitch,n.rot=.20,.475,.92,30,2+1.2*math.sin(p*1.6)
         turn=kf(p,(5.36,0.),(5.78,.52),(c.dur,.50)); nod=kf(p,(5.30,.75),(5.70,-.25),(5.96,-.25),(6.10,-.62),(6.32,1.55),(6.40,1.50),(6.68,-.34),(6.86,-.16),(c.dur,-.20)); bow(w,nod); yes=kf(p,(5.96,0.),(6.10,-.25),(6.32,1.),(6.40,.97),(6.68,-.08),(6.86,0.)); w.neck.rot=kf(p,(5.36,2.),(5.78,-4.),(6.10,-4.5),(6.32,-3.),(6.62,-4.5),(c.dur,-4.)); w.neck.z=.80-.012*nod-.020*yes; w.neck.d=.035+.03*max(0,yes); w.hip.sz=1+.005*math.sin(p*2.1)+.012*ramp(p,5.75,6.10)*(1-ramp(p,6.15,6.7))
         ey='shut' if p<5.02 or 5.24<p<5.34 or 6.18<p<6.50 else 'down' if p<5.3 else 'open'; lk=kf(p,(5.20,(0.,-1.)),(5.34,(1.,.75)),(5.80,(.75,.75)),(6.1,(.75,.75)),(6.45,(.8,.75))); sm=kf(p,(4.98,0.),(5.45,.45),(6.05,.55),(6.5,1.),(c.dur,.92)); act(w,p,eyes=ey,mouth_=(round(sm,1),round(.0011*math.sin(p*9.1)+.0006*math.sin(p*17),4),round(.0010*math.sin(p*7.3+1),4),1.),look=lk,turn=turn,brow=kf(p,(4.7,.35),(5.5,.6),(c.dur,.5)),seed=5,blink=False)
-        x,z=kf(p,(CUT-.06,(.045,.950)),(CUT+.20,(-.045,.935)),(CUT+.50,(-.10,.60)),(CUT+.68,(-.10,.56))); hold(w,w.armL,x,z,du=.10,dl=.085,elbow=1); w.armL['hand'].d=.012; hold(w,w.armR,n.x+.215,n.z-.06,dl=.22,elbow=1)      # the wiping hand stays behind the lamp glow, so that it is lit
+        x,z=kf(p,(CUT0-.06,(.045,.950)),(CUT0+.20,(-.045,.935)),(CUT0+.50,(-.10,.60)),(CUT0+.68,(-.10,.56))); hold(w,w.armL,x,z,du=.10,dl=.085,elbow=1); w.armL['hand'].d=.012; hold(w,w.armR,n.x+.215,n.z-.06,dl=.22,elbow=1)      # the wiping hand stays behind the lamp glow, so that it is lit
         e=smoother((t-5.2)/1.1); look(S,-.50+.04*e,.45,3.35,.20+.23*e,1.07+.07*e,.70,fov=31+5.6*e,ap=.03,focus=2.80)
     def up(t):
         p=twos(t); a=t<CUT; A.visible=a; B.visible=not a; sl.power=0.
         for k_,v in (mA if a else mB).items(): setattr(S,k_,v)
         c.grade=dict(exp=1.0,bl=.10,th=1.3) if a else {}
         if a: page(t,p)
-        else: tears.amt=tears.ring=0.; her(t,p)
+        else: tears.amt=tears.ring=0.; her(t-CUT+CUT0,p-CUT+CUT0)
     return up
 # s5j>>

@@ -1,7 +1,7 @@
 #!/bin/sh
 # OFL-1.1 Korean fonts used on the signs and in the letter, from the npm @fontsource packages (needs node, python3 + fonttools + brotli)
 set -e; cd "$(dirname "$0")"; mkdir -p fonts; T=$(mktemp -d); cd "$T"; npm init -y >/dev/null
-npm i --silent @fontsource/jua @fontsource/do-hyeon @fontsource/yeon-sung @fontsource/song-myung @fontsource/black-han-sans @fontsource/nanum-pen-script @fontsource/east-sea-dokdo @fontsource/nanum-brush-script @fontsource/gaegu @fontsource/gamja-flower @fontsource/kirang-haerang @fontsource/gowun-batang
+npm i --silent @fontsource/jua @fontsource/do-hyeon @fontsource/yeon-sung @fontsource/song-myung @fontsource/black-han-sans @fontsource/nanum-pen-script @fontsource/gaegu @fontsource/gamja-flower @fontsource/gowun-batang
 OUT="$OLDPWD/fonts" python3 - <<'P'
 import glob,os,re
 from fontTools.ttLib import TTFont

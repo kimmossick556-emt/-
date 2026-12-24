@@ -40,7 +40,7 @@ def medicine(p,ppu=560,w=.50,h=.64,blank=False):
 def notebook(p,w=.30,h=.05,color='#5d7fb0',ppu=300): n=p.node(); n.sheet(rrect(-w/2,0,w,h,.008),color,d=0,th=.2,ppu=ppu); n.sheet(rrect(-w/2+.006,h*.25,w-.03,h*.5,0),'#f5efe0',d=.004,th=0,flags=0,ppu=ppu); return n
 def scarf_hung(p,ppu=420,s=1.):
     """his orange scarf on a wooden peg: laid over it once, the short tail lies across the long one, ribs and long fringes. (A little more yellow than the scarf on his neck, because the lamp light in this room is red)"""
-    n=p.node(sx=s,sz=s); base=mix(PERSIMMON,'#ffb23e',.20); dk='#b04a16'; K=n.node(z=.056,d=.075); K.sheet(ell(0,0,.036),'#5a3522',d=0,th=.09,ppu=ppu,bevel=1.5,round=.02); K.sheet(ell(-.004,.004,.024),'#9a6a44',d=.006,th=.004,ppu=ppu,bevel=1.4)
+    n=p.node(sx=s,sz=s); base=mix(PERSIMMON,'#ffb23e',.08); dk='#b04a16'; K=n.node(z=.056,d=.075); K.sheet(ell(0,0,.036),'#5a3522',d=0,th=.09,ppu=ppu,bevel=1.5,round=.02); K.sheet(ell(-.004,.004,.024),'#9a6a44',d=.006,th=.004,ppu=ppu,bevel=1.4)
     def tail(P,x0,x1,z0,z1,d,col,ribs):
         q=n.sheet(blob(P),col,d=d,th=.03,ppu=ppu,bevel=1.4,round=.022); inked(q,ppu,lambda line,dot:[line(r,.0055,taper=False) for r in ribs],dk); m=7
         f=union(*[stroke([(x0+(x1-x0)*(i+.5)/m,z0+(z1-z0)*(i+.5)/m+.012),(x0+(x1-x0)*(i+.5)/m+.006*math.sin(i*2.1),z0+(z1-z0)*(i+.5)/m-.045),(x0+(x1-x0)*(i+.5)/m+.010*math.sin(i*1.7+1),z0+(z1-z0)*(i+.5)/m-.085)],[.014,.012,.008]) for i in range(m)]); n.sheet(f,mix(col,dk,.35),d=d-.006,th=.01,ppu=ppu,bevel=1.2)

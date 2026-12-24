@@ -120,20 +120,20 @@ def s2a(c):
     for i,t_ in enumerate(W_):
         k=-1 if i%2 else 1; d=-2.4-11.*(i/m)**1.1; lv=(i//2)%4; v=r.random()<.35; x=k*(r.uniform(1.0,1.5)+[0,.9,1.9,.5][lv]*r.uniform(.8,1.1)); z=[.75,1.9,1.2,2.9][lv]+r.uniform(-.25,.35)+max(0,-d-6)*.05
         F.far(x,z,d,r.uniform(.62,.95) if not v else r.uniform(.30,.40),(len(t_)*1.05 if v else 1.25/len(t_)),t_,[JUA,DOH,YEON,SONG,BLACK][i%5],120+i,v,['#ffb566','#ffd9a0','#ff9a6a','#ffc080','#a8d4ff','#a6e0c0'][int(r.integers(0,6))])
-    w=Wife(S,x=0,d=K); w.back(True); w.sl=slip(w,w.armR['hand'])
+    w=Wife_(S,x=0,d=K); w.back(True); w.sl=slip(w,w.armR['hand'],word=PHARM)
     mir=S.node(sz=-1.25); mir.kids+= [F.G,w.root]
     key=S.light(Light(-.8,2.0,4.4,0,'#ffd3a0',r=.5,range=4.5)); L=S.light(Light(-1.25,1.55,2.05,0,'#ffb15e',r=.25,range=3)); R=S.light(Light(1.25,1.65,2.0,0,'#ffa060',r=.25,range=3)); flo=S.light(Light(0,3.0,3.4,4.,'#b4b4ff',r=.8,range=6))
     def up(t):
-        p=twos(t); low=ramp(p,3.75,4.35); F.set(p,drift=.12*t,level=1-.22*ramp(t,3.2,4.9))
+        p=twos(t); low=ramp(p,3.75,4.35); F.set(p,drift=.12*t,level=1-.22*ramp(t,3.2,4.9)-.06*ramp(t,4.9,5.9)); bi=ramp(p,4.72,5.02)*(1-ramp(p,5.04,5.62)); sink=ramp(p,5.04,5.74)   # after the last word: a small breath, then the shoulders sink
         yaw,fr=flip(p,.92,1.62); w.back(not fr)
         # looking round, seen from behind
         a=kf(p,(0.,-1.),(.12,-1.),(.40,.9),(.66,.9),(.86,.2),(1.,0)); w.root.yaw=yaw+(13*a if not fr else 0); w.neck.rot=(-5*a if not fr else 0); w.head.x=.035*a if not fr else 0; w.root.z=.02*abs(math.sin(math.pi*clamp((p-.12)/.28)))+.03*math.sin(math.pi*clamp((p-.92)/.62))
         if fr:
-            lk=kf(p,(1.6,(0,.1)),(2.75,(0,.1)),(2.95,(-1.,.5)),(3.45,(-1.,.5)),(3.8,(0,-1.)),f=smooth); act(w,p,eyes='shut' if low>.55 else 'open',look=lk,turn=-.28*ramp(p,2.8,3.1)*(1-ramp(p,3.6,3.95)),mouth_='shut' if low<.5 else 'sad',brow=-.2-.3*low,seed=12)
-            w.neck.rot=-1.5*low; w.head.z=-.035*low; w.feat.z=-.034*low; w.hf.z=-.026*low; w.front(w.armL); w.front(w.armR); up_=out(ramp(p,1.55,2.1,lambda x:x),2); w.reach(w.armL,-.20+.15*up_,.42+.10*up_-.02*low,10); w.reach(w.armR,.20-.15*up_,.42+.10*up_-.02*low,-10)
+            lk=kf(p,(1.6,(0,.1)),(2.75,(0,.1)),(2.95,(-1.,.5)),(3.45,(-1.,.5)),(3.8,(0,-1.)),f=smooth); act(w,p,eyes='shut' if low>.80 else 'down' if low>.30 else 'open',look=lk,turn=-.28*ramp(p,2.8,3.1)*(1-ramp(p,3.6,3.95)),mouth_='shut' if low<.5 else 'sad',brow=.2+.45*low+.12*sink,seed=12)
+            w.neck.rot=-1.5*low-1.3*sink; w.neck.z=.80+.007*bi-.016*sink; w.head.z=-.035*low-.004*sink; w.feat.z=-.034*low-.007*sink; w.hf.z=-.026*low-.005*sink; w.front(w.armL); w.front(w.armR); up_=out(ramp(p,1.55,2.1,lambda x:x),2); w.reach(w.armL,-.20+.15*up_,.42+.10*up_-.02*low+.006*bi-.010*sink,10); w.reach(w.armR,.20-.15*up_,.42+.10*up_-.02*low+.006*bi-.010*sink,-10); w.armL['up'].z=w.armR['up'].z=.74+.006*bi-.017*sink
         else: w.head.z=w.feat.z=w.hf.z=0
-        breathe(w,p); f_=ramp(t,1.15,2.3); key.power=2.2+7.6*f_; L.power=1.5-.5*f_; R.power=1.3-.4*f_
-        z=smoother(t/c.dur); D=12.3-3.9*z; look(S,0,1.6-.1*z,K+D,0,1.56-.34*z,K,fov=FOV,ap=.055+.03*ramp(t,2.8,4.8),focus=D)
+        breathe(w,p); w.hip.sz+=.010*bi-.012*sink; f_=ramp(t,1.15,2.3); key.power=2.2+7.6*f_; L.power=1.5-.5*f_; R.power=1.3-.4*f_
+        z=smoother(t/6.5); D=12.3-3.9*z; look(S,0,1.6-.1*z,K+D,0,1.56-.34*z,K,fov=FOV,ap=.055+.03*ramp(t,2.8,4.8),focus=D)
     c.snd('hush',0.,.5,0,'the street noise sinks away; a very soft electric hum of many lamps'); c.snd('paper',1.12,.35,0,'the puppet turns round')
     return up
 # ------------------------------------------------------------------ the bank, arranged for these four shots
@@ -185,6 +185,7 @@ def office(S,day='5',num='12',rain=False,ppu=300):
         # sun through another window (outside the picture): its bars fall across the wall and the counter
         b.sun=S.light(Light(-7.2,5.0,6.4,120.,'#ffd48a',r=.07)); go=S.node(x=-3.30,z=3.17,d=3.1); go.sheet(cut(rrect(-3.2,-3.4,5.25,6.6,0),*[poly([(a+.42*z_,z_) for a,z_ in ((-.36+i*.245,-.31+j*.325),(-.36+i*.245+.21,-.31+j*.325),(-.36+i*.245+.21,-.31+j*.325+.285),(-.36+i*.245,-.31+j*.325+.285))]) for i in range(3) for j in range(2)]),'#8a8f86',ppu=90,wob=0,th=0)
     S.ao=.8; return b
+CHEEK=(42,164,14,-.045,.085,1.2)   # the clerk's hand on her cheek: shoulder, elbow, wrist, shoulder shifted by x,z, forearm a little longer (seen from the front it leans toward us)
 def bankshot(c,again):
     """s2c and s2d: the same picture, another day. Different: day, weather, number, umbrella, bandaged hand"""
     S=c.S; b=office(S,'19' if again else '5','47' if again else '12',again); cid='c2' if again else 'c1'; t0=c.at(cid); T=c.syl(cid)
@@ -198,13 +199,13 @@ def bankshot(c,again):
         p=twos(t); b.weather(p)
         # --- the clerk: sees the hand, is startled, is kind
         eh=over(ramp(p,t0-.10,t0+.14,lambda x:x),2.6)*(1-ramp(p,T[3]+.05,T[3]+.45)); tilt=ramp(p,T[2]-.05,T[2]+.30); done=ramp(p,2.3,2.6) if not again else 0
-        hand=ramp(p,t0-.05,t0+.16)*(1-ramp(p,1.95,2.25) if not again else 1); take=(ramp(p,2.06,TAKE)-ramp(p,TAKE+.04,PUT)) if not again else 0; wr=0 if again else ramp(p,2.75,3.0)
-        k.hip.z=.035*max(0,eh)-.012*tilt; k.hip.rot=7.0*take+(2.2 if not again else -1.0)*tilt*(1-done)+1.0; k.neck.rot=(7 if not again else -9)*tilt*(1-done)+3*wr
+        hand=over(ramp(p,t0-.08,t0+.40,lambda x:x),.9)*(1-ramp(p,1.90,2.30) if not again else 1); take=(ramp(p,2.06,TAKE)-ramp(p,TAKE+.04,PUT)) if not again else 0; wr=0 if again else ramp(p,2.75,3.0)
+        k.hip.z=.035*max(0,eh)-.012*tilt; k.hip.rot=7.0*take+(2.2 if not again else -1.0)*tilt*(1-done)+1.0; k.neck.rot=(-5 if not again else -9)*tilt*(1-done)+3*wr
         if again: lk=kf(p,(.22,(-1.,-.1)),(.34,(-1.,-1.)),(.95,(-1.,-1.)),(1.12,(-1.,.1)),(1.55,(-1.,.1)),(1.72,(-1.,-1.)),(2.10,(-1.,-1.)),(2.26,(-1.,0.)))
         else: lk=kf(p,(.36,(-1.,-.1)),(.50,(-1.,-1.)),(1.5,(-1.,-1.)),(1.66,(-1.,0.)),(2.02,(-1.,0.)),(2.16,(-.9,-1.)),(2.6,(-.6,-1.2)),(2.76,(-1.,0.)),(3.02,(-1.,0.)),(3.16,(-.5,-1.2)))
         act(k,p,eyes='open',turn=-.60+.18*wr,look=lk,mouth_=mouth(cid,p-t0,rest='smile' if (p<t0 or p>2.4) else 'shut'),brow=1.1*max(0,eh)+.7*tilt*(1-done),seed=9 if not again else 16)
         # her hand goes to her cheek, the other takes the slip
-        a=hand; k.reach(k.armR,.30-.08*a,.94+.27*a,20*a,elbow=-1)
+        a=hand; k.reach(k.armR,.30,.94,0,elbow=-1); A_=[k.armR[j].rot for j in ('up','lo','hand')]; k.bend(k.armR,*[u_+(v_-u_)*a for u_,v_ in zip(A_,CHEEK[:3])]); k.armR['up'].x=.215+CHEEK[3]*a; k.armR['up'].z=1.10+CHEEK[4]*a; k.armR['lo'].sz=1+(CHEEK[5]-1)*a
         x,z=kf(p,(2.06,(.62,1.05)),(TAKE,(HX+.115,HZ+.0)),(PUT,(.62,1.065)),(3.1,(.60,1.055))); u=ramp(p,TAKE,PUT); grab(k,k.armL,x,z,-20*take,elbow=1); held.visible=TAKE<=p<PUT and not again; held.x=HX+(.52-HX)*u; held.z=HZ+(1.115-HZ)*u+.05*math.sin(math.pi*u); held.rot=HR*(1-u)+4*u; held.pitch=-50*inn(u,2); held.d=1.30-.42*u; paper.visible=p>=PUT and not again
         if wr>0:
             v=p-3.0; wx=.012*math.sin(v*23)+.05*((v*1.25)%1) if v>0 else 0; wz=.010*abs(math.sin(v*29)) if v>0 else 0; grab(k,k.armR,.665+wx+.30*(1-wr),1.105+wz+.04*math.sin(math.pi*wr),0,elbow=1); h=world(k.armR['hand'],0,-.05); pen.visible=True; pen.x,pen.z=h[0]-.050,h[1]-.055; b.penrest.visible=False
@@ -262,7 +263,10 @@ def s2b(c):
     S=c.S; r=room(S,night=True,gap=.06,cal='4',sickle_=False); r.door(.065,2.3); r.corr.x,r.corr.z,r.corr.d,r.corr.r=1.90,1.74,-1.42,.035; r.back.glow=.30; r.fill.power=5.2; r.fill.x=-.4; r.cal.z=1.46; r.cal.x=.58
     r.table.x=.0; r.lamp.parent.x=-.60; r.lamp.a.power,r.lamp.b.power=.62,.30; r.lamp.shade.glow=.62
     w=Wife_(S,x=.05,d=1.02,ppu=620); w.sit(); w.root.z=-.10; w.front(w.armL,d=.10); wr=Wrap(w,w.armL); rib=Ribbon(S,64,.042); tail=Ribbon(S,8,.042)
-    h=Husband(S,x=2.6,d=-.36,ppu=240); h.hatz(1); face_light(S,.35,1.25,2.6,.9,range=3)
+    h=Husband(S,x=2.6,d=-.36,ppu=240); h.hatz(.8); face_light(S,.35,1.25,2.6,.9,range=3); h.root.z=-.10
+    # we only see his shadow: a hat cut for the paper door (higher crown, wide and thick brim, a clear step between brim and round head), no ears, no hair
+    h.head.sheets[0].visible=h.low[1].visible=False; h.hat.sheets.clear()
+    h.S(h.hat,blob([(-.198,.0,1),(-.190,.13),(-.145,.222),(-.05,.205),(0,.188),(.05,.205),(.145,.222),(.190,.13),(.198,.0,1)]),'#4b4348',d=0); h.S(h.hat,rrect(-.199,.02,.398,.05,.005),'#2b2427',d=.008,th=.004); h.S(h.hat,blob([(-.435,.030),(-.40,-.022),(-.2,-.040),(0,-.044),(.2,-.040),(.40,-.022),(.435,.030),(.38,.038),(.2,.028),(0,.030),(-.2,.028),(-.38,.038)]),'#544b51',d=.02)
     A,B=.62,3.80   # the winding
     TOP=r.table.h+.030
     # the light that falls through the gap on the floor
@@ -272,12 +276,12 @@ def s2b(c):
         # the hand that is wound: first she turns it and looks at it, it is fine
         w.reach(w.armL,-.035-.02*done,.590+.055*done+.02*show,28+10*show*math.sin(p*9)+8*done,elbow=-1); hx,hz,hd=world(w.armL['hand'],0,-.055)
         ox,od=math.cos(ph),math.sin(ph); w.front(w.armR,d=.10+(.080 if od>=0 else -.040)); pull=math.sin(math.pi*ramp(p,B,B+.30)); X=hx+.030+.135*ox*k+(.13+.05*pull)*(1-k); Z=hz+.005+.035*ox*k-.03*(1-k)-.10*done; X+=.06*done
-        X,Z=(X,Z) if p>=A else (X+(.30-X)*(1-smooth(p/A)),Z+(TOP+.05-Z)*(1-smooth(p/A)))
+        X,Z=(X,Z) if p>=A else (X+(.25-X)*(1-smooth(p/A)),Z+(TOP+.05-Z)*(1-smooth(p/A)))
         grab(w,w.armR,X+.035,Z+.045,0,elbow=1); wr.set(min(u,.999) if p<B+.17 else 1)
         w.neck.rot=2.5+2*math.sin(ph)*.4*k*(p>A)-1.5*done; bow(w,.75-.30*done+.35*ramp(p,4.75,5.25))
         wact(w,p,turn=-.10+.06*ox*k,look=(.1-.3*done,-1.),brow=.45,seed=33); breathe(w,p)
         # cloth: hand -> hand -> table
-        a=np.array(world(w.armL['hand'],.045*(1 if ox>0 else -1),-.055)); b=np.array(world(w.armR['hand'],0,-.06,.02)); L=.72*(1-u)**.9+.07; tail.visible=p>=A-.3 and p<B+.17; rib.visible=p<B+.17
+        a=np.array(world(w.armL['hand'],.045*(1 if ox>0 else -1),-.055)); b=np.array(world(w.armR['hand'],0,-.06,.02)); L=.48*clamp(1-u)**.9+.07; tail.visible=p>=A-.3 and p<B+.17; rib.visible=p<B+.17
         if tail.visible: tail.set([a,a*.5+b*.5+[0,.006,0],b],(-.2,1,0))
         if rib.visible:
             n=60; H=b[1]-TOP; pts=[]; wd=[]

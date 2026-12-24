@@ -31,19 +31,20 @@ WHERE={}   # which space a shot is in
 for k,v in dict(lane='s1a s1b s1d s1e s1g s2e s3a s3b s3c s4d s4f s5e s5f s5i',bath='s1c s5g',room='s1f s2b s3d s5a s5b s5c s5d s5h s5j s4c',bank='s2c s2d s3e s3f',classr='s4a',field='s4b s4g',snow='s6a s6b s6c s6d s6e s6f s6g s6h s6i',mind='s2a s4e').items():
     for n in v.split(): WHERE[n]=k
 # voice levels relative to the common -20 dB of the clips
-VG=dict(n=0.,w=-.5,h=0.,c=-2.5,t=-2.,g=-6.,o=-3.,l=-.5); VX=dict(h7=-12.,w3=-5.,w2=-1.,w4=-.5,h6=-3.,h1=1.5,w5=2.5,w6=1.5,h2=1.5,h4=1.,h5=1.,w7=.5,w9=0.,l3=.5,n6=-.5)
+VG=dict(n=0.,w=-.5,h=0.,c=-2.5,t=-2.,g=-6.,o=-3.,l=-.5); VX=dict(h7=-15.,n6a=-.5,n6b=-.5,w3=-5.,w2=-1.,w4=-.5,h6=-3.,h1=1.5,w5=2.5,w6=1.5,h2=1.5,h4=1.,h5=1.,w7=.5,w9=0.,l3=.5)
+SPOKEN=('n15',)      # her last line is no longer a thought: she says it aloud into the snow
 def voices():
     dry=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}; key=np.zeros(NT,np.float32); keys=np.zeros(NT,np.float32)
     for n,d,q in timeline.TL:
         for c in q:
             if len(c)>2: continue
-            id_=c[0]; x,sr=sf.read(VO+id_+'.wav'); assert sr==SR; k=id_[0]; g=db(VG[k]+VX.get(id_,0.)); t=S[n]+c[1]; vo=k in 'nl'; room='mind' if vo else WHERE[n]
+            id_=c[0]; x,sr=sf.read(VO+id_+'.wav'); assert sr==SR; k=id_[0]; g=db(VG[k]+VX.get(id_,0.)); t=S[n]+c[1]; vo=k in 'nl' and id_ not in SPOKEN; room='mind' if vo else WHERE[n]
             x=bp(x,90 if k in 'nwcgto' else 75); x=x+.16*bp(x,2500)                                   # a little presence
             if vo: x=x+.18*bp(bp(x,None,260),110)                                                  # closeness
             if id_=='h7': x=bp(x,250,3800)
             p={'c':.30,'g1':-.4,'g2':.35,'g3':-.15,'g4':.55,'t':-.3,'o':-.25}.get(id_,{'c':.30,'t':-.3,'o':-.25}.get(k,0.)); 
             if n in('s1a','s1c','s1e'): p=.12 if k=='h' else -.12
-            y=pan(x,p)*g; r,s=ROOMS[room]; put(dry,y,t); put(wet[room],y*(s*(.55 if vo else 1.)),t); e=np.abs(x)*g; put(key if vo or k in 'wclto' else keys,e.astype(np.float32),t)
+            y=pan(x,p)*g; r,s=ROOMS[room]; put(dry,y,t); put(wet[room],y*(s*(.55 if vo else 1.)),t); e=np.abs(x)*g; put(key if vo or k in 'nwclto' else keys,e.astype(np.float32),t)
     for k,(r,s) in ROOMS.items():
         if abs(wet[k]).max()>0: w=np.stack([oaconvolve(wet[k][:,c],r[:,c])[:NT] for c in range(2)],1); dry+=w.astype(np.float32)
     return dry,key,keys
@@ -68,14 +69,14 @@ BANK={}
 def bank():
     # name: (slices, level in dB of the loud part)
     B=BANK
-    B['step_shoe']=([bp(q,90,5200) for q in cutouts('steps_shoe',post=.16)],-25); B['step_rubber']=([bp(q,140,5000) for q in cutouts('steps_rubber',post=.14)],-29); B['step_snow']=([bp(q,120,7500) for q in cutouts('steps_snow',post=.10,mx=.62)],-25)
+    B['step_shoe']=([bp(q,90,5200) for q in cutouts('steps_shoe',post=.16)],-25); B['step_rubber']=([bp(q,140,5000) for q in cutouts('steps_rubber',post=.14)],-29); B['step_snow']=([bp(q,120,7500) for q in cutouts('steps_snow',post=.08,mx=.40)],-25)
     B['pop']=([q for q in cutouts('pop',post=.12)],-20); B['fold']=([q for q in cutouts('pop',post=.10)]+[q for q in cutouts('fold',post=.12,mx=.4)],-27)
     B['lamp_on']=([bp(q,120,7000) for q in cutouts('lamp_on',post=.35)],-24); B['lamp_off']=([bp(q,90,3600) for q in cutouts('lamp_on',post=.25)],-25)
-    B['wind']=([fade(fxload('wind'),.8,1.5)],-22); B['flutter']=([fade(fxload('flutter'),.05,.6)],-20); B['bump']=([fade(fxload('bump')[int(.90*SR):int(1.30*SR)],.003,.12)],-10)
+    B['wind']=([fade(fxload('wind'),.8,1.5)],-22); B['flutter']=([fade(fxload('flutter')[int(1.95*SR):int(3.45*SR)],.05,.5)],-20); B['bump']=([fade(fxload('bump')[int(.90*SR):int(1.30*SR)],.003,.12)],-10)
     B['cloth']=([fade(fxload('cloth')[int(a*SR):int((a+.85)*SR)],.03,.15) for a in (.38,1.92,3.35)],-30); B['paper']=([fade(fxload('paper')[int(a*SR):int((a+b)*SR)],.02,.12) for a,b in ((.70,.55),(1.60,.4),(2.80,.35),(3.25,.4))],-26)
     B['stamp']=([fade(fxload('stamp')[int(.13*SR):int(.55*SR)],.003,.12)],-16); B['chalk']=([fade(fxload('chalk'),.03,.15)],-25); B['pen']=([fade(fxload('pen')[int(a*SR):int((a+b)*SR)],.02,.1) for a,b in ((.03,.95),(1.12,.5),(1.92,1.))],-30)
     B['door_slide']=([bp(fade(fxload('cloth')[int(1.9*SR):int(2.75*SR)],.05,.2),200,2500)],-30); B['sickle']=([fade(fxload('sickle')[:int(1.2*SR)],.01,.3)],-22); B['whoosh']=([fade(fxload('whoosh')[int(1.0*SR):int(1.75*SR)],.08,.25)],-24); B['drop']=([fade(fxload('drop')[int(.48*SR):int(.9*SR)],.003,.15)],-23)
-    B['bus_come']=([fade(fxload('bus_come'),.6,.5)],-20); B['bus_go']=([fade(fxload('bus_go'),.05,1.6)],-20); B['rain']=([fade(fxload('amb_rain'),.3,.6)],-30); B['tap']=([bp(q,150,3500) for q in cutouts('stamp',post=.12)],-26)
+    B['bus_come']=([fade(fxload('bus_come')[int(2.4*SR):],.9,.5)],-20); B['bus_go']=([fade(fxload('bus_go')[int(1.0*SR):],.25,1.6)],-20); B['rain']=([fade(fxload('amb_rain'),.3,.6)],-30); B['tap']=([bp(q,150,3500) for q in cutouts('stamp',post=.12)],-26)
     for k,a,b,l in (('sigh',.18,1.15,-31),('puff',.28,1.20,-31),('gasp',.0,.95,-29),('breath',.92,1.80,-34),('sniff',.78,2.35,-29),('chuckle',.70,2.10,-25)): B[k]=([fade(fxload(k)[int(a*SR):int(b*SR)],.02,.12)],l)
     g=ROOT+'/audio/voice/giggle.wav'
     if os.path.exists(g): B['giggle']=([st(sf.read(g)[0])],-22)
@@ -87,7 +88,7 @@ def bank():
 ALIAS=[(r'^hush|hum$','hush'),(r'sigh','sigh'),(r'puff','puff'),(r'gasp','gasp'),(r'breath|exhale','breath'),(r'sniff|sob','sniff'),(r'chuckl','chuckle'),(r'giggl|laugh','giggle'),(r'^hat','cloth'),(r'shimmer|twinkle','chime'),(r'rustle','flutter'),(r'snow','step_snow'),(r'rubber','step_rubber'),(r'shoe|step','step_shoe'),(r'fold','fold'),(r'pop|letter','pop'),(r'lamp.*off|light.*off','lamp_off'),(r'lamp|light|click','lamp_on'),(r'flutter|leaves|petal','flutter'),(r'wind|breeze','wind'),(r'bump|knock|thud','bump'),(r'cloth|sleeve|bandage|scarf|curtain|fabric','cloth'),(r'paper|envelope|page|book','paper'),(r'stamp|seal','stamp'),(r'chalk','chalk'),(r'pen|write','pen'),(r'door|slide','door_slide'),(r'sickle|cut','sickle'),(r'whoosh|fly','whoosh'),(r'drop|tear|drip','drop'),(r'bus.*(go|leave)','bus_go'),(r'bus.*door','lamp_off'),(r'bus','bus_come'),(r'rain','rain'),(r'tap|put|cup|touch','tap'),(r'chime|sparkle|bell','chime'),(r'gulp|swallow','gulp')]
 def shot_sounds():
     """sound events registered while the shots are built (cached per module version)"""
-    import hashlib; mods=[m for m in ('s1','s2','s3','s4','s5','s5r','s6','s7') if os.path.exists(f'{HERE}/{m}.py')]; key=hashlib.md5(b''.join(open(f'{HERE}/{m}.py','rb').read() for m in mods)+open(f'{HERE}/timeline.py','rb').read()+open(VO+'lines.json','rb').read()).hexdigest()[:12]; p=f'{CACHE}/snds_{key}.json'
+    import hashlib; mods=[m for m in ('s1','s2','s3','s4','s5','s5r','s6','s6x','s7') if os.path.exists(f'{HERE}/{m}.py')]; key=hashlib.md5(b''.join(open(f'{HERE}/{m}.py','rb').read() for m in mods)+open(f'{HERE}/timeline.py','rb').read()+open(VO+'lines.json','rb').read()).hexdigest()[:12]; p=f'{CACHE}/snds_{key}.json'
     if not os.path.exists(p):
         import film; film.load(); o={}
         for n,_,_ in timeline.TL:
@@ -104,8 +105,9 @@ EXTRA=[('s1a','pop',x,.9,-.1+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s1
     ('s3b','lamp_off',_o[7],1.,-.25),('s3b','lamp_off',_o[10],1.,0.),('s3b','lamp_off',_o[11],1.,.25),
     ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2c','pen',3.02,.8,.35)]
 FXG=5.   # all effects a little louder
-DIES={('s3a','wind'):(6.7,8.4),('s3a','flutter'):(6.7,8.4)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
+DIES={('s3a','wind'):(6.7,8.4),('s3a','flutter'):(6.7,8.4),('s6f','bus_go'):(1.3,2.75)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
 CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.}   # in s1g one must not know yet whether she laughs or cries
+CHALK=dict(s4a=.50,s4b=.38)     # how long a chalk line is drawn, where the shot does not say it
 def lowpass(x,fc):
     from scipy.signal import butter,sosfiltfilt
     return sosfiltfilt(butter(3,fc,'low',fs=SR,output='sos'),x,axis=0).astype(np.float32)
@@ -120,6 +122,9 @@ def effects(log=print):
             m=int((S[n]+D[n]-S[n]-tt)*SR); f=int(.16*SR); m=max(m,f)
             if len(x)>m: x=x[:m].copy(); x[-f:]*=np.linspace(1,0,f)[:,None]**1.5
         if (n,k) in DIES: a_,b_=DIES[(n,k)]; q_=tt+np.arange(len(x))/SR; x=x*(np.clip((b_-q_)/(b_-a_),0,1)**1.6)[:,None].astype(np.float32)
+        if k=='chalk':  # the scratching stops with the line
+            u=re.search(r'until ([\d.]+)',note or ''); u=(float(u.group(1))-tt) if u else CHALK.get(n,.5); m=int((u+.08)*SR); f=int(.08*SR)
+            if len(x)>m>f: x=x[:m].copy(); x[-f:]*=np.linspace(1,0,f)[:,None]
         if (n,k) in MUFFLED: x=lowpass(x,MUFFLED[(n,k)])
         if k not in('wind','bus_come','bus_go','rain','hush'): 
             room=WHERE.get(n,'room'); put(wet[room],x*ROOMS[room][1]*1.2,S[n]+tt-.012)
