@@ -17,11 +17,11 @@ def snowcap(n,x0,x1,z,h=.12,d=.0,seed=0,drop=.05):
 def s6g(c):
     """the place she looks up to at the end of s6f, seen from close by: the same lanterns (kit.Lanterns, 4.2 times larger), the same wall, sun and lamp light. The first syllable lifts its hat to her and its lamp burns brighter while it does"""
     from s6 import halo,hsets
-    S=c.S; Q=1.52/.36; w,h=1.52,.42*Q; X0,ZC=-.42,1.60; WD=.95-.62*Q
+    S=c.S; Q=1.52/.36; w,h=1.52,.42*Q; X0,ZC=-.42,1.60; WD=.95-.62*Q; c.spp=(20,64)      # soft flakes near the lens
     S.amb='#b4cef6'; S.ambk=.45; S.top='#dbe8ff'; S.topk=.30; S.bg='#dbe8f4'; S.fog='#e8eff7'; S.fogk=0.; S.ao=.72; S.light(Light(.78,.60,.86,.92,'#ffdda6',r=.13,sun=True)); S.light(Light(-3.5,3.0,9.,9,'#e8efff',r=2.))
     S.sheet(rrect(-7.,-4.,14.,9.,.03),'#8f9c8a',d=WD,th=.2,ppu=70,warp=.04,name='wall'); L=[]
     for i,ch in enumerate('행복약'):
-        q=S.node(x=X0+.45*Q*i,z=ZC+h/2+.62,d=.95-.02*i); b=q.node(z=-h/2-.62); q.sheet(rrect(-.022,-.62,.044,3.,0),'#241812',d=-.04,ppu=120); f=b.sheet(rrect(-w/2,-h/2,w,h,.05),'#f2dfb2',emi=AMBER,glow=1.20,trans=.35,ppu=420,gcon=.22,glowlo=.45,lm=40)
+        q=S.node(x=X0+.45*Q*i,z=ZC+h/2+.62,d=.95-.02*i); b=q.node(z=-h/2-.62); q.sheet(rrect(-.022,-.62,.044,3.,0),'#241812',d=-.04,ppu=420,wob=.002); f=b.sheet(rrect(-w/2,-h/2,w,h,.05),'#f2dfb2',emi=AMBER,glow=1.20,trans=.35,ppu=420,gcon=.22,glowlo=.45,lm=40)
         g=rrect(-w/2,-h/2,w,h,.05); b.sheet(cut(g.buffer(.118),g.buffer(-.012)),WOODD,d=.10,th=.12,ppu=420,wob=.006,edge='#5a3a26'); b.sheet(rrect(-w*.36,h/2+.085,w*.72,.19,.04),WOODD,d=.17,th=.14,ppu=300,edge='#5a3a26'); b.sheet(rrect(-w*.30,-h/2-.275,w*.6,.17,.04),WOODD,d=.17,th=.14,ppu=300,edge='#5a3a26')
         fr=b.light(Light(0,0,.76,.45*Q*Q,LAMP,r=1.35,facing=(0,-.25,1),wide=.45)); air=b.light(Light(0,-.35,2.6,.27*Q*Q,LAMP,r=1.5,range=15.)); au=halo(b,.62*Q,d=-.08); hsets(au,.72); L.append((q,b,f,fr,air,au)); P=sorted(polys(affinity.scale(letter(ch),1.36,1.36,origin=(0,0))),key=lambda g:-g.centroid.y)
         if i: b.sheet(union(*P),'#35220a',d=.03,th=.02,ppu=420,wob=0)
