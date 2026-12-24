@@ -11,7 +11,7 @@ def thumb(c):
     T=[('시',-.225,1.595,.315,-9),('끄',.085,1.655,.325,5),('러',.395,1.640,.325,-5),('운',.725,1.668,.330,8),('당',-.160,1.215,.410,-7),('신',.230,1.240,.400,7)]
     for i,(ch,x,z,s,r) in enumerate(T): n=block(S,ch,s,ppu=1000,glow=.30); n.x,n.z,n.d,n.rot=x,z,2.62+.02*i,r
     def up(t):
-        hand(m,m.armR,.262,1.225,168,.12,1.14); m.bend(m.armR,30,172,-6); m.bend(m.armL,-14,10); waist(m,5,.55); m.neck.rot=4; act(m,1.,turn=.42,eyes='shut',mouth_='a',seed=1); m.hat.rot=-6
+        hand(m,m.armR,.262,1.225,168,.12,1.14); m.bend(m.armR,30,172,-6); m.bend(m.armL,-14,10); waist(m,5,.55); m.neck.rot=4; act(m,1.,turn=.42,eyes='shut',mouth_='a',seed=1); m.hat.rot=2
         w.root.z=.13; w.neck.z=.77; w.neck.rot=-6; w.hip.rot=-3; hand(w,w.armL,-.045,.700,177,.125,1.12); w.bend(w.armR,16,40); w.armR['up'].d=-.03
         face(w,1.,lid=.95,look=(-1.7,.7),turn=-.34,brow=-1.1,mouth_='u',puff=.25,seed=5,blink=False)
         look(S,.0,1.41,CD,.0,1.395,2.1,fov=30.5,ap=.012,focus=3.9)

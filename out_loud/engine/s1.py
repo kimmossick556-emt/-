@@ -97,8 +97,12 @@ def hand(p,arm,x,z,ang,d=None,s=1.,elbow=None):
     p.reach(arm,x,z,0,elbow); aim(arm,ang); arm['hand'].sx=arm['hand'].sz=s
     if d is not None: arm['up'].d=d
 class HB(Husband):
-    """the husband of scene 1: brim down"""
-    def build(s): super().build(); s.hatz(1)
+    """the husband of scene 1: brim down. The ears are cut off where the brim covers them, so that no tip looks out above it"""
+    def build(s): s.ears=None; super().build(); e=union(ell(-.232,.2,.04,.055),ell(.232,.2,.04,.055)); s.ears=(s.head.sheets[0],s.S(s.head,clip(e,box(-1,-1,1,.226)),SKIN2,d=-.004)); s.hatz(1)
+    def hatz(s,down=0.,tilt=0.):
+        super().hatz(down,tilt)
+        if s.ears: s.ears[0].visible=down<=.5; s.ears[1].visible=down>.5
+        return s
 class WF(Wife):
     """the wife with more faces: eyes='lid' with s.lid 0 shut .. .5 tired .. 1 open .. 1.2 wide and pupils that really wander, eyes='squeeze', s.puff 0..1 blown cheeks"""
     def build(s,**k): s.puff=0.; s.lid=1.; super().build(**k)
