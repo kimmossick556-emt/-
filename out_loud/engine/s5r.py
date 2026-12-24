@@ -283,7 +283,7 @@ def hatjump(m,u,h=.12,T=.42,tilt=9):
     v=u/T; on=0<v<1; y=4*v*(1-v) if on else 0.; m.hatup=y; m.hat.z=.385+h*y+(.0 if v<1 else -.022*math.exp(-(v-1)*6)*math.cos((v-1)*14) if v<4 else 0.); m.hat.rot=tilt*math.sin(math.pi*clamp(v))*(1 if on else 0)+(0 if v<1 else -5*math.exp(-(v-1)*3)*math.sin((v-1)*9)); m.bald.visible=on
 @shot('s5g',exp=1.08)
 def s5g(c):
-    """replay of s1c, camera at his side of the doors. She comes striding in from the right, sure of herself, her hand (armL, as in s1c) is already on the curtain of 남탕; he sees her, sees the curtain, the hat jumps; 여탕! She does not even stop: she walks on, past him, as if she had always meant to"""
+    """replay of s1c, camera at his side of the doors. She comes from the right, unsure which door it is, her hand (armL, as in s1c) is already on the curtain of 남탕; he sees her, sees the curtain, the hat jumps; 여탕! She hides her face in both hands, exactly as in s1c, and shuffles past him; he is relieved, and he sees what his shout costs her"""
     S=c.S; b=bath(S,1.); T=c.syl('h2'); t0=c.at('h2'); YAW=17.; HANDON=1.10; STOP=T[0]+.06; GO=2.02
     m=Hub(S,x=-.44,d=1.30,ppu=760,bt=.7); m.root.yaw=YAW; w=Wif(S,x=2.2,d=.62,ppu=700,bt=-.7); w.root.yaw=YAW
     sh=Shout(S,'여탕',T,(-.40,1.36),[(-1.27,1.845,.275,-7),(-.94,1.87,.275,6)],d=1.45,hold=1.2)      # over the door he points at
@@ -300,15 +300,15 @@ def s5g(c):
         k0=k
     def up(t):
         p=twos(t); x=X(p); w.root.x=x; w.root.d=D(p); mov=(p<1.10) or p>GO; dist=2.3-x
-        if mov: walk(w,p,dist,step=.20,sway=4.,lift=.05,legs=20)
+        if mov: walk(w,p,dist,step=.20 if p<GO else .17,sway=4. if p<GO else 4.8,lift=.05,legs=20)
         else: stand(w)
         j=p-T[0]; pr=ramp(p,GO-.12,GO+.15)
-        # she: proud and blind, then caught, then prouder still
-        w.nod=round(kf(p,(0,.55),(T[0],.5),(T[0]+.10,.0),(GO-.25,.0),(GO+.1,.75),(c.dur,.6)),2); sm=p<T[0]+.03
-        act(w,p,eyes='smile' if sm else 'wide' if p<GO-.30 else 'open' if p<GO-.08 else 'shut',mouth_='smile' if sm else 'u' if p<GO-.12 else 'shut',look=(-1.,.1) if p<1.62 else (-.6,1.2) if p<1.80 else (-1.2,0),turn=-1.1 if p<GO-.3 else -1.35,brow=.3 if sm else .9 if p<GO-.1 else .4,seed=3,blink=False)
-        w.neck.rot=-4 if sm else kf(p,(T[0]+.03,-4),(T[0]+.12,3),(GO-.15,2),(GO+.12,-8),(c.dur,-6)); w.root.z=.05*math.sin(math.pi*clamp((j-.02)/.18)) if 0<j<.3 else 0.
-        r=ramp(p,.82,HANDON,lambda u:over(u,1.2)); off=ramp(p,GO-.06,GO+.22); a=math.sin(dist/.20*math.pi)
-        hx,hz=kf(p,(.80,(-.30,.46)),(HANDON,(-.40,1.00)),(GO-.06,(-.42,.98)),(GO+.25,(-.30,.46))); hand_to(w,w.armL,hx+.05*a*(1-r+off),hz+.02*abs(a)*(1-r+off),-150*r*(1-off)-10,.06 if r>0 else -.02); hand_to(w,w.armR,.27-.07*a,.46,8-14*a,.05)
+        # she: which one is it? this one, perhaps. Then the shout: both hands in front of her face (the same gesture as in s1c)
+        HF=GO-.16; fr=smooth((p-HF+.05)/.14); w.nod=round(kf(p,(0,.30),(.70,.45),(T[0],.40),(T[0]+.10,.05),(HF,.0),(HF+.12,-.35),(c.dur,-.35)),2); sm=p<T[0]+.03
+        act(w,p,eyes='open' if sm else 'wide' if p<HF else 'shut',mouth_='shut' if sm else 'u' if p<HF else 'sad',look=(-1.1,.9) if p<.62 else (-1.2,.5) if p<1.62 else (-1.0,.5),turn=-1.1 if p<HF else -1.0,brow=.55 if sm else .95,seed=3,blink=False)
+        w.neck.rot=kf(p,(0,-2),(.70,-4),(T[0]+.03,-4),(T[0]+.12,3),(HF,2),(HF+.12,5),(c.dur,4)); w.root.z=.05*math.sin(math.pi*clamp((j-.02)/.18)) if 0<j<.3 else 0.; w.neck.z=.80-.035*fr; w.hip.rot+=4.5*smooth((p-GO)/.2)
+        r=ramp(p,.82,HANDON,lambda u:over(u,1.2)); a=math.sin(dist/.20*math.pi); LR=(-.30+.05*a,.46+.02*abs(a),-10,-.02,1.); LC=(-.40,1.00,-160,.06,1.); RR=(.27-.07*a,.46,8-14*a,.05,1.); HL,HR=(-.215,.930,178,.215,1.42),(-.030,.925,190,.205,1.42)
+        pose(w,w.armL,*kf(p,(.80,LR),(HANDON,LC),(HF,LC),(HF+.13,HL)),elbow=1 if p>HF else None); pose(w,w.armR,*kf(p,(HF-.02,RR),(HF+.13,HR)))
         for i,pn in enumerate(b.cur[1].panels): q=ramp(p,HANDON-.02,HANDON+.22)*(1-ramp(p,GO,GO+.10)); s_=p-GO-.05; pn.rot=-(9 if i else 4)*q+(0 if s_<0 else 7*(1 if i else .6)*math.exp(-s_*2.4)*math.sin(s_*8))
         # he: contented, sees her, sees the curtain, the hat jumps, points the other way, breathes out
         SH=.96; u=p-SH; k=over(ramp(p,T[0]-.18,T[0]+.04,lambda q:q),1.5) if p>T[0]-.18 else 0.; an=ramp(p,SH,SH+.14)*(1-ramp(p,T[0]-.10,T[0]+.02)); pu=sum(math.exp(-abs(p-q)*9) for q in T); rel=ramp(p,2.10,2.45); fo=kf(p,(GO,1.95),(c.dur-.1,.35))
@@ -564,7 +564,7 @@ def s5i(c):
     PNT=(-.47,1.62,218,.02,1.08)
     HMR=(.082,.770,205,.135,1.38); HML=(-.088,.780,157,.145,1.38)
     # his free arms: (elbow, wrist, direction of the hand, its size)
-    BROW=(-.405,1.390,-.150,1.545,128,1.18); AIR=(-.52,1.36,-.42,1.66,170,1.1); TEMPLE=(-.470,1.235,-.285,1.440,150,1.18); CHEEK=(-.335,1.035,-.150,1.222,148,1.22); FLY=(.50,1.36,.62,1.62,160,1.1); SIDE=(.33,.94,.31,.70,5,1.05); KNEE=(.430,1.000,.300,1.120,-28,1.08)
+    BROW=(-.405,1.390,-.150,1.545,128,1.18); AIR=(-.52,1.36,-.42,1.66,170,1.1); TEMPLE=(-.470,1.235,-.285,1.440,150,1.18); CHEEK=(-.335,1.035,-.150,1.222,148,1.22); FLY=(.50,1.36,.62,1.62,160,1.1); SIDE=(.33,.94,.31,.70,5,1.05); KNEE=(.450,1.020,.400,.790,8,1.08)
     def up(t):
         p=twos(t); u=p-BU; after=u>=0; two=p>=2.04; sp=spring(u,1.25,1.5) if after else 0.
         # ---------- he walks: the beam (0-.17), her (.25-1.5), too late (1.58)

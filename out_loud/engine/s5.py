@@ -438,6 +438,7 @@ class HerNear(Wife):
                 bx,bz,r=ex+.0225,z0+.0010-.004*bead,.0085*bead; s.S(F,blob([(bx,bz+1.5*r),(bx-.72*r,bz+.1*r),(bx-.55*r,bz-.75*r),(bx,bz-1.05*r),(bx+.55*r,bz-.75*r),(bx+.72*r,bz+.1*r)]),'#ffe9cf',d=.0095,emi='#ffcf98',glow=.13,glowlo=1.,**k1); s.S(F,cut(ell(bx,bz-.1*r,.72*r,.98*r),ell(bx-.10*r,bz+.12*r,.70*r,.95*r)),'#b0703c',d=.0100,**k1); s.S(F,ell(bx-.22*r,bz+.18*r,.21*r,.28*r),'#ffffff',d=.0105,emi='#ffffff',glow=.9,glowlo=1.,**k1)
 @shot('s5j',exp=.98)
 def s5j(c):
+    glyph.LEAST=set('요끄러')      # big letters: no stroke is split along its length
     S=c.S; T3=c.syl('l3'); T3=T3+[T3[-1]+.20]; HIT=3.69; W0,W1=4.27,4.83; CUT0,CUT=4.75,5.5; tears=Tears(S)      # T3: when each of the eight signs is folded, the '?' last; HIT: the tear lands; W0..W1: the sleeve; CUT: her face
     # his last line has no caption: his voice folds it together on the paper, sign by sign (Syl, as in s5b); from the tear on the same strokes swim (Swim)
     # ---- the page: his last sentence, big

@@ -30,6 +30,9 @@ def s1a(c):
     # her steps stop (.75), then his (.917), then nothing is heard until he shouts. In this silence he looks back at her (1.08-1.42; s5f tells why)
     HX=lambda t:.95*out(clamp(t/.95),1.6); WX=lambda t:.85*out(clamp(t/.76),1.6); steps_of(c,HX,.34,0,.88,'step_shoe',.9,-.35); c.snd('step_shoe',.917,.8,-.3,'his last step, after hers'); steps_of(c,WX,.26,0,.72,'step_rubber',.6,-.6); c.snd('step_rubber',.75,.6,-.55,'her last step')
     c.snd('lamp_on',WIN,.5,-.55,'a window over her head lights up: a neighbour'); c.snd('step_rubber',T[3]+.20,.45,-.5,'she lands after her little jump'); c.snd('whoosh',JUMP,.35,.3,'the letter 국 leaps up out of the picture')
+    # she looks at the note in her hand, then up at the lanterns: the strokes try to become letters, and slip apart again. So nobody takes the scattered signs for a mistake of the picture
+    TRY=lambda p,i:.44*smooth((p-1.00-.05*i)/.28)*(1-smooth((p-1.40-.045*i)/.20))
+    c.snd('flutter',.98,.30,.1,'the written strokes stir, dry paper, small'); [c.snd('fold',1.44+.045*i,.45,-.15+.12*i,'and slip apart again, tiny') for i in range(4)]
     hop=lambda u,L=.20: math.sin(math.pi*clamp(u/L)) if u>0 else 0.
     def up(t):
         p=twos(t); hx=-2.35+HX(p); wx=-3.40+WX(p); m.root.x=hx; w.root.x=wx; stand(m); stand(w); bk=ramp(p,1.02,1.17)-ramp(p,1.415,1.50)
@@ -38,12 +41,12 @@ def s1a(c):
         k=over(ramp(p,t0-.25,t0+.05,lambda x:x)) if p>t0-.25 else 0; punch=sum(a*math.exp(-abs(p-x)*9) for x,a in zip(T,AM)); m.bend(m.armR,8+128*k+4*punch,-6-8*k); m.neck.rot=5*k-3*punch+3*bk; m.hip.rot+=-1.5*k; m.hip.sz=1+.014*punch; act(m,p,turn=.25+.35*k-1.40*bk,mouth_=mouth('h1',p-t0),seed=1); m.hat.rot=2*punch
         # she: ducks at every syllable, eyes squeezed, then looks whether the neighbours have heard it; at last one has
         fl=sum(a*math.exp(-(p-x)*5.5)*(p>=x) for x,a in zip(T,AM)); held=.35*ramp(p,T[1],T[1]+.2)+.35*ramp(p,T[3],T[3]+.2)+.35*ramp(p,5.0,5.2); du=min(1.35,fl+held*.6)
-        sq=any(x<=p<x+d for x,d in zip(T,(.21,.21,.25,.30))); tu,lx,lz,li,br=kf(p,(T[0]-.02,(.45,.8,.5,1.,0.)),(T[0]+.04,(.20,0.,0.,1.,.4)),(T[0]+.24,(.20,0.,0.,1.,.6)),(T[0]+.36,(-.55,-1.7,.5,1.15,.8)),(T[0]+.62,(-.55,-1.7,.5,1.1,.8)),(T[0]+.76,(.40,1.3,.4,1.,.3)),(T[1],(.40,1.3,.4,1.,.3)),(T[1]+.21,(.10,0.,.2,1.1,.7)),(T[1]+.30,(-.30,-1.8,.6,1.1,.8)),(T[2]-.10,(-.30,-1.8,.6,1.1,.8)),(T[2],(.20,0.,-.5,1.,.7)),(T[2]+.24,(.20,.2,-1.4,.7,.8)),(T[3]-.05,(.20,.3,-1.5,.6,.8)),(T[3]+.30,(-.10,-.6,1.2,1.2,1.)),(T[3]+.42,(-.50,-1.2,2.4,1.25,1.)),(5.02,(-.50,-1.2,2.4,1.25,1.)),(5.16,(.10,.3,-1.4,.55,.9)),(5.6,(.06,.2,-1.2,.6,.8)))
+        sq=any(x<=p<x+d for x,d in zip(T,(.21,.21,.25,.30))); tu,lx,lz,li,br=kf(p,(.84,(.50,1.25,-1.15,.80,.25)),(.96,(.50,1.25,.95,1.12,.75)),(1.42,(.50,1.25,.95,1.12,.75)),(1.60,(.48,1.1,.85,1.,.15)),(T[0]-.02,(.48,1.1,.85,1.,.15)),(T[0]+.04,(.20,0.,0.,1.,.4)),(T[0]+.24,(.20,0.,0.,1.,.6)),(T[0]+.36,(-.55,-1.7,.5,1.15,.8)),(T[0]+.62,(-.55,-1.7,.5,1.1,.8)),(T[0]+.76,(.40,1.3,.4,1.,.3)),(T[1],(.40,1.3,.4,1.,.3)),(T[1]+.21,(.10,0.,.2,1.1,.7)),(T[1]+.30,(-.30,-1.8,.6,1.1,.8)),(T[2]-.10,(-.30,-1.8,.6,1.1,.8)),(T[2],(.20,0.,-.5,1.,.7)),(T[2]+.24,(.20,.2,-1.4,.7,.8)),(T[3]-.05,(.20,.3,-1.5,.6,.8)),(T[3]+.30,(-.10,-.6,1.2,1.2,1.)),(T[3]+.42,(-.50,-1.2,2.4,1.25,1.)),(5.02,(-.50,-1.2,2.4,1.25,1.)),(5.16,(.10,.3,-1.4,.55,.9)),(5.6,(.06,.2,-1.2,.6,.8)))
         face(w,p,lid=li,look=(lx,lz),turn=tu,brow=br,eyes='squeeze' if sq else None,mouth_='shut' if p<T[3] or sq and p<T[3]+.2 else 'u' if p<4.98 else 'sad',seed=2,blink=p<T[0]); breathe(w,p)
         w.neck.z=.80-.052*du; w.neck.rot=5.5*fl*(1 if p<T[3] else .8)+3.5*ramp(p,T[3]+.30,T[3]+.44)*(1-ramp(p,5.02,5.16)); w.hip.sz=(1-.035*du)*w.hip.sz; w.hip.rot+=2.0*fl; w.root.z=.075*hop(p-T[3]+.001,.24); w.hf.rot=1.8*sum(a*spring(p-x,3.,5) for x,a in zip(T,AM)); w.feat.z=.012*ramp(p,T[3]+.30,T[3]+.44)*(1-ramp(p,5.02,5.16))
         for a in (w.armL,w.armR): a['up'].z=.74+.030*du
         # the lane: lanterns, letters, leaves, window
-        light_up(R,'행복약국',T,p); sh.set(p)
+        light_up(R,'행복약국',T,p,ts=[TRY(p,i) for i in range(4)]); sh.set(p)
         for j,g in enumerate(R['signs']['행복약국'].L):
             sw=hz=0.
             for i,(x,a) in enumerate(zip(T,AM)): q=a*(1. if i==j else .55 if i==3 else .22); u=p-x-.04*abs(i-j); sw+=13*q*spring(u,1.55,2.0); hz+=.075*q*hop(u+.001,.21)

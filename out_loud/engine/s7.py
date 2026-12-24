@@ -24,10 +24,10 @@ def s6g(c):
         q=S.node(x=X0+.45*Q*i,z=ZC+h/2+.62,d=.95-.02*i); b=q.node(z=-h/2-.62); q.sheet(rrect(-.022,-.62,.044,3.,0),'#241812',d=-.04,ppu=120); f=b.sheet(rrect(-w/2,-h/2,w,h,.05),'#f2dfb2',emi=AMBER,glow=1.20,trans=.35,ppu=420,gcon=.22,glowlo=.45,lm=40)
         g=rrect(-w/2,-h/2,w,h,.05); b.sheet(cut(g.buffer(.118),g.buffer(-.012)),WOODD,d=.10,th=.12,ppu=420,wob=.006,edge='#5a3a26'); b.sheet(rrect(-w*.36,h/2+.085,w*.72,.19,.04),WOODD,d=.17,th=.14,ppu=300,edge='#5a3a26'); b.sheet(rrect(-w*.30,-h/2-.275,w*.6,.17,.04),WOODD,d=.17,th=.14,ppu=300,edge='#5a3a26')
         fr=b.light(Light(0,0,.76,.45*Q*Q,LAMP,r=1.35,facing=(0,-.25,1),wide=.45)); air=b.light(Light(0,-.35,2.6,.27*Q*Q,LAMP,r=1.5,range=15.)); au=halo(b,.62*Q,d=-.08); hsets(au,.72); L.append((q,b,f,fr,air,au)); P=sorted(polys(affinity.scale(letter(ch),1.36,1.36,origin=(0,0))),key=lambda g:-g.centroid.y)
-        if i: b.sheet(union(*P),'#170806',d=.03,th=.02,ppu=420,wob=0)
+        if i: b.sheet(union(*P),'#35220a',d=.03,th=.02,ppu=420,wob=0)
         else:
             K=lambda g:affinity.scale(g,1.36,1.36,origin=(0,0)); ring=cut(ell(-.1515,.1235,.1945,.1825),ell(-.1515,.1235,.0795,.0775)); top=union(rrect(-.374,.2285,.444,.110,.054),rrect(-.210,.290,.110,.119,.05)); rest=[g for g in P if not (g.bounds[0]<-.45 and g.centroid.y>0)]
-            x0,z0=-.1515*1.36,.2285*1.36; hat=b.node(x=x0,z=z0,d=.05); hat.sheet(affinity.translate(K(top),-x0,-z0),'#170806',d=0,th=.035,ppu=560,wob=0,round=.02,bevel=1.2); b.sheet(union(K(ring),*rest),'#170806',d=.03,th=.02,ppu=560,wob=0)
+            x0,z0=-.1515*1.36,.2285*1.36; hat=b.node(x=x0,z=z0,d=.05); hat.sheet(affinity.translate(K(top),-x0,-z0),'#35220a',d=0,th=.035,ppu=560,wob=0,round=.02,bevel=1.2); b.sheet(union(K(ring),*rest),'#35220a',d=.03,th=.02,ppu=560,wob=0)
     cam=lambda t:(-.02+.05*smoother(t/c.dur),11.0-.55*smoother(t/c.dur)); sn=Snow(S,46,(-3.4,3.4,-.2,3.9,1.5,4.2),r=(.018,.040),speed=.34,seed=8)
     for q in list(sn.P):       # no flake in front of the letter that greets
         for a in np.arange(0,c.dur+.01,.1):

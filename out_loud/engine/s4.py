@@ -559,13 +559,9 @@ class Tree:
         for i,(x,z,a) in enumerate(keep):
             n=s.n.node(x=x,z=z,d=.02+.05*r.random()+(.04 if i%2 else 0)); R=r.uniform(.115,.150); b=n.node(); l=n.node(); ph=r.random(6)
             fl=union(*[flower(R*.62*math.cos(k*2*math.pi/5+ph[0]*6)*(0 if k==5 else 1),R*.62*math.sin(k*2*math.pi/5+ph[0]*6)*(0 if k==5 else 1),R*.40,k) for k in range(6)]); q=b.sheet(fl,('#f7c6d2','#fbe0e6','#f2adc0')[i%3],ppu=230,trans=.45,wob=.002,th=.008,bevel=1.0,round=.008,flags=CAST); inked(q,230,lambda line,dot:[dot(R*.62*math.cos(k*2*math.pi/5+ph[0]*6),R*.62*math.sin(k*2*math.pi/5+ph[0]*6),.009) for k in range(5)],'#c9607c')
-            A0=math.degrees(math.atan2(math.sin(math.radians(a))-.55,math.cos(math.radians(a)))); AN=[A0+q+r.normal(0,7) for q in (-112,-52,4,60,116)]; LN=[R*q for q in (1.20,1.52,1.70,1.46,1.16)]; lv=union(*[leaf(0,0,L,A,.47) for A,L in zip(AN,LN)],ell(0,0,.018)); p=l.sheet(lv,'#5f9a4a',ppu=230,trans=.45,wob=.002,th=.010,bevel=1.1,round=.010,flags=CAST); inked(p,230,lambda line,dot:[line([(.01*math.cos(A),.01*math.sin(A)),(R*1.15*math.cos(A),R*1.15*math.sin(A))],.005) for A in map(math.radians,AN)],'#3d5a34',.6)
+            A0=math.degrees(math.atan2(math.sin(math.radians(a))-.55,math.cos(math.radians(a)))); AN=[A0+q+r.normal(0,7) for q in (-88,-30,28,84)]; LN=[R*q for q in (1.34,1.72,1.62,1.26)]; p=[]
+            for j in (0,1): e=l.sheet(union(*[leaf(0,0,LN[m],AN[m],.60) for m in (j,j+2)]),'#5f9a4a',d=.014*j,ppu=230,trans=.45,wob=.002,th=.010,bevel=1.1,round=.010,flags=CAST); inked(e,230,lambda line,dot,j=j:[line([(.02*math.cos(A),.02*math.sin(A)),(L*.86*math.cos(A),L*.86*math.sin(A))],.005) for A,L in ((math.radians(AN[m]),LN[m]) for m in (j,j+2))],'#3d5a34',.6); p.append(e)
             wave=clamp((1.75-x)/3.2)*.75+.25*ph[2]; s.K.append(dict(n=n,b=b,l=l,p=p,x=x,z=z,w=wave,ph=ph,g=('#5c9a48','#7fb356','#4a8745')[i%3],a=('#d8512e','#ea8a38','#f2b548','#c9402e')[(i*3+i//4)%4],y=r.uniform(-24,24)))
-        s.per=[]
-        for i,(x,z,rr) in enumerate(((.955,1.375,.084),(1.72,1.50,.088),(.60,1.52,.078),(.12,1.78,.078),(1.93,1.92,.082),(1.18,1.60,.076),(-.30,1.93,.074),(1.60,1.84,.084),(.72,1.98,.076))):
-            n=s.n.node(); n.sheet(stroke([(x,z+rr*.6),(x+.01,z+rr*.6+.07)],.012),'#5a3f30',d=.10,ppu=260,th=.004); q=persimmon(n,x,z,.10,rr,rot=(-8,6,10)[i%3]); c=None
-            if i==0: c=n.sheet(blob([(x-rr*.80,z+rr*.42),(x-rr*.45,z+rr*.95),(x,z+rr*1.10),(x+rr*.5,z+rr*.92),(x+rr*.82,z+rr*.40),(x+rr*.3,z+rr*.55),(x-rr*.3,z+rr*.50)]),'#f7f9fd',d=.145,ppu=300,th=.02,bevel=1.3,wob=.001)
-            s.per.append(dict(n=n,q=q,x=x,z=z,c=c,i=i))
         # single petals, later single leaves
         s.fl=S.node(d=d+.10); s.pt=[]
         for i in range(30): k=s.K[(i*5)%len(s.K)]; h=s.fl.node(); a=h.sheet(blob([(0,-.026,1),(.020,.004),(.010,.026),(0,.020),(-.010,.026),(-.020,.004)]),('#f7c6d2','#fbe0e6','#f2adc0')[i%3],ppu=300,trans=.5,th=.003,wob=.001); b=h.sheet(leaf(-.05,0,.11,0),('#d8512e','#ea8a38','#f2b548')[i%3],ppu=300,trans=.4,th=.004,wob=.001); s.pt.append((h,a,b,k['x']+r.normal(0,.06),k['z']+r.normal(0,.05),r.random(5)))
@@ -574,10 +570,8 @@ class Tree:
         for k in s.K:
             w,ph=k['w'],k['ph']; n=k['n']; a=T1-.26+.34*w; b_=1-ramp(t,a,a+.26); k['b'].visible=b_>.02; k['b'].sx=k['b'].sz=max(.02,b_); k['b'].rot=sway(ph[3])+60*(1-b_)
             g=ramp(t,a+.10,a+.42,lambda v:v); f=ramp(t,T2-.28+.36*w,T2+.06+.36*w); d0=T3-.42+.46*(.55*w+.45*ph[4]); dt=max(0,t-d0); l=k['l']; l.visible=g>0 and (dt==0 or k['z']-3.0*dt*dt>.20); sc=over(g,2.2)*(1-.38*clamp(dt/.35)); l.sx=l.sz=max(.03,sc); l.rot=sway(ph[3])-55*(1-g)+dt*150*(1 if ph[0]>.5 else -1); l.yaw=k['y']*.6+(180*f if f<.5 else -180*(1-f))+(70*math.sin(7*dt+ph[1]*6) if dt>0 else 0); l.pitch=(40*math.sin(9*dt) if dt>0 else 0)
-            k['p'].color=lin(k['g'] if f<.5 else k['a']); k['p'].inkcolor=lin('#35522f' if f<.5 else '#8a3423'); l.x=(-.34*dt+.10*math.sin(6*dt+ph[2]*6)) if dt>0 else 0.; q=k['x']+l.x; l.x+=(clear(q)-q)*smooth(dt/.38); l.z=-3.0*dt*dt; l.d=.25*dt
-        for o in s.per:
-            i=o['i']; a=T2+.10+.045*i; g=over(ramp(t,a,a+.26,lambda v:v),2.4)*(1 if i==0 else 1-ramp(t,T3-.40+.03*i,T3-.16+.03*i)); o['n'].visible=g>.03; o['n'].sx=o['n'].sz=max(.03,g); o['n'].x=o['x']*(1-o['n'].sx); o['n'].z=(o['z']+.12)*(1-o['n'].sz)
-            if o['c'] is not None: u=ramp(t,T3+.20,T3+.60); o['c'].visible=u>0; o['c'].z=-.05*(1-u)
+            for m,e in enumerate(k['p']): e.color=mix(k['g'] if f<.5 else k['a'],'#fff2c8' if f<.5 else '#ffd27a',.10*m); e.inkcolor=lin('#35522f' if f<.5 else '#8a3423')
+            l.x=(-.34*dt+.10*math.sin(6*dt+ph[2]*6)) if dt>0 else 0.; q=k['x']+l.x; l.x+=(clear(q)-q)*smooth(dt/.38); l.z=-3.0*dt*dt; l.d=.25*dt
         for i,(h,a,b,x,z,ph) in enumerate(s.pt):
             late=i%3==2; t0=(T1-.24+.34*ph[0]) if not late else -1.4+2.2*ph[0]; dt=t-t0; v=.95 if not late else .55; sp=dt>0 and t<T2-.3; a.visible=sp; b.visible=False
             if t>=T2-.3: t0=T2+.10+1.05*ph[0]; dt=t-t0; v=.95; b.visible=dt>0
@@ -615,6 +609,11 @@ def s4g(c):
     lt=h.node(x=X0-.62,d=.085); lt.sheet(None,'#e4d2aa',rect=(0,.50,.66,1.84),d=-.012,flags=0,trans=.5,gcon=.2,name='doorpaper'); lt.sheet(lattice(.0,.50,.66,1.34,4,7,.016,.035),'#6b4630',ppu=230,th=.02)
     wd=h.node(x=.30,z=1.22,d=.03); wd.sheet(None,'#d8c49a',rect=(0,0,.32,.36),d=.0,flags=0,gcon=.2,name='winpaper'); wd.sheet(lattice(0,0,.32,.36,3,3,.014,.03),'#6b4630',d=.02,ppu=240,th=.02)
     ev=S.node(d=.95); ev.sheet(union(*[ell(x,1.985,.040) for x in np.arange(-2.6,.98,.17)]),'#8a6242',d=.0,ppu=200,th=.10,bevel=1.3); ev.sheet(rrect(-3.,2.02,4.05,.05,.004),'#4a3226',d=-.03,ppu=150); tiles(ev,-2.9,1.10,2.13,rows=4,r=.092,color='#4d596b',d=.10,seed=3,rise=.082); rsnow=ev.sheet(blob([(-3,2.10),(-2.5,2.075),(-2.0,2.115),(-1.6,2.07),(-1.1,2.11),(-.65,2.065),(-.2,2.105),(.3,2.07),(.75,2.105),(1.02,2.13),(1.12,2.3),(.9,2.9),(-3,2.9)]),'#f7f9fd',d=.155,ppu=170,th=.06,round=.03,bevel=1.5,gcon=.06)
+    # ---- persimmons, peeled and strung up under the eaves in autumn: they stay there in the snow
+    GK=[]
+    for i,(x,m) in enumerate(((.045,5),(.185,4),(.695,5))):
+        n=S.node(x=x,z=1.965,d=.93); b=n.node(); b.sheet(stroke([(0,.02),(.003,-.06*m),(0,-.112*m+.02)],.007),'#efe3c8',d=-.004,ppu=300,th=.004); GK.append((n,b))
+        for j in range(m): q=b.node(z=-.050-.112*j,rot=(-5,4,-2,6,1)[(i+j)%5]); q.sheet(blob([(0,.030),(.031,.022),(.040,-.008),(.022,-.040),(0,-.054,1),(-.022,-.040),(-.040,-.008),(-.031,.022)]),('#e4762b','#d9652a','#ea8a38')[(i*2+j)%3],d=.004*(j%2),ppu=420,th=.03,bevel=1.5,round=.016,wob=.001); q.sheet(union(*[ell(.013*math.cos(k*1.57+.8),.027+.006*math.sin(k*1.57+.8),.013,.008,k*90+45) for k in range(4)]),'#6a4a2c',d=.020,ppu=420,th=.004,wob=0)
     # ---- the porch
     pf=S.node(z=FZ,d=1.05,pitch=-90); pf.sheet(None,'#a3764a',rect=(-3,0,.98,1.10),name='porch',gcon=.35,gscale=.5); [pf.sheet(None,'#6b4a30',rect=(-3,.17*i,.98,.17*i+.010),d=.002,flags=0,name=f'gap{i}') for i in range(1,6)]
     S.sheet(rrect(-3,FZ-.10,3.98,.10,.006),'#8a5f3c',d=1.06,ppu=170,th=.05,gcon=.35); S.sheet(None,'#2c2124',rect=(-3,-.05,.94,FZ-.08),d=.70,name='under'); [S.sheet(rrect(x-.05,-.05,.10,FZ-.03,.006),TB,d=1.0,ppu=150,th=.06) for x in (-1.75,-.05,.88)]
@@ -647,7 +646,7 @@ def s4g(c):
     # ---- light
     key=S.light(Light(4.6,5.6,5.4,50,'#ffffff',r=.9)); fill=S.light(Light(-3.4,2.4,6.4,13,'#ffffff',r=1.8)); fc=face_light(S,WX-.35,1.55,2.3,power=1.1,r=.4,range=2.4); ins=S.light(Light(-.42,1.95,-.30,.5,'#ffae5c',r=.12,range=2.2)); S.ao=.75
     for i,(t0,x) in enumerate(((T[0],'spring to summer'),(T[1],'summer to autumn'),(T[2],'autumn to winter'))): c.snd('tap',t0+.20,.28,.08,x+': notebooks land on the pile'); c.snd('paper',t0+.02,.30,.08,'notebooks')
-    c.snd('pen',.30,.45,-.35,'she writes'); c.snd('pen',1.78,.45,-.35,'she writes'); c.snd('pen',3.02,.45,-.35,'she writes'); c.snd('flutter',T[0]-.22,.40,.3,'the petals fall'); c.snd('pop',T[0]+.02,.45,.4,'green leaves pop out'); c.snd('pop',T[0]+.20,.30,-.1,'more leaves'); c.snd('flutter',T[1]-.22,.55,.3,'the leaves turn over, red'); c.snd('pop',T[1]+.18,.35,.3,'persimmons'); c.snd('wind',T[2]-.45,.55,.2,'the leaves fall'); c.snd('flutter',T[2]-.20,.45,.2,'the leaves fall'); c.snd('cloth',T[0]+.12,.20,-.45,'she lifts her fan'); c.snd('cloth',T[1]+.02,.25,-.35,'a shawl'); c.snd('cloth',T[2]+.05,.35,-.35,'a quilt round her shoulders')
+    c.snd('pen',.30,.45,-.35,'she writes'); c.snd('pen',1.78,.45,-.35,'she writes'); c.snd('pen',3.02,.45,-.35,'she writes'); c.snd('flutter',T[0]-.22,.40,.3,'the petals fall'); c.snd('pop',T[0]+.02,.45,.4,'green leaves pop out'); c.snd('pop',T[0]+.20,.30,-.1,'more leaves'); c.snd('flutter',T[1]-.22,.55,.3,'the leaves turn over, red'); c.snd('pop',T[1]+.18,.35,.3,'persimmons on their strings'); c.snd('wind',T[2]-.45,.55,.2,'the leaves fall'); c.snd('flutter',T[2]-.20,.45,.2,'the leaves fall'); c.snd('cloth',T[0]+.12,.20,-.45,'she lifts her fan'); c.snd('cloth',T[1]+.02,.25,-.35,'a shawl'); c.snd('cloth',T[2]+.05,.35,-.35,'a quilt round her shoulders')
     def up(t):
         p=twos(t); z=smooth(clamp(t/c.dur)); shoot(S,front(-.02-.10*z,1.275+.02*z,1.96-.13*z),ap=.035,focus=None)
         v=sum(ramp(p,a-.28,a+.34) for a in T); key_=round(v,3)
@@ -657,6 +656,7 @@ def s4g(c):
         S.amb=seas(v,('#d9cfd6','#cfe0ea','#cfc4c0','#c0d0ec')); S.ambk=seas(v,(.34,.36,.32,.40)); S.top=seas(v,('#fff0ea','#eaf6ff','#f4ece0','#e6f0ff')); S.topk=seas(v,(.24,.26,.20,.30)); S.bg=seas(v,('#e6dfe6','#bfe0f0','#d8dcdc','#d6deea')); S.fog=S.bg; S.fogk=.012; S.fog0=9
         key.color=seas(v,('#ffe6cf','#fff2cc','#ffd49a','#d3e0ff')); key.power=seas(v,(52.,88.,52.,32.)); key.x=seas(v,(4.4,3.0,5.4,3.6)); key.z=seas(v,(5.4,6.2,4.2,5.6)); key.r=seas(v,(.9,.30,.55,1.2)); fill.color=seas(v,('#ffeef0','#e6f6ff','#ffe6d0','#dce6ff')); fill.power=seas(v,(14.,15.,12.,13.)); ins.power=seas(v,(.45,.35,.7,1.5))
         tree.set(p); snow.n.visible=p>T[2]-.05
+        for i,(n,b) in enumerate(GK): a=T[1]+.12+.09*i; g=over(ramp(p,a,a+.30,lambda q:q),1.5); n.visible=g>.03; n.sz=max(.03,g); n.sx=.5+.5*min(1,g); n.rot=1.6*math.sin(2.1*p+i*1.9)+6*math.exp(-max(0,p-a)*3.)*math.sin(max(0,p-a)*8)*(p>a)
         if snow.n.visible:
             snow.set(p)
             for q_,*_ in snow.P: q_.x=clear(q_.x,q_.d)

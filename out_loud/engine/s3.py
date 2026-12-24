@@ -336,9 +336,10 @@ def s3b(c):
         for l in R[n].lights: l.power=0.
     for n in ('미용실','두부'): paper(R['signs'][n],.72)
     for x in (-1.40,1.33): S.sheet(None,'#1b2448',rect=(x-.22,-.1,x+.22,3.2),d=-.42,name='alley',gcon=.1)      # dark lanes between the houses
-    w=Grief(S,x=0,d=1.35,ppu=640); sc=bundle(w); w.armL['up'].d,w.armR['up'].d=.125,.150
+    w=Grief(S,x=0,d=1.35,ppu=640); sc=bundle(w); ec=sc.node(d=.006); eq=ec.sheet(rrect(-.13,-.075,.26,.15,.004),'#efe0bd',d=0,th=.010,ppu=900,wob=.001,bevel=.8,gcon=.2); eq.flags|=PUPPET; ec.sheet(poly([(-.13,.075),(.13,.075),(0,.0)]),mix('#efe0bd','#ffffff',.25),d=.006,th=.004,ppu=900,wob=0).flags|=PUPPET; w.armL['up'].d,w.armR['up'].d=.125,.150
     key=[S.light(Light(g.hang.x*1.15,1.95,2.55,0.,'#ffb566',r=.22,range=3.2,facing=(0,-.55,-1),wide=.3)) for g in L[:3]]; mo=S.light(Light(-1.9,2.5,4.6,0.,'#a9c2ff',r=.7,range=9))
     glow=[(q,q.glow) for q in R['pharm'].sheets if q.name[:1] in 'dw' and q.name[1:].isdigit()]; inn_=[(l,l.power) for l in R['pharm'].lights]
+    c.snd('paper',OFF[2]+.55+.40,.45,.15,'paper between the folds of the scarf: a corner of an envelope slides out')
     A,B,C,E=OFF[0]+.17,OFF[1]+.22,OFF[2]+.12,OFF[2]+.55      # she looks up at the first, the second, the last one; E: she draws the scarf to her face
     def up(t):
         p=twos(t); lv=[lamp_down(p-x) for x in OFF]; s_=sum(lv[:3])/3
@@ -356,6 +357,7 @@ def s3b(c):
         s=.010*math.sin(math.pi*2*ramp(p,.6,2.6,lambda x:x))      # one thumb strokes the wool
         dz=.124+.111*q; a=1.5-13*q; P=.57; sc.rot=a; sc.x=P*math.sin(math.radians(a))-.03*q; sc.z=dz+P*(1-math.cos(math.radians(a)))
         w.reach(w.armL,.035-.05*q,.662+.093*q,10); w.reach(w.armR,-.045+s-.02*q,.627+.098*q,-10); breathe(w,p,.006)
+        o_=over(ramp(p,E+.34,E+.66),1.2); ec.x=.085+.120*o_; ec.z=.545+.075*o_; ec.rot=34+6*o_; ec.visible=o_>.01      # nobody has seen it yet but us
         z=smoother(t/c.dur); look(S,0,1.18,7.0-.45*z,0,1.19,1.35,fov=30,ap=.05); c.grade=dict(exp=1.12+.25*(1-s_))
     return up
 # ================================================================== s3c  here the shout should come
@@ -418,14 +420,29 @@ def s3c(c):
     T=[.16,.50,.84,1.18,1.50]; tr=Tread(T,WX,step=.36); w=Wif(S,x=WX,d=d+.12); sl=slip(w,w.armR['hand'],w=.17,h=.20,word=PHARM); sl.z=-.125; sl.rot=180
     for i,a in enumerate(T): c.snd('step_rubber',a,(.75,.75,.7,.65,.5)[i],-.62+.06*i,'alone; the last one brings her feet together, then silence' if i==4 else 'her steps, slow, alone')
     S.light(Light(HX+.62,5.2,1.75,100.,'#b9cdff',r=.10,range=8,facing=(-.62,-5.2,-.40),wide=-.9880)); S.light(Light(-4.4,2.6,5.6,10.,'#a9c2ff',r=.7,range=9)); S.light(Light(WX+1.1,1.25,3.7,2.6,'#e6e6fb',r=.5,range=3.4,facing=(-.42,-.12,-1),wide=-.45))
-    br=bare(S,2.12,3.02,6.2,s=.62,r=.165); S.light(Light(.85,2.75,7.2,.55,'#ffe0b8',r=.15,range=1.7)); lf=Rock(S,2.25,3.45,-.55,3.5,HX+.06,d+.02,r=.145); Shaft(S,HX,d-.35,k=.055); onground(S,((-3.3,2.2,20,.09,1),(-.35,1.9,130,.08,2),(.9,.8,40,.08,0),(2.1,1.6,75,.09,1),(-2.0,2.6,200,.08,0)))
-    pf=[Puff(S,.56,0,.87,d+.04,seed=1,k=.30,size=.13,vx=.10,dur=.95),Puff(S,2.88,WX+.27,.87,d+.225,seed=0,k=.42,size=.19,dur=1.35)]
-    c.snd('breath',2.88,.35,-.5,'she had braced herself and held it; now it goes, a small cloud'); c.snd('paper',3.42,.12,-.3,'one dry leaf lands on the empty place, hardly heard')
-    BR=(2.40,2.80)      # the moment when he would shout (as long after her last step as in s1a): out of habit she shuts her eyes and draws in her head. Nothing comes
-    # nobody comes who reads it for her: she lifts the slip a little, looks from its signs to the dark lanterns and back, and lets it sink
-    U0,U1,V0,V1=3.08,3.50,4.33,4.86
+    br=bare(S,2.12,3.02,6.2,s=.62,r=.165); S.light(Light(.85,2.75,7.2,.55,'#ffe0b8',r=.15,range=1.7)); lf=Rock(S,1.72,2.86,-.55,3.5,HX+.06,d+.02,r=.145); Shaft(S,HX,d-.35,k=.055); onground(S,((-3.3,2.2,20,.09,1),(-.35,1.9,130,.08,2),(.9,.8,40,.08,0),(2.1,1.6,75,.09,1),(-2.0,2.6,200,.08,0)))
+    pf=[Puff(S,.56,0,.87,d+.04,seed=1,k=.30,size=.13,vx=.10,dur=.95),Puff(S,2.66,WX+.27,.87,d+.225,seed=0,k=.42,size=.19,dur=1.35)]
+    c.snd('breath',2.66,.35,-.5,'she had braced herself and held it; now it goes, a small cloud'); c.snd('paper',2.84,.12,-.3,'one dry leaf lands on the empty place, hardly heard')
+    BR=(2.32,2.62)      # the moment when he would shout (as long after her last step as in s1a): out of habit she shuts her eyes and draws in her head. Nothing comes
+    # nobody comes who reads it for her. CU: seen from where she stands. All she can do is compare shapes: she holds the slip under the dark lanterns, the same four signs here and there, and lets it sink
+    U0,U1,V0,V1=3.08,3.50,4.33,4.86; CU=72/24; XL,ZL=R['pharm'].x+1.25,1.72; G4=G['행복약국'].L; nl=S.light(Light(XL-.55,2.10,4.75,0.,'#e6eaff',r=.22,range=2.4))
+    def four(q,PX=1500,k=.40):      # 행복 / 약국, every stroke lying exactly as it lies on the lanterns
+        b=q.b; W_,H_=int((b[2]-b[0])*PX),int((b[3]-b[1])*PX); m=np.zeros((H_,W_),np.float32)
+        for i,g in enumerate(G4):
+            n=int(round(k*W_/(1-2*ST_glyph.PAD))); e=ST_glyph.cell('jua-400','행복약국'[i],0.,g.seed*97,n); x0,y0=int(W_*(.5+(-.225,.225)[i%2])-n/2),int(H_*(.485+(-.205,.205)[i//2])-n/2); a0,b0=max(0,x0),max(0,y0); a1,b1=min(W_,x0+n),min(H_,y0+n); m[b0:b1,a0:a1]=np.maximum(m[b0:b1,a0:a1],e[b0-y0:b1-y0,a0-x0:a1-x0])
+        return m
+    q=sl.sheets[0]; q.ink=mask_tex(four(q)); near=S.node(d=3.42); near.visible=False; K_=dict(ppu=1500,wob=0); hk='#efc39c'
+    slv=near.sheet(blob([(-.042,-.150,1),(.052,-.156,1),(.085,-.42,1),(-.050,-.42,1)]),'#d9a3ae',d=-.022,th=.03,round=.012,bevel=1.3,**K_); near.sheet(rrect(-.052,-.172,.112,.030,.010),'#f4e6e6',d=-.014,th=.03,round=.010,bevel=1.3,**K_); near.sheet(blob([(-.052,-.150),(-.060,-.105),(-.036,-.064),(.012,-.056),(.050,-.078),(.056,-.125),(.046,-.156)]),hk,d=-.010,th=.03,round=.014,bevel=1.3,**K_)
+    note=near.node(d=.0); nq=note.sheet(rrect(-.0875,-.100,.175,.205,.003),'#fbf6ea',d=0,th=.006,ppu=1500,gcon=.18,wob=.001,bevel=.4); nq.ink=mask_tex(four(nq,2600)); nq.inkcolor=lin('#25243a'); near.sheet(stroke([(-.036,-.158),(-.046,-.126),(-.040,-.098)],[.040,.036,.030]),hk,d=.012,th=.02,round=.012,bevel=1.3,**K_)
+    for q in near.sheets+note.sheets: q.flags|=PUPPET
+    c.snd('paper',CU+.06,.30,-.1,'she holds the slip up to the lanterns'); c.snd('cloth',CU+1.42,.25,0,'and lets it sink')
     def up(t):
-        p=twos(t); tr.set(w,p); pf[0].x=tr.x(min(p,.86))+.31      # the first breath goes with her for a moment, then she leaves it behind
+        p=twos(t); ins=t>=CU-1e-6; w.root.visible=not ins; near.visible=ins; nl.power=1.15 if ins else 0.; c.grade=dict(exp=1.34 if ins else 1.18)
+        if ins:
+            u=p-CU; dn=smooth((u-1.40)/.50); near.x=XL+kf(u,(.0,-.200),(.62,-.190),(.98,.180),(1.5,.190)); near.z=1.335+.34*(out(clamp((u+.12)/.42),2.2)-1)-.46*dn+.006*math.sin(math.pi*clamp((u-.62)/.34)); near.rot=kf(u,(0,-5.),(.35,-1.5),(.62,-1.5),(.96,2.),(1.40,1.5),(1.90,9.)); note.rot=.5*math.sin(p*3.1)
+            for x in pf: x.set(-9)
+            lf.set(p); z=smoother((t-CU)/(c.dur-CU)); look(S,XL,1.42,5.36-.16*z,XL,1.42,.6,fov=30,ap=.004,focus=2.5); return
+        tr.set(w,p); pf[0].x=tr.x(min(p,.86))+.31      # the first breath goes with her for a moment, then she leaves it behind
         a=ramp(p,1.62,1.80); b=ramp(p,2.08,2.30); e=ramp(p,V0,V1); j=ramp(p,U0,U1)*(1-e); g=ramp(p,3.62,3.88)*(1-ramp(p,4.10,4.33)); k=ramp(p,U0+.08,U1)*(1-g); h=ramp(p,BR[0]-.08,BR[0]+.08)*(1-ramp(p,BR[1],BR[1]+.55))
         nod(w,kf(p,(.6,-.2),(.9,-.9),(1.62,-1.),(1.80,.85),(2.08,.85),(2.30,.25),(BR[0]-.06,.25),(BR[0]+.08,-.15),(BR[1],-.15),(BR[1]+.25,.3),(U0,.3),(U1,-.30),(3.62,-.30),(3.88,.70),(4.10,.70),(4.33,-.30),(4.45,-.30),(V1,-.75)))
         act(w,p,eyes='shut' if BR[0]<=p<BR[1] else 'open',mouth_='sad' if p>=BR[0] else 'shut',turn=.35+.45*a+.55*b-.20*k,look=(.3,-1.) if p<1.62 else (.9,1.2) if p<2.08 else kf(p,(2.08,(1.1,.4)),(U0,(1.1,.4)),(U1-.08,(1.,-.7)),(3.58,(1.,-.7)),(3.76,(1.1,1.1)),(4.06,(1.1,1.1)),(4.24,(1.,-.7)),(4.45,(1.,-.7)),(V1,(.8,-1.))),seed=4,brow=.2+.5*a+.2*b-.9*h*(p<BR[1])-.3*e,blink=p<1.5 or p>3.7)

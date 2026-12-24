@@ -18,6 +18,7 @@ def cues(full=False):
             end=t0+L[id_]['dur']+.25; last=t0+C[min(k,len(C))-1][2]+.35 if id_ in('w4','w3') and not full else end
             if id_=='w4' and not full: last=min(S[n]+d,t0+C[2][2]+.5)
             for i,p in enumerate(P): o.append([st[i]-.06,(st[i+1]-.08) if i+1<len(P) else min(END,max(last,st[i]+.9)),p,id_])
+    if full: o+=[[S[n]+t-.06,S[n]+t+L[i]['dur']+.25,f'({CAP[i]})',i] for n,i,t in timeline.MEMORY]      # a remembered voice: only in the SRT
     o.sort(key=lambda e:e[0])
     for a,b in zip(o[:-1],o[1:]):
         if a[1]>b[0]-.04 and not full: a[1]=b[0]-.04

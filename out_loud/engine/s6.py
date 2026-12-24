@@ -358,22 +358,27 @@ class HeadTurn:
         s.p.backhair.x=s.b0-.040*t; s.p.hairb.x=s.h0-.052*t; s.p.cap.x=-.012*t; s.p.cap.rot=2.5*t
 @shot('s6b',exp=1.04,sat=1.16)
 def s6b(c):
-    S,R=lane6(c,ts=0.); st=Stop(S); br=snowbranch(S,1.98,3.10,3.4,s=.62); A,B=2.45,3.60
+    S,R=lane6(c,ts=1.); st=Stop(S,t=1.); br=snowbranch(S,1.98,3.10,3.4,s=.62); A,B=2.45,3.60
     a=Neighbour(S,x=-2.3,d=1.45,ppu=460); backview(a); ht=HeadTurn(a); w=Wry(S,x=-4.8,d=1.02,ppu=420); w.scarfn.visible=True; b=Neighbour(S,x=-2.62,d=1.30,ppu=760); bandage(b,b.armR); R['signs']['미용실'].n.visible=False; XC=-3.02
     fx=lambda t: kf(t,(.30,-2.42),(1.00,-1.70),(1.42,-1.70),(2.15,-2.52)); ST=steps(fx,.26,.30,1.0)+steps(fx,.26,1.42,2.15); old=Prints(S,[(-1,-2.9+.21*i,i%2) for i in range(7)]+[(-1,-1.75+.17*i,i%2) for i in range(4)],1.62); pr=Prints(S,ST,1.45)
     fw=lambda t:-4.84+.66*(1-(1-clamp(t/1.30))**1.5); SW=steps(fw,.30,0,1.3); pw=Prints(S,[(-1,-5.3+.2*i,i%2) for i in range(3)]+SW,1.02)      # the wife comes along the lane and stops: somebody stands there who does not know which way
     for t,x,k in ST: c.snd('step_snow',t,.4,clamp(x/3,-1,1),'small undecided steps')
     for t,x,k in SW: c.snd('step_snow',t,.28,-.95,'other steps from the left; they stop')
     c.snd('cloth',A+.15,.5,0,'she plucks at the clean bandage'); [c.snd('step_snow',4.35+.27*i,.30+.12*i,-.9,'brisk steps coming from the left, off screen') for i in range(4)]; c.snd('cloth',4.62,.4,-.1,'the hand disappears behind her back')
+    # the first look belongs to the woman who can read: board and lanterns are plain. Then the small woman looks up at them, and they come apart, line by line: from here on we see what she sees
+    SL=.88; fall=lambda p,k:1-smooth((p-SL-.062*k)/.25); LA=R['signs']['행복약국']
+    c.snd('flutter',SL-.04,.55,.1,'the written words come apart, dry paper'); [c.snd('fold',SL+.02+.062*k,.55,(-.1,-.1,-.1,-.1,.4,.45,.5,.55)[k],'strokes slip out of their places, tiny') for k in range(8)]
+    def words(p):
+        st.header(fall(p,0)); st.set([fall(p,1+i) for i in range(3)])
+        for i,g in enumerate(LA.L): g.set(None,fall(p,4+i))
     def up(t):
-        p=twos(t); 
-        for g in R['signs'].values(): pass
+        p=twos(t); words(p if p<A else 9.)
         a.root.visible=w.root.visible=t<A; b.root.visible=t>=A; old.set(p if t<A else -9); pr.set(p if t<A else -9); pw.set(p if t<A else -9)
         if t<A:     # from behind: a small woman and a big board, only the numbers can be read
             st.n.sx=st.n.sz=1.30; x=fx(p); a.root.x=x; stand(a); mv=p<1.0 and p>.3 or 1.42<p<2.15
             if mv: walk(a,p,abs(x-(-2.42 if p<1.2 else -1.70)),step=.26,sway=2.6)
             else: breathe(a,p)
-            up_=kf(p,(0,.6),(.3,0),(.95,0),(1.12,1),(1.36,1),(1.5,0),(2.1,0),(2.28,1)); a.neck.rot=(-11 if .9<p<1.6 else 11)*up_; a.hip.rot+=(-2.5 if .9<p<1.6 else 2.5)*up_; a.cap.z=-.03*up_; a.head.z=.012*up_; a.behind()
+            up_=kf(p,(0,0),(.3,0),(.74,0),(.90,1),(1.36,1),(1.5,0),(2.1,0),(2.28,1)); a.neck.rot=(-11 if .6<p<1.6 else 11)*up_; a.hip.rot+=(-2.5 if .6<p<1.6 else 2.5)*up_; a.cap.z=-.03*up_; a.head.z=.012*up_; a.behind()
             ht.set(kf(p,(0,-1.),(.17,-1.),(.42,1.),(.92,1.),(1.08,.0),(1.17,.0),(1.33,1.),(1.42,1.),(1.67,-1.),(2.00,-1.),(2.17,.75),(2.45,.75)),up_)
             if not mv:   # from one foot to the other
                 q=math.sin((p-(0 if p<.35 else 1.0 if p<1.5 else 2.15))*2*math.pi/.58); a.hip.rot+=2.4*q; a.hip.x=.016*q; a.hip.z=.010*abs(q); L_=a.legs[1 if q<0 else 0]; L_.z=L_._z+.022*abs(q); L_.rot=(5 if q<0 else -5)*abs(q)
@@ -429,7 +434,7 @@ def s6d(c):
         hx,hz=kf(p,(.08,(-.30,.52)),(.22,(-.40,.72)),(.48,WP[0]),(NM[1]-.30,WP[0]),(NM[1]-.02,WP[1]),(NM[2]-.30,WP[1]),(NM[2]-.02,WP[2]),(5.60,WP[2]),(5.90,(-.33,.62)),(6.1,(-.30,.55))); an=kf(p,(.08,340.),(.22,250.),(.48,AN[0]),(NM[1]-.30,AN[0]),(NM[1]-.02,AN[1]),(NM[2]-.30,AN[1]),(NM[2]-.02,AN[2]),(5.60,AN[2]),(5.90,335.),(6.1,350.)); po=.16<p<5.76; pt.visible=po
         for q in mit: q.visible=not po
         tip=.09*ramp(p,.24,.46)*(1-ramp(p,NM[1]-.3,NM[1])); w.hip.z=tip; w.root.z=0; pk=sum(math.sin(math.pi*clamp((p-a)/.16)) for a in NM); ja=math.radians(an); hx+=.034*pk*math.sin(ja); hz-=.034*pk*math.cos(ja); r_=math.radians(-RT); hz-=tip; hx,hz=hx*math.cos(r_)-hz*math.sin(r_),(hx*math.sin(r_)+hz*math.cos(r_))/w.hip.sz
-        need=math.hypot(hx-w.armL['x'],hz-w.armL['z']); stretch(w.armL,max(1.,(need*1.015)/.37)); w.armL['up'].d=-.012; w.reach(w.armL,hx,hz,elbow=1); aim(w.armL,an-RT); w.armL['hand'].sx,w.armL['hand'].sz=(-1.30,1.30) if po else (1.,1.);  w.armR['up'].d=.03; w.reach(w.armR,.285,.44,h=20,elbow=1)
+        need=math.hypot(hx-w.armL['x'],hz-w.armL['z']); stretch(w.armL,max(1.,(need*1.015)/.37)); w.armL['up'].d=.10 if po else -.012; w.reach(w.armL,hx,hz,elbow=1); aim(w.armL,an-RT); w.armL['hand'].sx,w.armL['hand'].sz=(-1.30,1.30) if po else (1.,1.);  w.armR['up'].d=.03; w.reach(w.armR,.285,.44,h=20,elbow=1)
         pu=sum(math.exp(-(p-x)*8) for q in W3 for x in q if p>=x); w.neck.rot=3.5-2*pu; w.hip.rot=RT
         away=ramp(p,5.50,5.56); act(w,p,turn=-.45 if p<5.75 else -.15,look=(-1,.25) if p<5.42 else ((-1,-1) if p<5.80 else (-.3,.3)),mouth_=mouth('w6',p-c.at('w6'),rest='smile'),eyes='open' if p<5.88 else 'smile',brow=.35,seed=2,blink=p<5.2); loud(w,1.35); tail(w,p,.7)
         lv=[[clamp((p-F[i].hit(k))/.26) if p>F[i].hit(k) else 0. for k in range(len(W3[i]))] for i in range(3)]
@@ -466,16 +471,17 @@ def s6e(c):
         hand(w,w.armL,*kf(p,(E-.24,SIDEL),(E,EAR),f=lambda u:over(u,1.1)),elbow=1); w.armL['hand'].rot+=5*pu*cu; hand(w,w.armR,*kf(p,(B0,HIP),(B0+.35,SIDE)),elbow=1)
         er.sx=er.sz=max(.01,.62+.38*over(cu,2.4)); er.visible=p>E-.12; w.scarfn.sheets[1].rot=-.8*w.hip.rot+3*spring(p-B1,8,2.5)
         lk=kf(p,(.0,(-1,.0)),(1.22,(-1,.0)),(1.30,(-1,.35)),(3.10,(-1,.25)),(3.20,(-.1,-.1)),(3.42,(-.1,-.1)),(3.52,(-1,.2)))
-        ey='shut' if .30<=p<.42 or 2.75<=p<2.87 or 3.92<=p<4.0 else 'down' if .92<=p<1.25 else 'wink' if WK+.08<=p<5.0 else 'smile' if p>=5.42 else 'warm'
+        ey='smile' if p<.30 else 'shut' if .30<=p<.42 or 2.75<=p<2.87 or 3.92<=p<4.0 else 'down' if .92<=p<1.25 else 'wink' if WK+.08<=p<5.0 else 'smile' if p>=5.42 else 'warm'
         act(w,p,turn=-.35-.12*b,look=lk,eyes=ey,mouth_=mouth('w7',p-H,rest='smile') if p<T[-1]+.42 else 'smile',brow=.15+.65*b-.3*gl,seed=2,blink=False); loud(w,1.32)
         # the neighbour: thanks with a shy bow, meets a big ear, wants to say it again, understands, laughs
         bow=ramp(p,.56,.86)*(1-ramp(p,1.24,1.56)); re=ramp(p,1.62,1.80)*(1-.55*ramp(p,2.9,3.3)); lg=ramp(p,LA,LA+.14); q=max(0,p-LA); ha=abs(math.sin(q*11.5))*lg*(1-.45*clamp(q/1.2)); inh=ramp(p,4.52,4.68)*(1-ramp(p,LA,LA+.10)); again=ramp(p,2.96,3.08)*(1-ramp(p,3.38,3.50))
         waist(n,-7*bow+4.0*re*(1-lg)-3.0*again+2.2*lg-1.2*ha,.42,z=-.012*bow+.016*ha); n.hip.sz=1-.020*bow+.022*inh+.012*again+.003*math.sin(p*2.2); n.neck.rot=-9*bow+2.5*re*(1-lg)+5.0*lg-3.5*ha; n.neck.z=.80-.022*bow+.010*inh
         hand(n,n.armL,*kf(p,(.04,BL),(.165,OL),(.17,OL[:3]+(.080,1.)),(.42,FL),(LA,FL),(LA+.25,(-.090,.690,70,.080,1.)))); hand(n,n.armR,*kf(p,(.04,BR),(.165,OR),(.17,OR[:3]+(.100,1.)),(.38,FR),(LA-.04,FR),(LA+.10,LO),(LA+.25,UP),(P1,PAT),(P1+.06,PAT),(P1+.17,OFF),(P1+.29,PAT)))
         ln=kf(p,(0,(.3,-.9)),(.34,(.3,-.9)),(.44,(1,.2)),(.60,(1,.0)),(.72,(.5,-1)),(1.40,(.5,-1)),(1.60,(1,.0)),(1.95,(1,-.1)),(2.05,(1,-.45)),(2.55,(1,-.45)),(2.70,(1,.1)))
-        en='shut' if .74<=p<1.34 else 'smile' if p>=LA else 'warm' if p>=4.52 else 'wide' if 1.62<=p<2.62 or 3.38<=p<3.7 else 'open'
+        en='smile' if p<.24 else 'shut' if p<.32 or .74<=p<1.34 else 'smile' if p>=LA else 'warm' if p>=4.52 else 'wide' if 1.62<=p<2.62 or 3.38<=p<3.7 else 'open'
         mn=mouth('o1',p-c.at('o1'),rest='shut'); n.jaw=clamp(.55+.45*ha+.3*math.exp(-q*4))
-        if p>=LA: mn='laugh'
+        if p<.30: mn='smile'
+        elif p>=LA: mn='laugh'
         elif p>=4.52: mn='smile'
         elif 3.0<=p<3.40: mn='o'
         act(n,p,turn=kf(p,(0,.10),(.36,.10),(.50,.42),(4.6,.45),(4.9,.30)),look=ln,eyes=en,mouth_=mn,brow=kf(p,(0,.7),(1.5,.7),(1.7,1.0),(2.6,.9),(3.4,1.0),(4.3,.4),(4.55,.9),(4.9,.5)),seed=5,blink=2.6<p<4.4)

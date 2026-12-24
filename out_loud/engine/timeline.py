@@ -53,6 +53,7 @@ TL=[
 ('s6i',7.0,[('w9',.50)]),
 ]
 BY={n:(d,c) for n,d,c in TL}
+MEMORY=[('s6a','h6',4.07)]      # not spoken in the shot: she only hears it in her mind when her palm lies on the place his forehead has polished (sound only)
 def starts():
     t=0.; o={}
     for n,d,_ in TL: o[n]=t; t+=round(d*24)/24      # whole frames, exactly as the pictures are joined, so that sound and picture never drift apart

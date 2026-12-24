@@ -10,6 +10,7 @@ def font(name,size): return ImageFont.truetype(f'{HERE}/fonts/{name}.ttf',size)
 @functools.lru_cache(2048)
 def mask(name,ch,S=256):
     f=font(name,int(S*(1-2*PAD)*1.12)); im=Image.new('L',(S,S)); d=ImageDraw.Draw(im); d.text(((S-f.getlength(ch))/2,S/2),ch,font=f,fill=255,anchor='lm'); return np.asarray(im,np.float32)/255
+LEAST=set()      # syllables that are cut where the pen left least ink, not in the middle (set by a shot before it writes)
 @functools.lru_cache(2048)
 def strokes(name,ch,S=256):
     """[(soft mask, cx, cy)] - the separate pieces of a syllable"""
@@ -21,6 +22,7 @@ def strokes(name,ch,S=256):
         P.sort(key=lambda p:-p[3]); a,cx,cy,_=P.pop(0); ys,xs=np.nonzero(a>.4); 
         if len(xs)<40: P.append((a,cx,cy,1)); break
         yy,xx=np.mgrid[0:S,0:S]; side=(xx<np.median(xs)) if np.ptp(xs)>np.ptp(ys) else (yy<np.median(ys))
+        if ch in LEAST: k,ax=min((float(a.sum(i)[j]),(i,j)) for i,v in ((0,xs),(1,ys)) for j in range(int(np.quantile(v,.25)),int(np.quantile(v,.75))+1)); side=(yy<ax[1]) if ax[0] else (xx<ax[1])
         for q in (side,~side):
             b=a*q; y,x=np.nonzero(b>.4)
             if len(x): P.append((b.astype(np.float32),float(x.mean()),float(y.mean()),len(x)))
