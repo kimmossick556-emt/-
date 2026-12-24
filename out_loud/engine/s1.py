@@ -243,20 +243,20 @@ def lane_walk(c,shift=0.,**k):
     sg['쌀'].n.x,sg['쌀'].n.z=.60,1.60; sg['국밥'].n.x=.72; return S,R,{'두부':shift-.10+1.0,'쌀':shift+2.02+.60,'국밥':shift+3.84+.72}
 @shot('s1d',exp=1.14)
 def s1d(c):
-    """they walk to the right (1.5 u/s, slower at the end), the camera travels along. HB in front reads out every sign: 두부 .18, 쌀 1.19, 국밥 2.19; W two steps (1.13) behind, eyes on the ground;
-    a woman and a boy in front of the rice shop stare; W hides behind her slip (2.85); the boy points like him (3.3); HB rubs his belly and looks back whether she is still there (3.3)"""
+    """they walk to the right (1.5 u/s, slower at the end), the camera travels along. HB in front reads out every sign: 두부 .18, 쌀 1.19, 국밥 2.19; W two steps (1.13) behind, eyes on the ground, the slip in the hand in which s1e shows it again;
+    a woman and a boy in front of the rice shop stare; W hides behind her free hand and presses the slip to her chest (2.85); the boy points like him (3.3); HB rubs his belly and looks back whether she is still there (3.3)"""
     S,R,SX=lane_walk(c,moon=(2.9,2.95,.27)); T=c.syl('h7'); V=1.5; X0=-.34; GAP=1.13; SEE=2.74
     hx=lambda t:X0+V*(t if t<2.9 else 2.9+(1-math.exp(-(t-2.9)*.62))/.62)
-    m=HB(S,x=X0,d=1.32,ppu=430); finger(m,m.armR); w=WF(S,x=X0-GAP,d=1.62,ppu=430); w.slip=slip(w,w.armR['hand'],w=.15,h=.19,word=PHARM,flip=True)
+    m=HB(S,x=X0,d=1.32,ppu=430); finger(m,m.armR); w=WF(S,x=X0-GAP,d=1.62,ppu=430); w.slip=slip(w,w.armL['hand'],w=.15,h=.19,word=PHARM,flip=True)
     for n,s in R['signs'].items(): s.set(1. if n=='행복약국' else .62,0)
     Q=[(Woman(S,x=3.46,d=.62,ppu=380),.0),(Kid(S,x=2.98,d=.74,ppu=380,scale=.72),.1)]
     for x in (-1.0,.55,2.1,3.65,5.2): S.light(Light(x,1.9,3.7,1.75,'#ffcf9a',r=.45,range=3.1))
     sh=[Shout(S,word,T[a:b],(hx(T[a])+.12,1.34),[(SX[word]+dx,z,.40,r) for dx,z,r in sp],d=1.0,hold=.50) for word,a,b,sp in (('두부',0,2,[(-.20,2.02,-6),(.20,2.05,5)]),('쌀',2,3,[(.02,2.10,-5)]),('국밥',3,5,[(-.20,2.02,-5),(.21,2.05,6)]))]
     branch(S,7.25,2.95,1.,4.0)
     for x in T: c.snd('pop',x,.7,.35)
-    steps_of(c,lambda t:hx(t)-X0,.5,0,c.dur,'step_shoe',.7,.1); steps_of(c,lambda t:hx(t)-X0,.375,0,c.dur,'step_rubber',.45,-.3); c.snd('paper',SEE+.12,.3,-.3,'she lifts the slip in front of her face')
+    steps_of(c,lambda t:hx(t)-X0,.5,0,c.dur,'step_shoe',.7,.1); steps_of(c,lambda t:hx(t)-X0,.375,0,c.dur,'step_rubber',.45,-.3); c.snd('paper',SEE+.12,.3,-.3,'the slip rustles when she hides')
     ang=lambda x,s_:math.degrees(math.atan2(SX[s_]-x-.235,-(1.52-1.20)))
-    PTR=(('두부',T[0],T[1]+.42),('쌀',T[2],T[2]+.55),('국밥',T[3],T[4]+.40)); SLIP0=(.30,.55,62,.05,1.); SLIP1=(.250,1.02,178,.15,1.)
+    PTR=(('두부',T[0],T[1]+.42),('쌀',T[2],T[2]+.55),('국밥',T[3],T[4]+.40)); HIDE=(.236,1.00,187,.15,1.14)
     def up(t):
         p=twos(t); x=hx(p); D=x-X0; m.root.x=x; w.root.x=x-GAP; ph=walk(m,p,D,step=.5,sway=2.6,lift=.06,legs=24); walk(w,p,D+.1,step=.375,sway=3.6,lift=.05,legs=22)
         # his arm swings from sign to sign
@@ -272,7 +272,7 @@ def s1d(c):
         w.hip.sz=1-.035*min(1,fl); w.neck.z=.80-.030*min(1,fl)-.03*hi-.012; w.neck.rot=-4+4*hi; w.hip.rot+=-2.5
         lk=kf(p,(1.42,(0,-1.7)),(1.52,(-1.6,.2)),(1.82,(-1.6,.2)),(1.95,(0,-1.7)),(2.40,(0,-1.7)),(2.52,(1.6,.7)),(SEE+.10,(1.6,.7)),(SEE+.24,(.6,-1.8)),(3.5,(.6,-1.8)),(3.62,(1.5,.6)),(3.86,(1.5,.6)),(3.98,(.5,-1.8))); tu=kf(p,(1.46,.22),(1.62,-.62),(1.84,-.62),(2.02,.22),(2.44,.22),(2.58,.62),(SEE+.10,.62),(SEE+.28,-.10),(4.2,-.10)); li=kf(p,(1.42,.55),(1.50,1.),(1.84,1.),(1.95,.55),(2.40,.55),(2.50,1.2),(SEE+.08,1.2),(SEE+.2,.5),(3.5,.5),(3.6,.9),(3.86,.9),(3.96,.4))
         face(w,p,lid=li if fl<.72 else 0.,look=lk,turn=tu,brow=.4+.5*(li>1.1),mouth_='u' if 2.50<p<SEE+.2 else ('sad' if hi>.5 else 'shut'),blink=False)
-        hand(w,w.armR,*kf(p,(SEE+.02,SLIP0),(SEE+.20,SLIP1),f=lambda u:over(u,1.2))); w.bend(w.armL,-16-10*math.sin(ph*1.33),34); w.armL['up'].d=-.03
+        sw=math.sin(ph*1.33); hand(w,w.armR,*kf(p,(SEE+.02,(.292+.035*sw,.50+.006*sw,20+13*sw,.05,1.)),(SEE+.20,HIDE),f=lambda u:over(u,1.2))); hand(w,w.armL,*kf(p,(SEE+.02,(-.300+.008*sw,.585-.012*abs(sw),174+3*sw,.085)),(SEE+.22,(-.246,.622,180,.085))))
         for i,(q,e) in enumerate(Q):
             on=smooth((p-T[2]-.10-e)/.18); hw=w.root.x if p>2.45+e else x; tw=max(-1,min(1,(hw-q.root.x)*.75)); act(q,p,turn=-.15*(1-on)+tw*on,look=(tw*1.4*on,.3*on*(i==1)),mouth_='smile' if i and p>1.5 else ('u' if on>.5 and p>2.4 else 'shut'),brow=.7*on,seed=8+i); breathe(q,p+i)
         kp=over(clamp((p-3.22)/.2),1.6); Q[1][0].bend(Q[1][0].armR,6+116*kp,-5-6*kp); Q[1][0].root.z=.06*abs(math.sin((p-3.22)*8.4))*(p>3.22)
