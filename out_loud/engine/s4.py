@@ -259,7 +259,7 @@ def s4c(c):
     sky_=S.light(Light(-2.6,2.7,4.4,9,'#b9a8ff',r=1.5)); face=S.light(Light(-1.15,1.55,2.0,1.15,'#ffd9c0',r=.45,range=3.4)); beam=S.light(Light(-1.75,2.2,-1.5,6,'#b9ccff',r=.30,facing=(.1,-.25,1)))
     for q in S.sheets:
         if q.d<-3 and q is not S.skysheet: q.color=lin('#5a4f94' if q.d<-4 else '#443c7c')
-    moon=disc(S,MOON['x'],MOON['z'],MOON['r'],MOON['d'],color='#f6e2ae',emi='#ffdb8e',glow=.40,halo='#8f8fe8',hk=.30,hr=3.0)
+    moon=disc(S,MOON['x'],MOON['z'],MOON['r'],MOON['d'],color='#fbe4a6',emi='#ffd684',glow=.90,halo='#ffd9a0',hk=.30,hr=3.4)
     # the line: from the handle of the sickle over the blade to the window and once round its frame
     gi=giyeok(S.node(x=G4C['x'],z=G4C['z'],d=G4C['d']),s=.80,glow=.95); A=GI[::-1]*.80+np.array([G4C['x'],G4C['z']]); q=np.array([[-1.05,2.0],[-2.05,2.0],[-2.05,1.0],[-1.05,1.0],[-1.05,2.0]]); link=curve([tuple(A[-1]),(-.92,1.885),(-1.0,1.965),(-1.05,2.0)],10,.5,False); sq=np.vstack([np.linspace(a,b,30) for a,b in zip(q[:-1],q[1:])]); jig=np.array([[.004*math.sin(i*.55),.004*math.sin(i*.41+2)] for i in range(len(sq))]); sq=sq+jig
     P=np.vstack([A,link[1:-1],sq]); l=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P,axis=0).T))]); L=l[-1]; a1=l[len(A)-1]/L; a2=l[len(A)+len(link)-2]/L; run=Line(S,(-2.18,.88,-.72,2.12),.043,d=.17,R=760,seed=3,glow=.95); d1=Dust(S.node(d=.18),22,seed=21,size=.008,speed=.16,life=1.1,glow=.8); d2=Dust(S.node(d=.18),30,seed=22,size=.008,speed=.22,life=1.0,glow=.8)
@@ -272,7 +272,7 @@ def s4c(c):
         gi.line.draw([GI]); gi.line.q.glow=.95-.40*ramp(p,m0,m0+.5); h=ramp(p,m0,m1,eas) if p>=m0 else 0; tail=ramp(p,m1+.02,m1+.34); run.draw([part(P,a1+(a2-a1)*tail,a1+(1-a1)*h)] if h>0 else [])
         run.q.glow=.95+.9*math.exp(-max(0,p-m1)*4)*(p>=m1); d1.set(p-m1-.06,link); d2.set(p-m1+.10,sq)
         # moon
-        k=ramp(p,1.22,2.86,lambda x:out(smooth(x),1.5)); moon.x=MOON['x']-.10*(1-k); moon.z=MOON['z']-1.42*(1-k); b=ramp(p,T[11],T[13]+.1); moon.disc.glow=.34+.10*k+.14*b; moon.halo.color=tuple(q*(.16+.14*k+.14*b) for q in lin('#9b98f0')); u=ramp(p,o0,o1,eas); ring.draw([part(RP,0,u)] if u>0 else []); ring.q.glow=1.05+.8*math.exp(-max(0,p-o1)*4)*(p>=o1); d3.set(p-o1+.18,RP); beam.power=4+20*k+8*b; S.ambk=.34+.03*k
+        k=ramp(p,1.22,2.86,lambda x:out(smooth(x),1.5)); moon.x=MOON['x']-.10*(1-k); moon.z=MOON['z']-1.42*(1-k); b=ramp(p,T[11],T[13]+.1); moon.disc.glow=.72+.18*k+.42*b; moon.halo.color=tuple(q*(.16+.18*k+.34*b) for q in lin('#ffd59a')); u=ramp(p,o0,o1,eas); ring.draw([part(RP,0,u)] if u>0 else []); ring.q.glow=1.05+.8*math.exp(-max(0,p-o1)*4)*(p>=o1); d3.set(p-o1+.18,RP); beam.power=4+20*k+8*b; S.ambk=.34+.03*k
         # she writes with her finger in the air what she sees
         f=part(P,max(0,a1+(1-a1)*h-.001),a1+(1-a1)*h+.001) if h>0 else None; hx,hz=-.47,.66
         if f is not None and len(f): hx=-.56+.13*(f[-1][0]+1.55); hz=.86+.13*(f[-1][1]-1.5)
