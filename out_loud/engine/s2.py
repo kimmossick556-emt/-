@@ -260,6 +260,7 @@ class Wrap:
         return s
 @shot('s2b',exp=1.05,vig=.30)
 def s2b(c):
+    """the evening before the bank: she winds a bandage round a healthy hand. A shadow with a hat comes to the paper door and stands there. Now nothing else moves: her hands rest, only the paper grows a little brighter. She has not seen it. Then the last turn and the knot, and he goes away on his socks"""
     S=c.S; r=room(S,night=True,gap=.06,cal='4',sickle_=False); r.door(.065,2.3); r.corr.x,r.corr.z,r.corr.d,r.corr.r=1.90,1.74,-1.42,.035; r.back.glow=.30; r.fill.power=5.2; r.fill.x=-.4; r.cal.z=1.46; r.cal.x=.58
     r.table.x=.0; r.lamp.parent.x=-.60; r.lamp.a.power,r.lamp.b.power=.62,.30; r.lamp.shade.glow=.62
     w=Wife_(S,x=.05,d=1.02,ppu=620); w.sit(); w.root.z=-.10; w.front(w.armL,d=.10); wr=Wrap(w,w.armL); rib=Ribbon(S,64,.042); tail=Ribbon(S,8,.042)
@@ -267,18 +268,19 @@ def s2b(c):
     # we only see his shadow: a hat cut for the paper door (higher crown, wide and thick brim, a clear step between brim and round head), no ears, no hair
     h.head.sheets[0].visible=h.low[1].visible=False; h.hat.sheets.clear()
     h.S(h.hat,blob([(-.198,.0,1),(-.190,.13),(-.145,.222),(-.05,.205),(0,.188),(.05,.205),(.145,.222),(.190,.13),(.198,.0,1)]),'#4b4348',d=0); h.S(h.hat,rrect(-.199,.02,.398,.05,.005),'#2b2427',d=.008,th=.004); h.S(h.hat,blob([(-.435,.030),(-.40,-.022),(-.2,-.040),(0,-.044),(.2,-.040),(.40,-.022),(.435,.030),(.38,.038),(.2,.028),(0,.030),(-.2,.028),(-.38,.038)]),'#544b51',d=.02)
-    A,B=.62,3.80   # the winding
+    A,B=.62,4.00   # the winding: three turns, a rest (3.20-3.80) while he stands at the door, the last quarter
+    CP,BG,LA,LB=r.corr.power,r.back.glow,r.lamp.a.power,r.lamp.b.power
     TOP=r.table.h+.030
     # the light that falls through the gap on the floor
     sl=S.node(z=.014,d=.08,pitch=-90); st=sl.sheet(None,'#ffffff',rect=(1.10,0,1.72,2.6),flags=UNLIT|ADD|NOFOG,grain=-1); g=np.zeros((260,124),np.float32); zz,xx=np.mgrid[0:260,0:124]; v=1-zz/259.; cx_=(1.633-.155*v*2.6-1.10)*200; hw=(.030+.020*v*2.6)*200; g=np.clip((hw-np.abs(xx-cx_))/(2+9*v)+.5,0,1)*(1-v)**.7; st.alpha=mask_tex(g.astype(np.float32)); st.color=tuple(.34*c_ for c_ in lin('#ffae5a')); st0=st.color
     def up(t):
-        p=twos(t); u=ramp(p,A,B,lambda x:x); ph=2*math.pi*3.25*u+.3; k=1-ramp(p,B,B+.25); done=ramp(p,4.25,4.7); show=1-ramp(p,.30,.70)
+        p=twos(t); u=kf(p,(A,0.),(3.20,.925),(3.80,.925),(B,1.),f=lambda x:.55*x+.45*smooth(x)); ph=2*math.pi*3.25*u+.3; k=1-ramp(p,B,B+.25); done=ramp(p,4.42,4.84); br=ramp(t,2.80,3.35)*(1-ramp(t,4.55,5.15)); r.corr.power=CP*(1+.32*br); r.back.glow=BG*(1+.55*br); r.lamp.a.power=LA*(1-.16*br); r.lamp.b.power=LB*(1-.16*br); show=1-ramp(p,.30,.70)
         # the hand that is wound: first she turns it and looks at it, it is fine
         w.reach(w.armL,-.035-.02*done,.590+.055*done+.02*show,28+10*show*math.sin(p*9)+8*done,elbow=-1); hx,hz,hd=world(w.armL['hand'],0,-.055)
         ox,od=math.cos(ph),math.sin(ph); w.front(w.armR,d=.10+(.080 if od>=0 else -.040)); pull=math.sin(math.pi*ramp(p,B,B+.30)); X=hx+.030+.135*ox*k+(.13+.05*pull)*(1-k); Z=hz+.005+.035*ox*k-.03*(1-k)-.10*done; X+=.06*done
         X,Z=(X,Z) if p>=A else (X+(.25-X)*(1-smooth(p/A)),Z+(TOP+.05-Z)*(1-smooth(p/A)))
         grab(w,w.armR,X+.035,Z+.045,0,elbow=1); wr.set(min(u,.999) if p<B+.17 else 1)
-        w.neck.rot=2.5+2*math.sin(ph)*.4*k*(p>A)-1.5*done; bow(w,.75-.30*done+.35*ramp(p,4.75,5.25))
+        w.neck.rot=2.5+2*math.sin(ph)*.4*k*(p>A)-1.5*done; bow(w,.75-.30*done+.35*ramp(p,4.85,5.30)+.12*ramp(p,3.20,3.40)*(1-ramp(p,3.78,3.92)))
         wact(w,p,turn=-.10+.06*ox*k,look=(.1-.3*done,-1.),brow=.45,seed=33); breathe(w,p)
         # cloth: hand -> hand -> table
         a=np.array(world(w.armL['hand'],.045*(1 if ox>0 else -1),-.055)); b=np.array(world(w.armR['hand'],0,-.06,.02)); L=.48*clamp(1-u)**.9+.07; tail.visible=p>=A-.3 and p<B+.17; rib.visible=p<B+.17
@@ -291,8 +293,8 @@ def s2b(c):
         # the visitor in the corridor: he stands between its lamp and the door
         v=kf(p,(2.62,2.72),(3.10,1.74),(4.40,1.74),(5.00,2.72),f=smooth); h.root.x=v; walk(h,p,2.72-v,step=.30,sway=1.4) if 1.74<v<2.72 else stand(h); lean=ramp(p,3.25,3.60)*(1-ramp(p,4.12,4.40)); h.neck.rot=6*lean; h.hip.rot+=2.0*lean; h.root.visible=2.62<p<5.0; cov=clamp((abs(v-1.72)-.22)/.10); st.color=tuple(c_*cov for c_ in st0)
         z=smoother(t/c.dur); look(S,.40+.10*z,2.0,6.2-.25*z,.50+.10*z,.98,.7,fov=28.5,ap=.035,focus=5.2-.2*z)
-    for x in (.95,1.9,2.9): c.snd('cloth',x,.30,-.15,'one turn of the bandage')
-    c.snd('cloth',3.86,.45,-.1,'the knot is pulled tight'); c.snd('step_soft',2.80,.16,.45,'socks on a wooden corridor floor, behind the door'); c.snd('step_soft',3.05,.18,.4,'behind the door'); c.snd('step_soft',4.62,.14,.45,'going away'); c.snd('step_soft',4.88,.10,.5,'going away')
+    for x in (.92,1.75,2.62): c.snd('cloth',x,.30,-.15,'one turn of the bandage')
+    c.snd('cloth',4.06,.45,-.1,'the knot is pulled tight'); c.snd('step_soft',2.80,.16,.45,'socks on a wooden corridor floor, behind the door'); c.snd('step_soft',3.05,.18,.4,'behind the door'); c.snd('step_soft',4.62,.14,.45,'going away'); c.snd('step_soft',4.88,.10,.5,'going away')
     return up
 # ------------------------------------------------------------------ s2e: almost said
 class Wet:
@@ -441,7 +443,7 @@ def fall(t,a=-.62,b=-.05):
     v=clamp((t-a)/(b-a)); return b-(b-a)*(.5-(v**3-v**4/2))
 @shot('s3f',exp=1.05)
 def s3f(c):
-    """W hides the letter in her vest (cut on the action), unwinds the bandage, looks at the healthy hand. The strip floats up, hangs and sinks between her face and her hand; the bank goes dark, then she does; the last frame = first frame of s4a (same formula for the ribbon, seen through this camera)"""
+    """closer, and the same pose as at the end of s3e: eyes shut, both hands on the letter. Then she opens her eyes and hides the letter in her vest, unwinds the bandage, looks at the healthy hand. The strip floats up, hangs and sinks between her face and her hand; the bank goes dark, then she does; the last frame = first frame of s4a (same formula for the ribbon, seen through this camera)"""
     from s1 import WF,face; from s4 import ribbon_tex,C4A0,G4A
     class WL(WF):
         def arm(s,x,z,color,L1,L2,*a,**k): return super().arm(x,z,color,L1*1.28,L2*1.28,*a,**k)
@@ -452,7 +454,10 @@ def s3f(c):
     for f_ in [f_ for f_ in w.hip.sheets if abs(f_.d-.026)<1e-9]:
         g=clip(f_.g,L_)
         if not g.is_empty: k=w.S(w.hip,g,'#ffffff',d=.053,th=.004,wob=0,bevel=.5); k.color,k.edge=f_.color,f_.edge
-    en=w.hip.node(d=.034); lt=en.sheet(rrect(-.07,-.145,.32,.29,.006),'#efe0bd',d=0,th=.012,ppu=900,gcon=.2); inktext(lt,'김영희',NAMEF,.29*.46,0.,seed=NAMESEED,R=1100,track=.08,x=-.09)
+    ef=S.node(d=D0+.105); envelope(ef,w=.50,h=.29,ppu=1100); en=w.hip.node(d=.034); OP,IN,PUT=.36,.60,.96      # in front of her; behind the vest half. She opens her eyes, the lower end of the letter stands at the edge of the vest, it is inside
+    def inside(x0):
+        x0=round(x0,3)          # the hidden end is cut shorter, so that it never looks out on the other side
+        if getattr(en,'_x0',None)!=x0: en._x0=x0; en.sheets.clear(); lt=en.sheet(rrect(x0,-.145,.25-x0,.29,.006),'#efe0bd',d=0,th=.012,ppu=900,gcon=.2); en.sheet(rrect(x0,-.145,.25-x0,.004,0),'#cdb98d',d=.002,th=0,ppu=900); inktext(lt,'김영희',NAMEF,.29*.46,0.,seed=NAMESEED,R=1100,track=.08,x=-(x0+.25)/2)
     def letter_(a,ex,ez): r_=math.radians(a); return a,ex-.25*math.cos(r_),ez-.25*math.sin(r_)
     # the strip
     s_=np.linspace(0,1,64); rn=S.node(); RR=(-.82,-.48,.82,.48); rb=rn.sheet(None,'#ffffff',rect=RR,d=0,th=0,flags=CAST|NOFOG|PUPPET,emi='#fff6ea',glow=.0,glowlo=1.,gcon=.06); HW4=(C4A0['d']-G4A['d']-.432)*math.tan(math.radians(15)); W4=.085*G4A['s']/HW4
@@ -474,23 +479,25 @@ def s3f(c):
         b.weather(twos(t)); p=slow(twos(t)); t=slow(t); cx,cz,hw=camera(t); dc=D0+hw/math.tan(math.radians(15)); hwd=lambda d:(dc-d)*math.tan(math.radians(15))
         dark=ramp(t,3.62,4.25); gone=ramp(t,4.12,4.58)
         # the letter goes into the vest
-        k=.10+.90*smooth(p/.86)+.04*math.sin(math.pi*clamp((p-.80)/.22)); pat=math.sin(math.pi*clamp((p-.92)/.17)); en.rot,en.x,en.z=letter_(38+24*k,.235-.260*k,.800-.055*k)
+        up_=ramp(p,OP,IN); k=smooth((p-IN)/(PUT-IN))+.04*math.sin(math.pi*clamp((p-PUT+.05)/.20)); pat=math.sin(math.pi*clamp((p-PUT-.02)/.15)); en.rot,en.x,en.z=letter_(40+22*k,.394-.419*k,.800-.055*k); ef.visible=p<IN-1e-6; en.visible=not ef.visible; inside(-.25+.18*min(1,k)); ef.rot,ef.x,ef.z=kf(up_,(0,(-7.,X0+.015,.665)),(1,(40.,X0+.2025,.639)),f=lambda v:v)
         # hands
         breathe(w,p); w.hip.rot=.8*math.sin(p*1.3); x,z=hx(p); (bx,bz),od,u=pin(p); r=over(ramp(p,1.12,1.48,lambda v:v),1.3); e=ramp(p,2.98,3.42); wig=math.sin((p-1.2)*8)*ramp(p,1.2,1.35)*(1-ramp(p,1.6,1.75))
-        if p<1.12: between(w,w.armR,(X0+.300,.780,225,-1),(X0+.140+.032*pat,.700+.012*pat,240,1),k,225+15*k)
+        w.front(w.armR,d=.135 if p<IN-1e-6 else .100)
+        if p<IN-1e-6: between(w,w.armR,(X0+.146,.624,238,1),(X0+.330,.752,225,-1),up_,238-13*up_)
+        elif p<1.12: between(w,w.armR,(X0+.330,.752,225,-1),(X0+.140+.032*pat,.700+.012*pat,240,1),min(1,k),225+15*min(1,k))
         elif p<2.98: hold(w,w.armR,X0+x,z,240-70*r+7*wig,elbow=1)
         else: between(w,w.armR,(X0+U[0],U[1],170,1),(X0+E[0],E[1],172,-1),over(ramp(p,2.98,3.42,lambda v:v),1.2),170+2*e+3*math.sin(p*5)*e,s=1+.25*e)
         x,z,_=world(w.armR['hand'],0,-.055); x-=X0
         wr.set(1-u if p>=A else 1); fR(.9*over(ramp(p,3.62,3.84,lambda v:v),1.2))
         t1=ramp(p,1.36,1.68); dn=ramp(p,3.22,3.62)
-        if p<1.0: hold(w,w.armL,X0-.052,.690-.012*k,112,elbow=-1)
+        if p<1.0: v=1-smooth((p-OP)/.18); hold(w,w.armL,X0-.052-.0687*v,.690-.012*k-.0638*v,112+8*v,elbow=-1)
         elif p<A: hold(w,w.armL,X0-.052+(bx-.018+.052)*t1,.678+(bz-.678)*t1-.05*math.sin(math.pi*ramp(p,1.0,1.68)),112+8*t1,elbow=-1)
         else: hold(w,w.armL,X0+bx-.018-.10*dn,bz-.26*dn,120-30*dn,elbow=-1)
         fr=od>=0 or p<A or p>B-.05; w.front(w.armL,d=.170 if fr else .060); fL(.55*ramp(p,1.5,1.68)*(1-ramp(p,3.18,3.28)))
         # face
         ox=math.cos(2*math.pi*TURN*u+F0); firm=ramp(p,3.32,3.55)
-        face(w,p,lid=kf(p,(.75,.42),(.98,.80),(1.7,.62),(2.9,.62),(3.10,1.0),(3.34,1.05),(3.55,.80)),look=kf(p,(.80,(.1,-1.6)),(1.00,(.9,-1.0)),(1.4,(.9,-1.0)),(2.9,(.8,-1.0)),(3.05,(1.2,-.4)),(3.4,(1.4,-.3))),turn=kf(p,(.9,.05),(1.2,.34),(2.95,.34),(3.25,.55))+.04*ox*(A<p<B),brow=kf(p,(.8,.1),(1.1,.4),(2.9,.35),(3.2,.55),(3.50,-.22)),mouth_='shut',seed=20,blink=p<3.0)
-        w.neck.rot=kf(p,(.0,2.5),(.8,2.0),(1.2,-3.0),(2.9,-3.0),(3.3,-1.0),(3.55,.5))+.8*ox*(A<p<B); w.head.z=-.016*math.sin(math.pi*ramp(p,3.56,3.88))
+        face(w,p,lid=kf(p,(OP-.02,.10),(OP+.14,.62),(.62,.62),(.78,.42),(.98,.80),(1.7,.62),(2.9,.62),(3.10,1.0),(3.34,1.05),(3.55,.80)),look=kf(p,(OP,(.4,-1.5)),(OP+.16,(.7,-1.3)),(.80,(.1,-1.6)),(1.00,(.9,-1.0)),(1.4,(.9,-1.0)),(2.9,(.8,-1.0)),(3.05,(1.2,-.4)),(3.4,(1.4,-.3))),turn=kf(p,(.9,.05),(1.2,.34),(2.95,.34),(3.25,.55))+.04*ox*(A<p<B),brow=kf(p,(OP,-.15),(.6,.1),(.8,.1),(1.1,.4),(2.9,.35),(3.2,.55),(3.50,-.22)),mouth_='shut',seed=20,blink=p<3.0)
+        w.neck.rot=kf(p,(OP,0.),(.60,2.5),(.8,2.0),(1.2,-3.0),(2.9,-3.0),(3.3,-1.0),(3.55,.5))+.8*ox*(A<p<B); w.head.z=-.016*math.sin(math.pi*ramp(p,3.56,3.88))
         # the strip: hand - hand - down; then free
         dr=D0+(.150 if fr else .080); t4=t-DUR; fl=ramp(p,3.28,3.80); dr=dr+(D0+.36-dr)*ramp(p,3.28,3.5); rb.visible=p>=A-.02; rn.x,rn.z,rn.d=cx,cz,dr; h2=hwd(dr)
         if rb.visible:
@@ -505,7 +512,7 @@ def s3f(c):
         S.ambk,S.topk=A0*(1-.5*dark)*(1-gone),T0*(1-.6*dark)*(1-gone)
         V[0].alpha=mask_tex(np.full((4,4),.10+.90*dark,np.float32)); V[1].visible=gone>0; V[1].alpha=mask_tex(np.full((4,4),gone,np.float32))
         fo=ramp(t,3.7,4.4); look(S,cx,cz,dc,cx,cz,0.,fov=30,ap=.03,focus=dc-D0-.06-.28*fo)
-    c.snd('paper',.06,.55,-.1,'the letter slides behind her vest'); c.snd('cloth',.98,.30,-.1,'she pats the vest')
+    c.snd('paper',.44,.45,-.05,'she lifts the letter'); c.snd('paper',.64,.55,-.1,'the letter slides behind her vest'); c.snd('cloth',1.02,.30,-.1,'she pats the vest')
     for v,g in ((2.04,.24),(2.32,.30),(2.58,.32),(2.83,.28)): c.snd('cloth',fast(v),g,.05,'half a turn of the bandage comes off')
     c.snd('cloth',fast(2.98),.50,.1,'the last turn slips off the hand'); c.snd('flutter',fast(3.42),.25,0,'the strip floats up and sinks')
     return up

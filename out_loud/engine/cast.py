@@ -219,6 +219,15 @@ class Man2(Young): style='man2'
 class Woman(Young): style='woman'
 class Kid(Young): style='kid'
 
+class Hush:
+    """a closed hand with the index finger up: finger on the side of the thumb, three folded fingers beside it. side=1: index and thumb on the right of the hand as it points up. set(True): this hand, set(False): the plain mitten"""
+    def __init__(s,p,arm,side=1,L=.088):
+        s.h=arm['hand']; s.old=list(s.h.sheets); k=side; c=mix(p.skin,SKIN2,.40); n=s.n=s.h.node(); q=-k      # seen with the hand pointing up, left and right are swapped
+        p.S(n,blob([(-.036,.006),(-.050,-.034),(-.052,-.072),(-.034,-.094),(0,-.098),(.034,-.094),(.052,-.072),(.050,-.034),(.036,.006)]),p.skin,d=0,bevel=1.3,round=.018)
+        p.S(n,stroke([(q*.034,-.060),(q*.035,-.105),(q*.034,-.092-L)],[.036,.034,.029]),c,d=.004,bevel=1.4,round=.014)
+        for i,(x,z,w) in enumerate(((.006,-.088,.031),(-.020,-.084,.030),(-.041,-.075,.026))): p.S(n,stroke([(q*x,z),(q*x,z+.036)],[w,w*.96]),mix(p.skin,SKIN2,.20+.22*i),d=.007+.003*(2-i),bevel=1.5,round=.014)
+        p.S(n,stroke([(q*.044,-.022),(q*.030,-.044),(q*-.004,-.052)],[.032,.031,.027]),mix(p.skin,SKIN2,.10),d=.018,bevel=1.5,round=.014); s.set(False)
+    def set(s,on): s.n.visible=on; s.h.sheets=[] if on else list(s.old); return s
 def slip(p,hand,w=.13,h=.17,color='#fbf6ea',lines=True,d=.03,word=None,t=0.,flip=False):
     """a small piece of paper held in a hand. word: written on it (t=0: as she sees it before she can read; flip: the hand points up), else the grey lines of a form"""
     n=hand.node(z=-.10,d=d); q=p.S(n,rrect(-w/2,-h/2,w,h,.004),color,d=0,th=.006,bevel=.3)

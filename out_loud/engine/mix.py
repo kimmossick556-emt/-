@@ -109,7 +109,9 @@ EXTRA=[('s1a','pop',x,.9,-.1+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s1
     ('s3b','cloth',5.0,.22,0.),('s4e','paper',7.16,.25,.3),('s6e','bus_come',4.35,.8,.3),('s1e','gasp',.02,.45,.3),('s1a','tap',4.45,.3,-.6),('s6a','bump',3.67,.55,.08)]      # the last one: the bump of long ago, under the first bass note
 FXG=5.   # all effects a little louder
 DIES={('s3a','wind'):(6.7,8.5),('s3a','flutter'):(6.7,8.4),('s3a','whoosh'):(8.15,8.60),('s6f','bus_go'):(1.3,2.75)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
-CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.,('s6a','bump'):650.}   # in s1g one must not know yet whether she laughs or cries
+CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.,('s6a','bump'):650.,('s2b','step_shoe'):950.}   # in s1g one must not know yet whether she laughs or cries; in s2b he walks behind the paper door
+# corrections of single sounds: (shot, sound, from, to) seconds in the shot -> dB
+TUNE={('s1a','flutter',.8,1.2):-10.,('s1a','fold',1.3,1.7):-5.,('s1a','step_rubber',.7,.8):3.,('s2b','step_shoe',2.7,3.2):11.,('s2b','step_shoe',4.5,5.0):16.,('s5f','step_shoe',0.,2.):8.,('s5f','step_rubber',0.,2.):8.}
 CHALK=dict(s4a=.50,s4b=.38)     # how long a chalk line is drawn, where the shot does not say it
 def lowpass(x,fc):
     from scipy.signal import butter,sosfiltfilt
@@ -120,7 +122,7 @@ def effects(log=print):
     for n,name,tt,g,p,note in ev:
         k=name if name in B else next((v for r,v in ALIAS if re.search(r,name.lower())),None) or next((v for r,v in ALIAS if re.search(r,(note or '').lower())),None)
         if k is None: miss[name]=note; continue
-        q,_=B[k]; i=cnt.get(k,0); cnt[k]=i+1; x=q[(i*7+i//len(q))%len(q)]; x=pan(x,p)*.75+x*.25 if abs(p)>.05 else x; x=x*g*db(FXG)
+        q,_=B[k]; i=cnt.get(k,0); cnt[k]=i+1; x=q[(i*7+i//len(q))%len(q)]; x=pan(x,p)*.75+x*.25 if abs(p)>.05 else x; x=x*g*db(FXG+sum(v for (n_,k_,a_,b_),v in TUNE.items() if n_==n and k_==k and a_<=tt<=b_))
         if k in CUTS:   # a laugh or a pen must not run on into the next shot
             m=int((S[n]+D[n]-S[n]-tt)*SR); f=int(.16*SR); m=max(m,f)
             if len(x)>m: x=x[:m].copy(); x[-f:]*=np.linspace(1,0,f)[:,None]**1.5
@@ -164,9 +166,11 @@ def limiter(x,ceil=-1.2,look=.004,rel=.12):
     y=np.minimum(np.repeat(o,h),g[:len(o)*h]); y=np.concatenate([y,np.full(len(x)-len(y),y[-1])]); y=uniform_filter1d(y,n); return x*np.minimum(y,1)[:,None]
 MUSIC=-27.   # loudness target of the music bed before ducking
 RIDE=dict(s6c=-4.,s6d=-2.)   # the shouts stay in front of the full orchestra
+DIPS=[('s2b',4.45,5.30,-4.)]      # his steps behind the door go away: the music makes room
 def ride():
     g=np.zeros(NT//480+1)
     for n,v in RIDE.items(): g[int(S[n]*100):int((S[n]+D[n])*100)]=v
+    for n,a,b,v in DIPS: g[int((S[n]+a)*100):int((S[n]+b)*100)]+=v
     k=np.hanning(61); g=np.convolve(np.pad(g,30,mode='edge'),k/k.sum(),'valid'); return db(np.interp(np.arange(NT)/480,np.arange(len(g)),g)).astype(np.float32)
 def mix(path=None,parts=False,log=print):
     import pyloudnorm as pl; M=pl.Meter(SR)

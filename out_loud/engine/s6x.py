@@ -22,8 +22,8 @@ class Cry:
             n.sx=n.sz=k*(1+.05*hop); n.z+=.05*hop+.014*math.sin(v*2.1+i)*min(1,v); n.rot+=1.5*math.sin(v*2.6+i*1.4)*min(1,v)+2.5*hop
 @shot('s6c',exp=1.04,sat=1.16)
 def s6c(c):
-    """0-1.4 she comes from the left and stops two steps ahead of the other one, as he always did. 1.6 she looks back over her shoulder (his look of s5f) and sees what she knows from herself: a healthy hand in a bandage. A small smile, eyes shut, a deep breath; a cloud has taken the sun. 4.2 she shouts. Every letter strikes its lantern and lands on the roof, the last one is the biggest: the note that has been missing since he left"""
-    S,R=lane6(c,ts=0.); st=Stop(S); st.hd=0.; T=c.syl('w5'); L=R['signs']['행복약국'].L; X1,NX=-1.30,-2.50; T0,T3=T[0],T[3]; END=T3+.33
+    """0-1.4 she comes from the left and stops two steps ahead of the other one, as he always did. 1.6 she looks back over her shoulder (his look of s5f) and sees what she knows from herself: a healthy hand in a bandage. A small smile, eyes shut, a deep breath; a cloud has taken the sun. 4.2 she shouts, and grows with every syllable. Every letter strikes its lantern and lands on the roof, the last one is the biggest: the note that has been missing since he left. Startled by her own voice she claps a hand to her mouth, then she beams"""
+    S,R=lane6(c,ts=0.); st=Stop(S); st.hd=0.; T=c.syl('w5'); L=R['signs']['행복약국'].L; X1,NX=-1.30,-2.50; T0,T3=T[0],T[3]; END=T3+.33; BE=END+.76      # END: the shout is over, BE: she beams
     w=Wry(S,x=X1,d=1.38,ppu=560); w.scarfn.visible=True; fi=finger(w,w.armR); n=Nb(S,x=NX,d=1.22,ppu=560); bandage(n,n.armR); dots(w,n)
     lx=[-.675+.45*i for i in range(4)]; cry=Cry(S,'행복약국',T,(X1+.24,.90),[(x,1.74) for x in lx],[(-1.03,2.53,.62,-6),(-.42,2.57,.70,4),(.27,2.60,.80,-4),(1.13,2.65,1.04,5)])
     for g in L: g.glow0=1.9; g.power=1.15; g.halo=.38; g.aura=halo(g.hang,.62,d=-.02)
@@ -44,13 +44,18 @@ def s6c(c):
         if p<1.4: walk(w,p,x-fx(0),step=.36)
         on=T0-.02<=p<END+.06; pu=sum(math.exp(-(p-a)*(6 if a<T3 else 3.2)) for a in T if p>=a); big=ramp(p,T3-.05,T3+.08)*(1-ramp(p,END,END+.25))
         back=ramp(p,1.62,1.86)*(1-ramp(p,3.12,3.38)); inh=ramp(p,3.34,3.86)*(1-ramp(p,T0-.24,T0-.06)); an=ramp(p,T0-.26,T0-.10)*(1-ramp(p,T0-.04,T0+.06)); k=over(ramp(p,T0-.08,T0+.20,lambda x:x),1.6) if p>T0-.08 else 0; hv=ramp(p,END+.05,END+.25); pant=math.sin((p-END)*9.5)*hv*(1-.35*ramp(p,END+.6,8.8))
-        stretch(w.armR,1+.80*clamp(k)); w.behind(); fi.visible=k>.2
-        if k>0: w.armR['up'].d=-.012; w.bend(w.armR,16+122*k+4*pu-5*hv,-70+60*k)
-        w.hip.sz=1+.045*inh-.055*an+.055*clamp(k)*(1-.55*hv)+.022*pu+.03*big+.014*pant; w.hip.rot+=2.2*back-1.8*inh-3.0*an+3.0*clamp(k)*(1-.5*hv)+1.3*pu+2.0*big; w.root.z=.035*abs(math.sin(math.pi*clamp((p-T3)/.22))) if p>=T3 else 0.
-        nod=math.sin(math.pi*clamp((p-2.88)/.26)); w.neck.rot=3.5*back+2.*inh-3*an+4*clamp(k)*(1-.6*hv)-2.0*pu+3.0*big+1.6*pant; w.neck.z=.80+.012*inh-.016*nod-.012*an; tail(w,p,1+.9*pu)
-        ey='shut' if 3.30<=p<3.92 else 'smile' if T3-.02<=p<END-.02 else 'warm' if 2.62<=p<3.30 or p>=END+.50 else 'wide' if END<=p else 'open'
-        mo=mouth('w5',p-c.at('w5'),rest='e') if on else ('smile' if 2.72<=p<3.40 or p>=END+.62 else 'i' if 3.40<=p<3.92 else 'o' if END<=p else 'shut')
-        act(w,p,turn=kf(p,(1.58,.42),(1.86,-.70),(3.10,-.70),(3.38,.10),(3.90,.10),(T0,.55)),look=kf(p,(1.56,(.8,.2)),(1.74,(-1,.05)),(2.02,(-1,.05)),(2.14,(-1,-1.)),(2.56,(-1,-1.)),(2.68,(-1,.1)),(3.12,(-1,.1)),(3.3,(.5,.1)),(T0-.1,(.9,1.))),mouth_=mo,eyes=ey,brow=kf(p,(1.6,0.),(2.1,.2),(2.6,.7),(3.2,.4),(3.9,.3),(T0,.95),(END,.95),(END+.6,.5)),seed=2,blink=p<1.5); loud(w,1.45+.25*min(1,pu)+.25*big)
+        # she grows with every syllable: 행 careful, 복 chin up, 약 on tiptoe, 국 the whole body. Then her own voice startles her: the free hand flies to her mouth, and she beams
+        lv=kf(p,(T0-.08,0.),(T0+.10,.30),(T[1]-.14,.20),(T[1]+.10,.58),(T[2]-.14,.46),(T[2]+.10,.86),(T3-.26,.66),(T3-.10,.52),(T3+.10,1.16),(T3+.22,1.05),(END,1.05),(END+.22,.42),(BE,.42),(BE+.18,.62)); gasp=ramp(p,END+.24,END+.38)*(1-ramp(p,BE,BE+.16)); tip=.095*clamp((lv-.50)/.60)*(p>T[2]-.2)*(p<END+.4)
+        stretch(w.armR,1+(.48+.50*lv)*clamp(k)); w.behind(); fi.visible=k>.2
+        if k>0: w.armR['up'].d=-.012; w.bend(w.armR,16+(90+44*lv)*k+3*pu,-70+(52+15*lv)*k)
+        w.hip.sz=1+.045*inh-.055*an+(.012+.080*lv)*clamp(k)+.018*pu-.040*math.sin(math.pi*clamp((p-END)/.24))+.012*gasp+.010*pant*(p>BE); w.hip.rot+=2.2*back-1.8*inh-3.0*an+(-2.2+7.4*lv)*clamp(k)+1.0*pu-3.0*gasp; w.root.z=tip+(.050*abs(math.sin(math.pi*clamp((p-T3)/.22))) if p>=T3 else 0.)+.030*math.sin(math.pi*clamp((p-END-.24)/.20))
+        for l in w.legs: l.z=l._z-tip      # on tiptoe the feet stay on the ground
+        nod=math.sin(math.pi*clamp((p-2.88)/.26)); w.neck.rot=3.5*back+2.*inh-3*an+(-1.+9.5*lv)*clamp(k)-1.5*pu-5.0*gasp+1.5*pant*(p>BE); w.neck.z=.80+.012*inh-.016*nod-.012*an-.018*gasp+.010*lv*clamp(k); tail(w,p,1+.9*pu)
+        if k>0 or p>END: stretch(w.armL,1+.22*clamp(lv)*(p<END+.2)); hand(w,w.armL,*kf(p,(T0-.06,(-.262,.400,-6,-.012,1.)),(T0+.12,(-.285,.395,-10,-.012,1.)),(T[1]-.10,(-.285,.395,-10,-.012,1.)),(T[1]+.10,(-.345,.410,-24,-.012,1.)),(T[2]-.10,(-.340,.405,-22,-.012,1.)),(T[2]+.10,(-.455,.470,-48,-.012,1.)),(T3-.14,(-.400,.430,-34,-.012,1.)),(T3+.10,(-.640,.665,-86,-.012,1.05)),(END,(-.630,.650,-82,-.012,1.05)),(END+.16,(-.420,.560,-30,.10,1.05)),(END+.32,(-.008,.798,157,.150,1.16)),(BE,(-.008,.798,157,.150,1.16)),(BE+.20,(-.040,.640,86,.150,1.05))))
+        ey='shut' if 3.30<=p<3.92 else 'smile' if T3-.02<=p<END+.04 or p>=BE+.02 else 'warm' if 2.62<=p<3.30 else 'wide' if p>=T[2]-.02 else 'open'
+        mo=mouth('w5',p-c.at('w5'),rest='e') if on else ('laugh' if p>=BE+.02 else 'smile' if 2.72<=p<3.40 else 'i' if 3.40<=p<3.92 else 'o' if END<=p else 'shut'); w.jaw=.62
+        act(w,p,turn=kf(p,(1.58,.42),(1.86,-.70),(3.10,-.70),(3.38,.10),(3.90,.10),(T0,.55),(END+.24,.55),(END+.40,.22),(BE,.22),(BE+.2,.42)),look=kf(p,(1.56,(.8,.2)),(1.74,(-1,.05)),(2.02,(-1,.05)),(2.14,(-1,-1.)),(2.56,(-1,-1.)),(2.68,(-1,.1)),(3.12,(-1,.1)),(3.3,(.5,.1)),(T0-.1,(.9,1.))),mouth_=mo,eyes=ey,brow=kf(p,(1.6,0.),(2.1,.2),(2.6,.7),(3.2,.4),(3.9,.3),(T0,.75),(T[2],1.),(END,1.),(END+.3,1.3),(BE,1.2),(BE+.2,.6)),seed=2,blink=p<1.5)
+        if mo!='laugh': loud(w,1.12+.80*lv+.20*min(1,pu)*lv)
         if k<=0 and inh<=0 and an<=0: breathe(w,p)
         # the other grandmother: unseen, as she believes, she plucks at her bandage; then two eyes look at her
         hide=1-ramp(p,.98,1.26)*(1-ramp(p,*HIDE)); fr=hide<.5; n.armR['up'].d=.10 if fr else -.03; n.armL['up'].d=.08 if fr else -.03; tug=(math.sin(math.pi*clamp((p-1.42)/.2))+.8*math.sin(math.pi*clamp((p-1.76)/.2)))*fr
@@ -77,14 +82,14 @@ class Hanky(Ribbon):
         u=np.linspace(0,1,22); P=np.array([(at(t-s.LAG*a)[0]+wind*a,at(t-s.LAG*a)[1]-.10*a*a+(.02+.085*a)*a**.5*math.sin(9*a-13*t)*(a>0),d+.05*a*math.sin(6*a-8*t+1)) for a in u]); q=P-P[0]; l=np.linalg.norm(np.diff(P,axis=0),axis=1).sum(); P=P[0]+q*min(1.,s.LEN/max(l,1e-6)); f=[.75*a*math.sin(7*a-9*t) for a in u]; return s.set(P,[(0,math.cos(v),math.sin(v)) for v in f])
 @shot('s6f',exp=1.05,sat=1.14)
 def s6f(c):
-    """bus 3 pulls away like a curtain. In its last window the other grandmother, she laughs, and the hand she used to hide waves the bandage like a handkerchief. Behind the bus: the one who shouted. She waves; the hand sinks and comes to rest on his scarf. Nobody is left, it snows without a sound. Two steps ahead of her the sun falls on the place where he always stood. She turns to it and says it aloud. Then she looks up: the first lantern sways, without any wind"""
-    S,R=lane6(c,ts=1.,salon=-6.6); st=Stop(S,x=-3.02,t=1.); L=R['signs']['행복약국'].L; nopots(R); V=c.at('n15'); T=c.syl('n15'); E=T[-1]+.30; UP=E+.22; SW=UP+.36; WX,BX=-1.18,-.20; PASS=1.07
+    """bus 3 pulls away like a curtain. In its last window the other grandmother, she laughs, and the hand she used to hide waves the bandage like a handkerchief. Behind the bus: the one who shouted. She waves; the hand sinks and comes to rest on his scarf. Nobody is left, it snows without a sound. Two steps ahead of her is the place where he always stood: nobody, only snow falling through it. She turns to it and says it aloud. Then she looks up: the first lantern sways, without any wind"""
+    S,R=lane6(c,ts=1.,salon=-6.6); st=Stop(S,x=-3.02,t=1.); L=R['signs']['행복약국'].L; nopots(R); V=c.at('n15'); T=c.syl('n15'); E=T[-1]+.30; UP=E+.22; SW=UP+.36; WX=-1.18; PASS=1.32
     for g in L: g.snow.visible=False; g.glow0=1.7; g.power=.9; g.halo=.3; g.set(1,1); g.aura=halo(g.hang,.62,d=-.02)
-    X=lambda t: -1.92-.50*t-.47*t*max(t,0)
-    b=Bus(S,x=X(0),ppu=520); w=Wry(S,x=WX,d=1.62,ppu=700); w.scarfn.visible=True; n=Nb(S,x=X(0)+1.17,d=2.35,ppu=620); dots(w,n); rb=Hanky(S,n=40,w=.092,ppu=260); bm=Beam(S,BX,1.15,w=.40,n=24); bm.n.x,bm.n.d=-.13,.50;      # the shaft itself stands behind the lanterns, so that their letters stay dark
+    X=lambda t: -1.92-.42*t-.30*t*max(t,0)
+    b=Bus(S,x=X(0),ppu=520); w=Wry(S,x=WX,d=1.62,ppu=700); w.scarfn.visible=True; n=Nb(S,x=X(0)+1.17,d=2.35,ppu=620); dots(w,n); rb=Hanky(S,n=40,w=.092,ppu=260)
     sn=Snow(S,52,(-3.4,1.9,0,3.0,.7,1.55),r=(.010,.021),speed=.26,seed=9); key=face_light(S,-.55,1.35,3.0,.0,r=.5,range=3.)
     bt=Breath(S,[(T[0]+.10,WX+.24,.93,1.86,.75,1),(T[2]+.25,WX+.24,.93,1.86,.9,1),(T[7]+.10,WX+.24,.93,1.86,.8,1),(UP+.55,WX+.22,.97,1.86,.8,1)])
-    c.snd('bus_go',-.10,1.,-.25,'bus 3 pulls away to the left, gone after two seconds'); c.snd('flutter',.0,.22,-.2,'the bandage flutters'); c.snd('cloth',2.30,.35,-.1,'her hand sinks on the scarf'); c.snd('breath',V-.30,.55,-.05,'she draws breath to speak'); c.snd('cloth',SW,.40,.05,'the first lantern sways')
+    c.snd('bus_go',-.10,1.,-.25,'bus 3 pulls away to the left, gone after two seconds'); c.snd('flutter',.0,.22,-.2,'the bandage flutters'); c.snd('cloth',2.48,.35,-.1,'her hand sinks on the scarf'); c.snd('breath',V-.30,.55,-.05,'she draws breath to speak'); c.snd('cloth',SW,.40,.05,'the first lantern sways')
     for q in list(sn.P):       # no flake in front of the first lantern while she looks at it: the next shot is about its letter
         for a in np.arange(SW-.6,c.dur+.01,.1):
             sn.set(a); k=(6.1-.62)/(6.1-q[0].d)
@@ -97,11 +102,11 @@ def s6f(c):
         if x>-6.2:
             xp=X(p); n.root.x=x+1.17; n.root.z=.28+b.b.z+.012*abs(math.sin(p*11)); stand(n); a=n.armR; stretch(a,1.20); hand(n,a,HX(p)-xp-1.17,HZ(p)-.28,160-20*math.sin(p*11.5+.5),.225,1.05,elbow=1); hand(n,n.armL,-.20,.665,10,.05); n.jaw=.75+.25*math.sin(p*11); n.hip.rot=2.5; n.neck.rot=3+2*math.sin(p*5.7); act(n,p,turn=.30,look=(.7,.1),eyes='smile',mouth_='laugh',brow=.6,seed=5,blink=False); rb.fly(p,lambda q:(HX(q)+x-xp+.03,HZ(q)+.05),2.62)
         # behind it the one who shouted
-        w.root.visible=t>PASS; h=1-ramp(p,2.12,2.36); say=ramp(p,V-.34,V-.08); lift=ramp(p,UP,UP+.26); wd=spring(p-1.15,5,1.8); sm=ramp(p,T[2]-.1,T[2]+.25); w.behind(); stretch(w.armL,1+.16*h); hand(w,w.armL,*kf(p,(2.12,WAVE(p)),(2.38,DOWN),(2.68,HOLD)),elbow=1 if p<2.38 else -1)
+        w.root.visible=t>PASS; h=1-ramp(p,2.30,2.54); say=ramp(p,V-.34,V-.08); lift=ramp(p,UP,UP+.26); wd=spring(p-1.15,5,1.8); sm=ramp(p,T[2]-.1,T[2]+.25); w.behind(); stretch(w.armL,1+.16*h); hand(w,w.armL,*kf(p,(2.30,WAVE(p)),(2.56,DOWN),(2.86,HOLD)),elbow=1 if p<2.56 else -1)
         inh=ramp(p,V-.32,V-.10)*(1-ramp(p,V,V+.5)); ask=ramp(p,T[6]-.05,T[-1]); w.hip.sz=1+.012*inh+.004*math.sin(p*2.3); w.hip.rot=-1.6*(1-say)*ramp(p,0,.1)+1.8*say; w.neck.rot=2.5*(1-say)+(-3.5+4.5*ask)*say*(1-lift)+1.5*lift; w.neck.z=.80+.006*inh; tail(w,p,1.2+3.*max(0,wd))
-        ey='smile' if p<2.16 else 'open' if p<V-.30 else 'smile' if E-.04<=p<UP-.02 else 'warm'
-        act(w,p,turn=kf(p,(2.40,-.46),(V-.40,-.30),(V-.08,.56),(UP,.56),(UP+.26,.36)),look=kf(p,(2.2,(-1,.35)),(2.7,(-.8,-.1)),(V-.44,(-.5,-.4)),(V-.26,(1,-.2)),(V-.06,(1,.50)),(UP,(1,.50)),(UP+.20,(.70,1.))),mouth_=mouth('n15',p-V,rest='smile') if p>=V-.02 and p<E else ('smile' if p<2.5 or p>=E else 'shut'),eyes=ey,brow=kf(p,(2.2,.4),(2.6,.1),(V-.1,.7),(E,.55),(UP+.26,.95)),seed=2,blink=not(V-.6<p<V+.9) and not p>UP-.4)
+        ey='smile' if p<2.34 else 'open' if p<V-.30 else 'smile' if E-.04<=p<UP-.02 else 'warm'
+        act(w,p,turn=kf(p,(2.52,-.46),(V-.40,-.34),(V-.08,.56),(UP,.56),(UP+.26,.36)),look=kf(p,(2.36,(-1,.35)),(V-.52,(-.8,-.1)),(V-.40,(-.5,-.4)),(V-.26,(1,-.2)),(V-.06,(1,.50)),(UP,(1,.50)),(UP+.20,(.70,1.))),mouth_=mouth('n15',p-V,rest='smile') if p>=V-.02 and p<E else ('smile' if p<2.5 or p>=E else 'shut'),eyes=ey,brow=kf(p,(2.2,.4),(2.6,.1),(V-.1,.7),(E,.55),(UP+.26,.95)),seed=2,blink=not(V-.6<p<V+.9) and not p>UP-.4)
         for i,g in enumerate(L): g.hang.rot=(1.6-.2*i)*spring(p-.95-.07*i,5.2,1.5)+(6.5*spring(p-SW,5.2,1.25) if i==0 else 0); hsets(g.aura,.5+(.35*ramp(p,SW,SW+.35) if i==0 else 0))
-        k=ramp(t,2.30,3.50,smoother); dim=ramp(t,1.0,2.3); S.sun.power=1.45*(1-.38*dim); S.ambk=.50-.05*dim; S.skysheet.gain=1.55*(1-.10*dim); bm.set(t,1.55*k); key.power=.95*k; sn.set(t); bt.set(p)
+        k=ramp(t,2.30,3.50,smoother); dim=ramp(t,1.0,2.3); S.sun.power=1.45*(1-.38*dim); S.ambk=.50-.05*dim; S.skysheet.gain=1.55*(1-.10*dim); key.power=.80*k; sn.set(t); bt.set(p)
         z=ramp(t,.55,3.35,smoother); u=ramp(t,UP+.05,UP+1.05,smoother); s=.010*max(0,t-3.35); look(S,-.94+.28*z,1.34+.10*u,8.30-(1.75+s*8)*z+.55*u,-.94+.28*z,1.12-.05*z+.17*u,1.2,fov=30,ap=.028,focus=6.7-1.75*z+.55*u); c.grade=dict(exp=1.04+.05*k,warm=.09*k)
     return up

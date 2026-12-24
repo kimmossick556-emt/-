@@ -358,36 +358,31 @@ class HeadTurn:
         s.p.backhair.x=s.b0-.040*t; s.p.hairb.x=s.h0-.052*t; s.p.cap.x=-.012*t; s.p.cap.rot=2.5*t
 @shot('s6b',exp=1.04,sat=1.16)
 def s6b(c):
+    """a small woman under a big board. The first look is ours: board and lanterns are plain. She reaches for the lines with her bandaged hand (from behind it is on the left, from the front on the right), and the words come apart from that hand outwards: from here on we see what she sees. Then the hand itself, and then: somebody is coming, hide it"""
     S,R=lane6(c,ts=1.); st=Stop(S,t=1.); br=snowbranch(S,1.98,3.10,3.4,s=.62); A,B=2.45,3.60
-    a=Neighbour(S,x=-2.3,d=1.45,ppu=460); backview(a); ht=HeadTurn(a); w=Wry(S,x=-4.8,d=1.02,ppu=420); w.scarfn.visible=True; b=Neighbour(S,x=-2.62,d=1.30,ppu=760); bandage(b,b.armR); R['signs']['미용실'].n.visible=False; XC=-3.02
-    fx=lambda t: kf(t,(.30,-2.42),(1.00,-1.70),(1.42,-1.70),(2.15,-2.52)); ST=steps(fx,.26,.30,1.0)+steps(fx,.26,1.42,2.15); old=Prints(S,[(-1,-2.9+.21*i,i%2) for i in range(7)]+[(-1,-1.75+.17*i,i%2) for i in range(4)],1.62); pr=Prints(S,ST,1.45)
-    fw=lambda t:-4.84+.66*(1-(1-clamp(t/1.30))**1.5); SW=steps(fw,.30,0,1.3); pw=Prints(S,[(-1,-5.3+.2*i,i%2) for i in range(3)]+SW,1.02)      # the wife comes along the lane and stops: somebody stands there who does not know which way
+    a=Neighbour(S,x=-1.70,d=1.45,ppu=560); backview(a); bw=bandage(a,a.armL); a.S(bw,ell(0,-.053,.083,.090),'#6f83b4',d=-.006,th=0,wob=0,flags=0); bw.sheets[0].inkcolor=lin('#8f97b4'); ht=HeadTurn(a); b=Neighbour(S,x=-2.62,d=1.30,ppu=760); bandage(b,b.armR); R['signs']['미용실'].n.visible=False; XC=-3.02
+    X0,X1=-1.70,-2.45; fx=lambda t: kf(t,(1.52,X0),(2.25,X1)); ST=steps(fx,.26,1.52,2.25); old=Prints(S,[(-1,-3.72+.24*i,i%2) for i in range(8)],1.62); pr=Prints(S,ST,1.45)
     for t,x,k in ST: c.snd('step_snow',t,.4,clamp(x/3,-1,1),'small undecided steps')
-    for t,x,k in SW: c.snd('step_snow',t,.28,-.95,'other steps from the left; they stop')
+    c.snd('cloth',.36,.45,-.15,'she lifts the bandaged hand to the board'); c.snd('cloth',1.62,.35,-.15,'the hand sinks')
     c.snd('cloth',A+.15,.5,0,'she plucks at the clean bandage'); [c.snd('step_snow',4.35+.27*i,.30+.12*i,-.9,'brisk steps coming from the left, off screen') for i in range(4)]; c.snd('cloth',4.62,.4,-.1,'the hand disappears behind her back')
-    # the first look belongs to the woman who can read: board and lanterns are plain. Then the small woman looks up at them, and they come apart, line by line: from here on we see what she sees
-    SL=.88; fall=lambda p,k:1-smooth((p-SL-.062*k)/.25); LA=R['signs']['행복약국']
-    c.snd('flutter',SL-.04,.55,.1,'the written words come apart, dry paper'); [c.snd('fold',SL+.02+.062*k,.55,(-.1,-.1,-.1,-.1,.4,.45,.5,.55)[k],'strokes slip out of their places, tiny') for k in range(8)]
+    SL=.76; DL=(.22,.15,.07,0.,.24,.31,.38,.45); fall=lambda p,k:1-smooth((p-SL-DL[k])/.25); LA=R['signs']['행복약국']      # head line, three lines, four lanterns: the nearer to her hand, the earlier
+    c.snd('flutter',SL-.04,.55,-.1,'the written words come apart, dry paper'); [c.snd('fold',SL+.02+DL[k],.55,(-.1,-.1,-.1,-.1,.4,.45,.5,.55)[k],'strokes slip out of their places, tiny') for k in range(8)]
     def words(p):
         st.header(fall(p,0)); st.set([fall(p,1+i) for i in range(3)])
         for i,g in enumerate(LA.L): g.set(None,fall(p,4+i))
+    HID=(-.14,.56,50,-.05,1.0); UP=(-.545,1.375,172,-.05,1.42)
     def up(t):
         p=twos(t); words(p if p<A else 9.)
-        a.root.visible=w.root.visible=t<A; b.root.visible=t>=A; old.set(p if t<A else -9); pr.set(p if t<A else -9); pw.set(p if t<A else -9)
-        if t<A:     # from behind: a small woman and a big board, only the numbers can be read
-            st.n.sx=st.n.sz=1.30; x=fx(p); a.root.x=x; stand(a); mv=p<1.0 and p>.3 or 1.42<p<2.15
-            if mv: walk(a,p,abs(x-(-2.42 if p<1.2 else -1.70)),step=.26,sway=2.6)
-            else: breathe(a,p)
-            up_=kf(p,(0,0),(.3,0),(.74,0),(.90,1),(1.36,1),(1.5,0),(2.1,0),(2.28,1)); a.neck.rot=(-11 if .6<p<1.6 else 11)*up_; a.hip.rot+=(-2.5 if .6<p<1.6 else 2.5)*up_; a.cap.z=-.03*up_; a.head.z=.012*up_; a.behind()
-            ht.set(kf(p,(0,-1.),(.17,-1.),(.42,1.),(.92,1.),(1.08,.0),(1.17,.0),(1.33,1.),(1.42,1.),(1.67,-1.),(2.00,-1.),(2.17,.75),(2.45,.75)),up_)
-            if not mv:   # from one foot to the other
-                q=math.sin((p-(0 if p<.35 else 1.0 if p<1.5 else 2.15))*2*math.pi/.58); a.hip.rot+=2.4*q; a.hip.x=.016*q; a.hip.z=.010*abs(q); L_=a.legs[1 if q<0 else 0]; L_.z=L_._z+.022*abs(q); L_.rot=(5 if q<0 else -5)*abs(q)
-            else: a.hip.x=0
-            xw=fw(p); w.root.x=xw; stand(w); w.behind(); tail(w,p,.8); lw=ramp(p,1.38,1.58)
-            if p<1.30: walk(w,p,xw-fw(0),step=.30,sway=2.8); w.neck.rot=0
-            else: breathe(w,p); w.hip.rot=-1.6*spring(p-1.30,11,6)-1.2*lw; w.neck.rot=5.*lw
-            act(w,p,turn=.5,look=(1,.05+.25*lw),eyes='warm',mouth_='shut' if p<1.75 else 'smile',brow=.6*lw,seed=9,blink=False)
-            z=t/c.dur; look(S,-1.78+.05*z,1.75,11.7-.6*z,-1.78+.05*z,1.50,.6,fov=31,ap=.03,focus=10.2-.6*z)
+        a.root.visible=t<A; b.root.visible=t>=A; old.set(p if t<A else -9); pr.set(p if t<A else -9)
+        if t<A:     # from behind: she looks up at the board and reaches for the line she needs
+            st.n.sx=st.n.sz=1.30; x=fx(p); a.root.x=x; stand(a); mv=1.52<p<2.25; u=p-SL
+            if mv: walk(a,p,abs(x-X0),step=.26,sway=2.6); a.hip.sz=1.
+            else: breathe(a,p); a.hip.x=0
+            up_=kf(p,(0,.8),(.62,1.),(1.42,1.),(1.62,-.5),(2.45,-.7)); jerk=math.sin(math.pi*clamp((u-.08)/.20)); a.neck.rot=kf(p,(0,-3.),(.30,-3.),(.62,-8.),(.98,-8.),(1.16,-11.),(1.40,-11.),(1.62,1.),(2.45,3.)); a.hip.rot+=kf(p,(.30,0.),(.66,-3.),(.92,1.5),(1.4,1.),(1.6,0.)); a.root.z=.035*jerk+.028*ramp(p,.44,.64)*(1-ramp(p,.90,1.02)); a.cap.z=-.03*max(0,up_); a.head.z=.012*up_; a.hip.sz*=1-.018*ramp(p,1.5,1.9)
+            for l in a.legs: l.z-=.028*ramp(p,.44,.64)*(1-ramp(p,.90,1.02))      # on tiptoe
+            ht.set(kf(p,(0,-.25),(.40,-.25),(.62,-.55),(.98,-.55),(1.16,1.),(1.42,1.),(1.66,-.6),(2.45,-.75)),max(0,up_))
+            a.behind(); stretch(a.armL,kf(p,(.28,1.),(.64,2.10),(1.40,1.95),(1.72,1.))); hand(a,a.armL,*kf(p,(.26,HID),(.44,(-.540,.93,150,-.05,1.25)),(.64,UP),(SL+.06,UP),(SL+.22,(-.570,1.240,160,-.05,1.42)),(1.40,(-.565,1.210,158,-.05,1.42)),(1.60,(-.480,.80,120,-.05,1.2)),(1.76,HID)))
+            z=t/c.dur; look(S,-1.42+.04*z,1.72,9.5-.5*z,-1.42+.04*z,1.62,.6,fov=31,ap=.03,focus=8.05-.5*z)
         else:
             st.n.sx=st.n.sz=1.; b.root.x=XC; stand(b)
             if t<B:   # the hand

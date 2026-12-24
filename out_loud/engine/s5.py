@@ -18,10 +18,13 @@ class Her(Wife):
     """the wife with two more eye poses: 'down' (reading, lids lowered) and wet eyes (s.wet 0..1)"""
     wet=0.
     def draw_face(s):
-        if s.eyes not in('down','open') or (s.eyes=='open' and not s.wet): return super().draw_face()
+        if s.eyes not in('down','open','low') or (s.eyes=='open' and not s.wet): return super().draw_face()
         noeyes(s,Wife); F=s.feat; t=s.turn; lx,lz=s.look; sq=1-.22*abs(t); k0=dict(th=.002,wob=0)
         for k in (-1,1):
             ex,ez=k*.092*sq+t*.105,.232
+            if s.eyes=='low':      # ashamed: heavy lids that fall to the outside, only a crescent of the eye is left, the look is on her hands
+                U=[(ex-k*.036,ez+.004),(ex-k*.012,ez+.001),(ex+k*.014,ez-.007),(ex+k*.038,ez-.020)]; x=ex+lx*.012; und=blob([(q[0],q[1]-.001,1) for q in U]+[(ex+k*.05,ez-.08,1),(ex-k*.05,ez-.08,1)]); s.S(F,clip(ell(x,ez-.016,.0175,.0165),und),INKC,d=.004,**k0)
+                s.S(F,stroke(U,[.006,.011,.0125,.007]),INKC,d=.006,**k0); s.S(F,stroke([(ex-k*.034,ez+.026),(ex,ez+.026),(ex+k*.036,ez+.006)],[.002,.0055,.002]),'#b87f5c',d=.004,**k0); s.S(F,stroke([(ex-k*.026,ez-.036),(ex,ez-.040),(ex+k*.028,ez-.038)],[.002,.0045,.002]),'#b87f5c',d=.003,**k0); continue
             if s.eyes=='down':
                 x=ex+lx*.012; s.S(F,clip(ell(x,ez-.013,.0185,.019),box(x-.1,ez-.1,x+.1,ez-.002)),INKC,d=.004,**k0); s.S(F,stroke([(ex-.037,ez+.007),(ex-.018,ez-.001),(ex+.018,ez-.002),(ex+.037,ez+.005)],[.006,.012,.012,.006]),INKC,d=.006,**k0); s.S(F,stroke([(ex-.030,ez+.026),(ex,ez+.030),(ex+.030,ez+.024)],[.002,.005,.002]),'#b87f5c',d=.004,**k0)
                 s.S(F,ell(x-.005,ez-.013,.0045),'#fff8ec',d=.007,th=0,wob=0,emi='#ffffff',glow=.10,flags=0)
@@ -187,20 +190,21 @@ class Lids:
     def set(s,u): s.u.visible=s.d.visible=u>.001; s.u.z=s.W*(.42*(1-u)-.04); s.d.z=-s.W*(.42*(1-u)-.02)+0.
 @shot('s5c',exp=1.0)
 def s5c(c):
-    S=c.S; r=room(S,gap=0.,cal='4',moon=False,lampk=1.,sickle_=False); r.fill.power=3.2; r.lamp.set(.62); r.cal.x,r.cal.z=.02,1.66; cam0=(0.,1.10,7.05); gap=Gap(S,cam0); lids=Lids(S,cam0); t0=c.at('l1'); B0,B1,B2,B3=t0+1.36,t0+1.56,t0+1.66,t0+1.92
-    w=Her(S,x=.14,d=.70,ppu=620); w.sit(); w.root.z=-.03; w.lap.visible=False; bd=dict(L=bandage(w,w.armL),R=bandage(w,w.armR)); hub=S.node(d=.98); rib=S.node(d=.95); rs=rib.sheet(None,'#fbf8ee',rect=(-.5,-.014,.5,.014),d=0,th=.004,gcon=.12,name='ribbon'); roll=S.node(); roll.sheet(ell(0,0,.042,.036),'#fbf8ee',d=0,th=.03,ppu=700,round=.01); inked(roll.sheets[0],700,lambda line,dot:[line([(.022*math.cos(a)*(1-a/14),.019*math.sin(a)*(1-a/14)) for a in np.linspace(0,11,30)],.004,taper=False)],'#bdb5a2')
+    """two evenings, one the mirror image of the other: the bandaged hand is held out on the left on the 4th, on the right on the 18th; a white strip runs down to the hand with the roll. Nobody is pleased here: she is ashamed"""
+    S=c.S; r=room(S,gap=0.,cal='4',moon=False,lampk=1.,sickle_=False); r.fill.power=3.2; r.lamp.set(.62); r.cal.x,r.cal.z=.02,1.66; cam0=(0.,1.10,7.05); gap=Gap(S,cam0); lids=Lids(S,cam0); t0=c.at('l1'); B0,B1,B2,B3=t0+1.36,t0+1.56,t0+1.66,t0+1.92; EN=1.02
+    w=Her(S,x=.14,d=.70,ppu=620); w.sit(); w.root.z=-.03; w.lap.visible=False; bd=dict(L=bandage(w,w.armL),R=bandage(w,w.armR)); rib=S.node(d=.98); roll=S.node(); roll.sheet(ell(0,0,.042,.036),'#fbf8ee',d=0,th=.03,ppu=700,round=.01); inked(roll.sheets[0],700,lambda line,dot:[line([(.022*math.cos(a)*(1-a/14),.019*math.sin(a)*(1-a/14)) for a in np.linspace(0,11,30)],.004,taper=False)],'#bdb5a2')
     c.snd('cloth',.25,.5,0,'bandage wound round a hand, quiet, heard through a door'); c.snd('cloth',1.2,.4,0,'bandage'); c.snd('cloth',2.55,.5,0,'bandage, another night'); st={}
     def up(t):
         p=twos(t); n2=t>=(B1+B2)/2; k=-1 if n2 else 1    # k=1: first night (she sits right of the lamp, left hand); k=-1: mirrored
         if st.get('n')!=n2: st['n']=n2; r.cal.set('18' if n2 else '4')
         lids.set(ramp(t,B0,B1)*(1-ramp(t,B2,B3))); q=p-(B2 if n2 else -.6); w.root.x=.14*k; r.lamp.x=-.50 if k>0 else 1.66; r.lamp.d=-.12      # behind the door, left on the first night, right on the other: nothing covers her face and her hands
-       
-        A,Bm=(w.armL,w.armR) if k>0 else (w.armR,w.armL); hx,hz=w.root.x-.085*k,.640+.006*math.sin(p*2.1); done=ramp(q,1.15,1.45) if n2 else 0.
-        hz+=.10*done; hx-=.05*done*k; f=2*math.pi*(q*1.15); ox,oz,od=hx+(.115+.02*math.cos(f*.5))*math.cos(f)*1.0*k+.05*k,hz+.020+.05*math.sin(f),.17+.10*math.cos(f+1.2)
-        ox,oz,od=ox+(w.root.x+.20*k-ox)*done,oz+(.52-oz)*done,od+(.20-od)*done
-        hold(w,A,hx,hz,du=.05,dl=.19,elbow=-k,h=10*k*math.sin(p*2.3)*(1-done)+8*k*math.sin(q*7)*done); hold(w,Bm,ox,oz,du=.04,dl=od,elbow=k); bd['L'].visible,bd['R'].visible=k>0,k<0; b=bd['L' if k>0 else 'R']; g=clamp(.45+.22*q) if n2 else clamp(.35+.20*q); b.sz=b.sx=.55+.45*g
-        x0,z0,x1,z1=hx+.03*k,hz+.035,ox-.03*k,oz+.02; L=math.hypot(x1-x0,z1-z0); rib.x,rib.z,rib.rot,rib.sx,rib.d=(x0+x1)/2,(z0+z1)/2,math.degrees(math.atan2(z1-z0,x1-x0)),L,.70+(.19+od)/2+.02; roll.x,roll.z,roll.d,roll.rot=x1+.012*k,z1,.70+od+.03,-math.degrees(f)
-        w.neck.rot=(-3.5+1.5*math.sin(f))*k*(1-.6*done); bow(w,.7+.12*math.sin(f+.6)-.5*done+.8*math.exp(-((q-1.72)/.09)**2)*n2); breathe(w,p,.006); act(w,p,eyes='down',mouth_='smile' if done>.4 else 'shut',look=(-.8*k+.4*math.cos(f)*k*(1-done),-1.),turn=-.28*k,brow=.5 if done>.4 else .1,seed=3 if n2 else 8)
+        A,Bm=(w.armL,w.armR) if k>0 else (w.armR,w.armL); f=2*math.pi*q*1.25; end=ramp(q,EN,EN+.30) if n2 else 0.; low=ramp(q,EN+.34,EN+.74) if n2 else 0.; go=1-end      # end: the strip is used up; low: the hand comes down, she looks at it
+        ax,az=w.root.x-(.352-.045*low+.018*math.cos(f)*go)*k,.690+.018*math.sin(f)*go-.055*low; bx,bz=w.root.x+(.150+.016*math.cos(f+2.6)*go-.20*math.sin(math.pi*end)*0)*k,.600+.014*math.sin(f+2.6)*go-.20*ramp(end,.45,1.)
+        hold(w,A,ax,az,du=.05,dl=.19,elbow=k,h=(4+13*math.sin(f+.5)*go)*k-16*k*low); hold(w,Bm,bx,bz,du=.04,dl=.17,elbow=k); A['hand'].sx=A['hand'].sz=1.22; Bm['hand'].sx=Bm['hand'].sz=1.; bd['L'].visible,bd['R'].visible=k>0,k<0; b=bd['L' if k>0 else 'R']; g=clamp(.62+.30*q) if n2 else clamp(.50+.20*q); b.sz=b.sx=.60+.42*g
+        # the strip: from the raised hand down to the roll, it sags and is pulled tight with every turn; at the end only a short tail is left
+        an=math.radians(A['up'].rot+A['lo'].rot+A['hand'].rot); hx,hz=ax+.060*math.sin(an),az-.060*math.cos(an); x1,z1=(bx-.01*k,bz-.02); u=over(end,1.) if end<1 else 1.; tx,tz=hx+(.05+.030*math.sin(q*9)*math.exp(-max(0.,q-EN-.3)*3.))*k,hz-.150; x1,z1=x1+(tx-x1)*u,z1+(tz-z1)*u; sag=.030+.022*math.sin(f*1.0+1.2)*go
+        rib.sheets.clear(); rib.sheet(stroke([(hx,hz),((hx*2+x1)/3,(hz*2+z1)/3-sag),((hx+2*x1)/3,(hz+2*z1)/3-sag),(x1,z1)],[.030,.031,.031,.030 if end<1 else .024]),'#fbf8ee',d=0,th=.004,ppu=620,gcon=.12,wob=0,name='ribbon'); roll.visible=end<.45; roll.x,roll.z,roll.d,roll.rot=bx-.015*k,bz-.045,.98+.02,-math.degrees(f)*k
+        w.neck.rot=(4.0+1.2*math.sin(f)*go+3.0*low)*k; w.hip.rot=0.; bow(w,1.0+.10*math.sin(f+.6)*go+.35*low); breathe(w,p,.006); w.hip.sz*=1-.012*low; act(w,p,eyes='shut' if n2 and EN+.86<q<EN+1.02 else 'low',mouth_='sad',look=(-.9*k,-1.),turn=(-.30-.10*low)*k,brow=.85+.25*low,seed=3 if n2 else 8,blink=False)
         cx=.010*math.sin(t*1.3); cz=.008*math.sin(t*1.9+.6); z=smooth(t/c.dur); look(S,cam0[0]+cx,cam0[1]+cz,cam0[2]-.10*z,.0+.4*cx,1.10+.4*cz,.7,fov=28,ap=.032,focus=6.30-.10*z)
     return up
 # <<s5d

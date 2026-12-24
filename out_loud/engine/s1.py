@@ -289,10 +289,10 @@ def s1e(c):
     K=TALK; S,R,_=lane_walk(c,shift=K['shift']); TW=c.syl('w1'); T3=c.syl('h3'); B0,B1=K['bend']; E=K['ear']; PF=K['puff'][0]; GU=K['gives_up']; CD=5.4
     for n,s in R['signs'].items(): s.set(.8,0)
     defocus(S,S,CD,3.8,.085); [defocus_sign(R['signs'][n],.018) for n in ('국밥','미용실','쌀')]
-    m=HB(S,x=K['hb'][0],d=K['hb'][1],ppu=900); er=ear(m,-1); fm=finger(m,m.armR); w=WF(S,x=K['w'][0],d=K['w'][1],ppu=900); fi=finger(w,w.armR,L=.075); fi.x=.017; slip(w,w.armL['hand'],w=.15,h=.19,word=PHARM,flip=True)      # the slip of s1d is still in her other hand
+    m=HB(S,x=K['hb'][0],d=K['hb'][1],ppu=900); er=ear(m,-1); fm=finger(m,m.armR); w=WF(S,x=K['w'][0],d=K['w'][1],ppu=900); fi=Hush(w,w.armR,side=-1); slip(w,w.armL['hand'],w=.15,h=.19,word=PHARM,flip=True)      # the slip of s1d is still in her other hand
     face_light(S,.10,1.55,3.3,2.5,r=.5,range=3.6); face_light(S,1.5,1.9,2.3,1.0,r=.4,range=2.4,color='#ffb870')
     st=lambda t:.46*(1-out(t/.36,1.7)); steps_of(c,lambda t:.46-st(t),.20,0,.5,'step_rubber',.7,-.3); c.snd('cloth',B0+.1,.5,.3,'his coat creaks when he bows'); c.snd('puff',PF,.5,-.3,'W: blows up her cheeks'); c.snd('sigh',GU,.7,-.3,'W: lets the air out, gives up')
-    HUSH=(.052,.708,183,.125,1.12); CHIN=(.150,.735,176,.125,1.12); DOWN=(.300,.420,-4,.03,1.); EAR=(-.345,1.330,186,.150,1.22); SIDEL=(-.268,.64,0,-.012,1.)
+    HUSH=(.128,.742,182,.125,1.12); CHIN=(.178,.735,176,.125,1.12); DOWN=(.300,.420,-4,.03,1.); EAR=(-.345,1.330,186,.150,1.22); SIDEL=(-.268,.64,0,-.012,1.)
     def up(t):
         p=twos(t)
         # she
@@ -300,7 +300,7 @@ def s1e(c):
         if p<.36: walk(w,p,.46-x,step=.20,sway=5,legs=18)
         tip=ramp(p,.30,.42)*(1-ramp(p,1.75,2.0)); near=ramp(p,2.05,2.45); hit=(p>=T3[0])*math.exp(-max(0,p-T3[0])*2.2)*(1-ramp(p,3.05,3.2)); pf=over(ramp(p,PF,PF+.26,lambda x:x),1.5)*(1-ramp(p,GU,GU+.16)); de=ramp(p,GU+.02,GU+.30)
         w.root.z=.030*tip*(1 if p<1.0 else .7+.3*abs(math.sin((p-.93)*9))); w.hip.rot+=-4.5*tip+3.5*near*(1-de)+2.5*hit; w.hip.sz=1+.022*pf-.024*de+.003*math.sin(p*2.4); w.neck.z=.80+.012*pf-.022*de; w.neck.rot=-3*tip+4*near*(1-de)+3*hit+5*de; w.hf.x+=0
-        wag=11*math.sin((p-.98)*16)*ramp(p,.95,1.05)*(1-ramp(p,1.72,1.9)); hx,hz,ha,hd,hs=kf(p,(.10,DOWN),(.36,HUSH),(.86,HUSH),(1.04,CHIN),(GU+.04,CHIN),(GU+.30,DOWN)); hand(w,w.armR,hx,hz,ha+wag,hd,hs); hand(w,w.armL,-.300-.004*math.sin(p*2.4),.575+.012*hit-.03*de,176+7*hit-6*de,.085)
+        wag=11*math.sin((p-.98)*16)*ramp(p,.95,1.05)*(1-ramp(p,1.72,1.9)); hx,hz,ha,hd,hs=kf(p,(.10,DOWN),(.36,HUSH),(.86,HUSH),(1.04,CHIN),(GU+.04,CHIN),(GU+.30,DOWN)); hand(w,w.armR,hx,hz,ha+wag,hd,hs); fi.set(.20<p<GU+.14); hand(w,w.armL,-.300-.004*math.sin(p*2.4),.575+.012*hit-.03*de,176+7*hit-6*de,.085)
         eyes='squeeze' if T3[0]+.04<p<3.06 else ('smile' if False else None); lid=kf(p,(.0,1.),(.36,1.08),(2.0,1.),(2.4,1.2),(PF,1.),(PF+.2,.72),(GU,.72),(GU+.14,0.),(GU+.24,.0),(GU+.32,.5)); lk=kf(p,(.0,(1.2,1.2)),(.66,(1.2,1.3)),(.74,(-1.7,.1)),(.90,(-1.7,.1)),(.98,(1.2,1.4)),(1.95,(1.2,1.4)),(2.4,(1.6,.5)),(GU,(1.6,.4)),(GU+.24,(0,-.4)),(3.9,(-.1,-.5)))
         face(w,p,lid=lid,look=lk,turn=kf(p,(0,.55),(.66,.55),(.76,.30),(.88,.30),(.98,.58),(2.45,.62),(GU,.55),(GU+.26,-.05)),brow=kf(p,(0,-.2),(.36,-1.0),(1.9,-.9),(2.4,.5),(PF,-.6),(PF+.2,-1.1),(GU,-1.1),(GU+.2,.35)),mouth_=mouth('w1',p-c.at('w1')) if p<2 else 'shut' if p<GU else ('u' if p<GU+.16 else 'sad'),puff=pf,eyes=eyes,seed=5)
         for q in (w.hairb,w.head.sheets[1]): q.rot=2.2*hit
@@ -414,9 +414,9 @@ def s1g(c):
     X=lambda t:kf(t,(0.,K['hb0'][0]),(BU,K['hb_bump'][0]),f=lambda u:u); XW=lambda t:kf(t,(0.,WX),(WS,K['w'][0]),f=lambda u:u)
     # the warning lands on the little roof of the wall and falls behind it when the beam is hit
     L=[(block(S,ch,.34,d=.30),x,z,r) for ch,x,z,r in zip('머리조심',(-1.89,-1.55,-1.215,-.875),(1.925,1.950,1.945,1.925),(-6,4,-3,5))]
-    # the blow: first at the beam, then it stays on his forehead as long as the hat is in the air (nobody may see his eyes before s5d)
-    boom=S.node(x=.475,z=1.61,d=2.14); pain=m.head.node(x=.02,z=.292,d=.34); flash=face_light(S,.42,1.62,2.05,0.,color='#ffd9a0',r=.30,range=2.4)
-    for q in (boom,pain): [q.sheet(star(r,n_,k_),col,d=.02*i,ppu=520,th=.02,wob=0,emi=col,glow=gl_,glowlo=1.,flags=PUPPET) for i,(r,n_,k_,col,gl_) in enumerate(((.240,11,.63,'#fff1dc',.34),(.150,9,.58,'#ffb13d',.40)))]
+    # the blow: a flash where the forehead meets the beam, it stays there and is gone after three drawings. While the hat is in the air his own hand covers his eyes (nobody may see them before s5d)
+    boom=S.node(x=.500,z=1.63,d=1.62); flash=face_light(S,.42,1.62,2.05,0.,color='#ffd9a0',r=.30,range=2.4)
+    for q in (boom,): [q.sheet(star(r,n_,k_),col,d=.02*i,ppu=520,th=.02,wob=0,emi=col,glow=gl_,glowlo=1.,flags=PUPPET) for i,(r,n_,k_,col,gl_) in enumerate(((.240,11,.63,'#fff1dc',.34),(.150,9,.58,'#ffb13d',.40)))]
     stars=Bits(S,[star(.080),star(.058),star(.070),star(.052)],['#ffcf5a','#ffe9a8','#ff9d5c','#ffcf5a'],5,(.50,1.66),BU,v=1.85,up=.95,g=3.2,spread=(24,160),size=(.95,1.15),d=2.02,life=.95,seed=6,ppu=520,emi=.28)
     rg=np.random.default_rng(12); chips=[]          # crumbs of old plaster and straw from the roof, one by one along the beam
     for j in range(15): sh_=[blob([(-.020,0),(0,.012),(.022,.003),(.004,-.013)]),ell(0,0,.012,.008),blob([(-.013,-.006),(.002,.012),(.015,-.004)]),stroke([(-.026,0),(0,.004),(.026,-.002)],.007)][j%4]; q=g.sheet(sh_,('#cbbb9a','#e4d8bc','#a89878')[j%3],d=.50+.012*(j%5),ppu=420,th=.006,wob=0,flags=CAST|PUPPET); q.visible=False; chips.append((q,-.98+1.96*(j+rg.uniform(.1,.9))/15,BU+rg.uniform(.0,.30),rg.uniform(.85,1.35),rg.uniform(-400,400),rg.uniform(1.5,2.6),rg.uniform(0,6)))
@@ -452,11 +452,11 @@ def s1g(c):
         m.bald.visible=fly
         act(m,p,turn=kf(p,(.78,.35),(.93,-1.1),(1.58,-1.1),(1.67,.75)) if not after else kf(p,(BU,.75),(2.2,.35),(3.24,.30),(3.50,-1.1)),eyes='shut',mouth_=mouth('h5',p-c.at('h5'),'shut' if p<1.58 else 'u') if not after else 'a' if p<2.0 else mouth('h6',p-c.at('h6'),'shut'),brow=-1. if fly else 0.,seed=1)
         if not after: m.armR['up'].d=.02; m.armL['up'].d=-.04; m.armR['hand'].sx=m.armR['hand'].sz=1.; m.bend(m.armR,kf(p,(0.,92.),(.34,107.),(1.58,104.),(1.67,112.))+4*pu,-6); s_=math.sin((x-K['hb0'][0])/.45*math.pi); m.bend(m.armL,-9-15*s_,8)
-        else: hand(m,m.armR,*kf(p,(BU,(.66,1.30,120,.02,1.)),(BU+.09,(.50,1.40,140,.10,1.05)),(2.0,BR)),elbow=1 if u<.10 else -1); hand(m,m.armL,*kf(p,(BU,FLAIL),(BU+.18,FLAIL),(2.16,SIDEL),(CR,KNEE)))
+        else: hand(m,m.armR,*kf(p,(BU,(.66,1.30,120,.02,1.)),(BU+.083,(.000,1.392,214,.155,1.18)),(BU+.25,(.030,1.395,210,.155,1.18)),(2.08,BR)),elbow=1 if u<.04 else -1); hand(m,m.armL,*kf(p,(BU,FLAIL),(BU+.18,FLAIL),(2.16,SIDEL),(CR,KNEE)))
         fi.visible=not after
         # the gate: beam, tag, stars, dust, letters
         g.rot=1.15*shk; g.z=.010*shk; sw=17*spring(u,1.45,1.0); g.sign.n.rot=sw; g.sign.n.x=.605+.13*math.sin(math.radians(sw)); g.sign.n.z=K['beam']-.17+.13*(1-math.cos(math.radians(sw)))
-        boom.visible=0<=u<.04; pain.visible=fly; pain.sx=pain.sz=kf(p,(BU+.08,1.12),(BU+.17,1.0),(BU+.25,.97)); boom.rot=pain.rot=14*k_; stars.set(p); puff(p)
+        boom.visible=0<=u<.24; boom.sx=boom.sz=kf(p,(BU,1.25),(BU+.083,.95),(BU+.167,.42)); boom.rot=14*k_; stars.set(p); puff(p)
         for i,(n,lx,lz,lr) in enumerate(L):
             v_=p-T[i]; n.visible=v_>=0 and u<.60
             if not n.visible: continue
