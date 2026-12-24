@@ -123,7 +123,7 @@ def syl(id_,t0): return [t0+a for _,a,_ in LINES[id_]['chars']]
 Q=dict(final=(1920,1080,6,28),half=(960,540,6,16),small=(640,360,4,10))
 def prepare(name): sh=SHOTS[name]; c=Ctx(sh); up=sh['fn'](c); return sh,c,up
 def frame(sh,c,up,f,q='half'):
-    W,H,a,b=Q[q]; t=f/FPS; up(t); im=c.S.render(W,H,a,b,frame=f,var=.001 if q=='final' else .0006,threads=int(os.environ.get('HANJI_THREADS',0))); g=dict(sh['grade']); 
+    W,H,a,b=Q[q]; a,b=getattr(c,'spp',(a,b)) if q=='final' else (a,b); t=f/FPS; up(t); im=c.S.render(W,H,a,b,frame=f,var=.001 if q=='final' else .0006,threads=int(os.environ.get('HANJI_THREADS',0))); g=dict(sh['grade']); 
     if hasattr(c,'grade'): g.update(c.grade)
     y=G.grade(im,seed=f,**g)
     fade=getattr(c,'fade',1.); 

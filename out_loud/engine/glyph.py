@@ -54,15 +54,25 @@ def cell(name,ch,t,seed,n):
         A=_aff(cx,cy,ang,fx,x,y); A=np.vstack([A,[0,0,1]]); K=np.array([[k,0,(k-1)/2],[0,k,(k-1)/2],[0,0,1]]); src=p if k>=1 else cv2.GaussianBlur(p,(0,0),max(.01,.38/k-.3)) if k<.8 else p
         out=np.maximum(out,cv2.warpAffine(src,(K@A)[:2].astype(np.float32),(n,n),flags=cv2.INTER_LINEAR))
     return out
+def _crumbs(m,own,n):
+    """a cut through a syllable can leave a crumb of a stroke on the wrong side: it goes to the piece it hangs on"""
+    ink=m>.35; A=ink.sum()
+    for i in range(n):
+        k,l,st,_=cv2.connectedComponentsWithStats((ink&(own==i)).astype(np.uint8),connectivity=8)
+        for j in range(1,k):
+            if st[j,4]>.035*A or (k==2 and st[j,4]>.012*A): continue
+            c=(l==j).astype(np.uint8); d=cv2.dilate(c,np.ones((5,5),np.uint8))>0; o=own[d&ink&(own!=i)]
+            if len(o): own=own.copy(); own[(cv2.dilate(c,np.ones((9,9),np.uint8))>0)&(own==i)&~(ink&(l!=j))]=np.bincount(o).argmax()
+    return own
 @functools.lru_cache(2048)
 def _fine(name,ch):
     """the pieces for drawing: a soft edge belongs to the nearest piece only (otherwise a hair of the neighbour goes along). Their places come from strokes(), so that every sign stays as it was"""
-    P=strokes(name,ch,256); m=mask(name,ch,256); own=np.stack([cv2.GaussianBlur((p[0]>.35).astype(np.float32),(0,0),1.6) for p in P]).argmax(0); return [(p[0]*(own==i),*p[1:]) for i,p in enumerate(P)]
+    P=strokes(name,ch,256); m=mask(name,ch,256); own=_crumbs(m,np.stack([cv2.GaussianBlur((p[0]>.35).astype(np.float32),(0,0),1.6) for p in P]).argmax(0),len(P)); return [(m*(own==i),*p[1:]) for i,p in enumerate(P)]
 @functools.lru_cache(256)
 def _big(name,ch,S):
     """the same pieces, in the same order, at a higher resolution"""
     m=mask(name,ch,S); q=S//256; out=[]
-    lab=np.stack([cv2.resize(cv2.GaussianBlur(p[0],(0,0),1.2),(S,S),interpolation=cv2.INTER_LINEAR) for p in strokes(name,ch,256)]); own=lab.argmax(0)
+    lab=np.stack([cv2.resize(cv2.GaussianBlur(p[0],(0,0),1.2),(S,S),interpolation=cv2.INTER_LINEAR) for p in strokes(name,ch,256)]); own=_crumbs(m,lab.argmax(0),len(lab))
     for i,p in enumerate(strokes(name,ch,256)): out.append((m*(own==i),p[1]*q,p[2]*q,p[3]))
     return out
 def layout(text,name,size,track=0.,vertical=False,line=1.3,x=0,y=0,align='c'):

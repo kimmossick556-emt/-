@@ -242,11 +242,11 @@ def openhand(p,arm,w=.115):
     inked(q,p.ppu,lambda line,dot:[line([(x,-.074),(x*1.08,-.104)],.0042) for x in (-.0228,0.,.0228)]+[line([(a-.006,-.088),(a+.006,-.089)],.0028,n=4) for a in X],'#b87f5c'); return q
 def closecuff(p,arm,w=.115):
     """for the close-up: the sleeve ends flat in its cuff (and the cuff keeps its size when the sleeve is stretched: set arm['cuffn'].z=-arm['L2'])"""
-    up,L1=arm['up'],arm['L1']; up.sheets.clear(); p.S(up,clip(stroke([(0,.02),(0,-L1*.5),(0,-L1)],[w*1.05,w,w*.92]),box(-1,-L1-1,1,.010)),'#d9a3ae',d=0)      # no round end above the shoulder: it would grow with the sleeve
+    up,L1=arm['up'],arm['L1']; up.sheets.clear(); p.S(up,clip(stroke([(0,.02),(0,-L1*.5),(0,-L1)],[w*1.05,w,w*.92]),union(ell(0,-.022,w*.54,.046),box(-1,-L1-1,1,-.022))),'#d9a3ae',d=0)      # only a low round end above the shoulder: it grows with the sleeve
     lo,L2=arm['lo'],arm['L2']; lo.sheets.clear(); p.S(lo,clip(stroke([(0,.01),(0,-L2*.5),(0,-L2-.02)],[w*.92,w*.9,w*.88]),box(-1,-L2,1,1)),'#d9a3ae',d=0); n=arm['cuffn']=lo.node(z=-L2,d=.006); p.S(n,rrect(-w*.50,-.022,w,.066,.014),'#f1dfe2',d=0,bevel=1.2); return n
 def armhole(p):
     """for the raised right arm: the vest closes over the shoulder, so the sleeve comes out of it"""
-    g=blob([(.158,.40,1),(.160,.62),(.158,.735),(.180,.795),(.240,.812),(.300,.790),(.338,.735),(.345,.62),(.352,.40,1)]); n=p.hip.node(d=.172); q=p.S(n,g,p.vestc,d=0); inked(q,p.ppu,lambda line,dot:[line([(.172,.750),(.200,.782),(.240,.792),(.290,.776),(.322,.735)],.005),line([(.15,.64),(.25,.622),(.35,.632)],.006,taper=False),line([(.15,.54),(.25,.522),(.35,.532)],.006,taper=False)],p.vestc2); n.visible=False; return n
+    g=blob([(.158,.40,1),(.160,.62),(.158,.735),(.180,.795),(.240,.812),(.300,.790),(.338,.735),(.345,.62),(.352,.40,1)]); n=p.hip.node(d=.172); q=p.S(n,g,p.vestc,d=0); inked(q,p.ppu,lambda line,dot:[line([(.172,.750),(.200,.782),(.240,.792),(.290,.776),(.322,.735)],.005),line([(.15,.64),(.25,.622),(.35,.632)],.006,taper=False),line([(.15,.54),(.25,.522),(.35,.532)],.006,taper=False)],p.vestc2); q.flags&=~CAST; n.sheet(flower(.268,.672,.036,.5),'#f2a7b5',d=.010,th=.004,ppu=p.ppu,wob=0,bevel=.5,flags=PUPPET); n.visible=False; return n      # it is a part of the vest: no shadow of its own on the scarf, and a flower as everywhere
 class Trickle:
     """a pinch of loose snow runs off the roof: fine grains, one after the other, and a little white dust"""
     def __init__(s,S,x,z,d,t0,n=26,w=.10,seed=0,floor=.0,dur=.55):

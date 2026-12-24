@@ -51,10 +51,13 @@ def titlefield(S,prints=True,sun=1.):
     for i in range(n): u=i/(n-1); x=-4.55+3.95*u; z=-1.98+.86*u+.10*math.sin(u*5); a=16+8*math.cos(u*5); s=(-1)**i; P.append(foot(x-s*.115*math.sin(math.radians(a)),z+s*.115*math.cos(math.radians(a)),a))
     if prints: P=P[:-1]; P+=[foot(-.62,-1.02,6),foot(-.62,-1.27,4)]
     g=box(-6.5,-3.6,6.5,3.6); S.sheet(cut(g,*P) if P else g,'#f3f6fc',d=0,ppu=150,th=.05,wob=.006,round=.03,bevel=1.5,gcon=.10,gbump=.9,name='snow'); S.sheet(None,'#c3d2ea',rect=(-6.5,-3.6,6.5,3.6),d=-.055,gcon=.12,name='snow2')
+def solid(g,w=.030):
+    """when the border of a letter grows, only a slit is left of a narrow ring: close it"""
+    return union(*[Polygon(p.exterior,[h for h in p.interiors if not Polygon(h).buffer(-w).is_empty]) for p in polys(g)])
 def title(S,size=1.,spots=SPOTS):
     L=[]
     for i,(ch,(x,z,s,r)) in enumerate(zip('시끄러운당신',spots)):
-        n=S.node(x=x,z=z,rot=r); g=affinity.scale(letter(ch),s,s,origin=(0,0)); n.sheet(g.buffer(s*.050,quad_segs=8),'#fff4e2',d=.05,th=.05,ppu=330,wob=0,round=.02); n.sheet(g,PERSIMMON,d=.13,th=.10,ppu=330,wob=0,round=.03,bevel=1.5,gcon=.22,emi=PERSIMMON,glow=.10,glowlo=1.); L.append((n,x,z,r))
+        n=S.node(x=x,z=z,rot=r); g=affinity.scale(letter(ch),s,s,origin=(0,0)); n.sheet(solid(g.buffer(s*.050,quad_segs=8)),'#fff4e2',d=.05,th=.05,ppu=330,wob=0,round=.02); n.sheet(g,PERSIMMON,d=.13,th=.10,ppu=330,wob=0,round=.03,bevel=1.5,gcon=.22,emi=PERSIMMON,glow=.10,glowlo=1.); L.append((n,x,z,r))
     return L
 def outloud(S,x=-2.50,z=-.86,size=.52,color='#7f9cc9'):
     """two small words written into the snow with a finger"""
@@ -88,10 +91,10 @@ def place(n,x=0.,z=0.,d=0.):
     return v[:3]
 class Pointer:
     """a wooden pointer that lies in her closed hand: palm behind it, four fingers and the thumb around it. It keeps its length and leans towards the card, so that its tip really touches the paper"""
-    L=1.62
+    L=1.47
     def __init__(s,S,p,arm,k=1.30):
         s.arm=arm; arm['hand'].visible=False; s.f=S.node(sx=k,sz=k); s.n=S.node(); P=lambda n,g,col,d,**kw:p.S(n,g,col,d=d,wob=0,**{'ppu':700,**kw})
-        P(s.n,stroke([(0,-.20),(0,.5),(0,s.L)],[.036,.030,.018]),'#8a5a34',0,ppu=420,th=.02,edge='#6b4224'); s.tip=S.node(); P(s.tip,ell(0,0,.036),PERSIMMON,0,ppu=420,th=.03,edge='#b8481c')
+        P(s.n,stroke([(0,-.20),(0,.5),(0,s.L)],[.036,.030,.018]),'#8a5a34',0,ppu=420,th=.003,edge='#6b4224'); s.tip=S.node(); P(s.tip,ell(0,0,.036),PERSIMMON,0,ppu=420,th=.03,edge='#b8481c')
         P(s.f,ell(-.004,0,.054,.068),mix(SKIN,SKIN2,.6),-.022,th=.02)
         for i,z in enumerate((.046,.016,-.014,-.042)): P(s.f,stroke([(-.040,z-.006),(-.004,z+.004),(.040-.004*i,z-.002)],[.032,.036,.033]),mix(SKIN,SKIN2,.12*i),.022+.003*i,th=.012,bevel=1.2,round=.010)
         P(s.f,stroke([(-.048,-.022),(-.034,.040),(-.012,.078)],[.036,.036,.030]),SKIN,.042,th=.012,bevel=1.2,round=.010)
@@ -114,7 +117,7 @@ def s6i(c):
         m=glyph.text((int(RW*R),int(RH*R)),txt,'gowun-batang-700',.304*R,1.,x=.06*R,y=RH*R/2,align='l'); m=np.clip(cv2.GaussianBlur(m,(0,0),1.6)*1.7,0,1); q=[S.sheet(None,col,rect=(0,-RH/2,RW,RH/2),x=X0-.075,z=z,d=d,th=0,flags=NOSHADOW,gcon=.06,name='small%d'%i) for col,d in (('#3a2620',.010),('#d64c14',.020))]; q[0].alpha=mask_tex(m); q[1].visible=False; M.append((q,m,np.linspace(0,1,m.shape[1])[None],z,(TS,TS+.10)[i],(.13,.24)[i]))
     pt=Pointer(S,w,w.armR); taps=(T[0]-.04,T[4]-.05,T[15]-.05,TS); [c.snd('tap',a,gain=g_,pan=-.2,note='the pointer taps the card') for a,g_ in zip(taps,(.5,.5,.5,.6))]
     for i in range(0,len(K)): c.snd('fold',K[i][4],gain=.45,pan=clamp(K[i][2]/3,-.6,.6),note='a letter hops and takes her colour')
-    sn=Snow(S,44,(-4,4,0,4.4,1.4,3.6),r=(.014,.026),speed=.26,seed=21); ROW=[(-1.43,Z[0]-.10),(-1.43,Z[1]-.04),(-1.43,Z[2]-.02),(-1.42,ZS[0]-.02)]; HND=[(.45,.98),(.47,.87),(.49,.75),(.44,.60)]
+    sn=Snow(S,44,(-4,4,0,4.4,1.4,3.6),r=(.014,.026),speed=.26,seed=21); ROW=[(-1.43,Z[0]-.16),(-1.43,Z[1]-.04),(-1.43,Z[2]-.02),(-1.42,ZS[0]-.02)]; HND=[(.52,1.40),(.48,1.04),(.42,.63),(.29,.385)]; STEP=[(0.,),(-.03,),(-.08,),(-.18,)]      # the hand is always 1.05 beside the tip: the stick keeps its length
     for q in list(sn.P):       # no flake crosses the sentence or her face
         for a in np.arange(0,c.dur+.01,.1):
             sn.set(a+9); k_=13./(13.3-q[0].d)
@@ -128,7 +131,7 @@ def s6i(c):
             f=clamp((p-a+.03)/d); q[1].visible=f>0; b=.022*math.sin(math.pi*clamp((p-a+.03)/(d+.08))); q[0].z=q[1].z=z+b
             if f>0 and getattr(q[1],'_f',None)!=f: q[1]._f=f; q[1].alpha=mask_tex(m*np.clip((f*1.12-xs)/.06,0,1)); q[0].alpha=mask_tex(m*np.clip(1-(f*1.12-xs-.01)/.05,0,1))
         keys=lambda V:[(0,V[0])]+[k_ for i in (1,2,3) for k_ in ((taps[i]-.17,V[i-1]),(taps[i]-.01,V[i]))]
-        tx,tz=kf(p,*keys(ROW)); wx,wz=kf(p,*keys(HND)); lift=sum(.30*math.sin(math.pi*clamp((p-a+.20)/.20)) for a in taps)
+        tx,tz=kf(p,*keys(ROW)); wx,wz=kf(p,*keys(HND)); sx,=kf(p,*keys(STEP)); w.root.x=WX+.08+sx; w.root.z=.022*sum(math.sin(math.pi*clamp((p-a+.17)/.16)) for a in taps[1:]); lift=sum(.30*math.sin(math.pi*clamp((p-a+.20)/.20)) for a in taps)
         rd=ramp(p,T[0]-.1,T[0]+.15)*(1-ramp(p,e-.12,e+.10)); w.neck.rot=kf(p,(0,-6),(T[4]-.1,-6),(T[4]+.1,-4),(T[15],-2),(TS-.15,-1),(TS+.02,2.),(e+.28,2.),(e+.48,-1.5)); w.hip.rot=-1.2*math.sin(p*3.1)*rd; w.hip.z=.015*abs(math.sin(p*5.2))*rd; ln=sum(p>=a-.10 for a in taps[1:]); us=ramp(p,e+.28,e+.46)
         act(w,p,eyes='smile' if p>e+.36 else 'open',mouth_=mouth('w9',p-c.at('w9'),rest='smile') if T[0]-.1<p<e else 'smile',look=(.9,.55-.35*ln) if p<e+.30 else (0,0),turn=.62*(1-us),brow=.2+.1*us,seed=9); breathe(w,p,.003)
         w.bend(w.armL,-16,70,0); w.armL['up'].d=-.03; w.front(w.armR); w.reach(w.armR,wx,wz,h=0,elbow=-1); pt.aim(tx,tz,lift); sn.set(t+9)

@@ -76,7 +76,7 @@ def s5a(c):
         # hands: left one keeps the envelope down, then takes the letter; right one pulls, then turns the upper half up
         lx,lz=kf(p,(.30,(-.25,.51)),(.72,(n.x-.215,n.z-.09))); q=math.radians(n.pitch+172*(1-min(o,1)))
         rx,rz,fd=kf(p,(.0,(n.x+.215,n.z+.02,.0)),(.62,(n.x+.215,n.z-.08,.0)),(.80,(n.x+.185,n.z-.13,.03)),(1.0,(n.x+.235,.655,.16)),(1.36,(n.x+.215,n.z-.09,.0)))
-        hold(w,w.armL,lx,lz,dl=.22+.22*(1-ramp(p,.30,.72)),elbow=-1,h=-28*(1-ramp(p,.30,.72))); hold(w,w.armR,rx,rz,dl=.22+fd,elbow=1)
+        fr=.20 if .79<p<.90 else 0.; hold(w,w.armL,lx,lz+.27*fr,dl=.22+.22*(1-ramp(p,.30,.72))+fr,elbow=-1,h=-28*(1-ramp(p,.30,.72))); hold(w,w.armR,rx,rz+.27*fr,dl=.22+max(fd,fr),elbow=1)      # fr: while the letter swings open both hands stay in front of it
         # body and face: a breath with closed eyes, then the first word
         w.hip.sz=1+.024*br+.012*sniff+.004*math.sin(p*1.9); w.neck.rot=-1.5+1.2*math.sin(p*1.1)+3.0*br; w.neck.z=.80+.008*br-.008*ramp(p,2.05,2.35)
         m=lips(p-t0,(.03,.52,'o'),(.52,.70,'u'),(.80,1.18,'i'),(1.98,2.30,'i'),(1.24,1.78,'smile'),(2.30,9,'smile'))
@@ -125,18 +125,18 @@ class Page:
             z=zl(ro); pn=s.panels[0 if z>fold else 1]; x=x0; row=[]
             for k,ch in enumerate(LINES_[li]):
                 if ch==' ': x+=spc; continue
-                r=np.random.default_rng(li*31+k); a=adv*.8 if ch=='?' else adv; q=Syl(pn,ch,x+a/2+r.normal(0,.004),z-fold+r.normal(0,.006),seed=700+li*20+k,em=em,rot=r.normal(0,1.4)); q.wx,q.wz=x+a/2,z; row.append(q); x+=a
+                r=np.random.default_rng(li*31+k); a=adv*.8 if ch=='?' else adv; q=Syl(pn,ch,x+a/2+r.normal(0,.004),z-fold+r.normal(0,.006),seed=700+li*20+k,em=em,rot=r.normal(0,1.4)); q.wx,q.wz=x+a/2,z; q.n.d+=2.2*max(0.,z+.115-fold)*math.sin(math.radians(tilt)) if z<fold else 0.; row.append(q); x+=a      # tall strokes under the fold reach over it: they lie on the upper half, not under it
             s.syl[li]=row
     def syls(s,*li): return [q for l in li for q in s.syl[l]]
     def depth(s,z): return abs(z-s.fold)*math.sin(math.radians(s.tilt))
 def pointing(parent,w=.082,ppu=1100,side=1):
     """her right hand from above, pointing up: the tip of the index finger is the origin, w = width of the finger"""
     n=parent.node(sx=w*side,sz=w); k=ppu*w; sk='#efc39c'; P=dict(ppu=k,bevel=1.25,wob=0)
-    def f(node,pts,ws,d,col=sk,th=.35,round_=.30): q=node.sheet(stroke(pts,ws),col,d=d,th=th*w,round=round_,**P); q.flags|=PUPPET; return q
+    def f(node,pts,ws,d,col=sk,th=.35,round_=.30): q=node.sheet(stroke(pts,ws),col,d=d,th=th*w,round=round_,edge=mix(col,'#c08a66',.30),**P); q.flags|=PUPPET; return q      # (a light cut edge would look like sand out of focus)
     slv=n.sheet(blob([(-.7,-9.2,1),(3.8,-9.2,1),(4.6,-14),(5.6,-24,1),(-2.6,-24,1),(-1.3,-14)]),'#d9a3ae',d=.52*w,th=.5*w,round=.35,**P); inked(slv,k,lambda line,dot:[line([(a,-10),(a+b,-13),(a+b*.6,-17)],.07) for a,b in ((.2,.5),(2.2,-.4),(3.4,.6))],'#b97f8c')
     cf=n.sheet(rrect(-.95,-9.9,5.0,1.25,.35),'#f4e6e6',d=.66*w,th=.4*w,round=.35,**P); inked(cf,k,lambda line,dot:[line([(-.7,z),(1.5,z-.06),(3.8,z)],.05,taper=False) for z in (-9.5,-9.05)],'#d9bcc2')
     f(n,[(-.1,-7.4),(-1.25,-6.0),(-1.5,-4.9),(-1.2,-3.9)],[1.9,1.45,1.22,1.0],.10*w,mix(sk,'#c98a63',.10)); n.sheet(ell(-1.22,-3.95,.24,.34,14),'#f7dcc8',d=.125*w,th=0,round=.1,ppu=k,wob=0,flags=0)
-    back=n.sheet(blob([(-.52,-4.6),(.3,-4.15),(1.3,-4.0),(2.3,-4.2),(3.35,-4.8),(3.62,-6.0),(3.2,-7.8),(3.05,-9.6,1),(-.05,-9.6,1),(-.35,-7.8),(-.72,-6.0)]),sk,d=.22*w,th=.35*w,round=.5,**P); back.flags|=PUPPET
+    back=n.sheet(blob([(-.52,-4.6),(.3,-4.15),(1.3,-4.0),(2.3,-4.2),(3.35,-4.8),(3.62,-6.0),(3.2,-7.8),(3.05,-9.6,1),(-.05,-9.6,1),(-.35,-7.8),(-.72,-6.0)]),sk,d=.22*w,th=.35*w,round=.5,edge=mix(sk,'#c08a66',.30),**P); back.flags|=PUPPET
     inked(back,k,lambda line,dot:([line([(a,-4.9),(b,-6.4),(c_,-7.8)],.045) for a,b,c_ in ((.2,.55,.95),(1.3,1.35,1.4),(2.3,2.1,1.85))],[line([(x-.28,z),(x,z-.13),(x+.28,z)],.05) for x,z in ((.25,-4.75),(1.3,-4.62),(2.3,-4.78))]),'#cf9670')
     for x,z,r in ((2.4,-6.1,.17),(1.8,-6.9,.12),(.6,-7.0,.10)): n.sheet(ell(x,z,r,r*.8),'#dba67e',d=.232*w,th=0,ppu=k,wob=.01,flags=0,bevel=0)
     f(n,[(3.02,-3.75),(3.0,-5.0)],[.92,1.02],.30*w); f(n,[(2.12,-3.2),(2.15,-4.9)],[1.06,1.12],.36*w); f(n,[(1.12,-2.85),(1.18,-4.8)],[1.10,1.18],.42*w)
@@ -215,7 +215,7 @@ def him():
     from s5r import Hub
     from shapely.ops import transform
     class Him(Hub):
-        lid=0.; sq=0.; wet=1.; sm=0.; half=0.; press=0.; earl=1.; shine=1.; glad=0.
+        lid=0.; sq=0.; wet=1.; sm=0.; half=0.; press=0.; earl=1.; shine=1.; glad=0.; fine=230
         def build(s):
             super().build(); s.earz.visible=False; k=s.ppu; H=s.head; rg=np.random.default_rng(8)
             # a bald crown, white hair round the back of the head and a few long strands combed across it
@@ -238,7 +238,9 @@ def him():
             """set and redraw only when something changed"""
             for a,v in k.items(): setattr(s,a,v)
             st=tuple(float(x) for x in np.round([s.lid,s.sq,s.wet,s.sm,s.half,s.press,s.shine,s.glad,s.turn,s.nod,s.brow,s.earl,*s.look],3))
-            if getattr(s,'_pst',None)!=st: s._pst=st; s.feat.sheets.clear(); s.draw_face()
+            if getattr(s,'_pst',None)!=st:
+                s._pst=st; s.feat.sheets.clear(); s.draw_face()
+                for q in s.feat.sheets: q.lm=s.fine
             return s
         def draw_face(s):
             F=s.feat; th=math.radians(s.turn*s.DEG); nu=s.nod*.050; R,ZC=s.R,s.ZC; st=math.sin(th); ct=math.cos(th); lx,lz=s.look; k0=dict(th=.002,wob=0); no=dict(th=0,wob=0,flags=0)
@@ -273,7 +275,7 @@ def him():
                 s.S(F,W(stroke([U(*a) for a in e],[.0045,.0078,.0086,.0078,.0045])),'#2c1a15',d=.0125,**k0); bot=[(-.040,-.012),(-.020,-.031),(.004,-.036),(.026,-.031),(.044,-.014)]
                 s.S(F,W(blob([U(*b_[0])+(1,)]+[U(*a) for a in b_[1:-1]]+[U(*b_[-1])+(1,)]+[U(*a) for a in bot[::-1]])),mix(s.skin,'#c77e60',.16),d=.0095,th=.003,wob=0,bevel=.8,round=.006)
                 if vis:   # what makes them wet: a thin rim of water on the lower lid that gathers to a drop, and the lit gap of the door mirrored in the eye
-                    y=lambda i,o:b_[i][1]+o; wl=[(b_[1][0]-.004,y(1,.0012)),(b_[2][0],y(2,.0017)),(b_[3][0],y(3,.0015)),(.034,y(4,-.0015))]; k1=dict(emi='#ffd9ae',glowlo=1.,**no); s.S(F,W(stroke([U(*a) for a in wl],[.0008,.0016+.0010*s.wet,.0020+.0012*s.wet,.0006])),mix('#e8c7a4','#8a6450',.6*dn),d=.0118,glow=.10*s.shine*(1-.8*dn),**k1); s.S(F,W(ell(*U(.0135,y(2,.0036)),.0042*s.wet,.0027*s.wet)),'#fff4e6',d=.0121,glow=.34*s.shine*(1-.25*dn),**k1)
+                    roof=blob([U(e[0][0],-.09)+(1,),U(*e[0])+(1,)]+[U(*a) for a in e[1:-1]]+[U(*e[-1])+(1,),U(e[-1][0],-.09)+(1,)]); y=lambda i,o:b_[i][1]+o; wl=[(b_[1][0]-.004,y(1,.0012)),(b_[2][0],y(2,.0017)),(b_[3][0],y(3,.0015)),(.034,y(4,-.0015))]; k1=dict(emi='#ffd9ae',glowlo=1.,**no); [None if g_.is_empty else s.S(F,W(g_),col_,d=d_,glow=gl_,**k1) for g_,col_,d_,gl_ in ((clip(stroke([U(*a) for a in wl],[.0008,.0016+.0010*s.wet,.0020+.0012*s.wet,.0006]),roof),mix('#e8c7a4','#8a6450',.6*dn),.0118,.10*s.shine*(1-.8*dn)),(clip(ell(*U(.0135,y(2,.0036)),.0042*s.wet,.0027*s.wet),roof),'#fff4e6',.0121,.34*s.shine*(1-.25*dn)))]      # the lid closes over the water
                     hx=x-.0085; sees=lambda g:dn<.55 and not clip(g,eye).is_empty; g1,g2=stroke([(hx,z+.0125),(hx-.0012,z+.003),(hx,z-.0065)],[.0030,.0054,.0030]),ell(x+.0078,z-.0085,.0030); sees(g1) and s.S(F,W(clip(g1,eye)),'#fff4e0',d=.0082,emi='#ffd79c',glow=1.0*s.shine,glowlo=1.,**no); sees(g2) and s.S(F,W(clip(g2,eye)),'#fff8ec',d=.0082,emi='#ffffff',glow=.30,glowlo=1.,**no)
                 br=s.brow; s.S(F,blob(P([(q*.030,.268+br*.022),(q*.052,.287+br*.018),(q*.080,.297+br*.010),(q*.131,.268-br*.014),(q*.120,.254-br*.012),(q*.078,.273+br*.010),(q*.036,.254+br*.022)],.006)),'#e9e4db',d=.016,th=.007,wob=0,bevel=1.2)
             (nx,nz),(tx,tz)=mp(0,.135,.022),mp(0,.202); s.S(F,blob([(nx-.030,nz+.022),(nx-.038,nz-.005),(nx,nz-.024),(nx+.038,nz-.005),(nx+.030,nz+.022),(float(tx),float(tz))]),SKIN2,d=.020,th=.012,wob=0,bevel=1.3)
@@ -321,6 +323,8 @@ def s5d(c):
     for n,_ in m.root.walk():
         for q in n.sheets: q.lm=230
     for q in m.hat.sheets: q.emi,q.glow,q.glowlo=lin('#7d7484'),.035,1.
+    for q in [*m.hip.sheets,*m.scarfn.sheets,m.facep]+[q for a in (m.armL,m.armR) for k_ in ('up','lo','hand') for n,_ in a[k_].walk() for q in n.sheets]: q.lm=620      # the strip of light is hard: its shadows need a fine light map, or their edges turn into stairs
+    m.fine=360
     hs=[(q,q.flags) for n,_ in m.armL['hand'].walk() for q in n.sheets]; ht=[(q,q.flags) for q in m.hat.sheets]; her=Shade(k.panels[1].sheets[0],.668,1.425,k=.106); beam=Beam(S,(-1.25,1.52,2.35),(.20,1.50,.66),.66,power=17.,range=2.95)
     c.snd('cloth',LOOK+2.62,.35,0,'he lifts the hat he holds, felt and coat'); c.snd('cloth',LOOK+T[10]-.30,.6,.1,'coat sleeve, the hat swings up'); c.snd('cloth',LOOK+HATON,.45,0,'felt hat set on a head, soft and dull'); c.snd('cloth',LOOK+CUP-.12,.5,-.2,'sleeve: a hand goes up behind the ear')
     c.snd('cloth',LOOK+.0,.22,-.6,'her bandage, heard through the door'); c.snd('cloth',LOOK+1.05,.18,-.6,'her bandage, through the door'); c.snd('cloth',LOOK+T[13]-.05,.24,-.6,'her bandage again, very quiet: his ears are perfectly good')
@@ -335,14 +339,14 @@ def s5d(c):
         m.pose(turn=round(kf(p,(0,-1.),(1.5,-1.),(2.1,-.80),(2.55,-.75),(2.85,-.18),(3.4,-.10),(HATON,-.05),(HATON+.35,-.40),(CUP,-.32),(END,-.35),(LOW+.3,-.42),(DUR,-.42)),2),nod=round(kf(p,(0,.05),(1.5,0.),(2.1,-.62),(2.55,-.60),(2.85,-.90),(3.35,-.85),(HATON,.0),(HATON+.12,-.15),(T[13]+.2,.0),(LOW-.1,.02),(LOW+.34,-.16),(UP,-.16),(UP+.3,.02),(DUR,.02)),2),lid=round(max(lid,bl),2),look=tuple(round(a,2) for a in eye),sq=round(kf(p,(0,.12),(2.9,.15),(HATON,.2),(CUP,.25),(T[18],.25),(T[20]+.1,.45),(END+.2,.45),(LOW+.25,1.),(UP,1.),(UP+.3,.72),(DUR,.70)),2),brow=round(kf(p,(0,.45),(1.1,.55),(1.8,.85),(2.6,.7),(3.3,.5),(HATON+.2,.35),(CUP+.1,.55),(T[20],.55),(END+.6,.68),(LOW+.3,.80),(DUR,.72)),2),sm=round(kf(p,(0,.12),(1.1,.0),(1.8,-.45),(2.6,-.25),(3.2,.05),(HATON,.0),(T[18]-.05,.05),(T[20]+.05,.55),(END+.15,.55),(LOW+.20,1.),(DUR,.96)),2),half=round(.72-.32*ramp(p,END+.25,LOW+.3),2),glad=round(glad,2),press=round(ramp(p,1.1,1.5)*(1-ramp(p,2.5,2.8)),2),shine=round(1+.18*math.sin(p*5.3)+.08*math.sin(p*11),2),wet=round(kf(p,(0,.8),(2.2,1.15),(4.6,1.),(END,1.05),(LOW,1.3),(DUR,1.3)),2),earl=round(1+.16*ramp(p,HATON+.3,CUP),2))
         # the hat: held low, lifted to be looked at, put on
         on=p>=HATON; r=math.radians(m.neck.rot); hx=m.hat.x; tx,tz=-math.sin(r)*.385+math.cos(r)*hx,m.neck.z+math.cos(r)*.385+math.sin(r)*hx
-        hat.visible=not on; m.hat.visible=on; w=2.2*math.sin(p*1.7)*(1-ramp(p,3.2,3.4)); m.hat.z=.385-.010*math.exp(-max(0,p-HATON)*9)*(p<HATON+.6)
+        hat.visible=not on; m.hat.visible=on; m.bald.visible=not on; w=2.2*math.sin(p*1.7)*(1-ramp(p,3.2,3.4)); m.hat.z=.385-.010*math.exp(-max(0,p-HATON)*9)*(p<HATON+.6)
         hat.x,hat.z,hat.d,hat.rot=kf(p,(2.50,(0.,.945,.19,0.)),(2.86,(.0,1.065,.19,4.)),(3.16,(.0,1.060,.19,-1.)),(3.36,(.0,1.030,.19,-2.)),(3.62,(.02,1.40,.22,-5.)),(3.80,(.02,1.715,.16,-3.)),(HATON,(tx,tz,.085,m.neck.rot))); hat.rot+=w*(not on)
         # hands: both on the brim, the left lets go, the right one puts it on; then the left goes behind the ear
         def brim(u,z=0.):
             q=math.radians(hat.rot if not on else m.neck.rot); a,b=(hat.x,hat.z) if not on else (tx,tz); return a+u*math.cos(q)-z*math.sin(q),b+u*math.sin(q)+z*math.cos(q),math.degrees(q)
         def grip(q_,u,ang):
             x,z,ro=brim(q_*u); a=math.radians(ang+ro); return x-.052*math.sin(a),z+.052*math.cos(a),ang+ro
-        gl=grip(-1,.285,140.); gr=grip(1,.285,-140.); hd=hat.d if not on else .085
+        gl=grip(-1,.285,140.); gr=grip(1,.285,-140.); hd=hat.d if not on else .125      # the thumbs lie over the brim
         rest=(.27,.70,-6.); free=HATON+.10; cup=p>CUP-.10; m.cupped(cup)
         for q,f0 in ht: q.flags=f0&~CAST if 3.40<p<HATON-.06 else f0
         for q,f0 in hs: q.flags=f0&~CAST if 3.40<p<CUP-.10 else f0   # no blot of shadow on the white hair while the hand passes it
