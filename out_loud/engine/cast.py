@@ -219,10 +219,10 @@ class Man2(Young): style='man2'
 class Woman(Young): style='woman'
 class Kid(Young): style='kid'
 
-def slip(p,hand,w=.13,h=.17,color='#fbf6ea',lines=True,d=.03,word=None,t=0.):
-    """a small piece of paper held in a hand. word: written on it (t=0: as she sees it before she can read), else the grey lines of a form"""
+def slip(p,hand,w=.13,h=.17,color='#fbf6ea',lines=True,d=.03,word=None,t=0.,flip=False):
+    """a small piece of paper held in a hand. word: written on it (t=0: as she sees it before she can read; flip: the hand points up), else the grey lines of a form"""
     n=hand.node(z=-.10,d=d); q=p.S(n,rrect(-w/2,-h/2,w,h,.004),color,d=0,th=.006,bevel=.3)
-    if word: R=1100; W,H=int((q.b[2]-q.b[0])*R),int((q.b[3]-q.b[1])*R); q.ink=mask_tex(glyph.text((W,H),word,'gamja-flower-400',.516*w*R,t,seed=0,x=W/2,y=H/2,line=1.02)); q.inkcolor=lin('#25243a')
+    if word: R=1100; W,H=int((q.b[2]-q.b[0])*R),int((q.b[3]-q.b[1])*R); g=glyph.text((W,H),word,'gamja-flower-400',.516*w*R,t,seed=0,x=W/2,y=H/2,line=1.02); q.ink=mask_tex(g[::-1,::-1].copy() if flip else g); q.inkcolor=lin('#25243a')
     elif lines: inked(q,p.ppu,lambda line,dot:[line([(-w*.34,z),(w*(.34 if i%2 else .2),z)],.008,taper=False) for i,z in enumerate((h*.28,h*.08,-h*.12,-h*.3))],'#7a746c')
     return n
 def bandage(p,arm,w=.115):

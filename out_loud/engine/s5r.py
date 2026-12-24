@@ -417,7 +417,7 @@ TALK5=dict(hb=(-.50,3.40),w=(.72,2.30),steps_up=.36,finger=.36,hears=.44,he_turn
 def s5e(c):
     """replay of s1e from the other side: HB near and left, W far and right. Same gestures at the same times, but now we see his eyes: he hears every word (.44), enjoys it, plays deaf for her (2.6) and shares the joke with us (3.2)"""
     K=TALK5; S=c.S; a=across(S,poster='불조심',wallx=.1); TW=c.syl('w1'); T3=c.syl('h3'); B0,B1=K['bend']; E=K['ear']; PF=K['puff']; GU=K['gives_up']
-    m=Hus(S,x=K['hb'][0],d=K['hb'][1],ppu=900); er=bigear(m,1); finger(m,m.armL); w=Wih(S,x=K['w'][0],d=K['w'][1],ppu=900); finger(w,w.armL,L=.075)
+    m=Hus(S,x=K['hb'][0],d=K['hb'][1],ppu=900); er=bigear(m,1); finger(m,m.armL); w=Wih(S,x=K['w'][0],d=K['w'][1],ppu=900); finger(w,w.armL,L=.075); slip(w,w.armR['hand'],w=.15,h=.19,word=PHARM,t=1.,flip=True)      # the slip is still in her other hand, and now it can be read
     a.tree.x=2.55; sg=Sign(S,'국밥','song-myung-400',.88,1.92,.9,1.02,.40,size=.35,seed=51,color='#ff8c3a'); sg.set(.62,1.)
     key=face_light(S,-.35,1.65,5.6,1.75,r=.5,range=4); face_light(S,1.15,1.35,3.7,1.7,r=.4,range=2.2)
     st=lambda t:.46*(1-out(t/.36,1.7)); steps_of(c,lambda t:.46-st(t),.20,0,.5,'step_rubber',.7,.3); c.snd('gasp',.02,.45,-.3,'he draws breath for the next sign, as in s1e'); c.snd('cloth',B0+.1,.5,-.3,'his coat creaks when he bows'); c.snd('puff',PF,.5,.3,'W: blows up her cheeks'); c.snd('sigh',GU,.7,.3,'W: lets the air out, gives up')
@@ -429,7 +429,7 @@ def s5e(c):
         if p<.36: walk(w,p,.46-x,step=.20,sway=5,legs=18)
         tip=ramp(p,.30,.42)*(1-ramp(p,1.75,2.0)); near=ramp(p,2.05,2.45); hit=(p>=T3[0])*math.exp(-max(0,p-T3[0])*2.2)*(1-ramp(p,3.05,3.2)); pf=over(ramp(p,PF,PF+.26,lambda x:x),1.5)*(1-ramp(p,GU,GU+.16)); de=ramp(p,GU+.02,GU+.30)
         w.root.z=.030*tip*(1 if p<1.0 else .7+.3*abs(math.sin((p-.93)*9))); w.hip.rot-=-4.5*tip+3.5*near*(1-de)+2.5*hit; w.hip.sz=1+.022*pf-.024*de+.003*math.sin(p*2.4); w.neck.z=.80+.012*pf-.022*de; w.neck.rot=-(-3*tip+4*near*(1-de)+3*hit+5*de)
-        wag=11*math.sin((p-.98)*16)*ramp(p,.95,1.05)*(1-ramp(p,1.72,1.9)); hx,hz,ha,hd,hs=kf(p,(.10,DOWN),(.36,HUSH),(.86,HUSH),(1.04,CHIN),(GU+.04,CHIN),(GU+.30,DOWN)); pose(w,w.armL,hx,hz,ha-wag,hd,hs); w.bend(w.armR,16,-50); w.armR['up'].d=-.03
+        wag=11*math.sin((p-.98)*16)*ramp(p,.95,1.05)*(1-ramp(p,1.72,1.9)); hx,hz,ha,hd,hs=kf(p,(.10,DOWN),(.36,HUSH),(.86,HUSH),(1.04,CHIN),(GU+.04,CHIN),(GU+.30,DOWN)); pose(w,w.armL,hx,hz,ha-wag,hd,hs); pose(w,w.armR,.300+.004*math.sin(p*2.4),.575+.012*hit-.03*de,-(176+7*hit-6*de),.085)
         ey='squeeze' if T3[0]+.04<p<3.06 else 'shut' if GU+.10<p<GU+.26 else 'wide' if 2.36<p<=T3[0]+.04 else 'open'
         nod(w,kf(p,(.0,.25),(.36,.4),(2.0,.4),(2.4,.0),(GU,.0),(GU+.26,-.55))); puffed(w,pf); act(w,p,eyes=ey,mouth_=mouth('w1',p-c.at('w1')) if p<2 else 'shut' if p<GU else ('u' if p<GU+.16 else 'sad'),look=kf(p,(.0,(-1.2,1.0)),(1.95,(-1.2,1.1)),(2.4,(-1.4,.4)),(GU,(-1.4,.3)),(GU+.24,(0,-.6))),turn=kf(p,(0,-1.0),(2.45,-1.0),(GU,-.95),(GU+.26,.05)),brow=kf(p,(0,-.2),(.36,-1.0),(1.9,-.9),(2.4,.5),(PF,-.6),(PF+.2,-1.1),(GU,-1.1),(GU+.2,.35)),seed=5,blink=.9<p<2.2)
         # he: about to shout the next sign, hears her - the eyes go to her first, then the head -, enjoys every word, then plays deaf

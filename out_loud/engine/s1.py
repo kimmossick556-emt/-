@@ -239,7 +239,7 @@ def s1d(c):
     a woman and a boy in front of the rice shop stare; W hides behind her slip (2.85); the boy points like him (3.3); HB rubs his belly and looks back whether she is still there (3.3)"""
     S,R,SX=lane_walk(c,moon=(2.9,2.95,.27)); T=c.syl('h7'); V=1.5; X0=-.34; GAP=1.13; SEE=2.74
     hx=lambda t:X0+V*(t if t<2.9 else 2.9+(1-math.exp(-(t-2.9)*.62))/.62)
-    m=HB(S,x=X0,d=1.32,ppu=430); finger(m,m.armR); w=WF(S,x=X0-GAP,d=1.62,ppu=430); w.slip=slip(w,w.armR['hand'],w=.15,h=.19,word=PHARM)
+    m=HB(S,x=X0,d=1.32,ppu=430); finger(m,m.armR); w=WF(S,x=X0-GAP,d=1.62,ppu=430); w.slip=slip(w,w.armR['hand'],w=.15,h=.19,word=PHARM,flip=True)
     for n,s in R['signs'].items(): s.set(1. if n=='행복약국' else .62,0)
     Q=[(Woman(S,x=3.46,d=.62,ppu=380),.0),(Kid(S,x=2.98,d=.74,ppu=380,scale=.72),.1)]
     for x in (-1.0,.55,2.1,3.65,5.2): S.light(Light(x,1.9,3.7,1.75,'#ffcf9a',r=.45,range=3.1))
@@ -282,7 +282,7 @@ def s1e(c):
     K=TALK; S,R,_=lane_walk(c,shift=K['shift']); TW=c.syl('w1'); T3=c.syl('h3'); B0,B1=K['bend']; E=K['ear']; PF=K['puff'][0]; GU=K['gives_up']; CD=5.4
     for n,s in R['signs'].items(): s.set(.8,0)
     defocus(S,S,CD,3.8,.085); [defocus_sign(R['signs'][n],.018) for n in ('국밥','미용실','쌀')]
-    m=HB(S,x=K['hb'][0],d=K['hb'][1],ppu=900); er=ear(m,-1); fm=finger(m,m.armR); w=WF(S,x=K['w'][0],d=K['w'][1],ppu=900); fi=finger(w,w.armR,L=.075); fi.x=.017; slip(w,w.armL['hand'],w=.15,h=.19,word=PHARM)      # the slip of s1d is still in her other hand
+    m=HB(S,x=K['hb'][0],d=K['hb'][1],ppu=900); er=ear(m,-1); fm=finger(m,m.armR); w=WF(S,x=K['w'][0],d=K['w'][1],ppu=900); fi=finger(w,w.armR,L=.075); fi.x=.017; slip(w,w.armL['hand'],w=.15,h=.19,word=PHARM,flip=True)      # the slip of s1d is still in her other hand
     face_light(S,.10,1.55,3.3,2.5,r=.5,range=3.6); face_light(S,1.5,1.9,2.3,1.0,r=.4,range=2.4,color='#ffb870')
     st=lambda t:.46*(1-out(t/.36,1.7)); steps_of(c,lambda t:.46-st(t),.20,0,.5,'step_rubber',.7,-.3); c.snd('cloth',B0+.1,.5,.3,'his coat creaks when he bows'); c.snd('puff',PF,.5,-.3,'W: blows up her cheeks'); c.snd('sigh',GU,.7,-.3,'W: lets the air out, gives up')
     HUSH=(.052,.708,183,.125,1.12); CHIN=(.150,.735,176,.125,1.12); DOWN=(.300,.420,-4,.03,1.); EAR=(-.345,1.330,186,.150,1.22); SIDEL=(-.268,.64,0,-.012,1.)

@@ -22,7 +22,7 @@
 | `glyph.py` | 한글을 획 단위로 나누고 흩뜨리고 다시 맞추기 |
 | `cast.py`, `sets.py`, `street.py`, `kit.py` | 인형, 방과 골목, 소품 |
 | `timeline.py` | 장면 길이와 대사가 나오는 시각 |
-| `s1.py` ~ `s7.py`, `s5r.py` | 장면 연출 44개 |
+| `s1.py` ~ `s7.py`, `s5r.py`, `s6x.py` | 장면 연출 44개 |
 | `score.py` | 음악 |
 | `mix.py`, `sounds.py`, `voices.py`, `eleven.py` | 소리 만들기와 섞기 |
 | `captions.py`, `assemble.py`, `poster.py` | 자막, 이어 붙이기, 썸네일 |
@@ -39,7 +39,7 @@ python score.py && python mix.py parts           # 음악과 소리
 python assemble.py final ../build/out_loud.mp4   # 전체 이어 붙이기
 ```
 
-1080p 한 장을 그리는 데 CPU 코어 하나로 6초쯤 걸린다. 전체는 약 5,460장이다.
+1080p 한 장을 그리는 데 CPU 코어 하나로 6초쯤 걸린다. 전체는 약 5,800장(4분 1초)이다.
 
 ## 다른 곳에 올릴 때 꼭 넣을 문장
 
