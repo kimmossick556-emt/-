@@ -2,16 +2,16 @@
 from stage import *; import glyph
 PHARM='행복\n약국'      # what stands on her slip
 SKIN='#efc39c'; SKIN2='#e3ab82'; BLUSH='#e58f7c'; INKC='#241a17'; HAIR='#ece6dc'; HAIR2='#cbc3b9'; PLUM='#8e2f4e'; PERSIMMON='#e8642a'; CREAM='#f3e6cf'
-def ink_tex(b,ppu,draw):
+def ink_tex(b,ppu,draw,ss=2):
     """line art on a sheet: draw(line, dot) in local units"""
-    x0,z0,x1,z1=b; w,h=max(4,int((x1-x0)*ppu)),max(4,int((z1-z0)*ppu)); ss=2; im=Image.new('L',(w*ss,h*ss),0); d=ImageDraw.Draw(im); k=ppu*ss; P=lambda p:((p[0]-x0)*k,(z1-p[1])*k)
+    x0,z0,x1,z1=b; w,h=max(4,int((x1-x0)*ppu)),max(4,int((z1-z0)*ppu)); im=Image.new('L',(w*ss,h*ss),0); d=ImageDraw.Draw(im); k=ppu*ss; P=lambda p:((p[0]-x0)*k,(z1-p[1])*k)
     def line(pts,wd=.008,n=12,taper=True):
         L=curve(pts,n,.5,False) if len(pts)>2 else np.linspace(pts[0],pts[1],n)
         for i in range(len(L)-1):
             t=i/(len(L)-1); q=wd*(math.sin(math.pi*min(max(t,.08),.92))**.6 if taper else 1); a,b_=P(L[i]),P(L[i+1]); d.line([a,b_],fill=255,width=max(1,int(q*k))); r=q*k/2; d.ellipse([a[0]-r,a[1]-r,a[0]+r,a[1]+r],fill=255)
     def dot(x,z,r,rz=None): c=P((x,z)); d.ellipse([c[0]-r*k,c[1]-(rz or r)*k,c[0]+r*k,c[1]+(rz or r)*k],fill=255)
     draw(line,dot); return mask_tex(cv2.resize(np.asarray(im),(w,h),interpolation=cv2.INTER_AREA).astype(np.float32)/255)
-def inked(sh,ppu,draw,color=INKC,alpha=1.): sh.ink=ink_tex(sh.b,ppu,draw); sh.inkcolor=lin(color); return sh
+def inked(sh,ppu,draw,color=INKC,alpha=1.,ss=2): sh.ink=ink_tex(sh.b,ppu,draw,ss); sh.inkcolor=lin(color); return sh
 def flower(x,z,r,rot=0,n=5): return union(*[ell(x+math.cos(rot+i*2*math.pi/n)*r*.62,z+math.sin(rot+i*2*math.pi/n)*r*.62,r*.5) for i in range(n)])
 def flowers(node,area,d,colors,r=.035,gap=.13,seed=0,ppu=300,center='#f6d77a',flags=CAST|PUPPET):
     """small cut-out blossoms scattered inside `area`"""
@@ -60,7 +60,7 @@ class Puppet:
 
 class Wife(Puppet):
     """small, round, white perm, plum vest, hands usually behind her back"""
-    H=1.5; LAP=(.40,'#313a5e',.17)
+    H=1.5; LAP=(.40,'#313a5e',.17); INKSS=2      # INKSS: how finely the wrinkles are drawn (more for a close-up)
     def build(s,vest=PLUM,vest2='#742440',hair=HAIR,hair2=HAIR2,scarf=False):
         h=s.hip; s.skin=SKIN; s.vestc,s.vestc2=vest,vest2; s.legs=[]
         for k in (-1,1):
@@ -102,7 +102,7 @@ class Wife(Puppet):
                 if s.eyes in('open','sad','wide'): line([(X(k*.06),.198),(X(k*.095),.19),(X(k*.125),.2)],.0045)
                 for j in (0,1): line([(X(k*.158),.232-j*.017),(X(k*.186),.238-j*.03)],.005,n=4)
             line([(X(-.075),.355),(X(0),.364),(X(.075),.355)],.0045); line([(X(-.055),.332),(X(0),.34),(X(.055),.332)],.004)
-        base=s.S(F,ell(0,.2,.25,.21),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lines,'#b87f5c')
+        base=s.S(F,ell(0,.2,.25,.21),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lines,'#b87f5c',ss=s.INKSS)
         for k in (-1,1):
             ex,ez=X(k*.092),.232; br=s.brow
             s.S(F,stroke([(X(k*.052),.292+br*.03),(X(k*.095),.308+br*.012),(X(k*.137),.29-br*.012)],[.012,.019,.010]),'#a9a099',d=.004,th=.003,wob=0)

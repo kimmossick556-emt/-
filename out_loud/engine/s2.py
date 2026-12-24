@@ -98,6 +98,7 @@ FOV=30
 JUA,DOH,YEON,SONG,BLACK='jua-400','do-hyeon-400','yeon-sung-400','song-myung-400','black-han-sans-400'
 @shot('s2a',exp=1.05,vig=.34)
 def s2a(c):
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S=c.S; S.amb='#5552a4'; S.ambk=.30; S.top='#7a74c4'; S.topk=.18; S.bg='#141443'; S.fog='#34347e'; S.fogk=.05; S.fog0=12; S.ao=.7
     sky(S,stops=((0,'#312f74'),(.2,'#38367e'),(.32,'#2a2968'),(.55,'#17174a'),(1,'#0d0e38')),moon=None,stars=0,hills=(),W=16,z1=11,z0=-3); S.skysheet.d=-16
     fl=S.node(z=0,d=11,pitch=-90).sheet(None,'#1c1b4c',rect=(-14,0,14,27),name='lake',gscale=.2,gcon=.2,lm=12,flags=0); rn=np.random.default_rng(3).standard_normal((512,256)).astype(np.float32); rn=cv2.GaussianBlur(rn,(0,0),sigmaX=26,sigmaY=1.6); rn/=rn.std(); fl.alpha=mask_tex(np.clip(.80+.07*rn,.55,.95)); mist(S,-14,.3,1.6,'#403d8a',.85); mist(S,-7,.1,1.3,'#3d3a86',.35)
@@ -278,7 +279,7 @@ def s2b(c):
     """the evening before the bank: she winds a bandage round a healthy hand. A shadow with a hat comes to the paper door and stands there. Now nothing else moves: her hands rest, only the paper grows a little brighter. She has not seen it. Then the last turn and the knot, and he goes away on his socks"""
     S=c.S; r=room(S,night=True,gap=.06,cal='4',sickle_=False); r.door(.065,2.3); r.corr.x,r.corr.z,r.corr.d,r.corr.r=1.90,1.74,-1.42,.035; r.back.glow=.30; r.fill.power=5.2; r.fill.x=-.4; r.cal.z=1.46; r.cal.x=.58
     r.table.x=.0; r.lamp.parent.x=-.60; r.lamp.a.power,r.lamp.b.power=.62,.30; r.lamp.shade.glow=.62
-    w=Wife_(S,x=.05,d=1.02,ppu=620); w.sit(); w.root.z=-.10; w.front(w.armL,d=.10); wr=Wrap(w,w.armL); rib=Ribbon(S,64,.042); tail=Ribbon(S,8,.042)
+    w=Wife_(S,x=.05,d=1.02,ppu=620); w.sit(); w.root.z=-.072; w.front(w.armL,d=.10); wr=Wrap(w,w.armL); rib=Ribbon(S,64,.042); tail=Ribbon(S,8,.042)
     h=Husband(S,x=2.6,d=-.36,ppu=240); h.hatz(.8); face_light(S,.35,1.25,2.6,.9,range=3); h.root.z=-.10
     # we only see his shadow: a hat cut for the paper door (higher crown, wide and thick brim, a clear step between brim and round head), no ears, no hair
     h.head.sheets[0].visible=h.low[1].visible=False; h.hat.sheets.clear()
@@ -294,11 +295,11 @@ def s2b(c):
         w.reach(w.armL,-.035-.02*done,.590+.055*done+.02*show,28+10*show*math.sin(p*9)+8*done,elbow=-1); hx,hz,hd=world(w.armL['hand'],0,-.055)
         ox,od=math.cos(ph),math.sin(ph); w.front(w.armR,d=.10+(.080 if od>=0 else -.040)); pull=math.sin(math.pi*ramp(p,B,B+.30)); X=hx+.030+.135*ox*k+(.13+.05*pull)*(1-k); Z=hz+.005+.035*ox*k-.03*(1-k)-.10*done; X+=.06*done
         X,Z=(X,Z) if p>=A else (X+(.25-X)*(1-smooth(p/A)),Z+(TOP+.05-Z)*(1-smooth(p/A)))
-        grab(w,w.armR,X+.035,Z+.045,0,elbow=1); wr.set(min(u,.999) if p<B+.17 else 1)
+        grab(w,w.armR,X+.035,Z+.045,0,elbow=1); wr.set(min(u,.999) if p<B+.05 else 1)
         w.neck.rot=2.5+2*math.sin(ph)*.4*k*(p>A)-1.5*done; bow(w,.75-.30*done+.35*ramp(p,4.85,5.30)+.12*ramp(p,3.20,3.40)*(1-ramp(p,3.78,3.92)))
         wact(w,p,turn=-.10+.06*ox*k,look=(.1-.3*done,-1.),brow=.45,seed=33); breathe(w,p)
         # cloth: hand -> hand -> table
-        a=np.array(world(w.armL['hand'],.045*(1 if ox>0 else -1),-.055)); b=np.array(world(w.armR['hand'],0,-.06,.02)); L=.48*clamp(1-u)**.9+.07; tail.visible=p>=A-.3 and p<B+.17; rib.visible=p<B+.17
+        a=np.array(world(w.armL['hand'],.045*(1 if ox>0 else -1),-.055)); b=np.array(world(w.armR['hand'],0,-.06,.02)); L=.48*clamp(1-u)**.9+.07; tail.visible=p>=A-.3 and p<B+.05; rib.visible=p<B+.05
         if tail.visible: tail.set([a,a*.5+b*.5+[0,.006,0],b],(-.2,1,0))
         if rib.visible:
             n=60; H=b[1]-TOP; pts=[]; wd=[]
@@ -411,6 +412,7 @@ def offered(k,x,z,L,d):
 @shot('s3e',exp=1.0)
 def s3e(c):
     """the clerk offers to read the letter. The envelope moves over the counter, stops at the word 'read' (.95), W looks at it, pulls it to her chest (1.62-2.08) and shakes her head (2.02-2.75). Last pose = first pose of s3f"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     from s1 import WF,face
     S=c.S; b=winter_office(S); t0=c.at('c3'); T=c.syl('c3'); b.board.x,b.board.z=1.27,2.035; b.cal.x,b.cal.z=.035,1.63; b.cal.parent.x=.42; b.out.x=-1.32; b.pencup.x,b.pencup.d=1.66,.62
     w=WF(S,x=-.27,d=1.28,ppu=620); k=Clerk(S,x=1.30,d=.45,ppu=620); bandage(w,w.armR); fingers(w,w.armL)(.35); w.front(w.armL,d=.135); w.front(w.armR,d=.135); k.bend(k.armL,-3,0); k.bend(k.armR,3,0); oL,oR=offered(k,-.17,1.09,.10,.33),offered(k,.16,1.02,.13,.36)
@@ -460,6 +462,7 @@ def fall(t,a=-.62,b=-.05):
 @shot('s3f',exp=1.05)
 def s3f(c):
     """closer, and the same pose as at the end of s3e: eyes shut, both hands on the letter. Then she opens her eyes and hides the letter in her vest, unwinds the bandage, looks at the healthy hand. The strip floats up, hangs and sinks between her face and her hand; the bank goes dark, then she does; the last frame = first frame of s4a (same formula for the ribbon, seen through this camera)"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     from s1 import WF,face; from s4 import ribbon_tex,C4A0,G4A
     class WL(WF):
         def arm(s,x,z,color,L1,L2,*a,**k): return super().arm(x,z,color,L1*1.28,L2*1.28,*a,**k)
@@ -470,10 +473,13 @@ def s3f(c):
     for f_ in [f_ for f_ in w.hip.sheets if abs(f_.d-.026)<1e-9]:
         g=clip(f_.g,L_)
         if not g.is_empty: k=w.S(w.hip,g,'#ffffff',d=.053,th=.004,wob=0,bevel=.5); k.color,k.edge=f_.color,f_.edge
+    for f_ in [f_ for f_ in w.hip.sheets if abs(f_.d-.029)<1e-9]:      # and their yellow middles
+        g=clip(f_.g,L_)
+        if not g.is_empty: k=w.S(w.hip,g,'#ffffff',d=.056,th=.003,wob=0,flags=0); k.color,k.edge=f_.color,f_.edge; k.lm=190
     ef=S.node(d=D0+.105); envelope(ef,w=.50,h=.29,ppu=1100); en=w.hip.node(d=.034); OP,IN,PUT=.36,.60,.96      # in front of her; behind the vest half. She opens her eyes, the lower end of the letter stands at the edge of the vest, it is inside
     def inside(x0):
-        x0=round(x0,3)          # the hidden end is cut shorter, so that it never looks out on the other side
-        if getattr(en,'_x0',None)!=x0: en._x0=x0; en.sheets.clear(); lt=en.sheet(rrect(x0,-.145,.25-x0,.29,.006),'#efe0bd',d=0,th=.012,ppu=900,gcon=.2); en.sheet(rrect(x0,-.145,.25-x0,.004,0),'#cdb98d',d=.002,th=0,ppu=900); inktext(lt,'김영희',NAMEF,.29*.46,0.,seed=NAMESEED,R=1100,track=.08,x=-(x0+.25)/2)
+        x0=round(x0,3); sl=.13*clamp((x0+.16)/.08)          # the hidden end is cut shorter and slanting, so that it never looks out on the other side
+        if getattr(en,'_x0',None)!=x0: en._x0=x0; en.sheets.clear(); lt=en.sheet(cut(rrect(x0,-.145,.25-x0,.29,.006),Polygon([(x0-.01,-.145),(x0-.01,.155),(x0+sl,.155)])) if sl>0 else rrect(x0,-.145,.25-x0,.29,.006),'#efe0bd',d=0,th=.012,ppu=900,gcon=.2); en.sheet(rrect(x0,-.145,.25-x0,.004,0),'#cdb98d',d=.002,th=0,ppu=900); inktext(lt,'김영희',NAMEF,.29*.46,0.,seed=NAMESEED,R=1100,track=.08,x=-(x0+.25)/2)
     def letter_(a,ex,ez): r_=math.radians(a); return a,ex-.25*math.cos(r_),ez-.25*math.sin(r_)
     # the strip
     s_=np.linspace(0,1,64); rn=S.node(); RR=(-.82,-.48,.82,.48); rb=rn.sheet(None,'#ffffff',rect=RR,d=0,th=0,flags=CAST|NOFOG|PUPPET,emi='#fff6ea',glow=.0,glowlo=1.,gcon=.06); HW4=(C4A0['d']-G4A['d']-.432)*math.tan(math.radians(15)); W4=.085*G4A['s']/HW4

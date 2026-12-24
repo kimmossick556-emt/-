@@ -191,6 +191,7 @@ class Lids:
 @shot('s5c',exp=1.0)
 def s5c(c):
     """two evenings, one the mirror image of the other: the bandaged hand is held out on the left on the 4th, on the right on the 18th; a white strip runs down to the hand with the roll. Nobody is pleased here: she is ashamed"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S=c.S; r=room(S,gap=0.,cal='4',moon=False,lampk=1.,sickle_=False); r.fill.power=3.2; r.lamp.set(.62); r.cal.x,r.cal.z=.02,1.66; cam0=(0.,1.10,7.05); gap=Gap(S,cam0); lids=Lids(S,cam0); t0=c.at('l1'); B0,B1,B2,B3=t0+1.36,t0+1.56,t0+1.66,t0+1.92; EN=1.02
     w=Her(S,x=.14,d=.70,ppu=620); w.sit(); w.root.z=-.03; w.lap.visible=False; bd=dict(L=bandage(w,w.armL),R=bandage(w,w.armR)); rib=S.node(d=.98); roll=S.node(); roll.sheet(ell(0,0,.042,.036),'#fbf8ee',d=0,th=.03,ppu=700,round=.01); inked(roll.sheets[0],700,lambda line,dot:[line([(.022*math.cos(a)*(1-a/14),.019*math.sin(a)*(1-a/14)) for a in np.linspace(0,11,30)],.004,taper=False)],'#bdb5a2')
     c.snd('cloth',.25,.5,0,'bandage wound round a hand, quiet, heard through a door'); c.snd('cloth',1.2,.4,0,'bandage'); c.snd('cloth',2.55,.5,0,'bandage, another night'); st={}
@@ -203,7 +204,7 @@ def s5c(c):
         hold(w,A,ax,az,du=.05,dl=.19,elbow=k,h=(4+13*math.sin(f+.5)*go)*k-16*k*low); hold(w,Bm,bx,bz,du=.04,dl=.17,elbow=k); A['hand'].sx=A['hand'].sz=1.22; Bm['hand'].sx=Bm['hand'].sz=1.; bd['L'].visible,bd['R'].visible=k>0,k<0; b=bd['L' if k>0 else 'R']; g=clamp(.62+.30*q) if n2 else clamp(.50+.20*q); b.sz=b.sx=.60+.42*g
         # the strip: from the raised hand down to the roll, it sags and is pulled tight with every turn; at the end only a short tail is left
         an=math.radians(A['up'].rot+A['lo'].rot+A['hand'].rot); hx,hz=ax+.060*math.sin(an),az-.060*math.cos(an); x1,z1=(bx-.01*k,bz-.02); u=over(end,1.) if end<1 else 1.; tx,tz=hx+(.05+.030*math.sin(q*9)*math.exp(-max(0.,q-EN-.3)*3.))*k,hz-.150; x1,z1=x1+(tx-x1)*u,z1+(tz-z1)*u; sag=.030+.022*math.sin(f*1.0+1.2)*go
-        rib.sheets.clear(); rib.sheet(stroke([(hx,hz),((hx*2+x1)/3,(hz*2+z1)/3-sag),((hx+2*x1)/3,(hz+2*z1)/3-sag),(x1,z1)],[.030,.031,.031,.030 if end<1 else .024]),'#fbf8ee',d=0,th=.004,ppu=620,gcon=.12,wob=0,name='ribbon'); roll.visible=end<.45; roll.x,roll.z,roll.d,roll.rot=bx-.015*k,bz-.045,.98+.02,-math.degrees(f)*k
+        rib.sheets.clear(); rib.sheet(stroke([(hx,hz),((hx*2+x1)/3,(hz*2+z1)/3-sag),((hx+2*x1)/3,(hz+2*z1)/3-sag),(x1,z1)],[.030,.031,.031,.030 if end<1 else .024]),'#fbf8ee',d=0,th=.004,ppu=620,gcon=.12,wob=0,name='ribbon'); roll.visible=end<.45; roll.sx=roll.sz=(1-.42*ramp(q,0.,EN))*(1-.72*ramp(end,.05,.45)) if n2 else 1.; roll.x,roll.z,roll.d,roll.rot=bx-.015*k,bz-.045,.98+.02,-math.degrees(f)*k
         w.neck.rot=(4.0+1.2*math.sin(f)*go+3.0*low)*k; w.hip.rot=0.; bow(w,1.0+.10*math.sin(f+.6)*go+.35*low); breathe(w,p,.006); w.hip.sz*=1-.012*low; act(w,p,eyes='shut' if n2 and EN+.86<q<EN+1.02 else 'low',mouth_='sad',look=(-.9*k,-1.),turn=(-.30-.10*low)*k,brow=.85+.25*low,seed=3 if n2 else 8,blink=False)
         cx=.010*math.sin(t*1.3); cz=.008*math.sin(t*1.9+.6); z=smooth(t/c.dur); look(S,cam0[0]+cx,cam0[1]+cz,cam0[2]-.10*z,.0+.4*cx,1.10+.4*cz,.7,fov=28,ap=.032,focus=6.30-.10*z)
     return up
@@ -314,6 +315,7 @@ class Shade:
 @shot('s5d',exp=1.12)
 def s5d(c):
     """the other side of the gap: his eyes. The strip of light tells it: first it shows the eye that watches her; then, when he steps back, the good ear, the hand behind it and half a smile"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     LOOK=.60; DUR=c.dur-LOOK      # .6 s more to look at him before he speaks: the first second runs slower, everything after it is that much later (times below are counted without it)
     S=c.S; T=[a-LOOK for a in c.syl('l2')]; GAP=.046; k=corridor(S,gap=GAP); HATON=T[10]+.27; CUP=T[16]; END=c.end('l2')-LOOK; LOW,UP=END+.72,END+1.38      # LOW..UP: the lids sink to a smiling line, once
     for n in k.panels: n.sheets[0].glow=.27; n.sheets[0].emi=lin('#ff9a48'); n.sheets[0].trans=.02; n.sheets[0].color=lin('#a8814f'); n.sheets[0].glowlo=1.; n.sheets[0].ink=mask_tex(np.full((8,8),.93,np.float32)); n.sheets[0].inkcolor=lin('#1a0f0c')
@@ -422,6 +424,7 @@ def lens_sleeve(parent,F):
     n.sheet(blob(f([(-.27,.22,1),(.24,.22,1),(.30,.42),(.25,.8,1),(-.28,.8,1),(-.32,.42)])),'#efc39c',d=-.02*F,th=.10*F,round=.10*F,**k); n.visible=False; return n
 class HerNear(Wife):
     """her face for the last close-up: tears stand in the open eyes (glints that tremble, the lamp in the iris, one bead on the lower lid) and a smile that is only just there. mouth = (smile 0..1, tremble x, tremble z, bead 0..1)"""
+    INKSS=8
     def draw_face(s):
         P=s.S; e=s.eyes; own=e in('open','down'); drop=('#9a4a40',)+((INKC,) if own else ()); sm,qx,qz,bead=s.mouth if isinstance(s.mouth,tuple) else (0.,0.,0.,0.); mo=s.mouth
         s.S=lambda n,g,col,d=0.,**k: None if n is s.feat and col in drop else P(n,g,col,d,**k); s.mouth='shut'

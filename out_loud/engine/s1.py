@@ -260,7 +260,9 @@ def s1d(c):
     Q=[(Woman(S,x=3.46,d=.62,ppu=380),.0),(Kid(S,x=2.98,d=.74,ppu=380,scale=.72),.1)]
     for x in (-1.0,.55,2.1,3.65,5.2): S.light(Light(x,1.9,3.7,1.75,'#ffcf9a',r=.45,range=3.1))
     sh=[Shout(S,word,T[a:b],(hx(T[a])+.12,1.34),[(SX[word]+dx,z,.40,r) for dx,z,r in sp],d=1.0,hold=.50) for word,a,b,sp in (('두부',0,2,[(-.20,2.02,-6),(.20,2.05,5)]),('쌀',2,3,[(.02,2.10,-5)]),('국밥',3,5,[(-.20,2.02,-5),(.21,2.05,6)]))]
-    branch(S,7.25,2.95,1.,4.0)
+    tw,_=branch(S,7.25,2.95,1.,4.0)      # against the dark eaves the twig has to be lighter, and every fruit gets its stalk
+    for q in tw.sheets[:2]: q.color=lin('#8d7470')
+    for x,z,zt in ((-1.0,-.66,-.42),(-1.75,-.58,-.44),(-2.2,-.9,-.66),(-1.62,-1.12,-.92)): tw.sheet(stroke([(x,z+.07),(x+.01,zt)],[.020,.026]),'#b89a86',d=.02,ppu=160,emi='#a87a60',glow=.10)
     for x in T: c.snd('pop',x,.7,.35)
     steps_of(c,lambda t:hx(t)-X0,.5,0,c.dur,'step_shoe',.7,.1); steps_of(c,lambda t:hx(t)-X0,.375,0,c.dur,'step_rubber',.45,-.3); c.snd('paper',SEE+.12,.3,-.3,'the slip rustles when she hides')
     ang=lambda x,s_:math.degrees(math.atan2(SX[s_]-x-.235,-(1.52-1.20)))
@@ -280,7 +282,8 @@ def s1d(c):
         w.hip.sz=1-.035*min(1,fl); w.neck.z=.80-.030*min(1,fl)-.03*hi-.012; w.neck.rot=-4+4*hi; w.hip.rot+=-2.5
         lk=kf(p,(1.42,(0,-1.7)),(1.52,(-1.6,.2)),(1.82,(-1.6,.2)),(1.95,(0,-1.7)),(2.40,(0,-1.7)),(2.52,(1.6,.7)),(SEE+.10,(1.6,.7)),(SEE+.24,(.6,-1.8)),(3.5,(.6,-1.8)),(3.62,(1.5,.6)),(3.86,(1.5,.6)),(3.98,(.5,-1.8))); tu=kf(p,(1.46,.22),(1.62,-.62),(1.84,-.62),(2.02,.22),(2.44,.22),(2.58,.62),(SEE+.10,.62),(SEE+.28,-.10),(4.2,-.10)); li=kf(p,(1.42,.55),(1.50,1.),(1.84,1.),(1.95,.55),(2.40,.55),(2.50,1.2),(SEE+.08,1.2),(SEE+.2,.5),(3.5,.5),(3.6,.9),(3.86,.9),(3.96,.4))
         face(w,p,lid=li if fl<.72 else 0.,look=lk,turn=tu,brow=.4+.5*(li>1.1),mouth_='u' if 2.50<p<SEE+.2 else ('sad' if hi>.5 else 'shut'),blink=False)
-        sw=math.sin(ph*1.33); hand(w,w.armR,*kf(p,(SEE+.02,(.292+.035*sw,.50+.006*sw,20+13*sw,.05,1.)),(SEE+.20,HIDE),f=lambda u:over(u,1.2))); hand(w,w.armL,*kf(p,(SEE+.02,(-.300+.008*sw,.585-.012*abs(sw),174+3*sw,.085)),(SEE+.22,(-.246,.622,180,.085))))
+        sw=math.sin(ph*1.33); turnto(w,w.armR,(.292+.035*sw,.50+.006*sw,20+13*sw,.05,1.),HIDE,over(clamp((p-SEE-.02)/.18),1.2),ea=1,eb=-1);      # the elbow stays outside, her face stays free
+        hand(w,w.armL,*kf(p,(SEE+.02,(-.300+.008*sw,.585-.012*abs(sw),174+3*sw,.085)),(SEE+.22,(-.246,.622,180,.085))))
         for i,(q,e) in enumerate(Q):
             on=smooth((p-T[2]-.10-e)/.18); hw=w.root.x if p>2.45+e else x; tw=max(-1,min(1,(hw-q.root.x)*.75)); act(q,p,turn=-.15*(1-on)+tw*on,look=(tw*1.4*on,.3*on*(i==1)),mouth_='smile' if i and p>1.5 else ('u' if on>.5 and p>2.4 else 'shut'),brow=.7*on,seed=8+i); breathe(q,p+i)
         kp=over(clamp((p-3.22)/.2),1.6); Q[1][0].bend(Q[1][0].armR,6+116*kp,-5-6*kp); Q[1][0].root.z=.06*abs(math.sin((p-3.22)*8.4))*(p>3.22)

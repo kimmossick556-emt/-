@@ -228,6 +228,7 @@ def spring(u,f=3.,k=6.): return 0. if u<=0 else math.exp(-u*k)*math.sin(u*f*2*ma
 @shot('s5f',exp=1.12)
 def s5f(c):
     """replay of s1a from the side of the shops: HB is the near one (left), W the far one (right). 0-2.0 feet: hers stop 1.2, his hesitates in the air and stops 1.6. 2.0-6.6 he looks back at her, sees that she cannot read the sign, and reads it for her"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S=c.S; a=across(S); CUT=2.0; T=c.syl('h1'); t0=c.at('h1'); A=S.node(); B=S.node()
     # --- feet
     hes=lambda t:kf(t,(1.17,0.),(1.31,.60),(1.45,.66),(1.60,1.)); HM=[(.17,.10,.30),(.64,-.19,.30),(1.11,-.48,.30),(1.60,-.43,hes)]; WM=[(.05,.98,.24),(.43,.78,.24),(.81,.58,.24),(1.20,.62,.24)]
@@ -416,6 +417,7 @@ TALK5=dict(hb=(-.50,3.40),w=(.72,2.30),steps_up=.36,finger=.36,hears=.44,he_turn
 @shot('s5e',exp=1.10)
 def s5e(c):
     """replay of s1e from the other side: HB near and left, W far and right. Same gestures at the same times, but now we see his eyes: he hears every word (.44), enjoys it, plays deaf for her (2.6), shares the joke with us (3.2), and when she sighs his look falls on the slip in her hand (3.5): that leads into s5f"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     K=TALK5; S=c.S; a=across(S,poster='불조심',wallx=.1); TW=c.syl('w1'); T3=c.syl('h3'); B0,B1=K['bend']; E=K['ear']; PF=K['puff']; GU=K['gives_up']
     m=Hus(S,x=K['hb'][0],d=K['hb'][1],ppu=900); er=bigear(m,1); finger(m,m.armL); w=Wih(S,x=K['w'][0],d=K['w'][1],ppu=900); fi=Hush(w,w.armL,side=1); slip(w,w.armR['hand'],w=.15,h=.19,word=PHARM,t=1.,flip=True)      # the slip is still in her other hand, and now it can be read
     a.tree.x=2.55; sg=Sign(S,'국밥','song-myung-400',.88,1.92,.9,1.02,.40,size=.35,seed=51,color='#ff8c3a'); sg.set(.62,1.)
@@ -469,7 +471,7 @@ def s5h(c):
     sh=Shout(S,'식후삼십분',T,(.42,1.10),[(.005,1.535,.28,-5),(.278,1.545,.28,4),(-.318,1.175,.26,5),(-.045,1.185,.26,-4),(.222,1.170,.26,5)],d=1.7,hold=.45)
     for x in T: c.snd('pop',x+SH_,1.,.2)
     c.snd('paper',.06,.35,.3,'he holds the bag up'); c.snd('paper',HIT+.03+SH_,.9,.3,'the bag rattles with the shout'); c.snd('tap',HIT+.06+SH_,.5,-.1,'the dishes hop on the table'); c.snd('tap',PD[1]-.03+SH_,.4,-.4,'she puts the pill down on the table')
-    TABLE=(.205,.695,-38,.20,1.); LOW=(.225,.590,202,.125,1.); LIPS=(.176,.770,236,.135,1.); STOP=(.182,.688,207,.135,1.)
+    TABLE=(.205,.672,322,.20,1.); LOW=(.225,.590,202,.125,1.); LIPS=(.176,.770,236,.135,1.); STOP=(.182,.688,207,.135,1.)
     def up(t):
         cam=smoother(t/c.dur); p=late(twos(t)); t=late(t); u=p-HIT; pu=sum(math.exp(-(p-x)*8)*(p>=x) for x in T); fl=(-1)**int(round(p*12)); inh=ramp(p,.80,1.02)*(1-ramp(p,1.06,1.14))
         # ---------- he: eyes over the edge
@@ -479,7 +481,7 @@ def s5h(c):
         act(m,p,turn=-2.3+.15*inh,look=(-1.25,-.15) if p<PD[0] else (-1.2,-.45) if p<PD[1]+.1 else (-1.2,-.1),eyes='keen' if p<SE else 'wide' if p<1.04 else 'keen' if p<SM else 'smile' if SM+.42<=p<SM+.60 else 'sly',mouth_='shut' if p<SE+.10 else 'u' if u<0 else mouth('h4',p-c.at('h4')+SH_,'shut') if p<SM else 'smile',brow=.15+.85*see*(1-ramp(p,SM-.05,SM+.15)*.5),blink=False)
         cy,sy=math.cos(math.radians(30)),math.cos(math.radians(bn.rot)); g=lambda k:(bn.x+k*.262*bn.sx*cy,bn.z+k*.262*bn.sx*math.sin(math.radians(bn.rot))-.012); lx,lz=g(-1); rx,rz=g(1); aL.set(-.52,1.02,lx-.030,lz+.01,-70,1.1); aR.set(-.01,.955,rx+.035,rz-.015,-82,1.12)
         # ---------- she: the pill, the shout, the rice, the pill goes down
-        w_=kf(p,(-.05,(.215,.622,198,.125,1.)),(.12,LOW),(K['pill_at_lips'],LIPS)) if u<0 else kf(p,(HIT,LIPS),(HIT+.12,STOP),(PD[0],STOP),(PD[0]+.10,(.215,.735,250,.150,1.)),(PD[1],TABLE)); pose(w,w.armR,w_[0]+.004*fl*(0<u<.5),w_[1],*w_[2:])
+        w_=kf(p,(-.05,(.215,.622,198,.125,1.)),(.12,LOW),(K['pill_at_lips'],LIPS)) if u<0 else kf(p,(HIT,LIPS),(HIT+.12,STOP),(PD[0],STOP),(PD[0]+.10,(.215,.735,250,.150,1.)),(PD[1],TABLE)); pose(w,w.armR,w_[0]+.004*fl*(0<u<.5),w_[1],*w_[2:]); pl.rot=38*ramp(p,PD[1]-.14,PD[1])      # it lies down flat on the table
         gz=.55-.03*ramp(p,2.4,2.8); pose(w,w.armL,-.135,gz+.02*math.exp(-max(0,u)*6)*(u>=0),84,.085); gl.rot=-84+7*spring(u,2.6,4)
         back=ramp(p,.10,.78)*(u<0); hit=0 if u<0 else math.exp(-u*3.2); rice=ramp(p,T[2],T[2]+.16)-ramp(p,T[4]+.02,T[4]+.16); dn=ramp(p,PD[0]+.02,PD[0]+.22)
         nod(w,.45*back-.45*(1-back)*(u<0) if u<0 else .25*hit-.55*rice-.6*dn)

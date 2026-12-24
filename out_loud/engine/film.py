@@ -116,7 +116,7 @@ class Shout:
             if not n.visible: continue
             a=out(u/.17,3); k=over(u/.21,2.2); px,pz=s.m[0]+(x-s.m[0])*a,s.m[1]+(z-s.m[1])*a+.10*math.sin(math.pi*clamp(u/.17)); n.sx=n.sz=max(.05,k); n.rot=rot+(1-a)*40+2.2*math.sin(u*9)*math.exp(-u*4); n.yaw=n.pitch=0
             if u>H_:
-                v=(u-H_)/s.fall; fz=pz+(s.floor-pz)*inn(v,1.7); n.yaw=60*math.sin(v*7+i)*min(1,v*3); n.rot+=v*r.uniform(-80,80); px+=.16*math.sin(v*6+i*1.3)*min(1,v*2); n.pitch=-75*smooth((v-.72)/.28); pz=max(fz,s.floor); q=1-smooth((v-.86)/.14); n.sx=n.sz=max(.02,q)
+                v=(u-H_)/s.fall; fz=pz+(s.floor-pz)*inn(v,1.7); n.yaw=60*math.sin(v*7+i)*min(1,v*3); n.rot+=v*r.uniform(-80,80); px+=.16*math.sin(v*6+i*1.3)*min(1,v*2); n.pitch=-75*smooth((v-.72)/.28); pz=max(fz,s.floor); q=1-smooth((v-.86)/.14); n.sx=n.sz=max(.02,q); n.visible=q>.05
             n.x,n.z=px,pz
 def syl(id_,t0): return [t0+a for _,a,_ in LINES[id_]['chars']]
 # ---------- rendering

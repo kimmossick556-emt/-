@@ -87,6 +87,7 @@ C4A0,C4A1=front(.0,1.72,1.94,d=.085),front(.0,1.765,1.68,d=.085)
 def cam4a(t): return lerpc(C4A0,C4A1,smoother(clamp((t-.5)/3.6)))
 @shot('s4a',exp=1.05)
 def s4a(c):
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S=c.S; wall=S.sheet(None,'#d8c39a',rect=(-4,-.2,4,3.6),d=0,gcon=.2); S.sheet(None,'#8d6a48',rect=(-4,-.2,4,.86),d=.01,gcon=.2); S.sheet(rrect(-4,.84,8,.05,0),'#6b482e',d=.03,th=.03,ppu=140)
     bd=S.sheet(rrect(-1.98,.98,3.96,1.72,.01),'#1b473b',d=.05,th=.02,ppu=240,gcon=.10,name='board'); bd.emi=(.0027,.0088,.0076); bd.glowlo=1.; S.sheet(cut(rrect(-2.08,.88,4.16,1.92,.02),rrect(-1.95,1.01,3.90,1.66,.01)),'#8a5a34',d=.075,th=.06,ppu=220,bevel=1.2); S.sheet(rrect(-1.6,.90,3.2,.05,.01),'#a06c40',d=.13,th=.10,ppu=220)
     # old chalk that was wiped away
@@ -259,6 +260,7 @@ def eas(x): x=clamp(x); return .35*x+.65*smooth(x)
 def cam4c(t): return lerpc(C4C0,C4C1,smoother(clamp((t-.22)/3.3))*.985+.015*clamp((t-3.2)/1.75))
 @shot('s4c',exp=1.12)
 def s4c(c):
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S=c.S; r=room(S,night=True,lampk=0.,moon=False,cal='11'); r.table.visible=False; r.cal.visible=False; S.skysheet.tex=gradient(((0,'#c98ab0'),(.20,'#a878bd'),(.34,'#6f63b4'),(.56,'#3a4494'),(1,'#1a2360'))); S.amb='#8176c8'; S.ambk=.34; S.top='#8a86d8'; S.topk=.14; S.bg='#1a1f4a'
     w=Wife(S,x=.10,d=.66,ppu=620); w.root.z=.20
     sky_=S.light(Light(-2.6,2.7,4.4,9,'#b9a8ff',r=1.5)); face=S.light(Light(-1.15,1.55,2.0,1.15,'#ffd9c0',r=.45,range=3.4)); beam=S.light(Light(-1.75,2.2,-1.5,6,'#b9ccff',r=.30,facing=(.1,-.25,1)))
@@ -603,6 +605,7 @@ class Pupil(Wife):
         for k in (-1,1): ex,ez=X(k*.092),.232; s.S(F,ell(ex,ez-.0150,.0130,.0125),INKC,d=.003,th=.001,wob=0); s.S(F,union(*[stroke([(ex+q*.024,ez-.006),(ex+q*.036,ez-.016)],[.006,.003]) for q in (-1,1)]),INKC,d=.003,th=.001,wob=0)
 @shot('s4g',exp=1.06)
 def s4g(c):
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S=c.S; T=(1.3,2.6,3.9); FZ=.45; WX=-.86
     # ---- sky, hills, yard wall
     SKY=[((0,'#fde6d8'),(.22,'#f6dde2'),(.55,'#c3dcf0'),(1,'#93c2e8')),((0,'#eef6ea'),(.22,'#c4e6f2'),(.55,'#78c0ea'),(1,'#4496dc')),((0,'#fbeacb'),(.22,'#d6e4ea'),(.55,'#7fb6e6'),(1,'#3f83cc')),((0,'#e9e9f0'),(.22,'#d8dfec'),(.55,'#b9c7de'),(1,'#98acce'))]
@@ -684,5 +687,5 @@ def s4g(c):
             a=w.armL; q=(a['up'].rot,a['lo'].rot,a['hand'].rot); w.reach(a,-.475,.775,elbow=1); q1=(a['up'].rot,-((-a['lo'].rot)%360),-8.); fl=15*math.sin(p*2*math.pi*2.4)*up_; w.bend(a,*[x+(y-x)*up_ for x,y in zip(q,q1)]); a['lo'].rot+=.35*fl; a['hand'].rot+=.65*fl; fn.rot=180
         gl=max(ramp(p,a+.02,a+.14)*(1-ramp(p,a+.52,a+.66)) for a in T[:2]); nod=.5+.5*math.sin(p*3.1); dn=wr*(1-.75*gl); w.neck.rot=(3.0+1.2*nod)*dn-3.5*look_up-1.5*gl; w.neck.z=.80-(.034+.008*nod)*dn+.006*look_up; w.head.x=.012*wr; w.head.sz=1-.035*dn
         eyes='shut' if any(a<=p<a+.09 for a in (T[0],T[0]+.56,T[1],T[1]+.56,stop,4.70)) else ('open' if gl>.4 or p>=stop else 'down'); say=('shut','u','shut','i','shut','u')[int(p*4)%6] if p<stop-.1 and gl<.2 else ('shut' if p<stop+.16 and gl<.4 else 'smile'); w.face(eyes=eyes,mouth=say,look=(.5*math.sin(2.2*p),-1.) if eyes=='down' else (.8,.9),turn=.10*wr+.18*max(look_up,.7*gl),brow=.30*max(look_up,gl)+.35*(eyes!='open')); breathe(w,p,.004)
-        b=clamp((p-4.62)/.75); pq.visible=0<b<1; puff.sx=puff.sz=.35+1.25*b; puff.x=WX+.12+.34*out(b,2); puff.z=1.125+.12*b; pq.color=tuple(q_*.30*math.sin(math.pi*min(1,b*1.02))**1.0+1e-4 for q_ in (1.,1.,1.))
+        b=clamp((p-4.62)/.75); pq.visible=0<b<1; puff.sx=puff.sz=.35+1.25*b; puff.x=WX+.075+.36*b; puff.z=1.128+.09*b; pq.color=tuple(q_*.30*math.sin(math.pi*min(1,b*1.02))**.7+1e-4 for q_ in (1.,1.,1.))
     return up

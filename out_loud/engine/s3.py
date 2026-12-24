@@ -323,7 +323,7 @@ class Grief(Wif):
                 g=clip(ell(px,pz,.0185*max(.66,w),.0215),poly([(x,z) for x,z in curve(C,10,.5,False)]+[(b[0],ez-.1),(a[0],ez-.1)]))
                 if not g.is_empty: s.S(F,g,INKC,d=.006,th=.002,wob=0,gcon=.02)
                 if lz>-.3 and pz+.004<zl-.007: s.S(F,ell(px-.006,min(pz+.007,zl-.012),.0058),'#fff8ec',d=.009,th=0,wob=0,emi='#ffffff',glow=.10,flags=0)
-                s.S(F,stroke(C,[.006,.012,.006]),INKC,d=.008,th=.002,wob=0); f=ez+.040+min(0,lz)*.004; s.S(F,poly([(x,z) for x,z in curve(C,10,.5,False)]+[(ex+.032*w,f-.011),(ex+.015*w,f-.002),(ex,f),(ex-.015*w,f-.002),(ex-.032*w,f-.011)]).buffer(0),mix(SKIN,'#c9845f',.30),d=.0045,th=0,wob=0,flags=0,bevel=0); s.S(F,stroke([(ex-.032*w,f-.011+.003*k),(ex,f),(ex+.032*w,f-.011-.003*k)],[.003,.006,.003]),'#c48a66',d=.005,th=0,wob=0,flags=0)
+                s.S(F,stroke(C,[.006,.012,.006]),INKC,d=.008,th=.002,wob=0); f=ez+.040+min(0,lz)*.004; s.S(F,poly([(x,z) for x,z in curve(C,10,.5,False)]+[(x,z) for x,z in curve([b,(ex+.029*w,f-.013),(ex+.015*w,f-.003),(ex,f),(ex-.015*w,f-.003),(ex-.029*w,f-.013),a],8,.5,False)][1:-1]).buffer(0),mix(SKIN,'#c9845f',.10),d=.0045,th=0,wob=0,flags=0,bevel=0); s.S(F,stroke([(ex-.032*w,f-.011+.003*k),(ex,f),(ex+.032*w,f-.011-.003*k)],[.003,.006,.003]),'#c48a66',d=.005,th=0,wob=0,flags=0)
 def heavy(p,lid,**k):
     lid=round(clamp(lid),2)
     if p.lid!=lid: p.lid=lid; p._st=None
@@ -331,6 +331,7 @@ def heavy(p,lid,**k):
 @shot('s3b',exp=1.12)
 def s3b(c):
     """she looks down at his scarf; the lanterns go out behind her, each time she looks up a little too late; then she hides her face in the scarf. Paper crackles in its folds, an envelope slides out, and she opens her eyes and looks down at it"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S,R=lane3(c,moon=None,hide=('rice','soup')); T=c.syl('n7'); OFF=[T[7],T[10],T[11],-9.]; L=R['signs']['행복약국'].L
     for g in R['signs'].values(): g.set(0,0)
     for n in ('salon','tofu'):      # the neighbours have gone to bed
@@ -624,6 +625,7 @@ def aura(n,r,color='#ffb054',d=0.):
 @shot('s4f',exp=1.12)
 def s4f(c):
     """she stands on the place where he always stood (s1a) and does what he did - in a whisper. The lanterns answer"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S=c.S; sun,fil=spring_evening(S); ground(S,'#7d7488'); R=street(S,glow=.03,persims=False); G=R['signs']; L=G['행복약국'].L; X1,D=-1.10,1.35
     for n in ('rice','soup'): R[n].visible=False
     for n,q in G.items(): q.set(0,0)
