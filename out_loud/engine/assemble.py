@@ -17,7 +17,7 @@ def main(q,out,rate='16',wav=None,start=None,end=None):
     if miss: print('missing shots:',' '.join(miss))
     if wrong: print('WRONG LENGTH (render again):',', '.join(wrong))
     open(CACHE+'/list.txt','w').write(''.join(f"file '{p}'\n" for p in lst)); captions.ass(CACHE+'/captions.ass'); wav=wav or CACHE+'/mix.wav'
-    vf=f"ass={CACHE}/captions.ass:fontsdir={HERE}/fonts,scale=in_color_matrix=bt601:in_range=tv:out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p"   # exact arithmetic: the quick default makes everything 2 to 4 levels darker
+    vf=f"ass={CACHE}/captions.ass:fontsdir={HERE}/fonts,scale=in_color_matrix=bt601:in_range=tv:out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p"   # exact arithmetic: the quick default makes everything about 1.5 levels darker and faintly green
     col=['-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv']; inp=['-f','concat','-safe','0','-i',CACHE+'/list.txt']; enc=['-c:v','libx264','-preset','slow' if q=='final' else 'veryfast','-profile:v','high','-g','48','-bf','3']+col
     if rate.endswith('MB'):   # two passes to a given size
         secs=total/FPS; br=int((float(rate[:-2])*8e6/secs-256e3)); 
