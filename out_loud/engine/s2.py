@@ -185,11 +185,19 @@ def office(S,day='5',num='12',rain=False,ppu=300):
         # sun through another window (outside the picture): its bars fall across the wall and the counter
         b.sun=S.light(Light(-7.2,5.0,6.4,120.,'#ffd48a',r=.07)); go=S.node(x=-3.30,z=3.17,d=3.1); go.sheet(cut(rrect(-3.2,-3.4,5.25,6.6,0),*[poly([(a+.42*z_,z_) for a,z_ in ((-.36+i*.245,-.31+j*.325),(-.36+i*.245+.21,-.31+j*.325),(-.36+i*.245+.21,-.31+j*.325+.285),(-.36+i*.245,-.31+j*.325+.285))]) for i in range(3) for j in range(2)]),'#8a8f86',ppu=90,wob=0,th=0)
     S.ao=.8; return b
+def shortarm(arm):
+    """an arm that also reaches towards us: f(s) makes its two parts shorter (s<1), cuff and hand keep their shape"""
+    L1,L2=arm['L1'],arm['L2']; a,b=arm['up'],arm['lo']; m=a.node(); m.sheets,a.sheets=a.sheets,[]; n=b.node(); e=b.node(); n.sheets,e.sheets,b.sheets=b.sheets[:1],b.sheets[1:],[]
+    def f(s): arm['L1'],arm['L2']=L1*s,L2*s; m.sz=n.sz=s; b.z=-L1*s; arm['hand'].z=-L2*s; e.z=L2*(1-s)
+    return f
+def angles(arm):
+    """directions of upper arm, forearm and hand (0 down, 90 right, 180 up)"""
+    u=arm['up'].rot; f=u+arm['lo'].rot; return u,f,f+arm['hand'].rot
 CHEEK=(42,164,14,-.045,.085,1.2)   # the clerk's hand on her cheek: shoulder, elbow, wrist, shoulder shifted by x,z, forearm a little longer (seen from the front it leans toward us)
 def bankshot(c,again):
     """s2c and s2d: the same picture, another day. Different: day, weather, number, umbrella, bandaged hand"""
     S=c.S; b=office(S,'19' if again else '5','47' if again else '12',again); cid='c2' if again else 'c1'; t0=c.at(cid); T=c.syl(cid)
-    w=Wife(S,x=-.40,d=1.28,ppu=560); k=Clerk(S,x=.90,d=.45,ppu=560); bad,good=(w.armR,w.armL) if again else (w.armL,w.armR); s=1 if again else -1; bandage(w,bad); w.sl=slip(w,good['hand']); w.front(bad,d=.075); w.front(good,d=.115); k.front(k.armL); k.front(k.armR)
+    w=Wife(S,x=-.40,d=1.28,ppu=560); k=Clerk(S,x=.90,d=.45,ppu=560); bad,good=(w.armR,w.armL) if again else (w.armL,w.armR); s=1 if again else -1; bandage(w,bad); w.sl=slip(w,good['hand']); w.front(bad,d=.075); w.front(good,d=.115); k.front(k.armL); k.front(k.armR); short=None if again else shortarm(k.armL)
     if again: umbrella(S.node(x=.13,z=0,d=1.16,rot=-3)); b.clock(3,40)
     # the slip once it lies in front of the clerk, and the pen in her hand
     paper=S.node(x=.53,z=1.045,d=.86,pitch=-66,rot=4); q=paper.sheet(rrect(-.075,-.01,.15,.19,.004),'#fbf6ea',d=0,th=.004,ppu=560); inked(q,560,lambda line,dot:[line([(-.05,z),(.04 if i%2 else .02,z)],.008,taper=False) for i,z in enumerate((.14,.10,.06,.02))],'#7a746c'); paper.visible=False
@@ -199,16 +207,23 @@ def bankshot(c,again):
         p=twos(t); b.weather(p)
         # --- the clerk: sees the hand, is startled, is kind
         eh=over(ramp(p,t0-.10,t0+.14,lambda x:x),2.6)*(1-ramp(p,T[3]+.05,T[3]+.45)); tilt=ramp(p,T[2]-.05,T[2]+.30); done=ramp(p,2.3,2.6) if not again else 0
-        hand=over(ramp(p,t0-.08,t0+.40,lambda x:x),.9)*(1-ramp(p,1.90,2.30) if not again else 1); take=(ramp(p,2.06,TAKE)-ramp(p,TAKE+.04,PUT)) if not again else 0; wr=0 if again else ramp(p,2.75,3.0)
-        k.hip.z=.035*max(0,eh)-.012*tilt; k.hip.rot=7.0*take+(2.2 if not again else -1.0)*tilt*(1-done)+1.0; k.neck.rot=(-5 if not again else -9)*tilt*(1-done)+3*wr
+        hand=over(ramp(p,t0-.08,t0+.40,lambda x:x),.9); take=(ramp(p,2.06,TAKE)-ramp(p,TAKE+.04,PUT)) if not again else 0; wr=0 if again else ramp(p,2.62,3.0)
+        k.hip.z=.035*max(0,eh)-.012*tilt+.05*take; k.hip.rot=4.5*take+(2.2 if not again else -1.0)*tilt*(1-done)+1.0; k.neck.rot=(-5 if not again else -9)*tilt*(1-done)+3*wr
         if again: lk=kf(p,(.22,(-1.,-.1)),(.34,(-1.,-1.)),(.95,(-1.,-1.)),(1.12,(-1.,.1)),(1.55,(-1.,.1)),(1.72,(-1.,-1.)),(2.10,(-1.,-1.)),(2.26,(-1.,0.)))
         else: lk=kf(p,(.36,(-1.,-.1)),(.50,(-1.,-1.)),(1.5,(-1.,-1.)),(1.66,(-1.,0.)),(2.02,(-1.,0.)),(2.16,(-.9,-1.)),(2.6,(-.6,-1.2)),(2.76,(-1.,0.)),(3.02,(-1.,0.)),(3.16,(-.5,-1.2)))
         act(k,p,eyes='open',turn=-.60+.18*wr,look=lk,mouth_=mouth(cid,p-t0,rest='smile' if (p<t0 or p>2.4) else 'shut'),brow=1.1*max(0,eh)+.7*tilt*(1-done),seed=9 if not again else 16)
         # her hand goes to her cheek, the other takes the slip
-        a=hand; k.reach(k.armR,.30,.94,0,elbow=-1); A_=[k.armR[j].rot for j in ('up','lo','hand')]; k.bend(k.armR,*[u_+(v_-u_)*a for u_,v_ in zip(A_,CHEEK[:3])]); k.armR['up'].x=.215+CHEEK[3]*a; k.armR['up'].z=1.10+CHEEK[4]*a; k.armR['lo'].sz=1+(CHEEK[5]-1)*a
-        x,z=kf(p,(2.06,(.62,1.05)),(TAKE,(HX+.115,HZ+.0)),(PUT,(.62,1.065)),(3.1,(.60,1.055))); u=ramp(p,TAKE,PUT); grab(k,k.armL,x,z,-20*take,elbow=1); held.visible=TAKE<=p<PUT and not again; held.x=HX+(.52-HX)*u; held.z=HZ+(1.115-HZ)*u+.05*math.sin(math.pi*u); held.rot=HR*(1-u)+4*u; held.pitch=-50*inn(u,2); held.d=1.30-.42*u; paper.visible=p>=PUT and not again
-        if wr>0:
-            v=p-3.0; wx=.012*math.sin(v*23)+.05*((v*1.25)%1) if v>0 else 0; wz=.010*abs(math.sin(v*29)) if v>0 else 0; grab(k,k.armR,.665+wx+.30*(1-wr),1.105+wz+.04*math.sin(math.pi*wr),0,elbow=1); h=world(k.armR['hand'],0,-.05); pen.visible=True; pen.x,pen.z=h[0]-.050,h[1]-.055; b.penrest.visible=False
+        a=hand if again else hand*(1-ramp(p,1.90,2.26)); k.reach(k.armR,.30,.94,0,elbow=-1); A_=[k.armR[j].rot for j in ('up','lo','hand')]; k.bend(k.armR,*[u_+(v_-u_)*a for u_,v_ in zip(A_,CHEEK[:3])]); k.armR['up'].x=.215+CHEEK[3]*a; k.armR['up'].z=1.10+CHEEK[4]*a; k.armR['lo'].sz=1+(CHEEK[5]-1)*a
+        x,z=(.62,1.05) if again else kf(p,(2.06,(.62,1.05)),(TAKE,(HX+.115,HZ)),(PUT,(.62,1.065)),(3.1,(.60,1.055))); u=ramp(p,TAKE,PUT)
+        if not again: z+=.05*math.sin(math.pi*u); q=world(k.armL['up']); short(1+(clamp(math.hypot(x-q[0],z-q[1])/.487,.45,1)-1)*clamp(3*take))
+        grab(k,k.armL,x,z,0,elbow=1); held.visible=TAKE<=p<PUT and not again; held.x=HX+(.52-HX)*u; held.z=HZ+(1.115-HZ)*u+.05*math.sin(math.pi*u); held.rot=HR*(1-u)+4*u; held.pitch=-50*inn(u,2); held.d=1.30-.42*u; paper.visible=p>=PUT and not again
+        pen.visible=wr>0; b.penrest.visible=not wr>0
+        if not again and p>1.90:      # from the cheek straight to the black pen in the cup, and with it to the paper. The elbow stays down on the counter
+            g=ramp(p,1.90,2.26); A=[CHEEK[0],CHEEK[0]+CHEEK[1],sum(CHEEK[:3])]; hold(k,k.armR,1.304,1.195+.07*min(1,2*wr),172,elbow=-1); B=angles(k.armR); A=[x_+(y_-x_)*g for x_,y_ in zip(A,B)]
+            if wr>0:
+                v=p-3.0; wx=.012*math.sin(v*23)+.05*((v*1.25)%1) if v>0 else 0; wz=.010*abs(math.sin(v*29)) if v>0 else 0; grab(k,k.armR,.665+wx,1.105+wz,0,elbow=1); B=angles(k.armR); A=[A[0]+((B[0]-A[0]+180)%360-180)*wr,*[x_+((y_-x_)%360)*wr for x_,y_ in zip(A[1:],B[1:])]]
+            k.bend(k.armR,A[0],A[1]-A[0],A[2]-A[1]); k.armR['up'].x=.215+CHEEK[3]*(1-g); k.armR['up'].z=1.10+CHEEK[4]*(1-g)+.05*math.sin(math.pi*wr); k.armR['lo'].sz=1+(CHEEK[5]-1)*(1-g)
+            h=world(k.armR['hand'],0,-.05); pen.x,pen.z,pen.d,pen.rot=h[0]-.032-.018*wr,h[1]-.109+.054*wr,.59+.25*wr,12*(1-wr)
         breathe(k,p,rate=1.1)
         # --- the wife
         up1=ramp(p,.85,1.15)*(1-ramp(p,2.0,2.4)); nod=(math.sin(math.pi*ramp(p,1.62,2.02)) if not again else math.sin(math.pi*ramp(p,2.02,2.42))); calm=ramp(p,2.95,3.45) if not again else 0
@@ -401,13 +416,14 @@ def s3e(c):
     w=WF(S,x=-.27,d=1.28,ppu=620); k=Clerk(S,x=1.30,d=.45,ppu=620); bandage(w,w.armR); fingers(w,w.armL)(.35); w.front(w.armL,d=.135); w.front(w.armR,d=.135); k.bend(k.armL,-3,0); k.bend(k.armR,3,0); oL,oR=offered(k,-.17,1.09,.10,.33),offered(k,.16,1.02,.13,.36)
     en=S.node(d=1.385); ev=envelope(en,w=.50,h=.29,ppu=900); STOP,PULL=.95,1.62
     def up(t):
-        p=twos(t); b.weather(p); pl=over(ramp(p,PULL,PULL+.46,lambda x:inn(x,1.25)),1.15); dz=clamp(1.45*pl) if pl<1 else pl; go=smooth(p/STOP)-.10*math.sin(math.pi*clamp((p-STOP)/.30))-.20*ramp(p,1.15,1.55)
+        p=twos(t); b.weather(p); pl=over(ramp(p,PULL,PULL+.46,lambda x:inn(x,1.25)),1.15); pq=pl*pl if pl<1 else pl; go=smooth(p/STOP)-.10*math.sin(math.pi*clamp((p-STOP)/.30))-.20*ramp(p,1.15,1.55)
         # the letter
-        en.x=kf(pl,(0,.392+.093*go),(1,w.root.x+.015),f=lambda u:u); en.z=(1.12+.03*go)*(1-dz)+.665*dz; en.rot=(5-2*go-3.5*ramp(p,1.15,1.55))*(1-pl)-7*pl
+        en.x=(.392+.093*go)*(1-pq)+(w.root.x+.015)*pq; en.z=(1.12+.03*go)*(1-pq)+.665*pq; en.rot=(5-2*go-3.5*ramp(p,1.15,1.55))*(1-pl)-7*pl
         # she
         breathe(w,p); sh=ramp(p,2.06,2.16)*(1-ramp(p,2.74,2.88)); q=math.sin((p-2.02)*2*math.pi/.335); w.hip.rot=-5.5*(1-pl)+1.0*pl; w.root.z=.025*(1-pl); w.neck.rot=1.5*(1-pl)+3.6*q*sh; w.head.x=-.010*q*sh; w.hf.rot=-1.8*math.sin((p-2.10)*2*math.pi/.335)*sh
-        x,z=kf(clamp(pl),(0,(-.185,-.105)),(1,(.135,-.025)),f=lambda u:u); hold(w,w.armR,*on(en,x,z),130*(1-pl)+238*pl if pl<1 else 238,elbow=1 if pl>.5 else -1)
-        hold(w,w.armL,*(on(en,-.13,-.055) if pl>.6 else (w.root.x-.10,.575+.05*pl)),96+24*clamp(pl),elbow=-1)
+        # her bandaged hand pulls at the left edge, the other one is waiting in front of her chest; when the letter is there, both lie on it and the elbows are outside
+        x,z=kf(clamp((pl-.65)/.35),(0,(-.185,-.105)),(1,(.135,-.025)),f=lambda u:u); hold(w,w.armR,*on(en,x,z),130*(1-pl)+238*pl if pl<1 else 238,elbow=1 if pl>.5 else -1)
+        e=on(en,-.13,-.055); hold(w,w.armL,*((min(e[0],w.root.x-.10),e[1]) if pq>.6 else (w.root.x-.10,.575+.05*pl)),96+24*clamp(pl),elbow=-1)
         lk=kf(p,(.98,(1.1,.7)),(1.12,(1.3,-.5)),(1.55,(1.3,-.5)),(1.70,(.3,-1.6))); face(w,p,lid=kf(p,(.93,1.),(1.0,1.18),(1.12,.9),(1.5,.8),(1.75,.45),(2.02,.12)),look=lk,turn=kf(p,(1.5,.48),(1.75,.10),(2.02,.05))-.62*q*sh,brow=kf(p,(.9,.25),(1.02,.8),(1.6,.55),(1.9,-.15)),mouth_='shut',seed=4,blink=p<1.5)
         # the clerk
         breathe(k,p,rate=1.1); sorry=ramp(p,2.05,2.25); back=ramp(p,2.30,2.80); of=ramp(p,.0,.45); act(k,p,eyes='open',turn=-.62,look=kf(p,(.9,(-1,-.5)),(1.1,(-1,-.1)),(1.6,(-1,-.1)),(1.85,(-1,-.7))),mouth_=mouth('c3',p-t0,rest='smile' if p<2.05 or p>2.55 else 'shut'),brow=.12+.60*sorry,seed=13)

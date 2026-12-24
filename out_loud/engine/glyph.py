@@ -47,13 +47,17 @@ def cell(name,ch,t,seed,n):
     """ink of one syllable in an n x n cell"""
     S=256 if n<=340 else (512 if n<=700 else 1024); k=n/S
     if t>=1 or ch in PLAIN: m=mask(name,ch,S); return cv2.resize(m,(n,n),interpolation=cv2.INTER_AREA if k<1 else cv2.INTER_CUBIC)
-    P=strokes(name,ch,S) if S==256 else _big(name,ch,S); T=scatter(name,ch,seed); out=np.zeros((n,n),np.float32); m_=len(P)
+    P=_fine(name,ch) if S==256 else _big(name,ch,S); T=scatter(name,ch,seed); out=np.zeros((n,n),np.float32); m_=len(P)
     for i,(p,cx,cy,_) in enumerate(P):
         a,f,tx,ty=T[i]; w=.45; u=back((t-(1-w)*i/max(1,m_-1))/w,1.1) if t>0 else 0.; fx=f+(1-f)*min(max(u,0),1); x=tx*S+(cx-tx*S)*u; y=ty*S+(cy-ty*S)*u-math.sin(math.pi*min(max(u,0),1))*S*.05; ang=a*(1-u)
         if abs(fx)<.22: fx=.22 if fx>=0 else -.22
         A=_aff(cx,cy,ang,fx,x,y); A=np.vstack([A,[0,0,1]]); K=np.array([[k,0,(k-1)/2],[0,k,(k-1)/2],[0,0,1]]); src=p if k>=1 else cv2.GaussianBlur(p,(0,0),max(.01,.38/k-.3)) if k<.8 else p
         out=np.maximum(out,cv2.warpAffine(src,(K@A)[:2].astype(np.float32),(n,n),flags=cv2.INTER_LINEAR))
     return out
+@functools.lru_cache(2048)
+def _fine(name,ch):
+    """the pieces for drawing: a soft edge belongs to the nearest piece only (otherwise a hair of the neighbour goes along). Their places come from strokes(), so that every sign stays as it was"""
+    P=strokes(name,ch,256); m=mask(name,ch,256); own=np.stack([cv2.GaussianBlur((p[0]>.35).astype(np.float32),(0,0),1.6) for p in P]).argmax(0); return [(p[0]*(own==i),*p[1:]) for i,p in enumerate(P)]
 @functools.lru_cache(256)
 def _big(name,ch,S):
     """the same pieces, in the same order, at a higher resolution"""

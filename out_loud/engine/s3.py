@@ -45,7 +45,8 @@ class Piece:
     """one part of the puppet as a loose piece of paper: turn(k) - the wind has blown the colour off up to line k, blank paper stays; fly(u) - the piece is carried away.
     n: joint of the puppet in its last pose, M: its place in the world, piv: middle of the part, lines: x of the front of the wind at every step.
     skip: joints and sheets that are not part of it; soft: joints with small details (face); pen: {joint: pencil lines on the blank side}; J: the copied joints"""
-    def __init__(s,S,n,M,piv,lines,skip=(),soft=(),pen={}):
+    def __init__(s,S,n,M,piv,lines,skip=(),soft=(),pen={},trim={}):
+        s.small=[]; s.lines=lines; s.trim=trim      # small: details of the face with their right end, measured like the slanting front of the wind; trim: {joint: height above which its paper is cut off, because it lies behind the coat}
         sx,sz=math.hypot(M[0,0],M[1,0]),math.hypot(M[0,1],M[1,1]); P=M@np.array([piv[0],piv[1],0,1.]); s.p0=(P[0],P[1],P[2]); s.r0=math.degrees(math.atan2(M[1,0],M[0,0])); s.o=S.node(x=P[0],z=P[1],d=P[2],rot=s.r0); s.o.visible=False; s.B=[]; s.J={}; s.pen=pen
         s._copy(n,s.o.node(x=-piv[0]*sx,z=-piv[1]*sz,sx=sx,sz=sz),M,lines,skip,soft,True)
     def _copy(s,n,par,M,lines,skip,soft,first=False):
@@ -53,8 +54,9 @@ class Piece:
         if own:
             col=[m.node()]; col[0].sheets=own; top=max(q.d for q in own)
             for k in n.kids:
-                if k in soft: e=m.node(x=k.x,z=k.z,d=k.d); e.sheets=[q for q in k.sheets if q.visible]; col.append(e); top=max(top,k.d+max(q.d for q in e.sheets))
+                if k in soft: e=m.node(x=k.x,z=k.z,d=k.d); e.sheets=[q for q in k.sheets if q.visible]; col.append(e); top=max(top,k.d+max(q.d for q in e.sheets)); s.small+=[(q,max((lambda P:P[0]-.22*(P[1]-1))(M@np.array([k.x+x,k.z+z,0,1.])) for x in q.g.bounds[::2] for z in q.g.bounds[1::2])) for q in e.sheets if q.g is not None]
             g=union(*[aff(q.g,ST._rot(q.x,q.z,0,q.rot)) for q in own]).buffer(.001); I=np.linalg.inv(M); st=[]
+            if n in s.trim: g=clip(g,box(-9,-9,9,s.trim[n]))
             for x in list(lines)+[99.]:
                 r=clip(g,aff(left_of(x),I)); f=r.area/g.area
                 if f<.03: st.append(None)
@@ -71,6 +73,7 @@ class Piece:
             for x in st:
                 if x is not None: x.visible=x is q
             for e in col: e.visible=q is None or not q.full
+        for q,x in s.small: q.visible=k<0 or x>(list(s.lines)+[99.])[min(k,len(s.lines))]      # nothing of the face may look out beside the blank paper
     def way(s,t0,keys,gap,ph,amp=1.,shrink=.9):
         """keys: (time, x, z, turned by) - where the wind has carried it"""
         K=[(t0,s.p0[0],s.p0[1],0.)]+keys; T=[k[0] for k in K]; s.f=[PchipInterpolator(T,[k[i] for k in K]) for i in (1,2,3)]; s.t0,s.t1,s.gap,s.ph,s.amp,s.shrink=t0,T[-1],gap,ph,amp,shrink; return s
@@ -124,7 +127,7 @@ def s3a(c):
     him(GU); M={id(n):q for n,q in S.walk()}; Z=[]; STEP=[-1.76,-1.52,-1.28,-1.04]
     tr=Node(None); tr.kids=list(m.legs); up_,lo_=m.armR['up'],m.armL['up']; m.low[1].visible=False
     pen={m.hip:lambda line,dot:(line([(.012,1.0),(.016,.8),(.012,.46)],.006,taper=False),line([(-.115,1.2),(-.075,.98),(.012,1.06)],.006),line([(.115,1.2),(.095,.98),(.012,1.06)],.006),line([(-.19,.74),(-.09,.74)],.006,taper=False),line([(.13,.74),(.21,.74)],.006,taper=False),[dot(.06,z,.010) for z in (.90,.80,.66)]),m.hat:lambda line,dot:(line([(-.17,.05),(0,.044),(.17,.05)],.006,taper=False),line([(-.176,.004),(0,-.004),(.176,.004)],.006,taper=False)),m.legs[0]:lambda line,dot:line([(0,.0),(0,-.5)],.005,taper=False),m.legs[1]:lambda line,dot:line([(0,.0),(0,-.5)],.005,taper=False)}
-    for n,Mn,piv,skip,soft in ((m.hat,M[id(m.hat)],(0,.06),(),()),(m.head,M[id(m.head)],(0,.215),(m.hat,),(m.feat,)),(m.hip,M[id(m.hip)],(0,.90),(m.neck,m.scarfn),()),(tr,M[id(m.root)],(0,.38),(),())): Z.append(Piece(S,n,Mn,piv,STEP,skip,soft,pen))
+    for n,Mn,piv,skip,soft in ((m.hat,M[id(m.hat)],(0,.06),(),()),(m.head,M[id(m.head)],(0,.215),(m.hat,),(m.feat,)),(m.hip,M[id(m.hip)],(0,.90),(m.neck,m.scarfn),()),(tr,M[id(m.root)],(0,.38),(),())): Z.append(Piece(S,n,Mn,piv,STEP,skip,soft,pen,{q:-.13 for q in m.legs}))
     m.low[1].visible=True; LEAN=-4.; LT=4.67; LO,AR,HB=5.42,6.92,8.00; C0=(HX,.95)     # LT: the scarf lets go of his neck, it lies on the ground before he leaves. LO: he leaves the ground, a blank paper doll in one piece; AR: he has become so small that the moon takes him in. His hat stays on the moon for a moment (a hat over a circle: the letter she will learn last) and HB: is blown away
     o=S.moon; S.skyn.sheets.remove(o); S.moon=S.skyn.sheet(ell(1.95*1.5,2.62*1.35,.27*1.5),'#f7efd6',d=.05,emi='#ffedc0',glow=.62,glowlo=.8,ppu=420,wob=.0012,flags=o.flags,gcon=.32,gscale=.8)      # cut more carefully than elsewhere: here the moon fills the picture and must be a clean circle
     mx,mz,mr=(S.moon.g.bounds[0]+S.moon.g.bounds[2])/2,(S.moon.g.bounds[1]+S.moon.g.bounds[3])/2,(S.moon.g.bounds[2]-S.moon.g.bounds[0])/2; MD=S.skyn.d+S.moon.d; mglow=S.moon.glow

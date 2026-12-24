@@ -100,6 +100,12 @@ def hand(p,arm,x,z,ang,d=None,s=1.,elbow=None):
     """key pose of an arm: wrist at (x,z) from the feet, hand pointing to `ang` (0 down, 90 right, 180 up, 270 left), d = depth in front of the body, s = size of the hand. Use with kf(): hand(w,w.armR,*kf(t,(0,A),(1,B)))"""
     p.reach(arm,x,z,0,elbow); aim(arm,ang); arm['hand'].sx=arm['hand'].sz=s
     if d is not None: arm['up'].d=d
+def turnto(p,arm,A,B,k,way=0,ea=None,eb=None):
+    """arm on its way from the key pose A to B (both as for hand()): it turns at shoulder and elbow, so that no pose in between folds up. way: the forearm turns to larger angles (1), to smaller ones (-1) or the short way (0); ea, eb: side of the elbow in A and B"""
+    q=[]
+    for P,e in ((A,ea),(B,eb)): hand(p,arm,*P,elbow=e); u=arm['up'].rot; q.append((u,u+arm['lo'].rot,P[2]))
+    sh=lambda a,b:(b-a+180)%360-180; go=lambda a,b:(b-a)%360 if way>0 else -((a-b)%360) if way<0 else sh(a,b); a,b=q
+    u,f,h=a[0]+sh(a[0],b[0])*k,a[1]+go(a[1],b[1])*k,a[2]+go(a[2],b[2])*k; p.bend(arm,u,f-u,h-f); arm['up'].d=A[3]+(B[3]-A[3])*k; arm['hand'].sx=arm['hand'].sz=A[4]+(B[4]-A[4])*k
 class HB(Husband):
     """the husband of scene 1: brim down. The ears are cut off where the brim covers them, so that no tip looks out above it"""
     def build(s): s.ears=None; super().build(); e=union(ell(-.232,.2,.04,.055),ell(.232,.2,.04,.055)); s.ears=(s.head.sheets[0],s.S(s.head,clip(e,box(-1,-1,1,.226)),SKIN2,d=-.004)); s.hatz(1)
@@ -221,14 +227,16 @@ def s1c(c):
             q.root.x=q._x+s_*v*st; walk(q,p,v*st,step=.24,sway=2.6); tw=max(-1.,min(1.,(x-q.root.x)*.9)); act(q,p,turn=(1-hd)*.35*s_+hd*tw*(.92+.0*i),look=(hd*tw,.1*hd),mouth_='u' if hd>.4 and p<HT+1.15+.12*i else ('smile' if i!=2 else 'shut'),brow=hd*.8,seed=k+4,blink=p<HT or p>2.2); q.neck.rot=-3*hd*tw; q.root.z=.018*spring(p-HT,2.5,9)
         # he sees where she is going, breathes in, calls and points to the other door
         no=ramp(p,.52,.62); k=over(ramp(p,T[0]-.20,T[0]+.05,lambda x:x),1.4) if p>T[0]-.20 else 0; an=ramp(p,.60,.70)-ramp(p,.74,.86); pu=sum(math.exp(-abs(p-x)*9) for x in T); cl=ramp(p,1.75,2.15)
-        m.bend(m.armL,-7+4*an-(88-22*cl)*k-5*pu,6-6*k); hand(m,m.armR,*kf(p,(T[0]-.18,(.262,.64,0,-.012,1.)),(T[0]+.03,(.355,1.235,202,.11,1.12)),(1.72,(.355,1.235,202,.11,1.12)),(2.05,(.262,.64,0,.05,1.)),f=smoother),elbow=-1 if T[0]-.10<p<1.90 else None)      # beside the mouth, elbow down: the arm never crosses his face
+        m.bend(m.armL,-7+4*an-(88-22*cl)*k-5*pu,6-6*k); turnto(m,m.armR,(.262,.64,0,-.012 if p<1.72 else .05,1.),(.355,1.235,202,.11,1.12),smoother((p-T[0]+.18)/.21) if p<1.72 else 1-smoother((p-1.72)/.33),way=-1,eb=-1)      # beside the mouth, elbow down: the arm never crosses his face
         fo=max(-1.,min(1.,x*.95)); act(m,p,turn=(-.35+.95*no)*(1-cl)+fo*cl,eyes='shut',mouth_=mouth('h2',p-c.at('h2'),'shut' if p<1.8 else 'smile'),seed=1); m.hip.sz=1+.012*an+.004*math.sin(p*2); m.neck.rot=2.5*pu-4*no*(1-k)*(p<.9)+3*math.sin(clamp((p-2.0)/.5)*math.pi)*(p>2.0); m.hip.rot=2.2*k*(1-cl); m.hip.z=.02*an+.03*spring(p-T[0]+.02,2.2,7)
         # she: left curtain? right curtain? this one. Then the shout
         w.root.x=x; w.root.d=W0[1]+(W1[1]-W0[1])*smooth((p-TR)/.30); j=p-T[0]; fr=smooth((p-HF+.06)/.14); mv=smooth((p-TR)/.2)
         if p<TR: stand(w)
         else: walk(w,p,W0[0]-x,step=.15,sway=4.5,lift=.045,legs=17)
         w.hip.rot+=5*mv+1.2*ramp(p,.38,.52)*(p<HF); w.root.z=.055*math.sin(math.pi*clamp((j-.02)/.20))*(j>.02)
-        hand(w,w.armR,*kf(p,(HF-.06,REST),(HF+.09,HIDER))); hand(w,w.armL,*kf(p,(.40,RESTL),(.60,CURT),(HF-.04,CURT),(HF+.09,HIDEL)))
+        turnto(w,w.armR,REST,HIDER,ramp(p,HF-.06,HF+.09),way=-1)
+        if p<.60: turnto(w,w.armL,RESTL,CURT,ramp(p,.40,.60),way=-1)
+        else: hand(w,w.armL,*kf(p,(HF-.04,CURT),(HF+.09,HIDEL)))
         tu=kf(p,(.0,-.78),(.24,-.78),(.40,.66),(T[0]+.05,.66),(T[0]+.20,-.55),(HT+.04,-.55),(HT+.14,.5),(HF,.0),(HF+.1,-.12)); w.neck.z=.80-.045*fr; w.neck.rot=kf(p,(.24,4),(.40,-4),(.9,-4),(1.05,3),(HF,0),(HF+.12,3))+2*math.sin(p*17)*mv
         face(w,p,lid=1. if j<0 else 1.2,eyes='squeeze' if p>HF-.02 else None,look=kf(p,(0,(-1.2,1.0)),(.18,(-1.2,1.0)),(.30,(1.2,1.0)),(T[0]+.04,(1.2,1.0)),(T[0]+.14,(-1.4,.4)),(HT+.02,(-1.4,.2)),(HT+.1,(1.6,-.3)),(HF,(0,-1))),turn=tu,brow=.5 if j<0 else .9,mouth_='shut' if j<0 else 'u' if p<HF else 'sad',seed=6,blink=False)
         for i,pn in enumerate(b.cur[1].panels): pn.rot=-(5.*ramp(p,.52,.70)*(p<HF-.02)+7*math.exp(-max(0,p-HF)*2.6)*math.cos((p-HF)*8.5)*(p>=HF-.02))*(.2 if i else 1.)

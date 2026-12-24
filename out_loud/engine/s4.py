@@ -238,7 +238,12 @@ def s4b(c):
             u=ramp(p,3.52,4.36,smoother); o=.035*math.sin(math.pi*ramp(p,4.24,4.62,lambda x:x)); q=ramp(p,3.36,3.52); y.hip.rot=kf(p,(cut,0),(3.52,1.4),(4.36,-1.2),(4.8,-.8)); y.hip.z=0; x=-.46+(SK2['x']+.46)*u; z=1.10-.03*q*(1-u)+(SK2['z']-1.10)*u+o; r=6*math.sin(math.pi*u); hx,hz=.17,.42; gl=-.36-.09*u; done=(True,True)
             # at the very end nothing may stand in the way of the cut: body straight, sickle exactly on its mark
             e=ramp(p,4.9,5.5); y.hip.rot*=1-e; eyes='wide' if T[18]-.02<p<T[20]+.10 else 'open'; m='smile'; look_=(-1.3,-.2+1.7*u); up_=1.1*u; turn=-.42-.10*u
-        sk.x,sk.z,sk.rot=x,z,r; ra=math.radians(r); gx,gz=.018*.92,gl*.92; grip(y,y.armL,x+gx*math.cos(ra)-gz*math.sin(ra),z+gx*math.sin(ra)+gz*math.cos(ra),elbow=(1 if r<30 else -1)); y.front(y.armL,d=.052); grip(y,y.armR,hx,hz,elbow=1); y.front(y.armR,d=.112)
+        gx,gz=.018*.92,gl*.92; at=lambda r:(gx*math.cos(math.radians(r))-gz*math.sin(math.radians(r)),gx*math.sin(math.radians(r))+gz*math.cos(math.radians(r)))      # where the hand holds the sickle
+        def held(x,z,r,e): q=at(r); grip(y,y.armL,x+q[0],z+q[1],elbow=e); return y.armL['up'].rot,y.armL['up'].rot+y.armL['lo'].rot
+        if not two and 2.72<p<3.12:      # she lifts it out of the straw: the elbow stays where it is, the forearm turns up and takes the sickle along
+            P0,P1=(next(k[1] for k in K if k[0]==q) for q in (2.72,3.12)); a,b=held(*P0,-1),held(*P1,1); k=ramp(p,2.72,3.12); u=a[0]+((b[0]-a[0]+180)%360-180)*k; v=a[1]+((b[1]-a[1])%360)*k; y.bend(y.armL,u,v-u,0); r=P0[2]+(P1[2]-P0[2])*k; q=y.armL; m1,m2=math.radians(u),math.radians(v); l=q['L2']+.05; x,z=q['x']+q['L1']*math.sin(m1)+l*math.sin(m2)-at(r)[0],q['z']-q['L1']*math.cos(m1)-l*math.cos(m2)-at(r)[1]
+        else: held(x,z,r,1 if r<30 else -1)
+        sk.x,sk.z,sk.rot=x,z,r; y.front(y.armL,d=.052); grip(y,y.armR,hx,hz,elbow=1); y.front(y.armR,d=.112)
         # the sheaf stands until it is cut, then it hangs in her hand
         wh=math.radians(y.hip.rot); wx,wz=hx*math.cos(wh)-hz*math.sin(wh),hx*math.sin(wh)+hz*math.cos(wh)+y.hip.z
         for i,q in enumerate(sheaf):
@@ -273,7 +278,8 @@ def s4c(c):
         run.q.glow=.95+.9*math.exp(-max(0,p-m1)*4)*(p>=m1); d1.set(p-m1-.06,link); d2.set(p-m1+.10,sq)
         # moon
         k=ramp(p,1.22,2.86,lambda x:out(smooth(x),1.5)); moon.x=MOON['x']-.10*(1-k); moon.z=MOON['z']-1.42*(1-k); b=ramp(p,T[11],T[13]+.1); moon.disc.glow=.72+.18*k+.42*b; moon.halo.color=tuple(q*(.16+.18*k+.34*b) for q in lin('#ffd59a')); u=ramp(p,o0,o1,eas); ring.draw([part(RP,0,u)] if u>0 else []); ring.q.glow=1.05+.8*math.exp(-max(0,p-o1)*4)*(p>=o1); d3.set(p-o1+.18,RP); beam.power=4+20*k+8*b; S.ambk=.34+.03*k
-        # she writes with her finger in the air what she sees
+        # she writes with her finger in the air what she sees; then she makes room, so that nothing of her stays at the edge of the picture
+        w.root.x=.10+.16*ramp(p,2.0,3.0)
         f=part(P,max(0,a1+(1-a1)*h-.001),a1+(1-a1)*h+.001) if h>0 else None; hx,hz=-.47,.66
         if f is not None and len(f): hx=-.56+.13*(f[-1][0]+1.55); hz=.86+.13*(f[-1][1]-1.5)
         e=ramp(p,.02,.20)*(1-ramp(p,m1+.12,m1+.55)); hx=-.22+(hx+.22)*e; hz=.38+(hz-.38)*e; grip(w,w.armL,hx,hz,elbow=1); w.front(w.armL,d=.09); grip(w,w.armR,.10,.40,elbow=1); w.front(w.armR,d=.08)
