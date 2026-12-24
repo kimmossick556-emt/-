@@ -48,7 +48,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         s='his' if i[0] in HIS else 'her'; m=80+2*SHIFT[i] if i in SHIFT else 0; glow,ink=('&HD2ECFA&\\3a&H50&','\\1c&H142236&\\3c&HD2ECFA&\\bord1.4') if i in INK else ('&H1A120C&\\3a&H30&','')
         E.append(f'Dialogue: 0,{tm(a)},{tm(b)},{s},,{m},0,0,,{{\\fad(110,140)\\bord14\\blur11\\3c{glow}\\1a&HFF&}}{t}'); E.append(f'Dialogue: 1,{tm(a)},{tm(b)},{s},,{m},0,0,,{{\\fad(110,140)\\blur0.6{ink}}}{t}')
     open(path,'w').write(H+'\n'.join(E)+'\n'); return path
-def srt(path): open(path,'w').write('\n'.join(f'{k+1}\n{tm(a,True)} --> {tm(b,True)}\n{t}\n' for k,(a,b,t,i) in enumerate(cues(True)))); return path
+def srt(path):
+    """where two people talk at the same time both lines share one caption: players do not agree on what to do with captions that overlap"""
+    C=[]
+    for a,b,t,i in cues(True):
+        if C and a<C[-1][1]-.05: p=C[-1]; C[-1]=[p[0],max(p[1],b),(p[2] if p[2].startswith('- ') else '- '+p[2])+'\n- '+t]
+        else: C.append([a,b,t])
+    open(path,'w').write('\n'.join(f'{k+1}\n{tm(a,True)} --> {tm(b,True)}\n{t}\n' for k,(a,b,t) in enumerate(C))); return path
 if __name__=='__main__':
     ass(CACHE+'/captions.ass'); srt(CACHE+'/captions.srt')
     for a,b,t,i in cues(): print(f'{a:7.2f} {b:7.2f} {b-a:4.1f}s {len(t)/(b-a):4.1f} c/s {i:4s}{t}')

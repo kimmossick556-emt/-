@@ -380,7 +380,7 @@ def s6b(c):
             else: breathe(a,p); a.hip.x=0
             up_=kf(p,(0,.8),(.62,1.),(1.42,1.),(1.62,-.5),(2.45,-.7)); jerk=math.sin(math.pi*clamp((u-.08)/.20)); a.neck.rot=kf(p,(0,-3.),(.30,-3.),(.62,-8.),(.98,-8.),(1.16,-11.),(1.40,-11.),(1.62,1.),(2.45,3.)); a.hip.rot+=kf(p,(.30,0.),(.66,-3.),(.92,1.5),(1.4,1.),(1.6,0.)); a.root.z=.035*jerk+.028*ramp(p,.44,.64)*(1-ramp(p,.90,1.02)); a.cap.z=-.03*max(0,up_); a.head.z=.012*up_; a.hip.sz*=1-.018*ramp(p,1.5,1.9)
             for l in a.legs: l.z-=.028*ramp(p,.44,.64)*(1-ramp(p,.90,1.02))      # on tiptoe
-            ht.set(kf(p,(0,-.25),(.40,-.25),(.62,-.55),(.98,-.55),(1.16,1.),(1.42,1.),(1.66,-.6),(2.45,-.75)),max(0,up_))
+            ht.set(kf(p,(0,1.),(.25,1.),(.50,-.30),(.62,-.55),(.98,-.55),(1.16,1.),(1.42,1.),(1.66,-.6),(2.45,-.75)),max(0,up_))
             a.behind(); stretch(a.armL,kf(p,(.28,1.),(.64,2.10),(1.40,1.95),(1.72,1.))); hand(a,a.armL,*kf(p,(.26,HID),(.44,(-.540,.93,150,-.05,1.25)),(.64,UP),(SL+.06,UP),(SL+.22,(-.570,1.240,160,-.05,1.42)),(1.40,(-.565,1.210,158,-.05,1.42)),(1.60,(-.480,.80,120,-.05,1.2)),(1.76,HID)))
             z=t/c.dur; look(S,-1.42+.04*z,1.72,9.5-.5*z,-1.42+.04*z,1.62,.6,fov=31,ap=.03,focus=8.05-.5*z)
         else:
@@ -426,12 +426,14 @@ def s6d(c):
         p=twos(t); stand(w); stand(n); breathe(w,p)
         RT=kf(p,(.20,1.5),(.46,3.5),(NM[1]-.3,3.5),(NM[1],2.),(NM[2]-.3,2.),(NM[2],1.))
         # W points at each line, the other hand on her hip: a real market crier
-        hx,hz=kf(p,(.08,(-.30,.52)),(.22,(-.40,.72)),(.48,WP[0]),(NM[1]-.30,WP[0]),(NM[1]-.02,WP[1]),(NM[2]-.30,WP[1]),(NM[2]-.02,WP[2]),(5.60,WP[2]),(5.90,(-.33,.62)),(6.1,(-.30,.55))); an=kf(p,(.08,340.),(.22,250.),(.48,AN[0]),(NM[1]-.30,AN[0]),(NM[1]-.02,AN[1]),(NM[2]-.30,AN[1]),(NM[2]-.02,AN[2]),(5.60,AN[2]),(5.90,335.),(6.1,350.)); po=.16<p<5.76; pt.visible=po
+        hx,hz=kf(p,(.08,(-.30,.52)),(.22,(-.40,.72)),(.48,WP[0]),(NM[1]-.30,WP[0]),(NM[1]-.02,WP[1]),(NM[2]-.30,WP[1]),(NM[2]-.02,WP[2]),(5.60,WP[2]),(5.90,(-.33,.62)),(6.1,(-.30,.55))); an=kf(p,(.08,340.),(.22,250.),(.48,AN[0]),(NM[1]-.30,AN[0]),(NM[1]-.02,AN[1]),(NM[2]-.30,AN[1]),(NM[2]-.02,AN[2]),(5.60,AN[2]),(5.90,335.),(6.1,350.)); cl=p<.30; po=.30<=p<5.76; pt.visible=po; gig=(1 if int(round(p*12))%2 else -1)*(p<.20)
         for q in mit: q.visible=not po
         tip=.09*ramp(p,.24,.46)*(1-ramp(p,NM[1]-.3,NM[1])); w.hip.z=tip; w.root.z=0; pk=sum(math.sin(math.pi*clamp((p-a)/.16)) for a in NM); ja=math.radians(an); hx+=.034*pk*math.sin(ja); hz-=.034*pk*math.cos(ja); r_=math.radians(-RT); hz-=tip; hx,hz=hx*math.cos(r_)-hz*math.sin(r_),(hx*math.sin(r_)+hz*math.cos(r_))/w.hip.sz
         need=math.hypot(hx-w.armL['x'],hz-w.armL['z']); stretch(w.armL,max(1.,(need*1.015)/.37)); w.armL['up'].d=.10 if po else -.012; w.reach(w.armL,hx,hz,elbow=1); aim(w.armL,an-RT); w.armL['hand'].sx,w.armL['hand'].sz=(-1.30,1.30) if po else (1.,1.);  w.armR['up'].d=.03; w.reach(w.armR,.285,.44,h=20,elbow=1)
+        if cl: stretch(w.armL,1.); hand(w,w.armL,*kf(p,(.18,(-.008,.798,157,.150,1.16)),(.34,(-.30,.80,210,.130,1.16)))); w.neck.z=.80+.007*gig; w.armL['up'].z=w.armR['up'].z=.74+.012*gig
+        else: w.neck.z=.80; w.armL['up'].z=w.armR['up'].z=.74
         pu=sum(math.exp(-(p-x)*8) for q in W3 for x in q if p>=x); w.neck.rot=3.5-2*pu; w.hip.rot=RT
-        away=ramp(p,5.50,5.56); act(w,p,turn=-.45 if p<5.75 else -.15,look=(-1,.25) if p<5.42 else ((-1,-1) if p<5.80 else (-.3,.3)),mouth_=mouth('w6',p-c.at('w6'),rest='smile'),eyes='open' if p<5.88 else 'smile',brow=.35,seed=2,blink=p<5.2); loud(w,1.35); tail(w,p,.7)
+        away=ramp(p,5.50,5.56); act(w,p,turn=kf(p,(.14,-.12),(.40,-.45)) if p<5.75 else -.15,look=(-1,.25) if p<5.42 else ((-1,-1) if p<5.80 else (-.3,.3)),mouth_=mouth('w6',p-c.at('w6'),rest='smile'),eyes='open' if .28<=p<5.88 else 'smile',brow=.35+.4*(1-ramp(p,.1,.4)),seed=2,blink=.6<p<5.2); loud(w,1.35); tail(w,p,.7)
         lv=[[clamp((p-F[i].hit(k))/.26) if p>F[i].hit(k) else 0. for k in range(len(W3[i]))] for i in range(3)]
         st.set(lv)
         for i in range(3): u=p-NM[i]; st.nums[i].sx=st.nums[i].sz=1+(.40*math.exp(-u*4)*abs(math.cos(u*9)) if u>=0 else 0); h=p-F[i].hit(0); st.rows[i].rot=1.6*spring(h,22,7)

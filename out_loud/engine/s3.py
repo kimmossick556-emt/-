@@ -433,7 +433,7 @@ def s3c(c):
         return m
     q=sl.sheets[0]; q.ink=mask_tex(four(q)); near=S.node(d=3.42); near.visible=False; K_=dict(ppu=1500,wob=0); hk='#efc39c'
     slv=near.sheet(blob([(-.042,-.150,1),(.052,-.156,1),(.085,-.42,1),(-.050,-.42,1)]),'#d9a3ae',d=-.022,th=.03,round=.012,bevel=1.3,**K_); near.sheet(rrect(-.052,-.172,.112,.030,.010),'#f4e6e6',d=-.014,th=.03,round=.010,bevel=1.3,**K_); near.sheet(blob([(-.052,-.150),(-.060,-.105),(-.036,-.064),(.012,-.056),(.050,-.078),(.056,-.125),(.046,-.156)]),hk,d=-.010,th=.03,round=.014,bevel=1.3,**K_)
-    note=near.node(d=.0); nq=note.sheet(rrect(-.0875,-.100,.175,.205,.003),'#fbf6ea',d=0,th=.006,ppu=1500,gcon=.18,wob=.001,bevel=.4); nq.ink=mask_tex(four(nq,2600)); nq.inkcolor=lin('#25243a'); near.sheet(stroke([(-.036,-.158),(-.046,-.126),(-.040,-.098)],[.040,.036,.030]),hk,d=.012,th=.02,round=.012,bevel=1.3,**K_)
+    note=near.node(d=.0); nq=note.sheet(rrect(-.0875,-.100,.175,.205,.003),MEMO,d=0,th=.006,ppu=1500,gcon=.18,wob=.001,bevel=.4); nq.ink=mask_tex(four(nq,2600)); nq.inkcolor=lin('#25243a'); near.sheet(stroke([(-.036,-.158),(-.046,-.126),(-.040,-.098)],[.040,.036,.030]),hk,d=.012,th=.02,round=.012,bevel=1.3,**K_)
     for q in near.sheets+note.sheets: q.flags|=PUPPET
     # she finds them one after the other: this one is that one. For a moment the same sign grows bright on the slip and on its lantern
     FIND=(CU+.36,CU+.62,CU+1.06,CU+1.32); hit=lambda p,i: smooth((p-FIND[i])/.08)*(1-smooth((p-FIND[i]-.16)/.34)); W_,H_=350,410; yy,xx=np.mgrid[0:H_,0:W_]; ik=cv2.resize(four(nq,2600),(W_,H_),interpolation=cv2.INTER_AREA); MARK=[]

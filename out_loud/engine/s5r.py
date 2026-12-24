@@ -217,7 +217,7 @@ def wleaf(S,x,d,rot=0,c='#b5562c',s=1.):
     n=S.node(x=x,z=.008,d=d,pitch=-78,rot=rot,sx=s,sz=s); q=n.sheet(blob([(-.085,0,1),(-.03,.045),(.085,0,1),(-.03,-.045)]),c,ppu=420,th=.008); inked(q,420,lambda line,dot:line([(-.075,0),(.07,0)],.005),mix(c,'#000000',.4)); return n
 def note(p,hand,txt='행복\n약국',w=.19,h=.215,d=.03,size=.098,font='gamja-flower-400',flip=True):
     """the slip in her hand: seen with his eyes it says what is written on the sign"""
-    n=hand.node(z=-.125,d=d,rot=180 if flip else 0); q=p.S(n,rrect(-w/2,-h/2,w,h,.004),'#fbf6ea',d=0,th=.008,bevel=.4,ppu=900); inktext(q,txt,font,size,1.,color='#25243a',R=1100,line=1.02); return n
+    n=hand.node(z=-.125,d=d,rot=180 if flip else 0); q=p.S(n,rrect(-w/2,-h/2,w,h,.004),MEMO,d=0,th=.008,bevel=.4,ppu=900); inktext(q,txt,font,size,1.,color='#25243a',R=1100,line=1.02); return n
 def aim(arm,ang): arm['hand'].rot=ang-arm['up'].rot-arm['lo'].rot          # direction of the hand on the picture: 0 down, 90 right, 180 up
 def hand_to(p,arm,x,z,ang=None,d=None,elbow=None):
     """wrist to (x,z) in the space of the hip, hand pointing to `ang`"""
@@ -421,7 +421,7 @@ def s5e(c):
     a.tree.x=2.55; sg=Sign(S,'국밥','song-myung-400',.88,1.92,.9,1.02,.40,size=.35,seed=51,color='#ff8c3a'); sg.set(.62,1.)
     key=face_light(S,-.35,1.65,5.6,1.75,r=.5,range=4); face_light(S,1.15,1.35,3.7,1.7,r=.4,range=2.2)
     st=lambda t:.46*(1-out(t/.36,1.7)); steps_of(c,lambda t:.46-st(t),.20,0,.5,'step_rubber',.7,.3); c.snd('gasp',.02,.45,-.3,'he draws breath for the next sign, as in s1e'); c.snd('cloth',B0+.1,.5,-.3,'his coat creaks when he bows'); c.snd('puff',PF,.5,.3,'W: blows up her cheeks'); c.snd('sigh',GU,.7,.3,'W: lets the air out, gives up')
-    HUSH=(-.142,.742,178,.125,1.12); CHIN=(-.178,.735,184,.125,1.12); DOWN=(-.300,.420,4,.03,1.); ARM0=(-.445,1.625,212,-.034,1.08); SIDE=(-.268,.64,360,-.034,1.); EAR=(.345,1.330,174,.150,1.22); SIDER=(.268,.64,0,-.034,1.)
+    HUSH=(-.138,.738,178,.125,1.12); SAY=(-.142,.664,180,.125,1.12); WAIT=(-.118,.734,180,.125,1.12); DOWN=(-.300,.420,4,.03,1.); ARM0=(-.445,1.625,212,-.034,1.08); SIDE=(-.268,.64,360,-.034,1.); EAR=(.345,1.330,174,.150,1.22); SIDER=(.268,.64,0,-.034,1.)
     def up(t):
         p=twos(t)
         # she: exactly as in s1e
@@ -429,7 +429,7 @@ def s5e(c):
         if p<.36: walk(w,p,.46-x,step=.20,sway=5,legs=18)
         tip=ramp(p,.30,.42)*(1-ramp(p,1.75,2.0)); near=ramp(p,2.05,2.45); hit=(p>=T3[0])*math.exp(-max(0,p-T3[0])*2.2)*(1-ramp(p,3.05,3.2)); pf=over(ramp(p,PF,PF+.26,lambda x:x),1.5)*(1-ramp(p,GU,GU+.16)); de=ramp(p,GU+.02,GU+.30)
         w.root.z=.030*tip*(1 if p<1.0 else .7+.3*abs(math.sin((p-.93)*9))); w.hip.rot-=-4.5*tip+3.5*near*(1-de)+2.5*hit; w.hip.sz=1+.022*pf-.024*de+.003*math.sin(p*2.4); w.neck.z=.80+.012*pf-.022*de; w.neck.rot=-(-3*tip+4*near*(1-de)+3*hit+5*de)
-        wag=11*math.sin((p-.98)*16)*ramp(p,.95,1.05)*(1-ramp(p,1.72,1.9)); hx,hz,ha,hd,hs=kf(p,(.10,DOWN),(.36,HUSH),(.86,HUSH),(1.04,CHIN),(GU+.04,CHIN),(GU+.30,DOWN)); pose(w,w.armL,hx,hz,ha-wag,hd,hs); fi.set(.20<p<GU+.14); pose(w,w.armR,.300+.004*math.sin(p*2.4),.575+.012*hit-.03*de,-(176+7*hit-6*de),.085)
+        wag=11*math.sin((p-.98)*16)*ramp(p,.95,1.05)*(1-ramp(p,1.72,1.9)); hx,hz,ha,hd,hs=kf(p,(.10,DOWN),(.36,HUSH),(.80,HUSH),(.98,SAY),(1.82,SAY),(2.08,WAIT),(GU+.04,WAIT),(GU+.30,DOWN)); pose(w,w.armL,hx,hz,ha-wag,hd,hs); fi.set(.20<p<GU+.14); pose(w,w.armR,.300+.004*math.sin(p*2.4),.575+.012*hit-.03*de,-(176+7*hit-6*de),.085)
         ey='squeeze' if T3[0]+.04<p<3.06 else 'shut' if GU+.10<p<GU+.26 else 'wide' if 2.36<p<=T3[0]+.04 else 'open'
         nod(w,kf(p,(.0,.25),(.36,.4),(2.0,.4),(2.4,.0),(GU,.0),(GU+.26,-.55))); puffed(w,pf); act(w,p,eyes=ey,mouth_=mouth('w1',p-c.at('w1')) if p<2 else 'shut' if p<GU else ('u' if p<GU+.16 else 'sad'),look=kf(p,(.0,(-1.2,1.0)),(1.95,(-1.2,1.1)),(2.4,(-1.4,.4)),(GU,(-1.4,.3)),(GU+.24,(0,-.6))),turn=kf(p,(0,-1.0),(2.45,-1.0),(GU,-.95),(GU+.26,.05)),brow=kf(p,(0,-.2),(.36,-1.0),(1.9,-.9),(2.4,.5),(PF,-.6),(PF+.2,-1.1),(GU,-1.1),(GU+.2,.35)),seed=5,blink=.9<p<2.2)
         # he: about to shout the next sign, hears her - the eyes go to her first, then the head -, enjoys every word, then plays deaf
@@ -577,7 +577,7 @@ def s5i(c):
         else: stand(m)
         k=over(ramp(p,.24,.50,clamp),1.4)*(1-ramp(p,1.28,1.56)); pu=sum(math.exp(-abs(p-q)*9) for q in T)*(not after); hit=math.exp(-u*7) if after else 0.
         nod(m,kf(p,(0,.55),(.17,.5),(.30,-.05),(1.0,-.05),(1.12,.75),(1.27,.75),(1.42,-.05),(1.60,-.1),(BU,.1)))
-        act(m,p,turn=kf(p,(0,-.7),(.12,-.7),(.33,2.05),(1.0,2.05),(1.13,-1.1),(1.27,-1.1),(1.42,1.95),(1.60,1.95),(1.70,-.4)) if not after else -.9,look=kf(p,(0,(-1.1,1.1)),(.10,(-1.1,1.1)),(.20,(1.25,-.4)),(1.0,(1.25,-.4)),(1.10,(-1.2,1.5)),(1.27,(-1.2,1.5)),(1.38,(1.25,-.3))),eyes='squeeze' if after or p>=1.63 else 'open' if p<.22 else 'sly' if p<1.05 else 'keen' if p<1.32 else 'sly' if p<1.48 else 'slywink',mouth_='a' if after else mouth('h5',p-c.at('h5'),'smile'),brow=kf(p,(.24,0.),(.50,.7),(1.0,.7),(1.12,1.),(1.30,1.),(1.42,.5),(1.60,.5),(1.68,-.8)) if not after else 1.,seed=11,blink=False)
+        act(m,p,turn=kf(p,(0,-.7),(.12,-.7),(.33,2.05),(1.0,2.05),(1.13,-1.1),(1.25,-1.1),(1.375,.18),(1.64,.18),(1.72,-.4)) if not after else -.9,look=kf(p,(0,(-1.1,1.1)),(.10,(-1.1,1.1)),(.20,(1.25,-.4)),(1.0,(1.25,-.4)),(1.10,(-1.2,1.5)),(1.25,(-1.2,1.5)),(1.36,(.1,.05))),eyes='squeeze' if after or p>=1.63 else 'open' if p<.22 else 'sly' if p<1.05 else 'keen' if p<1.32 else 'slywink',mouth_='a' if after else mouth('h5',p-c.at('h5'),'smile'),brow=kf(p,(.24,0.),(.50,.7),(1.0,.7),(1.12,1.),(1.30,1.),(1.42,.5),(1.60,.5),(1.68,-.8)) if not after else 1.,seed=11,blink=False)
         m.armR['up'].d=.05; m.armR['hand'].sx=m.armR['hand'].sz=1.
         if not after: swing(m,m.armL,k,(-6-14*math.sin(DV(p)/.45*math.pi)*still,7,0),*PNT); sw=math.sin(DV(p)/.45*math.pi)*still; m.bend(m.armR,7+14*sw,-10-5*sw); lean=kf(p,(1.45,0.),(1.58,-4.),(BU,5.)); m.neck.rot=2.5*pu-2*k+kf(p,(1.0,0.),(1.12,-5.),(1.27,-5.),(1.42,-3.),(1.60,-3.),(BU,5.)); m.hip.rot+=2.5-1.5*k+lean
         else: r=out(u/.12); pose(m,m.armL,-.27-.24*r,.64+.86*r,190+30*r,.02,1.05); pose(m,m.armR,.27+.28*r,.64+.74*r,130,.06,1.05); m.neck.rot=5*(1-r)-15*r+4*sp; m.hip.rot=6*(1-r)-9*r
@@ -590,7 +590,7 @@ def s5i(c):
         aL.set(*kf(p,(2.03,AIR),(2.17,BROW),(FO+.04,BROW),(FO+.24,TEMPLE),(FO+.50,CHEEK))); aR.set(*kf(p,(2.03,FLY),(2.20,SIDE),(2.45,KNEE)))
         hatjump(h,u,h=.17,T=.44,tilt=-16); h.hat.rot+=(5+4*f)*(p>=2.2); h.hat.z+=.022*(p>=2.2); lump.visible=p>FO; lx_,lz_,_=ball(-.055,.338,h.R,h.ZC,math.radians(h.turn*h.DEG),h.nod*.05); lump.x,lump.z=lx_,lz_
         # ---------- she follows two steps behind. s1g showed her face until the bump and then her back; from this side it is the other way round: her back, a start, and then she turns to the wall and we see what she hid
-        xw=XW(p); ta=ramp(p,1.93,2.20,clamp); w.root.visible=ta<.5; v.root.visible=not w.root.visible; w.root.x=xw; w.root.sx=max(.14,math.cos(math.pi*ta)); v.root.sx=max(.14,-math.cos(math.pi*ta))
+        xw=XW(p); ta=ramp(p,1.93,2.20,clamp); w.root.visible=ta<.5; v.root.visible=not w.root.visible; w.root.x=xw; w.root.sx=max(.40,math.cos(math.pi*ta)); v.root.sx=max(.40,-math.cos(math.pi*ta))
         if p<1.66: walk(w,p,DW(p),step=.30,sway=3.4,lift=.045,legs=18)
         else: stand(w)
         up_=ramp(p,.92,1.04)-ramp(p,1.30,1.42); hop=math.sin(math.pi*clamp((u-.02)/.18)) if after else 0.; w.root.z=.045*hop; w.neck.z=.80+.012*hop+.010*up_-.012*(p>=1.62)*(not after); w.neck.x=-.012; w.neck.rot=1.5+4.5*up_-3.*hop; w.hip.rot-=1.5
