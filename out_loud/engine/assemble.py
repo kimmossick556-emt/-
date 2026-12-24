@@ -5,13 +5,17 @@ HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); CAC
 SIZE=dict(final=(1920,1080),half=(960,540),small=(640,360))
 def frames(d): return round(d*FPS)
 def main(q,out,rate='16',wav=None,start=None,end=None):
-    W,H=SIZE[q]; lst=[]; miss=[]; total=0
+    W,H=SIZE[q]; lst=[]; miss=[]; wrong=[]; total=0
     for n,d,_ in timeline.TL:
         p=f'{CACHE}/shots/{n}_{q}.mkv'
         if not os.path.exists(p):
             p=f'{CACHE}/shots/blank_{n}_{q}.mkv'; miss.append(n); subprocess.run(['ffmpeg','-y','-loglevel','error','-f','lavfi','-i',f'color=c=0x2a3560:s={W}x{H}:r={FPS}','-frames:v',str(frames(d)),'-c:v','libx264','-preset','veryfast','-crf','10','-pix_fmt','yuv444p',p],check=True)
+        else:   # an older render may have another length: cut it or hold its last picture, so that picture and sound stay together
+            k=int(subprocess.run(['ffprobe','-v','error','-count_packets','-select_streams','v','-show_entries','stream=nb_read_packets','-of','csv=p=0',p],capture_output=True,text=True).stdout.strip().strip(',') or 0)
+            if k!=frames(d): wrong.append(f'{n} {k}->{frames(d)}'); r=f'{CACHE}/shots/fit_{n}_{q}.mkv'; subprocess.run(['ffmpeg','-y','-loglevel','error','-i',p,'-vf','tpad=stop_mode=clone:stop=-1','-frames:v',str(frames(d)),'-c:v','libx264','-preset','veryfast','-crf','8','-pix_fmt','yuv444p',r],check=True); p=r
         lst.append(p); total+=frames(d)
     if miss: print('missing shots:',' '.join(miss))
+    if wrong: print('WRONG LENGTH (render again):',', '.join(wrong))
     open(CACHE+'/list.txt','w').write(''.join(f"file '{p}'\n" for p in lst)); captions.ass(CACHE+'/captions.ass'); wav=wav or CACHE+'/mix.wav'
     vf=f"ass={CACHE}/captions.ass:fontsdir={HERE}/fonts,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
     col=['-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv']; inp=['-f','concat','-safe','0','-i',CACHE+'/list.txt']; enc=['-c:v','libx264','-preset','slow' if q=='final' else 'veryfast','-profile:v','high','-g','48','-bf','3']+col

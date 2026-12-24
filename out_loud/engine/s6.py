@@ -351,8 +351,8 @@ def s6b(c):
 @shot('s6c',exp=1.04,sat=1.16)
 def s6c(c):
     S,R=lane6(c,ts=0.); st=Stop(S); T=c.syl('w5'); L=R['signs']['행복약국'].L; X1=-1.30
-    w=Wife(S,x=X1,d=1.38); w.scarfn.visible=True; n=Neighbour(S,x=-2.62,d=1.22); bandage(n,n.armR)
-    sh=Shout(S,'행복약국',T,(X1+.26,.92),[(-.36,1.00,.42,-7),(.12,.86,.44,5),(.63,.97,.42,-4),(1.12,.84,.46,8)],d=1.85)
+    w=Wife(S,x=X1,d=1.38); w.scarfn.visible=True; n=Neighbour(S,x=-2.50,d=1.22); bandage(n,n.armR)
+    sh=Shout(S,'행복약국',T,(X1+.26,.92),[(-.38,1.00,.42,-7),(.07,.86,.44,5),(.54,.97,.42,-4),(1.00,.85,.46,8)],d=1.85)
     for g in L: g.glow0=1.9; g.power=1.15; g.halo=.38; g.aura=halo(g.hang,.62,d=-.02)
     br=snowbranch(S,1.98,3.10,3.4,s=.62)
     pw=[Powder(S,-.675+.45*i,1.98,.80,T[i]+.03,seed=i) for i in range(4)]
@@ -368,13 +368,13 @@ def s6c(c):
         w.hip.sz=1+.055*clamp(k)-.05*an+.02*pu; w.hip.rot+=3.2*k-2.5*an+1.2*pu; w.neck.rot=4*k-2.5*pu-3*an; tail(w,p,1+.8*pu)
         peek=1.62<=p<2.02; act(w,p,turn=.10 if peek else .45+.2*k,look=(-1,0) if peek else (.8,.5*k),mouth_=mouth('w5',p-c.at('w5'),rest='smile' if 1.7<p else 'shut'),brow=.5*k,seed=2,blink=not(1.5<p<2.6)); loud(w); breathe(w,p) if k<=0 and an<=0 else None
         # the neighbour: follows her with her eyes, starts, then reads along from lantern to lantern
-        j=sum(1 for a in T if p>=a+.12); u=p-T[0]; jump=max(0,math.sin(math.pi*clamp(u/.24)))*.10 if u>0 else 0; n.root.z=jump; dx=clamp((x+2.62)/1.2,-1,1)
+        j=sum(1 for a in T if p>=a+.12); u=p-T[0]; jump=max(0,math.sin(math.pi*clamp(u/.24)))*.10 if u>0 else 0; n.root.z=jump; dx=clamp((x+2.50)/1.2,-1,1)
         n.hip.rot=(4.5*math.exp(-u*3.2)*math.cos(u*6) if u>0 else 0); n.neck.rot=(3*math.exp(-u*4) if u>0 else 0)+(-1.5*j if j else 0)
         act(n,p,eyes='wide' if j or u>0 else 'open',turn=(.35+.10*j) if j else .30*dx,look=(.65+.08*j,.9) if j else (dx,.1),mouth_='shut' if u<0 else ('o' if p<T[1]+.35 else ('smile' if j>=4 else 'shut')),brow=.8 if u>0 else .15,seed=5,blink=not(-.3<u<.6)); breathe(n,p)
         for i,g in enumerate(L):
             v=p-T[i]; g.set(0 if v<0 else (.7 if v<.05 else 1.35-.35*clamp((v-.05)/.3)),0 if v<.04 else clamp((v-.04)/.42)); g.hang.rot=6*spring(v,8,2.2); hsets(g.aura,0 if v<0 else .55*(1.5-.5*clamp(v/.35)+.03*math.sin(p*3+i))); q=g.snow; y=v-.03; q.visible=y<.20; q.z=g.h/2+.062+(1.5*y-7*y*y if y>0 else 0); q.rot=60*y if y>0 else 0; q.d=.075+(.05 if y>0 else 0)
         for q in pw: q.set(p)
-        sh.set(p); noshade(sh,p); pr.set(p); z=smoother(t/c.dur); look(S,-.78+.16*z,1.50,10.9-.55*z,-.78+.16*z,1.62,.6,fov=33.5,ap=.045,focus=9.4-.5*z)
+        sh.set(p); noshade(sh,p); pr.set(p); z=smoother((t-1.32)/1.22); y=smooth((t-2.3)/4.1); D=10.9-2.15*z-.20*y; X_=-.80+.14*z+.02*y; look(S,X_,1.50,D,X_,1.62-.06*z,.6,fov=33.5,ap=.045,focus=D-1.5)      # in the second of silence the camera comes closer: this is her shout
     return up
 
 class Fly:

@@ -88,7 +88,7 @@ def cam4a(t): return lerpc(C4A0,C4A1,smoother(clamp((t-.5)/3.6)))
 @shot('s4a',exp=1.05)
 def s4a(c):
     S=c.S; wall=S.sheet(None,'#d8c39a',rect=(-4,-.2,4,3.6),d=0,gcon=.2); S.sheet(None,'#8d6a48',rect=(-4,-.2,4,.86),d=.01,gcon=.2); S.sheet(rrect(-4,.84,8,.05,0),'#6b482e',d=.03,th=.03,ppu=140)
-    bd=S.sheet(rrect(-1.98,.98,3.96,1.72,.01),'#1b473b',d=.05,th=.02,ppu=240,gcon=.10,name='board'); S.sheet(cut(rrect(-2.08,.88,4.16,1.92,.02),rrect(-1.95,1.01,3.90,1.66,.01)),'#8a5a34',d=.075,th=.06,ppu=220,bevel=1.2); S.sheet(rrect(-1.6,.90,3.2,.05,.01),'#a06c40',d=.13,th=.10,ppu=220)
+    bd=S.sheet(rrect(-1.98,.98,3.96,1.72,.01),'#1b473b',d=.05,th=.02,ppu=240,gcon=.10,name='board'); bd.emi=(.0027,.0088,.0076); bd.glowlo=1.; S.sheet(cut(rrect(-2.08,.88,4.16,1.92,.02),rrect(-1.95,1.01,3.90,1.66,.01)),'#8a5a34',d=.075,th=.06,ppu=220,bevel=1.2); S.sheet(rrect(-1.6,.90,3.2,.05,.01),'#a06c40',d=.13,th=.10,ppu=220)
     # old chalk that was wiped away
     r=np.random.default_rng(5); W,H=990,430; m=np.zeros((H,W),np.float32)
     for i in range(26): p=r.uniform((60,40),(W-60,H-40)); a=r.uniform(-.5,.5); L=r.uniform(60,190); cv2.line(m,(int(p[0]-L*math.cos(a)),int(p[1]-L*math.sin(a))),(int(p[0]+L*math.cos(a)),int(p[1]+L*math.sin(a))),float(r.uniform(.2,.9)),int(r.uniform(18,46)),cv2.LINE_AA)
@@ -123,7 +123,7 @@ def s4a(c):
         # light
         on=[(0 if p<a else (.55 if p<a+.09 else 1.)) for a in (.30,.40)]
         for (n,s2,l),k in zip(lamps,on): s2.glow=.95*k; l.power=4.2*k
-        k=ramp(t,.10,.62); S.ambk=.17+.05*k; S.topk=.05+.07*k; key.power=1.6+11.*k; rim.power=2.0*k
+        k=ramp(t,.10,.62); k0=ramp(t,0.,.24); S.ambk=.17*k0+.05*k; S.topk=.05*k0+.07*k; key.power=1.6*k0+11.*k; rim.power=2.0*k; bd.glow=1-k0; T.root.visible=p>0      # cut from the dark of s3f: first only the board and the ribbon, then the people come out of the dark
         # ribbon -> chalk
         land=.66
         if p<land:
@@ -136,7 +136,7 @@ def s4a(c):
         aim(T,lift,beat*swing,p); T.neck.rot=-3*ramp(p,.8,1.0)+4*math.exp(-abs(p-tap)*8)-2*beat*swing; T.hip.rot=-1.2*lift; act(T,p,eyes='smile' if 2.62<p<3.9 else 'open',mouth_=mouth('t1',p-c.at('t1'),'smile'),look=look_,turn=.42,brow=.3*beat*swing,seed=11); breathe(T,p)
         # grandmothers
         for i,b in enumerate(row):
-            j=who.index(i) if i in who else 2; a=Tg[j]; hop=sum(math.sin(math.pi*clamp((p-x)/.20)) for x in a)*.5; pre=kf(p,(2.25,0),(a[0]-.03,1),(a[0]+.08,0)); b.root.z=base[i]+.055*hop-.020*pre; b.neck.rot=(1.6*math.sin(p*1.3+i*2.1)+(3.4*hop-2.2*pre)*(1 if i%2 else -1)); b.hip.rot=.6*math.sin(p*1.1+i); breathe(b,p+i*.7,.006); b.head.sz=1-.030*pre+.045*hop
+            b.root.visible=p>0; j=who.index(i) if i in who else 2; a=Tg[j]; hop=sum(math.sin(math.pi*clamp((p-x)/.20)) for x in a)*.5; pre=kf(p,(2.25,0),(a[0]-.03,1),(a[0]+.08,0)); b.root.z=base[i]+.055*hop-.020*pre; b.neck.rot=(1.6*math.sin(p*1.3+i*2.1)+(3.4*hop-2.2*pre)*(1 if i%2 else -1)); b.hip.rot=.6*math.sin(p*1.1+i); breathe(b,p+i*.7,.006); b.head.sz=1-.030*pre+.045*hop
         for s3 in sh: s3.set(p)
     return up
 # ------------------------------------------------------------------ s4b: the rice field, long ago

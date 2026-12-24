@@ -50,7 +50,7 @@ def gradient(stops,w=4,h=256):
 def sky(S,stops=((0,'#3a4a8c'),(.30,'#26367a'),(.62,'#141f52'),(1,'#0b1236')),moon=(2.6,3.3,.34),stars=70,hills=(('#26397a',1.9,-4.2),('#1b2d63',1.5,-3.2)),W=11,seed=1,moonglow=.62,z0=-1,z1=7,glow=1.,halo=.5):
     q=S.sheet(None,'#ffffff',rect=(-W*1.6,z0,W*1.6,z1),d=-6,flags=NOFOG|UNLIT|SHARP,name='sky',gcon=.10,gscale=.12,gain=glow,tex=gradient(stops)); S.skysheet=q; rng=np.random.default_rng(seed); n=S.node(d=-5.9); S.skyn=n
     if stars: 
-        for k,(r0,r1,g,m) in enumerate(((.010,.016,.55,stars),(.018,.026,1.0,stars//4))): n.sheet(union(*[ell(rng.uniform(-W*1.3,W*1.3),rng.uniform(1.8,z1-.2),rng.uniform(r0,r1)) for _ in range(m)]),'#ffffff',emi='#dfe8ff',glow=g,glowlo=1.,ppu=130,wob=0,flags=NOFOG|SHARP,th=0,grain=-1)
+        for k,(r0,r1,g,m) in enumerate(((.010,.016,.55,stars),(.018,.026,1.0,stars//4))): n.sheet(union(*[ell(*q) for q in [(rng.uniform(-W*1.3,W*1.3),rng.uniform(1.8,z1-.2),rng.uniform(r0,r1)) for _ in range(m)] if not moon or math.hypot(q[0]-moon[0]*1.5,q[1]-moon[1]*1.35)>moon[2]*1.5*1.9]),'#ffffff',emi='#dfe8ff',glow=g,glowlo=1.,ppu=130,wob=0,flags=NOFOG|SHARP,th=0,grain=-1)
     if moon:
         x,z,r=moon[0]*1.5,moon[1]*1.35,moon[2]*1.5
         if halo: H=mask_tex(np.clip(1-np.hypot(*np.meshgrid(np.linspace(-1,1,256),np.linspace(-1,1,256))),0,1)**2.2); h=n.sheet(None,'#ffffff',rect=(x-r*3.6,z-r*3.6,x+r*3.6,z+r*3.6),d=.02,flags=NOFOG|UNLIT|ADD|SHARP,grain=-1); h.alpha=H; h.color=tuple(c*halo for c in lin('#6f86d6')); S.moonhalo=h

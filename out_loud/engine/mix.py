@@ -104,6 +104,7 @@ EXTRA=[('s1a','pop',x,.9,-.1+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s1
     ('s3b','lamp_off',_o[7],1.,-.25),('s3b','lamp_off',_o[10],1.,0.),('s3b','lamp_off',_o[11],1.,.25),
     ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2c','pen',3.02,.8,.35)]
 FXG=5.   # all effects a little louder
+DIES={('s3a','wind'):(6.1,7.7),('s3a','flutter'):(6.1,7.7)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
 CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.}   # in s1g one must not know yet whether she laughs or cries
 def lowpass(x,fc):
     from scipy.signal import butter,sosfiltfilt
@@ -118,6 +119,7 @@ def effects(log=print):
         if k in CUTS:   # a laugh or a pen must not run on into the next shot
             m=int((S[n]+D[n]-S[n]-tt)*SR); f=int(.16*SR); m=max(m,f)
             if len(x)>m: x=x[:m].copy(); x[-f:]*=np.linspace(1,0,f)[:,None]**1.5
+        if (n,k) in DIES: a_,b_=DIES[(n,k)]; q_=tt+np.arange(len(x))/SR; x=x*(np.clip((b_-q_)/(b_-a_),0,1)**1.6)[:,None].astype(np.float32)
         if (n,k) in MUFFLED: x=lowpass(x,MUFFLED[(n,k)])
         if k not in('wind','bus_come','bus_go','rain','hush'): 
             room=WHERE.get(n,'room'); put(wet[room],x*ROOMS[room][1]*1.2,S[n]+tt-.012)

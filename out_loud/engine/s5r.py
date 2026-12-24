@@ -278,7 +278,7 @@ def s5g(c):
     """replay of s1c, camera at his side of the doors. She comes striding in from the right, sure of herself, her hand (armL, as in s1c) is already on the curtain of 남탕; he sees her, sees the curtain, the hat jumps; 여탕! She does not even stop: she walks on, past him, as if she had always meant to"""
     S=c.S; b=bath(S,1.); T=c.syl('h2'); t0=c.at('h2'); YAW=17.; HANDON=1.10; STOP=T[0]+.06; GO=2.02
     m=Hub(S,x=-.44,d=1.30,ppu=760,bt=.7); m.root.yaw=YAW; w=Wif(S,x=2.2,d=.62,ppu=700,bt=-.7); w.root.yaw=YAW
-    sh=Shout(S,'여탕',T,(-.25,1.38),[(.30,2.02,.42,-7),(.80,2.08,.42,6)],d=1.35,hold=1.2); key=face_light(S,-.7,1.75,3.1,1.7,r=.45,range=3.2); kw=face_light(S,1.2,1.5,2.4,1.0,r=.4,range=2.4)
+    sh=Shout(S,'여탕',T,(-.25,1.38),[(.28,1.80,.31,-7),(.66,1.84,.31,6)],d=1.35,hold=1.2); key=face_light(S,-.7,1.75,3.1,1.7,r=.45,range=3.2); kw=face_light(S,1.2,1.5,2.4,1.0,r=.4,range=2.4)
     for x in T: c.snd('pop',x,1.,-.1)
     c.snd('cloth',HANDON,.4,.4,'her hand on the door curtain'); c.snd('hat',.98,.4,-.4,'his hat jumps: a small felt hop'); c.snd('cloth',GO,.35,.4,'the curtain swings back')
     # way of the wife: x(t), nearer to us when she passes him
@@ -424,7 +424,8 @@ ROOM5=dict(hb=(.83,2.50),w=(-1.02,1.25),table=(-.21,1.75),lamp=(-.245,-.66),sees
 def s5h(c):
     """replay of s1f, over his shoulder. The bag he holds up shows us its back: blank white paper. He never looks at it: his eyes go over its edge to her. The pill is on its way to her lips, the rice stands untouched and steaming; he sees it (.46), breathes in, 'after the meal!' (1.10); she stops (1.13), looks at the rice, puts the pill down (2.45-2.85); his eyes smile (2.7)"""
     from s1 import meal,pill,glass_in
-    K=ROOM5; S=c.S; T=c.syl('h4'); HIT=T[0]; PD=K['pill_down']; SE=K['sees']; SM=K['smiles']; r=room(S,cal='21',lampk=1.); r.cal.x-=.10; S.skyn.x,S.skyn.z=-2.0,.22;      # (the moon stands in the window from here too)
+    SH_=.30; late=lambda q:q/1.3 if q<1.3 else q-SH_      # the times below are those of s1f; the calm beginning is told a little slower
+    K=ROOM5; S=c.S; T=[q-SH_ for q in c.syl('h4')]; HIT=T[0]; PD=K['pill_down']; SE=K['sees']; SM=K['smiles']; r=room(S,cal='21',lampk=1.); r.cal.x-=.10; S.skyn.x,S.skyn.z=-2.0,.22;      # (the moon stands in the window from here too)
     tn=r.table.parent; tn.x,tn.d=K['table']; ln=r.lamp.parent; ln.x,ln.d=K['lamp']
     me=meal(r.table); me.glass.visible=False; w=Wih(S,x=K['w'][0],d=K['w'][1],ppu=640,bt=.4); w.sit(); pl=pill(w,w.armR['hand'],1.35); gl=glass_in(w,w.armL['hand'])
     ST=[q for q in me.sheets if tuple(q.b)==(-.07,0,.07,.28)]; me.kids[0].x=-.350      # her rice: free of her face and of the hand with the pill
@@ -435,17 +436,17 @@ def s5h(c):
     th=[bn.sheet(stroke([(k*.262,-.012),(k*.222,.004),(k*.176,.010)],[.050,.047,.036]),mix(m.skin,SKIN2,.3),d=.016,th=.02,ppu=900,bevel=1.3) for k in (-1,1)]
     for q in th+bag.sheets: q.flags|=PUPPET
     LP=(.62,.40); r.fill.power=5.2; r.lamp.a.color=r.lamp.b.color='#ffb868'; key=face_light(S,-.1,1.55,4.6,2.7,r=.45,range=4.); kw=face_light(S,-.75,1.20,3.1,1.7,r=.35,range=2.6); pap=face_light(S,-.05,1.35,4.3,1.5,color='#fff1dc',r=.4,range=2.2)
-    sh=Shout(S,'식후삼십분',T,(.42,1.10),[(-.17,1.545,.29,-7),(.145,1.565,.29,5),(-.315,1.285,.26,6),(-.045,1.300,.26,-4),(.225,1.275,.27,6)],d=1.7,hold=.75)
-    for x in T: c.snd('pop',x,1.,.2)
-    c.snd('paper',.06,.35,.3,'he holds the bag up'); c.snd('paper',HIT+.03,.9,.3,'the bag rattles with the shout'); c.snd('tap',HIT+.06,.5,-.1,'the dishes hop on the table'); c.snd('tap',PD[1]-.03,.4,-.4,'she puts the pill down on the table')
+    sh=Shout(S,'식후삼십분',T,(.42,1.10),[(-.17,1.545,.29,-7),(.145,1.565,.29,5),(-.315,1.285,.26,6),(-.045,1.300,.26,-4),(.225,1.275,.27,6)],d=1.7,hold=.45)
+    for x in T: c.snd('pop',x+SH_,1.,.2)
+    c.snd('paper',.06,.35,.3,'he holds the bag up'); c.snd('paper',HIT+.03+SH_,.9,.3,'the bag rattles with the shout'); c.snd('tap',HIT+.06+SH_,.5,-.1,'the dishes hop on the table'); c.snd('tap',PD[1]-.03+SH_,.4,-.4,'she puts the pill down on the table')
     TABLE=(.205,.695,-38,.20,1.); LOW=(.225,.590,202,.125,1.); LIPS=(.176,.770,236,.135,1.); STOP=(.182,.688,207,.135,1.)
     def up(t):
-        p=twos(t); u=p-HIT; pu=sum(math.exp(-(p-x)*8)*(p>=x) for x in T); fl=(-1)**int(round(p*12)); inh=ramp(p,.80,1.02)*(1-ramp(p,1.06,1.14))
+        cam=smoother(t/c.dur); p=late(twos(t)); t=late(t); u=p-HIT; pu=sum(math.exp(-(p-x)*8)*(p>=x) for x in T); fl=(-1)**int(round(p*12)); inh=ramp(p,.80,1.02)*(1-ramp(p,1.06,1.14))
         # ---------- he: eyes over the edge
         see=over(ramp(p,SE-.04,SE+.20),1.5); joy=ramp(p,SM,SM+.30); ok=math.sin(math.pi*clamp((p-SM-.18)/.42))
         bx,bz,br,bs=kf(p,(0,(-.60,1.040,6.,1.10)),(.30,(-.555,1.045,3.,1.06)),f=lambda q:over(q,1.3)); bn.x=bx; bn.z=bz+.015*inh+.010*pu*fl-.018*joy; bn.yaw=-30; bn.sx=bn.sz=bs*(1+.03*pu); bn.rot=br+3.6*pu*fl-2*inh+1.5*joy
         stand(m); m.hip.sz=1+.020*inh+.004*math.sin(p*2.3); m.hip.rot=1.5*see-2.*inh+2.2*pu; m.neck.z=1.265+.022*see+.012*inh-.012*joy; m.neck.x=-.012*see; m.neck.rot=3.*see-6*inh+4.5*pu+2.*joy-5.*ok; m.hat.rot=2.*pu*fl; m.hat.z=.385+.035*spring(u,2.6,5)*(u>0); nod(m,-.10*(1-see)-.35*ok+.15*joy)
-        act(m,p,turn=-2.3+.15*inh,look=(-1.25,-.15) if p<PD[0] else (-1.2,-.45) if p<PD[1]+.1 else (-1.2,-.1),eyes='keen' if p<SE else 'wide' if p<1.04 else 'keen' if p<SM else 'smile' if SM+.42<=p<SM+.60 else 'sly',mouth_='shut' if p<SE+.10 else 'u' if u<0 else mouth('h4',p-c.at('h4'),'shut') if p<SM else 'smile',brow=.15+.85*see*(1-ramp(p,SM-.05,SM+.15)*.5),blink=False)
+        act(m,p,turn=-2.3+.15*inh,look=(-1.25,-.15) if p<PD[0] else (-1.2,-.45) if p<PD[1]+.1 else (-1.2,-.1),eyes='keen' if p<SE else 'wide' if p<1.04 else 'keen' if p<SM else 'smile' if SM+.42<=p<SM+.60 else 'sly',mouth_='shut' if p<SE+.10 else 'u' if u<0 else mouth('h4',p-c.at('h4')+SH_,'shut') if p<SM else 'smile',brow=.15+.85*see*(1-ramp(p,SM-.05,SM+.15)*.5),blink=False)
         cy,sy=math.cos(math.radians(30)),math.cos(math.radians(bn.rot)); g=lambda k:(bn.x+k*.262*bn.sx*cy,bn.z+k*.262*bn.sx*math.sin(math.radians(bn.rot))-.012); lx,lz=g(-1); rx,rz=g(1); aL.set(-.52,1.02,lx-.030,lz+.01,-70,1.1); aR.set(-.01,.955,rx+.035,rz-.015,-82,1.12)
         # ---------- she: the pill, the shout, the rice, the pill goes down
         w_=kf(p,(-.05,(.215,.622,198,.125,1.)),(.12,LOW),(K['pill_at_lips'],LIPS)) if u<0 else kf(p,(HIT,LIPS),(HIT+.12,STOP),(PD[0],STOP),(PD[0]+.10,(.215,.735,250,.150,1.)),(PD[1],TABLE)); pose(w,w.armR,w_[0]+.004*fl*(0<u<.5),w_[1],*w_[2:])
@@ -462,7 +463,7 @@ def s5h(c):
         for q in ST[:2]: q.visible=False
         for k,q in enumerate(STEAM): u_=p*(.9+.13*k)+k*2.2; q.x=-.285+.055*(k-1)+.014*math.sin(u_*1.9)-.05*bl; q.z=.15+.012*math.sin(u_*1.3); q.sx=(1 if k%2 else -1)*(1.+.22*math.sin(u_*2.3)); q.sz=.86+.12*math.sin(u_*1.6+1)-.5*bl; q.rot=5*math.sin(u_*1.5)+30*bl
         # ---------- the focus goes along his look: from the blank paper to her, and back to his eyes
-        z=smoother(t/c.dur); look(S,.55-.03*z,1.02,5.55-.18*z,.05+.02*z,1.0,1.5,fov=40,ap=.013,focus=kf(t,(0,3.05),(.35,3.05),(.72,4.25),(2.55,4.1),(3.0,3.1)))
+        z=cam; look(S,.55-.03*z,1.02,5.55-.18*z,.05+.02*z,1.0,1.5,fov=40,ap=.013,focus=kf(t,(0,3.05),(.35,3.05),(.72,4.25),(2.55,4.1),(3.0,3.1)))
     return up
 # ================================================================ s5i
 def star(r,n=5,q=.46): return poly([(math.cos(math.radians(90+i*180/n))*r*(1 if i%2==0 else q),math.sin(math.radians(90+i*180/n))*r*(1 if i%2==0 else q)) for i in range(2*n)]).buffer(-r*.05).buffer(r*.11)
@@ -523,7 +524,7 @@ def s5i(c):
     for x in T: c.snd('pop',x,.9,.2)
     c.snd('bump',BU,1.,-.15,'his forehead against the beam'); c.snd('paper',BU+.14,.45,-.2,'dust trickles from the roof'); c.snd('step_shoe',2.04,.7,-.1,'he staggers back one step'); c.snd('cloth',2.24,.6,-.1,'his coat folds up when he crouches'); c.snd('step_rubber',2.04,.5,.35,'she turns to the wall'); c.snd('step_rubber',2.20,.5,.35); c.snd('cloth',FO+.06,.3,-.2,'his sleeve: the hand forgets the forehead'); c.snd('giggle',G,.9,.3,'W: stifled giggling behind both hands - now we hear it')
     # how much she shakes: small and silent all the time, strong in the bursts of the recording
-    burst=((G+.10,.15,1.),(G+.26,.16,.9),(G+.66,.30,.35),(G+1.28,.60,1.15),(G+2.64,.35,1.1))
+    burst=((G+.10,.15,1.),(G+.26,.16,.9),(G+.66,.30,.35),(G+1.28,.60,1.15),(G+2.64,.52,1.1))
     amp=lambda t:(.42*ramp(t,2.25,2.45)*(1-.55*ramp(t,G+1.95,G+2.2)*(1-ramp(t,G+2.5,G+2.64)))+sum(k*ramp(t,a_-.04,a_+.02)*(1-ramp(t,a_+.02,a_+L)) for a_,L,k in burst)); alt=lambda t:1. if int(round(t*12))%2 else -1.
     PNT=(-.47,1.62,218,.02,1.08)
     HMR=(.082,.770,205,.135,1.38); HML=(-.088,.780,157,.145,1.38)
@@ -546,7 +547,7 @@ def s5i(c):
         cr=over(ramp(p,2.14,2.45),.9); h.root.visible=two; kn.set(cr if two else 0.); stand(h); [setattr(l,'visible',cr<.35) for l in h.legs]; sink(h,.60*cr); h.root.x=XC-.03+.03*ramp(p,2.04,2.16); f=ramp(p,FO,FO+.42); one=PE<=p<PE+.20; joy=ramp(p,FO+.05,FO+.45); chk=(.35*amp(p-.17)*ramp(p,3.9,4.3)*alt(p)) if p>3.9 else 0.; oik=sum(math.exp(-abs(p-q)*8) for q in T6)
         h.hip.rot=-6*(1-ramp(p,2.08,2.45))+1.5*math.sin((p-2.2)*7)*math.exp(-max(0,p-2.2)*2)*(p>2.2)+1.6*f; h.hip.z=.012*chk; h.hip.sz=1+.006*math.sin(p*2.2)-.02*oik*(p<3); h.neck.z=1.265-.035*(1-f)+.010*chk; h.neck.rot=kf(p,(2.04,-9),(2.16,-2),(2.45,8),(PE,8),(PE+.20,0),(FO,-2),(FO+.14,-4),(FO+.46,9),(c.dur,11))+2.5*oik*(p<3)
         nod(h,kf(p,(2.0,-.6),(PE,-.6),(PE+.2,-.1),(FO+.4,.55),(c.dur,.65)))
-        act(h,p,turn=kf(p,(2.0,-.2),(PE-.04,-.2),(PE+.14,.75),(FO,.9),(FO+.30,1.45)),look=kf(p,(PE-.02,(1.2,.4)),(FO,(1.2,.7)),(FO+.4,(1.15,.8))),eyes='squeeze' if p<PE else 'peep' if one else 'wide' if p<FO+.12 else 'smile' if 4.42<=p<4.62 else 'sly',mouth_=mouth('h6',p-c.at('h6'),'shut') if p<PE+.1 else 'shut' if p<FO else 'smile' if p<FO+.25 else 'grin',brow=kf(p,(2.0,-1.),(PE,-1.),(PE+.2,.9),(FO+.5,.45)),seed=9,blink=False)
+        act(h,p,turn=kf(p,(2.0,-.2),(PE-.04,-.2),(PE+.14,.75),(FO,.9),(FO+.30,1.45)),look=kf(p,(PE-.02,(1.2,.4)),(FO,(1.2,.7)),(FO+.4,(1.15,.8))),eyes='squeeze' if p<PE else 'peep' if one else 'wide' if p<FO+.12 else 'smile' if 4.42<=p<4.62 or p>=5.62 else 'sly',mouth_=mouth('h6',p-c.at('h6'),'shut') if p<PE+.1 else 'shut' if p<FO else 'smile' if p<FO+.25 else 'grin',brow=kf(p,(2.0,-1.),(PE,-1.),(PE+.2,.9),(FO+.5,.45)),seed=9,blink=False)
         aL.set(*kf(p,(2.03,AIR),(2.17,BROW),(FO+.04,BROW),(FO+.24,TEMPLE),(FO+.50,CHEEK))); aR.set(*kf(p,(2.03,FLY),(2.20,SIDE),(2.45,KNEE)))
         hatjump(h,u,h=.17,T=.44,tilt=-16); h.hat.rot+=(5+4*f)*(p>=2.2); h.hat.z+=.022*(p>=2.2); lump.visible=p>FO; lx_,lz_,_=ball(-.055,.338,h.R,h.ZC,math.radians(h.turn*h.DEG),h.nod*.05); lump.x,lump.z=lx_,lz_
         # ---------- she follows two steps behind, looks up at the beam that is far too high for her, sees it coming

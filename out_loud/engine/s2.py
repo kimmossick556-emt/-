@@ -439,6 +439,7 @@ def s3f(c):
     from s1 import WF,face; from s4 import ribbon_tex,C4A0,G4A
     class WL(WF):
         def arm(s,x,z,color,L1,L2,*a,**k): return super().arm(x,z,color,L1*1.28,L2*1.28,*a,**k)
+    DUR=4.8; slow=lambda q:float(np.interp(q,(0,1.,3.9,5.2),(0,1.,3.5,4.8))); fast=lambda q:float(np.interp(q,(0,1.,3.5,4.8),(0,1.,3.9,5.2)))      # the times below were planned for 4.8 s; the unwinding is told a little slower
     S=c.S; b=winter_office(S); b.cal.visible=False; b.out.x=-1.26; X0,D0=-.27,1.28; w=WL(S,x=X0,d=D0,ppu=900); fL,fR=fingers(w,w.armL),fingers(w,w.armR); wr=Wrap(w,w.armR); w.front(w.armR,d=.100); w.front(w.armL,d=.170)
     # the letter behind the left half of the vest: that half (and its flowers) lies a little higher
     q=copy.copy(w.vest[0]); q.d=.048; w.hip.sheets.append(q); L_=Polygon([(-1,0),(.0,0),(.0,1.2),(-1,1.2)])
@@ -464,7 +465,7 @@ def s3f(c):
         x,z=hx(min(p,B)); u=ramp(p,A,B,lambda v:v**1.15 if v>0 else 0.); f=2*math.pi*TURN*u+F0; k=ramp(p,A,A+.18)*(1-ramp(p,B-.10,B+.10)); o=(x+.008+.106*math.cos(f)*k,z-.045+.050*k+.030*math.cos(f)*k); g=ramp(p,B-.10,3.16); return (o[0]+(.085-o[0])*g,o[1]+(.665-o[1])*g),math.sin(f),u
     def camera(t): z=smoother((t-.2)/3.2); y=smoother((t-3.3)/1.4); return X0+.11+.30*z,.915+.045*z-.09*y,.88-.08*z
     def up(t):
-        p=twos(t); b.weather(p); cx,cz,hw=camera(t); dc=D0+hw/math.tan(math.radians(15)); hwd=lambda d:(dc-d)*math.tan(math.radians(15))
+        b.weather(twos(t)); p=slow(twos(t)); t=slow(t); cx,cz,hw=camera(t); dc=D0+hw/math.tan(math.radians(15)); hwd=lambda d:(dc-d)*math.tan(math.radians(15))
         dark=ramp(t,3.62,4.25); gone=ramp(t,4.12,4.58)
         # the letter goes into the vest
         k=.10+.90*smooth(p/.86)+.04*math.sin(math.pi*clamp((p-.80)/.22)); pat=math.sin(math.pi*clamp((p-.92)/.17)); en.rot,en.x,en.z=letter_(38+24*k,.235-.260*k,.800-.055*k)
@@ -485,13 +486,13 @@ def s3f(c):
         face(w,p,lid=kf(p,(.75,.42),(.98,.80),(1.7,.62),(2.9,.62),(3.10,1.0),(3.34,1.05),(3.55,.80)),look=kf(p,(.80,(.1,-1.6)),(1.00,(.9,-1.0)),(1.4,(.9,-1.0)),(2.9,(.8,-1.0)),(3.05,(1.2,-.4)),(3.4,(1.4,-.3))),turn=kf(p,(.9,.05),(1.2,.34),(2.95,.34),(3.25,.55))+.04*ox*(A<p<B),brow=kf(p,(.8,.1),(1.1,.4),(2.9,.35),(3.2,.55),(3.50,-.22)),mouth_='shut',seed=20,blink=p<3.0)
         w.neck.rot=kf(p,(.0,2.5),(.8,2.0),(1.2,-3.0),(2.9,-3.0),(3.3,-1.0),(3.55,.5))+.8*ox*(A<p<B); w.head.z=-.016*math.sin(math.pi*ramp(p,3.56,3.88))
         # the strip: hand - hand - down; then free
-        dr=D0+(.150 if fr else .080); t4=t-c.dur; fl=ramp(p,3.28,3.80); dr=dr+(D0+.36-dr)*ramp(p,3.28,3.5); rb.visible=p>=A-.02; rn.x,rn.z,rn.d=cx,cz,dr; h2=hwd(dr)
+        dr=D0+(.150 if fr else .080); t4=t-DUR; fl=ramp(p,3.28,3.80); dr=dr+(D0+.36-dr)*ramp(p,3.28,3.5); rb.visible=p>=A-.02; rn.x,rn.z,rn.d=cx,cz,dr; h2=hwd(dr)
         if rb.visible:
             q=np.linspace(0,.62*u**.9+.05,40); lag=[pin(max(A,p-.34*v))[0] for v in q[::4]]+[pin(max(A,p-.34*q[-1]))[0]]; lx=np.interp(q,np.append(q[::4],q[-1]),[v[0] for v in lag]); tail=np.stack([lx+.012*np.sin(9*q-p*7),bz-q],1); tail[:,0]+=(bx-tail[0,0])
             a_=(x+(.047 if ox>0 else -.047)*(1-e)*1.0-.01*e,z-.030*(1-e)+.070*e); PA=even(np.concatenate([slack(a_,(bx,bz),max(.10,math.hypot(a_[0]-bx,a_[1]-bz)*1.06)),tail[1:]]),64)
             for _ in range(int(60*ramp(p,3.22,3.42))): PA[1:-1]=.25*PA[:-2]+.5*PA[1:-1]+.25*PA[2:]
             hA=hwd(D0+.14); PA=np.stack([(X0+PA[:,0]-cx)/hA,(PA[:,1]-cz)/hA],1); fa=1.0*np.sin(s_*5+p*3)*.8+.35
-            tt=p-c.dur; PF,ff=free(tt,fall(tt)); kk=np.array([ramp(p,3.28+.10*v,3.86+.16*v,lambda y:out(y,2.4)) for v in s_])[:,None]; P=PA*(1-kk)+PF*kk; P[:,0]+=.62*(kk*(1-kk))[:,0]*np.minimum(1,s_*2.2); ph=fa*(1-kk[:,0])+ff*kk[:,0]
+            tt=p-DUR; PF,ff=free(tt,fall(tt)); kk=np.array([ramp(p,3.28+.10*v,3.86+.16*v,lambda y:out(y,2.4)) for v in s_])[:,None]; P=PA*(1-kk)+PF*kk; P[:,0]+=.62*(kk*(1-kk))[:,0]*np.minimum(1,s_*2.2); ph=fa*(1-kk[:,0])+ff*kk[:,0]
             al,col=ribbon_tex(P*h2,ph,W4*h2,800,RR); rb.alpha=mask_tex(al); rb.tex=color_tex(col); rb.glow=.706*max(dark*.55,gone)
         # the dark
         for l,p0 in LL: l.power=p0*(1-.45*dark)*(1-gone)
@@ -499,6 +500,6 @@ def s3f(c):
         V[0].alpha=mask_tex(np.full((4,4),.10+.90*dark,np.float32)); V[1].visible=gone>0; V[1].alpha=mask_tex(np.full((4,4),gone,np.float32))
         fo=ramp(t,3.7,4.4); look(S,cx,cz,dc,cx,cz,0.,fov=30,ap=.03,focus=dc-D0-.06-.28*fo)
     c.snd('paper',.06,.55,-.1,'the letter slides behind her vest'); c.snd('cloth',.98,.30,-.1,'she pats the vest')
-    for v,g in ((2.04,.24),(2.32,.30),(2.58,.32),(2.83,.28)): c.snd('cloth',v,g,.05,'half a turn of the bandage comes off')
-    c.snd('cloth',2.98,.50,.1,'the last turn slips off the hand'); c.snd('flutter',3.42,.25,0,'the strip floats up and sinks')
+    for v,g in ((2.04,.24),(2.32,.30),(2.58,.32),(2.83,.28)): c.snd('cloth',fast(v),g,.05,'half a turn of the bandage comes off')
+    c.snd('cloth',fast(2.98),.50,.1,'the last turn slips off the hand'); c.snd('flutter',fast(3.42),.25,0,'the strip floats up and sinks')
     return up

@@ -71,7 +71,9 @@ def compose():
         s=S[sh]; b=grid(s+.12,1.25,n); C=[('G2',['G3','B3','D4']),('F#2',['F#3','A3','D4']),('E2',['G3','B3','E4'])][:n]
         for i,(ba,c) in enumerate(C): note('bass',b[i],P(ba)+tr,.6,52); [note('pizz',b[i]+.417*k,[P(q)+tr for q in c],.2,36) for k in (1,2)]
         for q,p in ((0,'D5'),(.417,'B4'),(1.25,'A4'),(1.667,'F#4')): note('celesta',b[0]+q,P(p)+tr,.6,30)
-    s=S['s2e']; b=grid(s+.15,1.42,3); acc(b,[('B2',['F#3','B3','D4']),('G2',['G3','B3','D4']),('F#2',['F#3','A#3','C#4'])],v1=56,v2=34); mel('cello',b,[[('F#3',0,3)],[('D3',0,2),('E3',2,1)],[('C#3',0,3)]],0,56); swell('cello',[(b[0],50),(b[1],96),(b[2],90),(b[3],30)])
+    # s2e: his step on ONE as always, but where her words should be there is nothing except a drop of rain (2.75)
+    s=S['s2e']; note('bass',s+.15,'B2',.7,56); [note('pizz',s+.15+.47*k,['F#3','B3','D4'],.2,34) for k in (1,2)]; note('bass',s+1.57,'G2',.6,54); note('pizz',s+2.04,['G3','B3','D4'],.2,30); note('bass',s+3.42,'F#2',.8,52); [note('pizz',s+3.42+.42*k,['F#3','A#3','C#4'],.2,32) for k in (1,2)]
+    note('cello',s+.15,'F#3',1.40,56); note('cello',s+1.57,'D3',.88,54); note('cello',s+3.42,'C#3',.96,50); swell('cello',[(s+.15,50),(s+1.4,96),(s+2.30,60),(s+2.48,6),(s+3.42,40),(s+3.8,84),(s+4.4,24)])
     # ---- 3. the quiet world
     s=S['s3a']; T=syl('s3a','h1x'); hit4(T,notes=('A','F#','E')); note('harp',T[2]+.02,['E3','B3','E4'],1.2,44,arp=.03)
     q=s+4.35; pad('slow',q,4.5,['G3','B3','D4','F#4'],40); swell('slow',[(q,4),(q+1.3,78),(q+2.9,60),(q+4.6,2)]); note('violin',q+.3,'A5',1.2,46); note('violin',q+1.5,'F#5',1.,42); note('violin',q+2.6,'E5',1.6,36); swell('violin',[(q,10),(q+1.,86),(q+2.8,64),(q+4.2,4)])
@@ -102,8 +104,8 @@ def compose():
     T=syl('s4f','w3'); note('celesta',T[0]+.05,'E5',1.6,60); note('harp',T[0]+.05,['A2','E3','G3'],1.6,34,arp=.05); note('celesta',T[1]+.05,'D5',2.2,64); note('harp',T[1]+.05,['D3','A3','D4','F#4'],2.4,46,arp=.06); [note('pizz',T[2]+q,['F#4','A4'],.2,36) for q in (.62,.95)]
     s=S['s4g']; b=grid(s,1.3,4); b[4]=s+5.62; C=[('G2',['G3','B3','D4']),('F#2',['F#3','A3','D4']),('E2',['G3','B3','D4']),('A2',['G3','A3','C#4'])]
     for i,(ba,c) in enumerate(C):
-        L=b[i+1]-b[i]; note('bass',b[i],ba,1.2,56); pad('strings',b[i],L+.04,c[1:]+[P(c[0])+12],50); run=[P(ba)+12]+[P(q) for q in c]+[P(q)+12 for q in c]
-        for k in range(8): note('harp',b[i]+k*L/8,run[k%len(run)],.6,42)
+        LB=b[i+1]-b[i]; note('bass',b[i],ba,1.2,56); pad('strings',b[i],LB+.04,c[1:]+[P(c[0])+12],50); run=[P(ba)+12]+[P(q) for q in c]+[P(q)+12 for q in c]
+        for k in range(8): note('harp',b[i]+k*LB/8,run[k%len(run)],.6,42)
     mel('flute',b,TH[4:8],12,56,.98); mel('piano',b,TH[4:8],0,48); swell('strings',[(s,50),(b[2],96),(b[4],36),(b[4]+.5,4)]); swell('flute',[(s,70),(b[2],108),(b[4],40)])
     # ---- 5. the letter
     s=S['s5a']; note('piano',s+.35,'A4',2.6,46); note('piano',s+.35,['D2','A2','F#3'],3.0,34,arp=.05); note('piano',s+1.30,'F#4',1.2,42); note('piano',s+1.85,'E4',2.,40); note('piano',s+4.55,'D4',2.,36); note('piano',s+4.55,['B2','F#3'],2.,30,arp=.04)
@@ -125,7 +127,7 @@ def compose():
     s=S['s5i']
     for i,p in enumerate(('D2','A2','D2','A2')): note('pizzL',s+.02+i*.43,p,.3,70); note('bassoon',s+.02+i*.43,p,.18,42)
     k=s+1.75; note('bass',k,['D1','D2'],.16,84); note('drum',k,[36],.2,66); note('wood',k,60,.15,78)
-    e4=S['s5j']; b=[s+3.05,s+4.40,s+5.75,s+7.2,s+8.9,s+10.6]
+    e4=S['s5j']; b=[s+3.45,s+4.95,e4+.35,e4+2.35,e4+3.95,e4+5.55]
     for i,(ba,c) in enumerate(CH[8:12]):
         v=60 if i<2 else 46; note('piano',b[i],[ba]+c,1.4,v-14,arp=.05); pad('strings',b[i],b[i+1]-b[i]+.04,[P(q)+(12 if j==0 else 0) for j,q in enumerate(c)],v-2)
         if i<2: note('bass',b[i],ba,1.2,v); [note('pizz',b[i]+(b[i+1]-b[i])*q/3,c,.2,36) for q in (1,2)]

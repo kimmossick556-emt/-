@@ -179,7 +179,7 @@ def s3a(c):
         wx=WX-.25+.25*out(clamp(p/.30),1.6); w.root.x=wx; stand(w)
         if p<.30: walk(w,p,wx-WX+.5,step=.26)
         gz=kf(p,(3.4,(.8,.6)),(3.75,(.9,.6)),(3.9,(.8,.3)),(5.0,(.8,.4)),(5.4,(.9,1.)),(7.26,(.9,.95)),(7.46,(.7,-.9))); act(w,p,turn=.45+.25*ramp(p,4.3,4.6),look=gz,eyes='wide' if p>GU+.05 else 'open',mouth_='o' if GU+.1<p<5.75 else 'shut',brow=.5*ramp(p,GU,GU+.2),seed=2,blink=p<5.7); breathe(w,p); w.neck.rot=kf(p,(4.9,0.),(5.4,5.),(7.24,6.),(7.54,-4.)); w.hip.rot-=2.5*ramp(p,4.4,4.8)
-        k=over(ramp(p,4.55,4.90,lambda x:x)) if p>4.55 else 0; w.front(w.armR,k>0); w.bend(w.armR,16+72*k,-70+88*k,0) if k>0 else None
+        k=over(ramp(p,4.55,4.90,lambda x:x)) if p>4.55 else 0; w.front(w.armR,k>0); dn=smooth((p-7.22)/.62); w.bend(w.armR,16+72*k-30*dn,-70+88*k-26*dn,-10*dn) if k>0 else None
         for i,g in enumerate(L): u=p-(T+[99])[i]; lamp_up(g,u); swing(g,(2+6*wind)*math.sin(p*4.2+i*.8)*wind*.5+(4*math.sin(u*8)*math.exp(-u*2.2) if u>0 else 0))
         for i,g in enumerate(L): on=[p>=x for x in T]+[False]; paper(g,0. if on[i] else .30*sum(on))
         pool.power=3.4*ramp(p,5.2,6.0); warm.power=.55+.55*sum(ramp(p,x,x+.1) for x in T)
