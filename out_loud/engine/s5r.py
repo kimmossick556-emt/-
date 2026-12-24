@@ -278,7 +278,7 @@ def s5g(c):
     """replay of s1c, camera at his side of the doors. She comes striding in from the right, sure of herself, her hand (armL, as in s1c) is already on the curtain of 남탕; he sees her, sees the curtain, the hat jumps; 여탕! She does not even stop: she walks on, past him, as if she had always meant to"""
     S=c.S; b=bath(S,1.); T=c.syl('h2'); t0=c.at('h2'); YAW=17.; HANDON=1.10; STOP=T[0]+.06; GO=2.02
     m=Hub(S,x=-.44,d=1.30,ppu=760,bt=.7); m.root.yaw=YAW; w=Wif(S,x=2.2,d=.62,ppu=700,bt=-.7); w.root.yaw=YAW
-    sh=Shout(S,'여탕',T,(-.25,1.38),[(.28,1.80,.31,-7),(.66,1.84,.31,6)],d=1.35,hold=1.2); key=face_light(S,-.7,1.75,3.1,1.7,r=.45,range=3.2); kw=face_light(S,1.2,1.5,2.4,1.0,r=.4,range=2.4)
+    sh=Shout(S,'여탕',T,(-.40,1.36),[(-1.27,1.845,.275,-7),(-.94,1.87,.275,6)],d=1.45,hold=1.2)      # over the door he points at; key=face_light(S,-.7,1.75,3.1,1.7,r=.45,range=3.2); kw=face_light(S,1.2,1.5,2.4,1.0,r=.4,range=2.4)
     for x in T: c.snd('pop',x,1.,-.1)
     c.snd('cloth',HANDON,.4,.4,'her hand on the door curtain'); c.snd('hat',.98,.4,-.4,'his hat jumps: a small felt hop'); c.snd('cloth',GO,.35,.4,'the curtain swings back')
     # way of the wife: x(t), nearer to us when she passes him
@@ -307,7 +307,7 @@ def s5g(c):
         m.nod=round(kf(p,(0,.35),(.3,.35),(.46,-.1),(SH,-.1),(SH+.1,.25),(T[0],.2),(GO,0),(2.6,-.35)),2); act(m,p,eyes='warm' if p<.62 else 'open' if p<SH else 'wide' if p<2.06 else 'shut' if p<2.36 else 'warm',mouth_='smile' if p<.7 else 'shut' if p<SH else 'u' if p<T[0]-.06 else mouth('h2',p-t0) if p<T[1]+.4 else 'o' if p<2.36 else 'smile',look=lk,turn=tu,brow=.2+.8*(SH<p<2.06),seed=8,blink=False)
         m.root.z=.055*math.sin(math.pi*clamp(u/.16)) if 0<u<.16 else 0.; m.hip.sz=1+.03*an-.02*rel*(1-ramp(p,2.6,3.0)); m.hip.rot=-1.5*an+3.5*k*(1-rel)+.8*pu; m.neck.rot=-2*an+2.5*pu*(p>T[0]-.2)-3*rel
         m.bend(m.armL,-8-92*k*(1-rel)-5*pu*(p>T[0]-.2)*(1-rel),6-4*k*(1-rel)); hh=kf(p,(0,(.26,.66)),(SH,(.26,.66)),(SH+.14,(.30,.86)),(T[0]-.05,(.33,.94)),(T[0]+.05,MEGA),(2.1,MEGA),(2.45,(.10,.98)),(c.dur,(.10,.98))); hand_to(m,m.armR,hh[0],hh[1],kf(p,(0,5),(SH,5),(SH+.14,30),(T[0]-.05,120),(T[0]+.05,204),(2.1,204),(2.45,262)),.10,elbow=-1 if T[0]-.12<p<2.28 else None)
-        sh.set(p); z=smoother(t/c.dur); cx=-1.30-.10*z; look(S,cx,1.36,4.95-.15*z,.50-.22*z,1.36,.4,fov=33,ap=.02,focus=4.4)
+        sh.set(p); z=smoother(t/c.dur); cx=-1.30-.10*z; look(S,cx,1.40,4.95-.15*z,.06-.10*z,1.44,.4,fov=38.5,ap=.02,focus=4.4)
     return up
 # ------------------------------------------------------------------ close shots: lids, whites, blown cheeks, a pointing finger, a big listening ear
 def _is(q,d,c): return abs(q.d-d)<1e-6 and tuple(q.color)==tuple(lin(c))

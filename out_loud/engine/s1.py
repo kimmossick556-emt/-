@@ -66,15 +66,8 @@ def hand(p,arm,x,z,ang,d=None,s=1.,elbow=None):
     p.reach(arm,x,z,0,elbow); aim(arm,ang); arm['hand'].sx=arm['hand'].sz=s
     if d is not None: arm['up'].d=d
 class HB(Husband):
-    """the husband of scene 1: brim down. Nothing of his head looks out above the hat"""
-    def build(s):
-        super().build(); s.low=[s.S(s.head,clip(ell(0,.215,.225,.225),box(-1,-1,1,.246)),s.skin,d=.01),s.S(s.head,union(ell(-.216,.165,.032,.07),ell(.216,.165,.032,.07)),'#d9d4cc',d=.004)]; s.hatz(1)
-    def hatz(s,down=0.,tilt=0.):
-        super().hatz(down,tilt); lo=down>.5
-        if hasattr(s,'low'):
-            for q in s.low: q.visible=lo
-            s.facep.visible=s.sideh.visible=not lo
-        return s
+    """the husband of scene 1: brim down"""
+    def build(s): super().build(); s.hatz(1)
 class WF(Wife):
     """the wife with more faces: eyes='lid' with s.lid 0 shut .. .5 tired .. 1 open .. 1.2 wide and pupils that really wander, eyes='squeeze', s.puff 0..1 blown cheeks"""
     def build(s,**k): s.puff=0.; s.lid=1.; super().build(**k)

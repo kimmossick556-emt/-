@@ -76,12 +76,12 @@ def compose():
     note('cello',s+.15,'F#3',1.40,56); note('cello',s+1.57,'D3',.88,54); note('cello',s+3.42,'C#3',.96,50); swell('cello',[(s+.15,50),(s+1.4,96),(s+2.30,60),(s+2.48,6),(s+3.42,40),(s+3.8,84),(s+4.4,24)])
     # ---- 3. the quiet world
     s=S['s3a']; T=syl('s3a','h1x'); hit4(T,notes=('A','F#','E')); note('harp',T[2]+.02,['E3','B3','E4'],1.2,44,arp=.03)
-    q=s+4.35; pad('slow',q,4.5,['G3','B3','D4','F#4'],40); swell('slow',[(q,4),(q+1.3,78),(q+2.9,60),(q+4.6,2)]); note('violin',q+.3,'A5',1.2,46); note('violin',q+1.5,'F#5',1.,42); note('violin',q+2.6,'E5',1.6,36); swell('violin',[(q,10),(q+1.,86),(q+2.8,64),(q+4.2,4)])
+    q=s+4.85; pad('slow',q,4.5,['G3','B3','D4','F#4'],40); swell('slow',[(q,4),(q+1.3,78),(q+2.9,60),(q+4.6,2)]); note('violin',q+.3,'A5',1.2,46); note('violin',q+1.5,'F#5',1.,42); note('violin',q+2.6,'E5',1.6,36); swell('violin',[(q,10),(q+1.,86),(q+2.8,64),(q+4.2,4)])
     for i,p in enumerate(('D4','E4','F#4','A4','B4','D5','E5','F#5','A5','B5','D6')): note('harp',q+.10+i*.165,p,1.2,44-2*i)   # he rises
-    note('celesta',s+6.42,'A5',1.6,40); note('glock',s+6.42,'A5',1.4,22)   # the hat on the moon: the note that will be the last letter of her name
+    note('celesta',s+6.96,'A5',1.6,40); note('glock',s+6.96,'A5',1.4,22)   # the hat on the moon: the note that will be the last letter of her name
     T=syl('s3b','n7')
     for k,p,o in ((7,'A3','A2'),(10,'F#3','F#2'),(11,'E3','E2')): note('piano',T[k]+.03,p,3.5,44); note('piano',T[k]+.03,o,3.5,34)
-    s=S['s3d']; [note('koto',s+.18+i*.26,p,.9,46) for i,p in enumerate(('A4','D4','F#4'))]; t=S['s3d']+3.35; [note('celesta',t+i*.26,p,1.2,46) for i,p in enumerate(('A5','D5','F#5'))]; [note('koto',t+i*.26,p,.9,30) for i,p in enumerate(('A4','D4','F#4'))]; pad('slow',s+1.6,3.2,['B2','F#3'],34); swell('slow',[(s+1.6,6),(s+3.2,58),(s+4.8,4)])
+    s=S['s3d']+.70; [note('koto',s+.18+i*.26,p,.9,46) for i,p in enumerate(('A4','D4','F#4'))]; t=s+3.35; [note('celesta',t+i*.26,p,1.2,46) for i,p in enumerate(('A5','D5','F#5'))]; [note('koto',t+i*.26,p,.9,30) for i,p in enumerate(('A4','D4','F#4'))]; pad('slow',s+1.6,3.2,['B2','F#3'],34); swell('slow',[(s+1.6,6),(s+3.2,58),(s+4.8,4)])
     s=S['s3e']; note('pizz',s+.15,['F#4'],.3,34); note('pizz',s+2.05,['E4'],.3,38); note('pizzL',s+2.35,['A2'],.4,40)
     s=S['s3f']; e=S['s4a']+.55; b=np.linspace(s+.5,e,5); pat=[0,1,2,1,3,1]
     for i,c in enumerate((['D3','A3','D4','F#4'],['B2','F#3','D4','F#4'],['G2','D3','B3','D4'],['A2','E3','C#4','E4'])):
@@ -114,9 +114,9 @@ def compose():
     for k,c in ((0,['D2','A2','F#3']),(3,['B1','F#2','D3']),(6,['G2','D3','B3']),(8,['F#2','D3','A3']),(10,['E2','B2','G3']),(14,['A1','G2','C#3']),(16,['D2','A2','F#3'])): note('piano',T[k],c,2.2,34,arp=.03)
     pad('slow',T[6],T[10]-T[6],['G3','B3','D4'],34); pad('slow',T[10],T[16]-T[10],['E3','G3','B3'],34); pad('slow',T[16],2.0,['D3','F#3','A3'],34); swell('slow',[(T[6],4),(T[10],52),(T[16],56),(T[16]+2,3)])
     s=S['s5c']; b=grid(s+.25,1.38,3); acc(b,[('G2',['G3','B3','D4']),('F#2',['F#3','A3','D4']),('A2',['G3','A3','C#4'])],v1=62,v2=38); note('cello',b[0],'G2',1.3,46); note('cello',b[1],'F#2',1.3,46); note('cello',b[2],'A2',1.2,46); mel('celesta',b,[[('B4',0,2),('A4',2,1)],[('F#4',0,3)],[('G4',0,1),('F#4',1,1),('E4',2,1)]],12,30)
-    s=S['s5d']; e3=S['s5e']+.38; b=[s+.2,s+1.75,s+3.3,s+4.75,e3]
+    s=S['s5d']; e3=S['s5e']+.38; b=[s+.2,s+1.75,s+3.3,s+4.75,s+5.65]      # after 'only pretended to be deaf' nothing is heard for more than a second
     for i,(ba,c) in enumerate(CB[:3]+[('A2',['G3','A3','C#4'])]): pad('slow',b[i],b[i+1]-b[i]+.05,c,46); note('piano',b[i],[ba]+c[:2],1.5,36,arp=.05)
-    mel('cello',b,[[('D4',0,2),('B3',2,1)],[('C#4',0,2),('A3',2,1)],[('A3',0,2),('C#4',2,1)]],0,78,1.); swell('cello',[(b[0],56),(b[1],108),(b[2],112),(b[3],70),(b[3]+.6,10)]); swell('slow',[(b[0],24),(b[2],78),(b[3],60),(e3,30)]); [note('pizz',e3-q,p,.2,44+6*i) for i,(q,p) in enumerate(((.86,['E4','G4']),(.43,['C#4','A4'])))]
+    mel('cello',b,[[('D4',0,2),('B3',2,1)],[('C#4',0,2),('A3',2,1)],[('A3',0,2),('C#4',2,1)]],0,78,1.); swell('cello',[(b[0],56),(b[1],108),(b[2],112),(b[3],70),(b[3]+.6,10)]); swell('slow',[(b[0],24),(b[2],78),(b[3],60),(s+5.6,8),(s+5.9,1)]); [note('pizz',e3-q,p,.2,44+6*i) for i,(q,p) in enumerate(((.86,['E4','G4']),(.43,['C#4','A4'])))]
     b=grid(e3,1.3,2)+[S['s5f']+.25]; acc(b,CH[:3],v1=72,v2=46); mel('violin',b,TH[:3],12,56,.99); mel('clar',b,TH[:3],0,58); pad('strings',b[0],1.32,['F#4','A4','D5'],44); pad('strings',b[1],1.32,['E4','A4','C#5'],44); pad('strings',b[2],1.0,['F#4','B4','D5'],44); swell('strings',[(b[0],60),(b[2],92),(b[3],60)]); swell('violin',[(b[0],70),(b[2],104),(b[3],70)])
     s=S['s5f']; note('bass',s+.25,'A2',.5,60); [note('pizz',s+.25+.43*k,['F#3','A3','D4'],.2,40) for k in (1,2)]; T=syl('s5f','h1'); pad('strings',s+1.7,T[0]-s-1.8,['A4','D5'],36); swell('strings',[(s+1.4,8),(s+2.4,64),(T[0]-.2,30)]); note('violin',s+2.15,'D5',.62,48); note('violin',s+2.75,'C#5',.4,46); note('violin',s+3.1,'B4',.55,44); swell('violin',[(s+2.1,40),(s+2.8,90),(T[0]-.05,30)])
     Q=[('G2',['B3','D4','A4']),('F#2',['A3','C#4','F#4']),('E2',['G3','B3','E4']),('D2',['F#3','A3','D4'])]; hit4(T,sts=('celesta','pizz')); Tn=T+[T[3]+1.0]
@@ -127,26 +127,26 @@ def compose():
     s=S['s5i']
     for i,p in enumerate(('D2','A2','D2','A2')): note('pizzL',s+.02+i*.43,p,.3,70); note('bassoon',s+.02+i*.43,p,.18,42)
     k=s+1.75; note('bass',k,['D1','D2'],.16,84); note('drum',k,[36],.2,66); note('wood',k,60,.15,78)
-    e4=S['s5j']; b=[s+3.45,s+4.95,e4+.35,e4+2.35,e4+3.95,e4+5.55]
+    e4=S['s5j']; b=[s+3.45,s+4.95,e4+.35,e4+2.35,e4+4.70,e4+6.35]
     for i,(ba,c) in enumerate(CH[8:12]):
         v=60 if i<2 else 46; note('piano',b[i],[ba]+c,1.4,v-14,arp=.05); pad('strings',b[i],b[i+1]-b[i]+.04,[P(q)+(12 if j==0 else 0) for j,q in enumerate(c)],v-2)
         if i<2: note('bass',b[i],ba,1.2,v); [note('pizz',b[i]+(b[i+1]-b[i])*q/3,c,.2,36) for q in (1,2)]
     mel('violin',b[:3],TH[8:10],0,66,.99); mel('celesta',b[:3],TH[8:10],12,42); mel('piano',b[2:5],TH[10:12],0,46); swell('strings',[(b[0],50),(b[1],108),(b[2],84),(b[4],26),(b[4]+.6,3)]); swell('violin',[(b[0],80),(b[1],116),(b[2],40)])
-    note('piano',b[4],'A4',2.,42); note('piano',b[4],['A2','F#3'],2.4,32,arp=.05); note('piano',e4+4.75,'F#4',1.4,38); note('piano',e4+5.55,'E4',3.,40); note('piano',e4+5.55,['A2','G3','D4'],3.,30,arp=.05)
+    note('piano',b[4],'A4',2.,42); note('piano',b[4],['A2','F#3'],2.4,32,arp=.05); note('piano',e4+5.50,'F#4',1.4,38); note('piano',e4+6.35,'E4',3.,40); note('piano',e4+6.35,['A2','G3','D4'],3.,30,arp=.05)
     # ---- 6. out loud
     # the first morning: only her steps in the snow and the last chord of the letter. His ONE sounds when she touches the place his forehead has polished, the melody comes with her smile
     s=S['s6a']; b=grid(s+3.94,1.53,2); note('bass',s+3.66,'D2',2.4,58); note('cello',s+3.66,'D2',2.2,50); note('harp',s+3.66,['D3','A3'],1.6,34,arp=.03)
     for i,(ba,c) in enumerate(CH[6:8]): [note('harp',b[i]+1.53/3*k,c,.6,38) for k in (1,2)]; pad('strings',b[i],1.57,[P(c[1])+12,P(c[2])+12],36)
     mel('flute',b,TH[6:8],12,52,.98); mel('celesta',b,TH[6:8],12,36); swell('strings',[(b[0]-.1,8),(b[1],72),(b[2],78),(b[2]+.3,8)]); swell('flute',[(b[0],56),(b[1],100),(b[2],60)])
     s=S['s6b']; b=grid(s+.2,1.45,3); acc(b,[('B2',['F#3','B3','D4']),('F#2',['F#3','A#3','E4']),('B2',['F#3','B3','D4'])],one=None,v2=36); mel('clar',b,[[('F#4',0,3)],[('D4',0,2),('C#4',2,1)],[('B3',0,3)]],0,44)
-    T=syl('s6c','w5'); G=syl('s6d','w6'); hit4(T,v=96,sts=('celesta','pizz','glock')); Tn=T+[T[3]+1.15]
+    T=syl('s6c','w5'); G=syl('s6d','w6'); [(note('celesta',T[0]-q,p,1.1,34),note('harp',T[0]-q,P(p)-12,1.,24)) for q,p in ((2.55,'A5'),(2.05,'F#5'),(1.55,'E5'))]; hit4(T,v=96,sts=('celesta','pizz','glock')); Tn=T+[T[3]+1.15]
     for i,(ba,c) in enumerate(Q): note('bass',T[i],[ba,P(ba)-12] if P(ba)>40 else ba,1.,92); pad('strings',T[i],Tn[i+1]-T[i],[P(c[0]),P(c[1]),P(c[2]),P(c[2])+12],84); note('harp',T[i]+.01,[ba]+c+[P(q)+12 for q in c],Tn[i+1]-T[i]-.14,66,arp=.018); note('organ',T[i],[P(c[0]),P(c[1]),P(c[2])],Tn[i+1]-T[i]-.06,70); note('cello',T[i],ba,Tn[i+1]-T[i],84)
     note('drum',T[3],[36,49],1.5,70); note('violin',T[0],'A5',T[1]-T[0],78); note('violin',T[1],'F#5',T[2]-T[1],80); note('violin',T[2],'E5',T[3]-T[2],84); note('violin',T[3],'D5',1.1,88); swell('strings',[(T[0]-.02,92),(T[2],106),(T[3]+.05,122),(Tn[4],100)]); swell('violin',[(T[0],100),(T[3],122),(Tn[4],100)]); swell('organ',[(T[0],90),(T[3],110)]); swell('cello',[(T[0],100),(T[3],118),(Tn[4],80)])
     k=[G[2],G[7],G[12]]; b=[T[3],(T[3]+k[0])/2,k[0],(k[0]+k[1])/2,k[1],(k[1]+k[2])/2,k[2],S['s6e']+.35]; acc(b,CH[:7],v1=86,v2=60); mel('violin',b[1:],TH[1:7],12,70,.99); mel('clar',b[1:],TH[1:7],0,66); mel('celesta',b[1:],TH[1:7],12,48); swell('violin',[(Tn[4],100),(b[4],112),(b[7],50)])
     for i,(ba,c) in enumerate(CH[1:7]): pad('strings',b[i+1],b[i+2]-b[i+1]+.03,[P(c[1]),P(c[2]),P(c[0])+12],56)
     swell('strings',[(b[1],96),(b[4],104),(b[6],92),(b[7]+.2,8)]); [(note('glock',q,p,.8,60),note('drum',q,[42],.1,40)) for q,p in zip(k,('B5','D6','A5'))]
     s=S['s6e']; note('harp',s+.40,['D3','A3','D4','F#4'],1.6,36,arp=.06); note('celesta',s+.9,'A5',1.,32); t=CUE[('s6e','w7')]+L['w7']['dur']; note('bass',t+.02,'D2',.4,74); [note('pizz',t+.02+.26*q,['F#3','A3','D4'],.18,60-6*q) for q in (1,2)]
-    s=S['s6f']; b=[s+.35,s+1.75,s+3.15,s+4.5,s+5.75]
+    s=S['s6f']; b=[s+.55,s+2.05,s+3.55,s+5.05,s+6.75]
     for i,(ba,c) in enumerate(CH[8:12]): note('bass',b[i],ba,1.3,56); note('piano',b[i],[ba]+c,b[i+1]-b[i]-.22,42,arp=.05); [note('piano',b[i]+(b[i+1]-b[i])*q/3,c,.28,30) for q in (1,2)]; pad('strings',b[i],b[i+1]-b[i]+.02,[P(q)+(12 if j==0 and i<3 else 0) for j,q in enumerate(c)],48)
     mel('cello',b,TH[8:12],0,66,.99); mel('piano',b,TH[8:12],12,40); swell('strings',[(b[0],40),(b[1],84),(b[3],70),(b[4]+.3,6)]); swell('cello',[(b[0],70),(b[1],108),(b[3],84),(b[4],30)])
     s=S['s6g']; q=[s+.55,s+1.15,s+1.6,s+2.05]; hit4(q,6,52,sts=('celesta',)); note('harp',q[3]+.02,['D3','A3','D4','F#4','A4'],2.,48,arp=.05); pad('slow',q[0],q[3]-q[0],['G3','B3','A4'],36); pad('slow',q[3],1.4,['D3','A3','F#4'],38); swell('slow',[(q[0],10),(q[2],62),(q[3]+.6,66),(q[3]+1.5,4)])

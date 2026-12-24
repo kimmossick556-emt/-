@@ -100,11 +100,11 @@ def ls_(shot,id_):
     t=next(c[1] for n,_,q in timeline.TL if n==shot for c in q if c[0]==id_); return [t+a for _,a,_ in L[id_]['chars']]
 _t,_o=ls_('s3a','h1x'),ls_('s3b','n7')
 EXTRA=[('s1a','pop',x,.9,-.1+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s1a','lamp_on',x+.04,.6,-.15+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s3a','step_shoe',.10,.6,-.1),('s3a','step_rubber',.20,.6,-.3)]+[('s3a','pop',x,1.,-.25+.2*i) for i,x in enumerate(_t[:3])]+[('s3a','lamp_on',x+.04,.6,-.2+.13*i) for i,x in enumerate(_t[:3])]+[   # (shot, name, time, gain, pan) added by hand in the mix
-    ('s3a','wind',3.55,.95,-.2),('s3a','paper',4.18,.45,-.2),('s3a','paper',4.50,.4,.1),('s3a','cloth',4.86,.8,-.1),('s3a','flutter',4.96,.8,.1),('s3a','whoosh',5.16,.4,.3),('s3a','cloth',5.86,.4,-.1),('s3a','flutter',5.70,.35,.4),('s3a','whoosh',7.10,.35,.6),
+    ('s3a','wind',3.55,.95,-.2),('s3a','paper',4.18,.45,-.2),('s3a','paper',4.50,.4,.1),('s3a','cloth',5.36,.8,-.1),('s3a','flutter',5.46,.8,.1),('s3a','whoosh',5.66,.4,.3),('s3a','cloth',5.88,.4,-.1),('s3a','flutter',6.20,.35,.4),('s3a','whoosh',8.00,.35,.6),
     ('s3b','lamp_off',_o[7],1.,-.25),('s3b','lamp_off',_o[10],1.,0.),('s3b','lamp_off',_o[11],1.,.25),
     ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2c','pen',3.02,.8,.35)]
 FXG=5.   # all effects a little louder
-DIES={('s3a','wind'):(6.1,7.7),('s3a','flutter'):(6.1,7.7)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
+DIES={('s3a','wind'):(6.7,8.4),('s3a','flutter'):(6.7,8.4)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
 CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.}   # in s1g one must not know yet whether she laughs or cries
 def lowpass(x,fc):
     from scipy.signal import butter,sosfiltfilt

@@ -31,7 +31,7 @@ class Puppet:
     def S(s,n,g,c,d=0.,**k):
         k.setdefault('ppu',s.ppu); q=n.sheet(g,c,d=d,**k); q.flags|=PUPPET; return q
     def arm(s,x,z,color,L1,L2,w,d,hand=SKIN,cuff=None):
-        up=s.hip.node(x=x,z=z,d=d); s.S(up,stroke([(0,.02),(0,-L1*.5),(0,-L1)],[w*1.05,w,w*.92]),color,d=0); lo=up.node(z=-L1,d=.012); s.S(lo,stroke([(0,.01),(0,-L2*.5),(0,-L2)],[w*.92,w*.9,w*.86]),color,d=0); hd=lo.node(z=-L2,d=-.006); s.S(hd,s.hand_shape(w),hand,d=0)
+        up=s.hip.node(x=x,z=z,d=d); s.S(up,stroke([(0,.02),(0,-L1*.5),(0,-L1)],[w*1.05,w,w*.92]),color,d=0); lo=up.node(z=-L1,d=.012); s.S(lo,clip(stroke([(0,.01),(0,-L2*.5),(0,-L2)],[w*.92,w*.9,w*.86]),box(-1,-L2-.006,1,1)),color,d=0); hd=lo.node(z=-L2,d=-.006); s.S(hd,s.hand_shape(w),hand,d=0)
         if cuff: s.S(lo,rrect(-w*.47,-L2-.012,w*.94,.05,.012),cuff,d=.006)
         return dict(up=up,lo=lo,hand=hd,x=x,z=z,L1=L1,L2=L2,d0=d)
     def hand_shape(s,w): return union(ell(0,-w*.42,w*.46,w*.56),stroke([(w*.28,-w*.12),(w*.56,-w*.38),(w*.55,-w*.62)],[w*.3,w*.3,w*.22]))
@@ -126,7 +126,7 @@ class Husband(Puppet):
         h=s.hip; s.skin='#e9b78e'; s.legs=[]
         for k in (-1,1):
             lg=s.root.node(x=k*.085,z=.62,d=-.02); s.S(lg,blob([(-.075,.08,1),(-.07,-.25),(-.058,-.545,1),(.058,-.545,1),(.07,-.25),(.075,.08,1)]),'#4a4540',d=0); s.S(lg,blob([(-.06,-.53),(-.075,-.6),(0,-.622),(.10,-.615),(.10,-.565),(.05,-.53)]) if k>0 else blob([(.06,-.53),(.075,-.6),(0,-.622),(-.10,-.615),(-.10,-.565),(-.05,-.53)]),'#2f2521',d=.012); s.legs.append(lg)
-        coat='#b48c5e'; s.armL=s.arm(-.235,1.20,coat,.30,.27,.115,-.012,hand=s.skin,cuff='#8f6c45'); s.armR=s.arm(.235,1.20,coat,.30,.27,.115,-.012,hand=s.skin,cuff='#8f6c45')
+        coat='#b48c5e'; s.armL=s.arm(-.235,1.20,coat,.30,.27,.115,-.04,hand=s.skin,cuff='#8f6c45'); s.armR=s.arm(.235,1.20,coat,.30,.27,.115,-.04,hand=s.skin,cuff='#8f6c45')     # behind the coat, cuffs too
         body=blob([(-.255,.46,1),(-.262,.8),(-.235,1.1),(-.13,1.27),(.13,1.27),(.235,1.1),(.262,.8),(.255,.46,1),(0,.435)]); b=s.S(h,body,coat,d=0); s.body=body
         inked(b,s.ppu,lambda line,dot:(line([(.012,1.2),(.016,.85),(.012,.445)],.007,taper=False),[dot(.06,z,.014) for z in (.98,.82,.66)],line([(-.19,.74),(-.09,.74)],.008,taper=False),line([(.13,.74),(.21,.74)],.008,taper=False)),'#74532f')
         for k in (-1,1): s.S(h,blob([(k*.02,1.24,1),(k*.13,1.26,1),(k*.17,1.05,1),(k*.075,.93,1),(k*.015,1.05,1)]),'#c49b6c',d=.014)
@@ -135,10 +135,12 @@ class Husband(Puppet):
         s.backhair=s.S(s.head,blob([(-.236,.40),(-.24,.2),(-.2,.075),(-.1,.035),(0,.06),(.1,.035),(.2,.075),(.24,.2),(.236,.40)]),'#d9d4cc',d=.03); s.backhair.visible=False; inked(s.backhair,s.ppu,lambda line,dot:[line([(x,.33),(x*1.05,.2),(x*.9,.08)],.005) for x in (-.17,-.1,-.03,.04,.11,.18)],'#bdb6ad')
         s.hat=s.head.node(z=.385,d=.045); s.S(s.hat,blob([(-.175,.0,1),(-.165,.12),(-.12,.185),(-.02,.165),(.02,.165),(.12,.185),(.165,.12),(.175,.0,1)]),'#4b4348',d=0); s.S(s.hat,rrect(-.176,.0,.352,.05,.005),'#2b2427',d=.008,th=.004); s.S(s.hat,blob([(-.36,.012),(-.2,-.028),(0,-.036),(.2,-.028),(.36,.012),(.2,.026),(0,.03),(-.2,.026)]),'#544b51',d=.02)
         s.S(s.hat,blob([(-.36,.012),(-.2,-.028),(0,-.036),(.2,-.028),(.36,.012),(.2,-.012),(0,-.02),(-.2,-.012)]),'#3d363a',d=.026,th=.004)
-        s.bald=s.S(s.head,blob([(-.2,.30),(-.17,.40),(-.08,.452),(.02,.45),(.1,.44),(.17,.40),(.2,.30),(.1,.36),(0,.375),(-.1,.36)]),'#d9d4cc',d=.018); s.bald.visible=False; s.backtop=s.S(s.head,blob([(-.238,.36),(-.20,.43),(-.1,.462),(0,.47),(.1,.462),(.20,.43),(.238,.36),(0,.30)]),'#d9d4cc',d=.029); s.backtop.visible=False; s.hatz(0); s.bend(s.armL,-7,6); s.bend(s.armR,7,-6)
+        s.bald=s.S(s.head,blob([(-.2,.30),(-.17,.40),(-.08,.452),(.02,.45),(.1,.44),(.17,.40),(.2,.30),(.1,.36),(0,.375),(-.1,.36)]),'#d9d4cc',d=.018); s.bald.visible=False; s.backtop=s.S(s.head,blob([(-.238,.36),(-.20,.43),(-.1,.462),(0,.47),(.1,.462),(.20,.43),(.238,.36),(0,.30)]),'#d9d4cc',d=.029); s.backtop.visible=False; s.low=[s.S(s.head,clip(ell(0,.215,.225,.225),box(-1,-1,1,.246)),s.skin,d=.01),s.S(s.head,union(ell(-.216,.165,.032,.07),ell(.216,.165,.032,.07)),'#d9d4cc',d=.004)]; s.islow=False; s.low[0].visible=s.low[1].visible=False; s.hatz(0); s.bend(s.armL,-7,6); s.bend(s.armR,7,-6)
     def hatz(s,down=0.,tilt=0.):
         """down=1: the brim hides his eyes. The brim and the round face make the letter ㅎ either way."""
-        s.hat.z=.385-.150*down; s.hat.d=.045+.02*down; s.hat.rot=tilt; return s
+        s.hat.z=.385-.150*down; s.hat.d=.045+.02*down; s.hat.rot=tilt; lo=down>.5
+        if lo!=s.islow: s.islow=lo; s.low[0].visible=s.low[1].visible=lo; s.facep.visible=s.sideh.visible=not lo; s._st=None      # nothing of his head looks out above the lowered hat
+        return s
     def hatoff(s,on=True):
         """no hat on his head (he is holding it)"""
         s.hat.visible=not on; s.bald.visible=on; s.backtop.visible=on and s.backhair.visible; return s
@@ -152,7 +154,7 @@ class Husband(Puppet):
     def draw_face(s):
         F=s.feat; t=s.turn; lx,lz=s.look; sq=1-.2*abs(t); X=lambda x:x*sq+t*.088; s.hat.x=t*.012
         for k in (-1,1): s.S(F,ell(X(k*.145),.13,.044*sq,.034),BLUSH,d=0,th=.003,wob=0,bevel=.3)
-        base=s.S(F,ell(0,.2,.21,.2),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lambda line,dot:[(line([(X(k*.07),.13),(X(k*.105),.10),(X(k*.108),.062)],.0055),[line([(X(k*.135),.225-j*.016),(X(k*.163),.232-j*.03)],.005,n=4) for j in (0,1)]) for k in (-1,1) if t*k<.75],'#b07a55')
+        base=s.S(F,clip(ell(0,.2,.21,.2),box(-1,-1,1,.244)) if s.islow else ell(0,.2,.21,.2),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lambda line,dot:[(line([(X(k*.07),.13),(X(k*.105),.10),(X(k*.108),.062)],.0055),[line([(X(k*.135),.225-j*.016),(X(k*.163),.232-j*.03)],.005,n=4) for j in (0,1)]) for k in (-1,1) if t*k<.75],'#b07a55')
         for k in (-1,1):
             ex,ez=X(k*.080),.222; br=s.brow; s.S(F,blob([(X(k*.032),.268+br*.02),(X(k*.075),.294+br*.012),(X(k*.128),.268-br*.012),(X(k*.118),.252-br*.012),(X(k*.075),.268+br*.012),(X(k*.036),.254+br*.02)]),'#e4dfd6',d=.006,th=.006,wob=0)
             if s.eyes=='shut': s.S(F,stroke([(ex-.03,ez),(ex,ez-.013),(ex+.03,ez)],[.006,.012,.006]),INKC,d=.004,th=.002,wob=0)
@@ -171,7 +173,7 @@ class Neighbour(Wife):
     """the other grandmother: knitted cap, long green coat, round glasses"""
     def build(s):
         super().build(vest='#3f6f5c',vest2='#2c5143',hair='#b7b0a8',hair2='#948d86')
-        cap=s.head.node(d=.066); s.S(cap,blob([(-.315,.36),(-.30,.53),(-.17,.67),(0,.71),(.17,.67),(.30,.53),(.315,.36),(0,.40)]),'#5d6f9c',d=0); band=s.S(cap,blob([(-.335,.30),(-.33,.385),(0,.43),(.33,.385),(.335,.30),(0,.345)]),'#7d90bd',d=.014,bevel=1.2); inked(band,s.ppu,lambda line,dot:[line([(x,.30+.045*(1-(x/.33)**2)),(x,.385+.045*(1-(x/.33)**2))],.006,taper=False) for x in np.linspace(-.3,.3,17)],'#5d6f9c'); s.S(cap,cloud(0,.735,.075,.07,9,.3,seed=6),'#dfe4f0',d=.01); s.cap=cap
+        cap=s.head.node(d=.066); s.S(cap,blob([(-.315,.36),(-.30,.53),(-.17,.67),(0,.71),(.17,.67),(.30,.53),(.315,.36),(0,.40)]),'#5d6f9c',d=0); band=s.S(cap,blob([(-.335,.30),(-.33,.385),(0,.43),(.33,.385),(.335,.30),(0,.345)]),'#7d90bd',d=.014,bevel=1.2); inked(band,s.ppu,lambda line,dot:[line([(x,.30+.045*(1-(x/.33)**2)),(x,.385+.045*(1-(x/.33)**2))],.006,taper=False) for x in np.linspace(-.3,.3,17)],'#5d6f9c'); s.S(cap,cloud(0,.735,.075,.07,9,.3,seed=6),'#dfe4f0',d=.01); s.cap=cap; s.backhair.color=lin('#8d8680'); s.backhair.inkcolor=lin('#544d49')
     def draw_face(s):
         super().draw_face(); t=s.turn; sq=1-.22*abs(t); X=lambda x:x*sq+t*.105
         for k in (-1,1): s.S(s.feat,cut(ell(X(k*.094),.228,.066*(1-.08*abs(t)),.060),ell(X(k*.094),.228,.056*(1-.08*abs(t)),.050)),'#6a4a3a',d=.012,th=.006,wob=0)

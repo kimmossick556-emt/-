@@ -38,9 +38,15 @@ def medicine(p,ppu=560,w=.50,h=.64,blank=False):
     if not blank: n.sheet(union(rrect(-.03,.135,.06,.17,.006),rrect(-.085,.19,.17,.06,.006)),'#c8402f',d=.006,th=.003,ppu=ppu); set_(0.)
     return n
 def notebook(p,w=.30,h=.05,color='#5d7fb0',ppu=300): n=p.node(); n.sheet(rrect(-w/2,0,w,h,.008),color,d=0,th=.2,ppu=ppu); n.sheet(rrect(-w/2+.006,h*.25,w-.03,h*.5,0),'#f5efe0',d=.004,th=0,flags=0,ppu=ppu); return n
-def scarf_hung(p,ppu=360,s=1.):
-    """the orange scarf hanging on a nail"""
-    n=p.node(sx=s,sz=s); q=n.sheet(blob([(-.10,.0),(-.03,.05),(.05,.045),(.11,-.01),(.13,-.30),(.14,-.72,1),(.02,-.72,1),(.01,-.40),(-.02,-.40),(-.03,-.60,1),(-.15,-.60,1),(-.14,-.25)]),PERSIMMON,d=0,th=.03,ppu=ppu,bevel=1.3,round=.02); inked(q,ppu,lambda line,dot:([line([(x,-.72),(x,-.66)],.007,taper=False) for x in (.04,.06,.08,.10,.12)],[line([(x,-.60),(x,-.54)],.007,taper=False) for x in (-.13,-.11,-.09,-.07,-.05)],line([(-.02,.02),(-.03,-.2),(-.02,-.38)],.008),line([(.05,.02),(.07,-.2),(.06,-.5)],.006)),'#a93f16'); return n
+def scarf_hung(p,ppu=420,s=1.):
+    """his orange scarf on a wooden peg: laid over it once, the short tail lies across the long one, ribs and long fringes. (A little more yellow than the scarf on his neck, because the lamp light in this room is red)"""
+    n=p.node(sx=s,sz=s); base=mix(PERSIMMON,'#ffb23e',.20); dk='#b04a16'; K=n.node(z=.056,d=.075); K.sheet(ell(0,0,.036),'#5a3522',d=0,th=.09,ppu=ppu,bevel=1.5,round=.02); K.sheet(ell(-.004,.004,.024),'#9a6a44',d=.006,th=.004,ppu=ppu,bevel=1.4)
+    def tail(P,x0,x1,z0,z1,d,col,ribs):
+        q=n.sheet(blob(P),col,d=d,th=.03,ppu=ppu,bevel=1.4,round=.022); inked(q,ppu,lambda line,dot:[line(r,.0055,taper=False) for r in ribs],dk); m=7
+        f=union(*[stroke([(x0+(x1-x0)*(i+.5)/m,z0+(z1-z0)*(i+.5)/m+.012),(x0+(x1-x0)*(i+.5)/m+.006*math.sin(i*2.1),z0+(z1-z0)*(i+.5)/m-.045),(x0+(x1-x0)*(i+.5)/m+.010*math.sin(i*1.7+1),z0+(z1-z0)*(i+.5)/m-.085)],[.014,.012,.008]) for i in range(m)]); n.sheet(f,mix(col,dk,.35),d=d-.006,th=.01,ppu=ppu,bevel=1.2)
+    tail([(-.060,.045),(.055,.040),(.075,-.20),(.088,-.62,1),(-.058,-.645,1),(-.060,-.25)],-.058,.088,-.645,-.62,.0,mix(base,dk,.20),[[(x-.012,.0),(x,-.3),(x+.004,-.62)] for x in (-.030,.012,.054)]+[[(-.055,-.592),(.015,-.582),(.085,-.568)],[(-.055,-.572),(.015,-.562),(.085,-.548)]])
+    tail([(-.050,.046),(.076,.044),(.070,-.10),(.022,-.27),(-.018,-.440,1),(-.152,-.405,1),(-.112,-.22),(-.062,-.09)],-.152,-.018,-.405,-.440,.040,base,[[(-.018,.0),(-.030,-.11),(-.082,-.26),(-.114,-.40)],[(.018,.0),(.010,-.10),(-.040,-.26),(-.076,-.41)],[(.052,.0),(.044,-.10),(-.004,-.26),(-.042,-.42)],[(-.140,-.362),(-.075,-.374),(-.006,-.392)],[(-.134,-.342),(-.070,-.354),(.000,-.372)]])
+    q=n.sheet(blob([(-.080,-.010),(-.076,.045),(-.030,.082),(.034,.082),(.078,.045),(.082,-.008),(.030,-.030),(-.034,-.030)]),mix(base,'#ffd9a0',.12),d=.056,th=.03,ppu=ppu,bevel=1.5,round=.03); inked(q,ppu,lambda line,dot:[line([(-.050,.030),(-.040,-.018)],.0055),line([(.050,.030),(.042,-.018)],.0055),line([(0,-.004),(.004,-.026)],.005)],dk); return n
 def sickle(p,ppu=420,s=1.,blade='#c9ced6'):
     """the sickle: blade and handle make the letter ㄱ (handle hangs down on the right)"""
     n=p.node(sx=s,sz=s); n.blade=n.sheet(blob([(.02,.02,1),(.05,.075,1),(-.10,.10),(-.27,.055),(-.40,-.07,1),(-.27,.0),(-.12,.03)]),blade,d=.012,th=.014,ppu=ppu,bevel=1.2,gcon=.08); n.handle=n.sheet(rrect(-.012,-.52,.062,.56,.02),'#8a5a34',d=0,th=.05,ppu=ppu,bevel=1.4,round=.02); n.sheet(rrect(-.018,-.02,.074,.07,.01),'#5b4a42',d=.02,th=.02,ppu=ppu); return n

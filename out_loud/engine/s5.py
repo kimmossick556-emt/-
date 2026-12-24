@@ -35,7 +35,7 @@ def nightroom(S,cal='27',lampk=.55):
     r.snow=Snow(S,46,(-2.9,-.3,.55,2.35,-1.5,-.22),r=(.022,.046),speed=.34,seed=9)
     for q,*_ in r.snow.P: q.emi=lin('#cfdcff'); q.glow=.42; q.glowlo=1.
     xs=np.linspace(-2.03,-1.05,8); rg=np.random.default_rng(3); r.wall.sheet(blob([(x,1.115+.045*rg.uniform(.3,1)) for x in xs]+[(-1.05,1.0,1),(-2.03,1.0,1)]),'#e8eefb',d=-.03,th=.02,ppu=300,round=.03,bevel=1.4,gcon=.08,emi='#a9bdf0',glow=.20,glowlo=1.)
-    r.scarfl=S.light(Light(.75,1.55,1.0,.55,'#ffb27a',r=.3,range=1.6))
+    r.scarfl=S.light(Light(.75,1.55,1.0,.62,'#ffcd9c',r=.3,range=1.6))
     return r
 def held_ink(w,h,R=900,seed=7):
     """the ink of the letter shining through from the other side (mirrored)"""
@@ -193,7 +193,8 @@ def s5c(c):
     def up(t):
         p=twos(t); n2=t>=(B1+B2)/2; k=-1 if n2 else 1    # k=1: first night (she sits right of the lamp, left hand); k=-1: mirrored
         if st.get('n')!=n2: st['n']=n2; r.cal.set('18' if n2 else '4')
-        lids.set(ramp(t,B0,B1)*(1-ramp(t,B2,B3))); q=p-(B2 if n2 else -.6); w.root.x=.14*k; r.lamp.x=-.10-.40*k; r.lamp.d=-.12
+        lids.set(ramp(t,B0,B1)*(1-ramp(t,B2,B3))); q=p-(B2 if n2 else -.6); w.root.x=.14*k; r.lamp.x=-.50 if k>0 else 1.66; r.lamp.d=-.12      # behind the door, left on the first night, right on the other: nothing covers her face and her hands
+       
         A,Bm=(w.armL,w.armR) if k>0 else (w.armR,w.armL); hx,hz=w.root.x-.085*k,.640+.006*math.sin(p*2.1); done=ramp(q,1.15,1.45) if n2 else 0.
         hz+=.10*done; hx-=.05*done*k; f=2*math.pi*(q*1.15); ox,oz,od=hx+(.115+.02*math.cos(f*.5))*math.cos(f)*1.0*k+.05*k,hz+.020+.085*math.sin(f),.17+.10*math.cos(f+1.2)
         ox,oz,od=ox+(w.root.x+.20*k-ox)*done,oz+(.52-oz)*done,od+(.20-od)*done
