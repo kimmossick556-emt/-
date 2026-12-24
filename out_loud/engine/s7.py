@@ -51,9 +51,6 @@ def titlefield(S,prints=True,sun=1.):
     for i in range(n): u=i/(n-1); x=-4.55+3.95*u; z=-1.98+.86*u+.10*math.sin(u*5); a=16+8*math.cos(u*5); s=(-1)**i; P.append(foot(x-s*.115*math.sin(math.radians(a)),z+s*.115*math.cos(math.radians(a)),a))
     if prints: P=P[:-1]; P+=[foot(-.62,-1.02,6),foot(-.62,-1.27,4)]
     g=box(-6.5,-3.6,6.5,3.6); S.sheet(cut(g,*P) if P else g,'#f3f6fc',d=0,ppu=150,th=.05,wob=.006,round=.03,bevel=1.5,gcon=.10,gbump=.9,name='snow'); S.sheet(None,'#c3d2ea',rect=(-6.5,-3.6,6.5,3.6),d=-.055,gcon=.12,name='snow2')
-def solid(g,w=.030):
-    """when the border of a letter grows, only a slit is left of a narrow ring: close it"""
-    return union(*[Polygon(p.exterior,[h for h in p.interiors if not Polygon(h).buffer(-w).is_empty]) for p in polys(g)])
 def title(S,size=1.,spots=SPOTS):
     L=[]
     for i,(ch,(x,z,s,r)) in enumerate(zip('시끄러운당신',spots)):
@@ -118,10 +115,11 @@ def s6i(c):
     pt=Pointer(S,w,w.armR); taps=(T[0]-.04,T[4]-.05,T[15]-.05,TS); [c.snd('tap',a,gain=g_,pan=-.2,note='the pointer taps the card') for a,g_ in zip(taps,(.5,.5,.5,.6))]
     for i in range(0,len(K)): c.snd('fold',K[i][4],gain=.45,pan=clamp(K[i][2]/3,-.6,.6),note='a letter hops and takes her colour')
     sn=Snow(S,44,(-4,4,0,4.4,1.4,3.6),r=(.014,.026),speed=.26,seed=21); ROW=[(-1.43,Z[0]-.16),(-1.43,Z[1]-.04),(-1.43,Z[2]-.02),(-1.42,ZS[0]-.02)]; HND=[(.52,1.40),(.48,1.04),(.42,.63),(.29,.385)]; STEP=[(0.,),(-.03,),(-.08,),(-.18,)]      # the hand is always 1.05 beside the tip: the stick keeps its length
+    for q in sn.P: q[0].emi,q[0].glow,q[0].glowlo=(1.,1.,1.),.9,1.
     for q in list(sn.P):       # no flake crosses the sentence or her face
         for a in np.arange(0,c.dur+.01,.1):
             sn.set(a+9); k_=13./(13.3-q[0].d)
-            X_,Z_=(q[0].x+.04)*k_-.04,(q[0].z-1.66)*k_+1.66
+            X_,Z_=(q[0].x+.22)*k_-.22,(q[0].z-1.66)*k_+1.66
             if X0-.15<X_<2.55 and .30<Z_<3.10 or -3.05<X_<-1.8 and Z_<1.85: sn.P.remove(q); sn.n.sheets.remove(q[0]); break
     def up(t):
         p=twos(t)
@@ -135,5 +133,5 @@ def s6i(c):
         rd=ramp(p,T[0]-.1,T[0]+.15)*(1-ramp(p,e-.12,e+.10)); w.neck.rot=kf(p,(0,-6),(T[4]-.1,-6),(T[4]+.1,-4),(T[15],-2),(TS-.15,-1),(TS+.02,2.),(e+.28,2.),(e+.48,-1.5)); w.hip.rot=-1.2*math.sin(p*3.1)*rd; w.hip.z=.015*abs(math.sin(p*5.2))*rd; ln=sum(p>=a-.10 for a in taps[1:]); us=ramp(p,e+.28,e+.46)
         act(w,p,eyes='smile' if p>e+.36 else 'open',mouth_=mouth('w9',p-c.at('w9'),rest='smile') if T[0]-.1<p<e else 'smile',look=(.9,.55-.35*ln) if p<e+.30 else (0,0),turn=.62*(1-us),brow=.2+.1*us,seed=9); breathe(w,p,.003)
         w.bend(w.armL,-16,70,0); w.armL['up'].d=-.03; w.front(w.armR); w.reach(w.armR,wx,wz,h=0,elbow=-1); pt.aim(tx,tz,lift); sn.set(t+9)
-        z=smoother(t/c.dur); look(S,-.04,1.66,13.4-.4*z,-.04,1.66,.3,fov=28.4,ap=.02,focus=12.6-.4*z); c.fade=1-smooth((t-c.dur+.42)/.40)*.985
+        z=smoother(t/c.dur); look(S,-.22,1.66,13.4-.34*z,-.22,1.66,.3,fov=28.4,ap=.02,focus=12.6-.34*z); c.fade=1-smooth((t-c.dur+.42)/.40)*.985
     return up

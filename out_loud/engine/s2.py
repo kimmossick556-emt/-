@@ -214,16 +214,16 @@ def bankshot(c,again):
         else: lk=kf(p,(.36,(-1.,-.1)),(.50,(-1.,-1.)),(1.5,(-1.,-1.)),(1.66,(-1.,0.)),(2.02,(-1.,0.)),(2.16,(-.9,-1.)),(2.6,(-.6,-1.2)),(2.76,(-1.,0.)),(3.02,(-1.,0.)),(3.16,(-.5,-1.2)))
         act(k,p,eyes='open',turn=-.60+.18*wr,look=lk,mouth_=mouth(cid,p-t0,rest='smile' if (p<t0 or p>2.4) else 'shut'),brow=1.1*max(0,eh)+.7*tilt*(1-done),seed=9 if not again else 16)
         # her hand goes to her cheek, the other takes the slip
-        a=hand if again else hand*(1-ramp(p,1.90,2.26)); k.reach(k.armR,.30,.94,0,elbow=-1); A_=[k.armR[j].rot for j in ('up','lo','hand')]; k.bend(k.armR,*[u_+(v_-u_)*a for u_,v_ in zip(A_,CHEEK[:3])]); k.armR['up'].x=.215+CHEEK[3]*a; k.armR['up'].z=1.10+CHEEK[4]*a; k.armR['lo'].sz=1+(CHEEK[5]-1)*a
+        a=hand if again else hand*(1-ramp(p,1.90,2.26)); k.reach(k.armR,.30,.94,0,elbow=-1); A_=[k.armR[j].rot for j in ('up','lo','hand')]; k.bend(k.armR,*[u_+(v_-u_)*a for u_,v_ in zip(A_,CHEEK[:3])]); k.armR['up'].x=.215+CHEEK[3]*a-(0. if again else .062*(1-a)); k.armR['up'].z=1.10+CHEEK[4]*a; k.armR['lo'].sz=1+(CHEEK[5]-1)*a
         x,z=(.62,1.05) if again else kf(p,(2.06,(.62,1.05)),(TAKE,(HX+.115,HZ)),(PUT,(.62,1.065)),(3.1,(.60,1.055))); u=ramp(p,TAKE,PUT)
         if not again: z+=.05*math.sin(math.pi*u); q=world(k.armL['up']); short(1+(clamp(math.hypot(x-q[0],z-q[1])/.487,.45,1)-1)*clamp(3*take))
-        grab(k,k.armL,x,z,0,elbow=1); held.visible=TAKE<=p<PUT and not again; held.x=HX+(.52-HX)*u; held.z=HZ+(1.115-HZ)*u+.05*math.sin(math.pi*u); held.rot=HR*(1-u)+4*u; held.pitch=-50*inn(u,2); held.d=1.30-.42*u; paper.visible=p>=PUT and not again
+        grab(k,k.armL,x,z,0,elbow=1); held.visible=TAKE<=p<PUT and not again; held.x=HX+(.52-HX)*u; held.z=HZ+(1.115-HZ)*u+.05*math.sin(math.pi*u); held.rot=HR*(1-u)+4*u; held.pitch=-50*inn(u,2); held.d=1.47-.59*inn(u,2); paper.visible=p>=PUT and not again
         pen.visible=wr>0; b.penrest.visible=not wr>0
         if not again and p>1.90:      # from the cheek straight to the black pen in the cup, and with it to the paper. The elbow stays down on the counter
             g=ramp(p,1.90,2.26); A=[CHEEK[0],CHEEK[0]+CHEEK[1],sum(CHEEK[:3])]; hold(k,k.armR,1.304,1.195+.07*min(1,2*wr),172,elbow=-1); B=angles(k.armR); A=[x_+(y_-x_)*g for x_,y_ in zip(A,B)]
             if wr>0:
-                v=p-3.0; wx=.012*math.sin(v*23)+.05*((v*1.25)%1) if v>0 else 0; wz=.010*abs(math.sin(v*29)) if v>0 else 0; grab(k,k.armR,.665+wx,1.105+wz,0,elbow=1); B=angles(k.armR); A=[A[0]+((B[0]-A[0]+180)%360-180)*wr,*[x_+((y_-x_)%360)*wr for x_,y_ in zip(A[1:],B[1:])]]
-            k.bend(k.armR,A[0],A[1]-A[0],A[2]-A[1]); k.armR['up'].x=.215+CHEEK[3]*(1-g); k.armR['up'].z=1.10+CHEEK[4]*(1-g)+.05*math.sin(math.pi*wr); k.armR['lo'].sz=1+(CHEEK[5]-1)*(1-g)
+                v=p-3.0; wx=.012*math.sin(v*23)+.05*((v*1.25)%1) if v>0 else 0; wz=.010*abs(math.sin(v*29)) if v>0 else 0; k.armR['x']-=.062; grab(k,k.armR,.665+wx,1.105+wz,0,elbow=1); k.armR['x']+=.062; B=angles(k.armR); A=[A[0]+((B[0]-A[0]+180)%360-180)*wr,*[x_+((y_-x_)%360)*wr for x_,y_ in zip(A[1:],B[1:])]]
+            k.bend(k.armR,A[0],A[1]-A[0],A[2]-A[1]); k.armR['up'].x=.215+CHEEK[3]*(1-g)-.062*wr; k.armR['up'].z=1.10+CHEEK[4]*(1-g)+.05*math.sin(math.pi*wr); k.armR['lo'].sz=1+(CHEEK[5]-1)*(1-g)
             h=world(k.armR['hand'],0,-.05); pen.x,pen.z,pen.d,pen.rot=h[0]-.032-.018*wr,h[1]-.109+.054*wr,.59+.25*wr,12*(1-wr)
         breathe(k,p,rate=1.1)
         # --- the wife
@@ -251,12 +251,13 @@ class Ribbon(Node):
         P=np.asarray(P,float); m=len(P); W=np.broadcast_to(np.asarray(W,float),P.shape); l=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]); s.visible=l[-1]>.004
         if not s.visible: return s
         u=np.linspace(0,l[-1],s.n+1); p=np.stack([np.interp(u,l,P[:,k]) for k in range(3)],1); v=np.stack([np.interp(u,l,W[:,k]) for k in range(3)],1); s.length=l[-1]
+        T_=np.diff(p,axis=0); T_/=np.maximum(np.linalg.norm(T_,axis=1),1e-9)[:,None]; c_=np.clip((T_[1:]*T_[:-1]).sum(1),-1,1); mi=np.concatenate([[0],s.w/2*np.minimum(np.sqrt((1-c_)/np.maximum(1+c_,1e-3)),1.5),[0]])      # mitred joints: where the strip bends, both pieces reach as far as the outer edge needs
         for i in range(s.n):
             a=p[i+1]-p[i]; L=np.linalg.norm(a)
             if L<1e-6: s.A[i]=None; continue
             a/=L; b=v[i]+v[i+1]; b=b-a*(b@a); q=np.linalg.norm(b)
             if q<1e-5: s.A[i]=None; continue
-            b/=q; n=np.cross(a,b); M=np.eye(4); M[:3,0]=a; M[:3,1]=b; M[:3,2]=-n; M[:3,3]=p[i]-a*u[i]; s.A[i]=M; e=.05*L+.0006; s.segs[i][1].b=(u[i]-e,-s.w/2,u[i+1]+e,s.w/2)
+            b/=q; n=np.cross(a,b); M=np.eye(4); M[:3,0]=a; M[:3,1]=b; M[:3,2]=-n; M[:3,3]=p[i]-a*u[i]; s.A[i]=M; e=.05*L+.0006; s.segs[i][1].b=(u[i]-e-mi[i],-s.w/2,u[i+1]+e+mi[i+1],s.w/2)
         return s
     def walk(s,M=None):
         if not s.visible: return

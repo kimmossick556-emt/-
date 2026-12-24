@@ -16,9 +16,11 @@ def light_up(R,name,times,t,on=1.,off=.0,ts=0):
 def s1a(c):
     """the first picture. Every shouted syllable (stronger each time) hits the lane: its lantern lights, hops and swings, she ducks, leaves jump on the roof, the letters that are out already hop.
     On 국 a dark window over her head lights up and a neighbour looks out; the letter 국 jumps up out of the picture - and comes down on her hair in s1b"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S,R=lane(c); m,w=pair(S,-1.42,-2.55); branch(S); t0=c.at('h1'); T=syl('h1',t0); AM=(.70,.85,1.05,1.50)
     LP=[(-.66,1.02,.56,-7),(-.05,.92,.60,5),(.59,1.04,.63,-4),(1.33,.93,.70,8)]; sh=Shout(S,'행복약국',T,(-1.2,1.52),LP,d=2.0,hold=.80); sh.holds[3]=99.; JUMP=T[3]+.86
     for n,s in R['signs'].items(): s.set(0,0)
+    next(k for k in R['salon'].kids if abs(k.x-1.06)<1e-6).z+=.15      # the barber's pole hangs clear above her hand with the note
     pole(S,-3.6,1.9,color='#2a2f52'); wire(S,(-7,4.3),(-3.6,4.05)); wire(S,(-3.6,4.05),(6,4.3),.5)
     # the neighbours' attic behind the hair salon: dark until 국
     at=S.node(x=-3.32,d=-1.25); hole=rrect(-.31,2.80,.62,.48,.01); at.sheet(cut(rrect(-.95,1.6,1.9,1.80,.01),hole),'#5b567f',d=0,th=.05,ppu=150); pane=lit(at,-.33,2.78,.66,.52,0.,paper='#2b2f55',name='attic'); at.sheet(cut(hole.buffer(.055),hole),WOODD,d=.04,th=.05,ppu=240); at.sheet(rrect(-.42,2.71,.84,.05,.01),WOODD,d=.08,th=.08,ppu=200); tiles(at,-1.08,1.08,3.40,3,color='#2b3563',d=.42,seed=21)
@@ -60,7 +62,7 @@ def s1a(c):
         for i,(q,x,z,r0,k_,off) in enumerate(LV):
             h=sum(a*hop(p-tx-.03*(i%4),.17+.10*a)*(.045+.075*a*(i%3!=1)) for tx,a in zip(T,AM)); q.x=x; q.z=z+k_*h; q.rot=r0+sum(55*a*k_*(-1)**i*out((p-tx)/.3)*(p>tx) for tx,a in zip(T,AM)); q.yaw=q.pitch=0; v=p-T[3]-.26-.05*(i%4)
             if off and v>0: q.x=x+.15*math.sin(v*3.6+i)-.15*math.sin(i); q.z=z-.62*v-.10*abs(math.sin(v*3.6+i)); q.d=.72+.012*i; q.rot+=50*math.sin(v*3.6+i); q.yaw=45*math.sin(v*5+i)
-        u=p-WIN; on=0. if u<0 else (1.25 if u<.08 else .15 if u<.16 else 1.); pane.glow=.62*on; glow.power=.55*on; pane.color=lin('#f0c27a' if on else '#2b2f55'); hd=over(ramp(p,WIN+.26,WIN+.46,lambda x:x),1.5) if p>WIN+.26 else 0.; who.visible=hd>0; who.x=.0+.05*hd; who.z=2.62+.45*hd; who.rot=-9*ramp(p,WIN+.55,WIN+.75)
+        u=p-WIN; on=0. if u<0 else (1.25 if u<.08 else .15 if u<.16 else 1.); pane.glow=.62*on; glow.power=.55*on; pane.color=lin('#f0c27a' if on else '#2b2f55'); hd=ramp(p,WIN+.20,WIN+.55); who.visible=hd>0; who.x=.0+.05*hd; who.z=2.62+.45*hd; who.rot=-9*ramp(p,WIN+.55,WIN+.75)
         for i,n in enumerate(('두부','미용실','쌀','국밥')): R['signs'][n].set(.55*ramp(p,T[3]+.1+.12*i,T[3]+.5+.12*i),0)
         z=smoother(t/c.dur); x=-.39-.08*z; look(S,x,1.50,10.6-.35*z,x,1.62,.6,fov=33.5,ap=.045,focus=9.2)
     return up

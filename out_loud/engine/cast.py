@@ -154,7 +154,7 @@ class Husband(Puppet):
         s.backv.visible=on; s.backhair.visible=on; s.backtop.visible=on and not s.hat.visible; s.feat.visible=not on; s.scarfn.sheets[1].visible=not on; return s
     def draw_face(s):
         F=s.feat; t=s.turn; lx,lz=s.look; sq=1-.2*abs(t); X=lambda x:x*sq+t*.088; s.hat.x=t*.012
-        for k in (-1,1): s.S(F,ell(X(k*.145),.13,.044*sq,.034),BLUSH,d=0,th=.003,wob=0,bevel=.3)
+        for k in (-1,1): s.S(F,clip(ell(X(k*.145),.13,.044*sq,.034),ell(0,.2,.207,.197)),BLUSH,d=0,th=.003,wob=0,bevel=.3)
         base=s.S(F,clip(ell(0,.2,.21,.2),box(-1,-1,1,.244)) if s.islow else ell(0,.2,.21,.2),s.skin,d=-.004,th=0,wob=0,bevel=0,flags=0); inked(base,s.ppu,lambda line,dot:[(line([(X(k*.07),.13),(X(k*.105),.10),(X(k*.108),.062)],.0055),[line([(X(k*.135),.225-j*.016),(X(k*.163),.232-j*.03)],.005,n=4) for j in (0,1)]) for k in (-1,1) if t*k<.75],'#b07a55')
         for k in (-1,1):
             ex,ez=X(k*.080),.222; br=s.brow; s.S(F,blob([(X(k*.032),.268+br*.02),(X(k*.075),.294+br*.012),(X(k*.128),.268-br*.012),(X(k*.118),.252-br*.012),(X(k*.075),.268+br*.012),(X(k*.036),.254+br*.02)]),'#e4dfd6',d=.006,th=.006,wob=0)

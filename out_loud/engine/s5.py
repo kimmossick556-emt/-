@@ -153,6 +153,7 @@ def glide(t,keys):
     return kf(t,*[(k[0],(k[1],k[2])) for k in keys])
 @shot('s5b',exp=1.0,bl=.10,th=1.3)
 def s5b(c):
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S=c.S; W=S.node(pitch=-20); desk(W); pg=W.node(rot=1.6); P=Page(pg,{0:0,1:1,2:2,3:3}); t0=c.at('w4'); T=[t0+a for a in W4]; Y=P.syls(0,1,2,3); hand=pointing(pg,w=.071)
     S.amb='#6a6fb0'; S.ambk=.17; S.top='#8a90d0'; S.topk=.06; S.bg='#1a0e0a'; S.ao=.6; S.aor=.18
     W.light(Light(-1.25,1.05,.90,2.9,'#ffc27c',r=.20)); W.light(Light(.9,-.2,2.2,1.5,'#ffd3a4',r=.8)); read=pg.light(Light(0,0,.42,.10,'#ffdcaa',r=.14,range=.9))

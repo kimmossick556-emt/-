@@ -101,13 +101,16 @@ def letter(ch,font='jua-400'):
     P=[Polygon(c).buffer(0) for c in C]; g=None
     for c,p in sorted(zip(C,P),key=lambda q:-q[1].area): g=p if g is None else g.symmetric_difference(p)
     x0,z0,x1,z1=g.bounds; return affinity.scale(affinity.translate(g,-(x0+x1)/2,-(z0+z1)/2),1/upm,1/upm,origin=(0,0))
+def solid(g,w=.030):
+    """when the border of a letter grows, only a slit or a pin-hole is left of a narrow ring, and it looks like the pupil of an eye: close it"""
+    return union(*[Polygon(p.exterior,[h for h in p.interiors if not Polygon(h).buffer(-w).is_empty]) for p in polys(g)])
 class Shout:
     """letters that burst out, hang in the air until the last one is out (together) and drop like leaves.
     spots: [(x,z,size,rot)] per letter; mouth: where they come from"""
     def __init__(s,parent,text,times,mouth,spots,d=1.9,font='jua-400',color=PERSIMMON,hold=.55,fall=1.1,floor=.05,ppu=360,rim='#fff1dc',glow=.22,together=True):
         s.L=[]; s.times=times; s.m=mouth; s.holds=[(times[-1]-a if together else 0)+hold for a in times[:len(text.replace(' ',''))]]; s.fall=fall; s.floor=floor; s.d=d; k=0
         for i,ch in enumerate(text.replace(' ','')):
-            x,z,sz,rot=spots[i]; g=affinity.scale(letter(ch,font),sz,sz,origin=(0,0)); n=parent.node(d=d+.01*i); n.sheet(g.buffer(sz*.055,quad_segs=8),rim,d=0,ppu=ppu,wob=0,th=.02,round=.016,emi=rim,glow=glow*.55,glowlo=1.); n.sheet(g,color,d=.03,ppu=ppu,wob=0,th=.03,round=.02,bevel=1.3,emi=color,glow=glow,glowlo=1.)
+            x,z,sz,rot=spots[i]; g=affinity.scale(letter(ch,font),sz,sz,origin=(0,0)); n=parent.node(d=d+.01*i); n.sheet(solid(g.buffer(sz*.055,quad_segs=8),sz*.036),rim,d=0,ppu=ppu,wob=0,th=.02,round=.016,emi=rim,glow=glow*.55,glowlo=1.); n.sheet(g,color,d=.03,ppu=ppu,wob=0,th=.03,round=.02,bevel=1.3,emi=color,glow=glow,glowlo=1.)
             for q in n.sheets: q.flags|=PUPPET
             n.visible=False; s.L.append((n,x,z,rot,i))
     def set(s,t):

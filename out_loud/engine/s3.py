@@ -63,7 +63,7 @@ class Piece:
                 elif f>.97 and st and st[-1] is not None and st[-1].full: st.append(st[-1])
                 else:
                     q=m.sheet(r if f<=.97 else g,PAPER,d=top+.003,ppu=360,wob=0,th=.012,trans=.22,gcon=.34,bevel=.8,flags=CAST|PUPPET,seed=len(s.B)*7+3); q.full=f>.97; q.visible=False; st.append(q)
-                    if n in s.pen: inked(q,360,s.pen[n],'#b7a684')
+                    if n in s.pen: inked(q,1080,s.pen[n],'#b7a684')
             s.B.append((col,st))
         for k in n.kids:
             if k.visible and k not in skip and k not in soft: s._copy(k,m,M@ST._rot(k.x,k.z,k.d,k.rot,k.yaw,k.pitch,k.sx,k.sz),lines,skip,soft)
@@ -416,6 +416,7 @@ class Shaft:
 @shot('s3c',exp=1.18)
 def s3c(c):
     """same place as s1a and s3a, early winter. HX = where he always stood: only moonlight stands there now, like a theatre lamp on an actor who does not come"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     HX,WX,d=-1.42,-2.55,1.35; S=c.S; night(S,fill=.0); sky(S,stops=((0,'#7b92da'),(.26,'#4a61b8'),(.60,'#22337f'),(1,'#111b50')),moon=(.80,2.72,.26),stars=46); ground(S,'#5d6076'); R=street(S,glow=.0,persims=False); G=R['signs']; wintry(R)
     for n,s in G.items(): s.set(0,0)
     for g in G['행복약국'].L: paper(g,.12)
@@ -425,7 +426,7 @@ def s3c(c):
     for i,a in enumerate(T): c.snd('step_rubber',a,(.75,.75,.7,.65,.5)[i],-.62+.06*i,'alone; the last one brings her feet together, then silence' if i==4 else 'her steps, slow, alone')
     S.light(Light(HX+.62,5.2,1.75,100.,'#b9cdff',r=.10,range=8,facing=(-.62,-5.2,-.40),wide=-.9880)); S.light(Light(-4.4,2.6,5.6,10.,'#a9c2ff',r=.7,range=9)); S.light(Light(WX+1.1,1.25,3.7,2.6,'#e6e6fb',r=.5,range=3.4,facing=(-.42,-.12,-1),wide=-.45))
     br=bare(S,2.12,3.02,6.2,s=.62,r=.165); S.light(Light(.85,2.75,7.2,.55,'#ffe0b8',r=.15,range=1.7)); lf=Rock(S,1.72,2.86,-.55,3.5,HX+.06,d+.02,r=.145); Shaft(S,HX,d-.35,k=.055); onground(S,((-3.3,2.2,20,.09,1),(-.35,1.9,130,.08,2),(.9,.8,40,.08,0),(2.1,1.6,75,.09,1),(-2.0,2.6,200,.08,0)))
-    pf=[Puff(S,.56,0,.87,d+.04,seed=1,k=.30,size=.13,vx=.10,dur=.95),Puff(S,2.66,WX+.27,.87,d+.225,seed=0,k=.42,size=.19,dur=1.35)]
+    pf=[Puff(S,.56,0,.87,d+.225,seed=1,k=.36,size=.15,vx=.16,dur=.85),Puff(S,2.66,WX+.27,.87,d+.225,seed=0,k=.42,size=.19,dur=1.35)]
     c.snd('breath',2.66,.35,-.5,'she had braced herself and held it; now it goes, a small cloud'); c.snd('paper',2.84,.12,-.3,'one dry leaf lands on the empty place, hardly heard')
     BR=(2.32,2.62)      # the moment when he would shout (as long after her last step as in s1a): out of habit she shuts her eyes and draws in her head. Nothing comes
     # nobody comes who reads it for her. CU: seen from where she stands. All she can do is compare shapes: she holds the slip under the dark lanterns, finds the same four signs here and there, one after the other, and lets it sink
@@ -441,7 +442,7 @@ def s3c(c):
     for q in near.sheets+note.sheets: q.flags|=PUPPET
     # she finds them one after the other: this one is that one. For a moment the same sign grows bright on the slip and on its lantern
     FIND=(CU+.36,CU+.62,CU+1.06,CU+1.32); hit=lambda p,i: smooth((p-FIND[i])/.08)*(1-smooth((p-FIND[i]-.16)/.34)); W_,H_=350,410; yy,xx=np.mgrid[0:H_,0:W_]; ik=cv2.resize(four(nq,2600),(W_,H_),interpolation=cv2.INTER_AREA); MARK=[]
-    for i in range(4): m=np.clip(1.25-np.maximum(abs(xx-W_*(.5+(-.225,.225)[i%2]))/(W_*.225),abs(yy-H_*(.485+(-.205,.205)[i//2]))/(H_*.205)),0,.25)*4; h=note.sheet(None,'#ffc56a',rect=(-.0875,-.100,.0875,.105),d=.0075,th=0,flags=UNLIT|NOFOG|NOSHADOW,grain=-1,bevel=0); h.base=(gaussian_filter(m,6.)*(1-ik)*.80).astype(np.float32); MARK.append(h)
+    for i in range(4): m=np.clip(1.25-np.maximum(abs(xx-W_*(.5+(-.225,.225)[i%2]))/(W_*.225),abs(yy-H_*(.485+(-.205,.205)[i//2]))/(H_*.205)),0,.25)*4; m[:, :9]=m[:, -9:]=0; m[:9]=m[-9:]=0; h=note.sheet(None,'#ffc56a',rect=nq.b,d=.0075,th=0,flags=UNLIT|NOFOG|NOSHADOW,grain=-1,bevel=0); h.base=(gaussian_filter(m,6.)*(1-ik)*.80).astype(np.float32); MARK.append(h)
     c.snd('paper',CU+.06,.30,-.1,'she holds the slip up to the lanterns'); c.snd('cloth',CU+1.58,.25,0,'and lets it sink')
     def up(t):
         p=twos(t); ins=t>=CU-1e-6; w.root.visible=not ins; near.visible=ins; nl.power=1.15 if ins else 0.; c.grade=dict(exp=1.34 if ins else 1.18)
@@ -451,7 +452,7 @@ def s3c(c):
             near.z=1.335+.34*(out(clamp((u+.12)/.42),2.2)-1)-.46*dn+.006*math.sin(math.pi*clamp((u-.74)/.28)); near.rot=kf(u,(0,-5.),(.35,-1.5),(.74,-1.5),(1.02,2.),(1.56,1.5),(1.98,9.)); note.rot=.5*math.sin(p*3.1)
             for x in pf: x.set(-9)
             lf.set(p); z=smoother((t-CU)/(c.dur-CU)); look(S,XL,1.42,5.36-.16*z,XL,1.42,.6,fov=30,ap=.004,focus=2.5); return
-        tr.set(w,p); pf[0].x=tr.x(min(p,.86))+.31      # the first breath goes with her for a moment, then she leaves it behind
+        tr.set(w,p); pf[0].x=tr.x(p)+.27      # the first breath goes before her and is gone before she could walk into it
         a=ramp(p,1.62,1.80); b=ramp(p,2.08,2.30); e=ramp(p,V0,V1); j=ramp(p,U0,U1)*(1-e); g=ramp(p,3.62,3.88)*(1-ramp(p,4.10,4.33)); k=ramp(p,U0+.08,U1)*(1-g); h=ramp(p,BR[0]-.08,BR[0]+.08)*(1-ramp(p,BR[1],BR[1]+.55))
         nod(w,kf(p,(.6,-.2),(.9,-.9),(1.62,-1.),(1.80,.85),(2.08,.85),(2.30,.25),(BR[0]-.06,.25),(BR[0]+.08,-.15),(BR[1],-.15),(BR[1]+.25,.3),(U0,.3),(U1,-.30),(3.62,-.30),(3.88,.70),(4.10,.70),(4.33,-.30),(4.45,-.30),(V1,-.75)))
         act(w,p,eyes='shut' if BR[0]<=p<BR[1] else 'open',mouth_='sad' if p>=BR[0] else 'shut',turn=.35+.45*a+.55*b-.20*k,look=(.3,-1.) if p<1.62 else (.9,1.2) if p<2.08 else kf(p,(2.08,(1.1,.4)),(U0,(1.1,.4)),(U1-.08,(1.,-.7)),(3.58,(1.,-.7)),(3.76,(1.1,1.1)),(4.06,(1.1,1.1)),(4.24,(1.,-.7)),(4.45,(1.,-.7)),(V1,(.8,-1.))),seed=4,brow=.2+.5*a+.2*b-.9*h*(p<BR[1])-.3*e,blink=p<1.5 or p>3.7)

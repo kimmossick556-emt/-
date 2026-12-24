@@ -208,6 +208,7 @@ def field(S):
 SKY_B1=((0,'#ffd98c'),(.17,'#fbb865'),(.31,'#e98f50'),(.50,'#bf6a5c'),(1,'#704a78')); SKY_B2=((0,'#f7a552'),(.16,'#ea7f45'),(.32,'#c75c4c'),(.52,'#8d4660'),(1,'#4a3568'))
 @shot('s4b',exp=1.0)
 def s4b(c):
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S=c.S; sky(S,stops=SKY_B1,moon=None,stars=0,hills=(),glow=1.0,z1=6.5); st1,st2=S.skysheet.tex,gradient(SKY_B2); f=field(S); S.top='#ffd9a0'; S.bg='#b5785a'; S.fogk=.028; S.fog0=5.5; S.ao=.72
     key=S.light(Light(-3.4,3.4,5.0,27,'#ffd096',r=1.1)); back=S.light(Light(-.4,2.2,-3.2,20,'#ff9d4a',r=.9,facing=(0,-.12,1))); fill=S.light(Light(2.8,1.7,5.4,9,'#ffc49a',r=1.6))
     y=YoungW(S,x=YX,d=YD,ppu=620); sk=y.hip.node(d=.05); sickle(sk,s=.92,ppu=700); g=giyeok(sk,s=.92,d=.09,glow=1.0)

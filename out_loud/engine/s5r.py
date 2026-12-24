@@ -537,6 +537,7 @@ GATE5=dict(x=-.74,d=1.55,yaw=-50.,h=1.78,beam=1.54,hb=(1.00,-.42,1.55),w=(2.04,.
 @shot('s5i',exp=1.10)
 def s5i(c):
     """replay of s1g from the other side: they walk to the left, HB in front. He looks back at her, the warning is for her (.5), turns round one moment too late (1.58), bump (1.75), crouches (2.45). 2.70 the giggle: she turned to the wall, to us, and we see that she laughs; he opens one eye under his hand (2.92), sees her: in s1g she turned to the wall, and that is where we stand now. She laughs into her hands; his hand forgets the forehead and becomes a pillow for his cheek, he beams at her (3.5). Hold on both"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     K=GATE5; S=c.S; a=across(S,poster=None,wallx=-.2); T=c.syl('h5'); T6=c.syl('h6'); BU=K['bump']; G=K['giggle']; PE=K['peeps']; FO=K['forgets']; X0,X1,HD=K['hb']; W0,W1,WD=K['w']; XC=X1+.10
     # the gate: its sign hangs left of him, so that it can be read above his head at the end; tiles a little paler, so that the hat stands out
     g=gate(S,x=K['x'],d=K['d'],h=K['h'],beam=K['beam']); g.yaw=K['yaw']; g.sign.set(1.,1.); sn=g.sign.n; hooks=g.sheets[-1]; SX=.08; SZ=sn.z+.035; sn.x=SX; hooks.x=SX-.605; hooks.z=.035

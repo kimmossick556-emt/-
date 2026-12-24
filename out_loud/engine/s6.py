@@ -246,7 +246,7 @@ def closecuff(p,arm,w=.115):
     lo,L2=arm['lo'],arm['L2']; lo.sheets.clear(); p.S(lo,clip(stroke([(0,.01),(0,-L2*.5),(0,-L2-.02)],[w*.92,w*.9,w*.88]),box(-1,-L2,1,1)),'#d9a3ae',d=0); n=arm['cuffn']=lo.node(z=-L2,d=.006); p.S(n,rrect(-w*.50,-.022,w,.066,.014),'#f1dfe2',d=0,bevel=1.2); return n
 def armhole(p):
     """for the raised right arm: the vest closes over the shoulder, so the sleeve comes out of it"""
-    g=blob([(.158,.40,1),(.160,.62),(.158,.735),(.180,.795),(.240,.812),(.300,.790),(.338,.735),(.345,.62),(.352,.40,1)]); n=p.hip.node(d=.172); q=p.S(n,g,p.vestc,d=0); inked(q,p.ppu,lambda line,dot:[line([(.172,.750),(.200,.782),(.240,.792),(.290,.776),(.322,.735)],.005),line([(.15,.64),(.25,.622),(.35,.632)],.006,taper=False),line([(.15,.54),(.25,.522),(.35,.532)],.006,taper=False)],p.vestc2); q.flags&=~CAST; n.sheet(flower(.268,.672,.036,.5),'#f2a7b5',d=.010,th=.004,ppu=p.ppu,wob=0,bevel=.5,flags=PUPPET); n.visible=False; return n      # it is a part of the vest: no shadow of its own on the scarf, and a flower as everywhere
+    g=blob([(.158,.40,1),(.160,.62),(.158,.735),(.180,.795),(.240,.812),(.300,.790),(.338,.735),(.345,.62),(.352,.40,1)]); n=p.hip.node(d=.172); q=p.S(n,g,p.vestc,d=0); inked(q,p.ppu,lambda line,dot:[line([(.172,.750),(.200,.782),(.240,.792),(.290,.776),(.322,.735)],.005),line([(.15,.64),(.25,.622),(.35,.632)],.006,taper=False),line([(.15,.54),(.25,.522),(.35,.532)],.006,taper=False)],p.vestc2); q.flags&=~CAST; n.sheet(flower(.268,.672,.036,.5),'#f2a7b5',d=.010,th=.004,ppu=p.ppu,wob=0,bevel=.5,flags=PUPPET); n.sheet(ell(.268,.672,.0092),'#f6d77a',d=.0135,th=.003,ppu=p.ppu,wob=0,flags=0).lm=190; n.visible=False; return n      # it is a part of the vest: no shadow of its own on the scarf, and a flower as everywhere
 class Trickle:
     """a pinch of loose snow runs off the roof: fine grains, one after the other, and a little white dust"""
     def __init__(s,S,x,z,d,t0,n=26,w=.10,seed=0,floor=.0,dur=.55):
@@ -297,6 +297,7 @@ class Frost:
 @shot('s6a',exp=1.08,sat=1.16)
 def s6a(c):
     """the first daylight. Three pictures: she walks to the gate (0), reads the tag and touches the place his forehead has polished (C1), goes on and ducks her head under the beam, as he always told her (C2)"""
+    c.spp=(16,64)      # blurred edges: fewer samples leave boiling sand
     S,R=lane6(c,ts=1.); C1,C2=29/12-1e-6,66/12-1e-6; TT,TL_=3.64,4.88; X0,X1,X2=-1.62,.04,.27
     for k in ('pharm','tofu','salon'): R[k].visible=False
     R['rice'].x=-4.31; W=wallside6(S); tr=kaki6(S,-1.55); sun=next(k for k in S.kids if hasattr(k,'disc')); sun.x,sun.z=.75,-1.45
@@ -400,7 +401,7 @@ class Fly:
     def __init__(s,S,text,times,mouth,spots,size=.23,d0=1.62,d1=.66,font='jua-400',ppu=520,lag=.15,arc=.16):
         s.L=[]; s.arc=arc; s.T=times; s.m=mouth; s.sp=spots; s.d0,s.d1,s.lag=d0,d1,lag
         for i,ch in enumerate(text):
-            g=affinity.scale(letter(ch,font),size,size,origin=(0,0)); n=S.node(); n.sheet(g.buffer(size*.06,quad_segs=8),'#fff1dc',d=0,ppu=ppu,wob=0,th=.014,round=.012); n.sheet(g,PERSIMMON,d=.02,ppu=ppu,wob=0,th=.02,round=.014,bevel=1.3,emi=PERSIMMON,glow=.14,glowlo=1.); n.visible=False; s.L.append(n)
+            g=affinity.scale(letter(ch,font),size,size,origin=(0,0)); n=S.node(); n.sheet(solid(g.buffer(size*.06,quad_segs=8),size*.036),'#fff1dc',d=0,ppu=ppu,wob=0,th=.014,round=.012); n.sheet(g,PERSIMMON,d=.02,ppu=ppu,wob=0,th=.02,round=.014,bevel=1.3,emi=PERSIMMON,glow=.14,glowlo=1.); n.visible=False; s.L.append(n)
             for q in n.sheets: q.flags|=PUPPET
     def hit(s,i): return s.T[i]+s.lag
     def set(s,t):

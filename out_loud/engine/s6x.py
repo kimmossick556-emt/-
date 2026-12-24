@@ -9,7 +9,7 @@ class Cry:
     def __init__(s,S,text,times,mouth,lamps,spots,d0=1.86,d1=1.05,ds=1.15,ppu=300,font='jua-400'):
         s.T,s.m,s.lamps,s.sp,s.d0,s.d1,s.ds=times,mouth,lamps,spots,d0,d1,ds; s.L=[]
         for i,ch in enumerate(text):
-            sz=spots[i][2]; g=affinity.scale(letter(ch,font),sz,sz,origin=(0,0)); n=S.node(); n.sheet(g.buffer(sz*.055,quad_segs=8),'#fff1dc',d=0,ppu=ppu,wob=0,th=.03,round=.02,emi='#fff1dc',glow=.14,glowlo=1.,flags=0); n.sheet(g,PERSIMMON,d=.045,ppu=ppu,wob=0,th=.045,round=.03,bevel=1.3,emi=PERSIMMON,glow=.16,glowlo=1.,flags=0); n.visible=False; s.L.append(n)
+            sz=spots[i][2]; g=affinity.scale(letter(ch,font),sz,sz,origin=(0,0)); n=S.node(); n.sheet(solid(g.buffer(sz*.055,quad_segs=8),sz*.036),'#fff1dc',d=0,ppu=ppu,wob=0,th=.03,round=.02,emi='#fff1dc',glow=.14,glowlo=1.,flags=0); n.sheet(g,PERSIMMON,d=.045,ppu=ppu,wob=0,th=.045,round=.03,bevel=1.3,emi=PERSIMMON,glow=.16,glowlo=1.,flags=0); n.visible=False; s.L.append(n)
     def hit(s,i): return s.T[i]+s.H
     def set(s,t):
         for i,n in enumerate(s.L):
@@ -17,7 +17,8 @@ class Cry:
             if u<0: continue
             x,z,sz,rot=s.sp[i]; lx,lz=s.lamps[i]; k0,k1=.15/sz,.44/sz
             if u<s.H: a=out(u/s.H,1.3); n.x,n.z,n.d=s.m[0]+(lx-s.m[0])*a,s.m[1]+(lz-s.m[1])*a+.06*math.sin(math.pi*a),s.d0+(s.d1-s.d0)*a; k=k0+(k1-k0)*a; n.rot=-35*(1-a)
-            else: b=clamp((u-s.H)/s.R); e=out(b,2.2); n.x,n.z,n.d=lx+(x-lx)*e,lz+(z-lz)*over(b,3.0),s.d1+(s.ds-s.d1)*e; k=k1+(1-k1)*over(b,2.2); n.rot=rot*e
+            else:      # the first letter waits a little for the camera, which is still on its way back: no letter ever leaves the picture
+                b=clamp((u-s.H)/s.R)**(1. if i else 2.4); e=out(b,2.2); n.x,n.z,n.d=lx+(x-lx)*e,lz+(z-lz)*over(b,(2.6,2.6,2.2)[i-1] if i else 1.4),s.d1+(s.ds-s.d1)*e; k=k1+(1-k1)*over(b,2.2 if i else 1.4); n.rot=rot*e
             v=max(0.,u-s.H-s.R); hop=sum(math.exp(-(t-q)*6)*math.sin((t-q)*16) for q in s.T[i+1:] if t>=q)
             n.sx=n.sz=k*(1+.05*hop); n.z+=.05*hop+.014*math.sin(v*2.1+i)*min(1,v); n.rot+=1.5*math.sin(v*2.6+i*1.4)*min(1,v)+2.5*hop
 @shot('s6c',exp=1.04,sat=1.16)
