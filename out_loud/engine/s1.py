@@ -158,7 +158,7 @@ class Bits:
             q.x=s.at[0]+vx*f; q.z=z; q.rot=r0+w*f; q.yaw=50*math.sin(u*9+r0); q.sx=q.sz=k*over(min(1,u/.10),1.2)*(1-smooth((u/L-.72)/.28))+1e-3
 def block(parent,ch,size,ppu=360,font='jua-400',d=0.,rim='#fff1dc',glow=.22):
     """one shouted letter as an object: the same paper as film.Shout"""
-    g=affinity.scale(letter(ch,font),size,size,origin=(0,0)); n=parent.node(d=d); n.sheet(g.buffer(size*.070,quad_segs=8).buffer(-size*.015),rim,d=0,ppu=ppu,wob=0,th=.02,round=.016,emi=rim,glow=glow*.55,glowlo=1.); n.sheet(g,PERSIMMON,d=.03,ppu=ppu,wob=0,th=.03,round=.02,bevel=1.3,emi=PERSIMMON,glow=glow,glowlo=1.); n.g=g
+    g=affinity.scale(letter(ch,font),size,size,origin=(0,0)); n=parent.node(d=d); n.sheet(solid(g.buffer(size*.070,quad_segs=8).buffer(-size*.015),size*.036),rim,d=0,ppu=ppu,wob=0,th=.02,round=.016,emi=rim,glow=glow*.55,glowlo=1.); n.sheet(g,PERSIMMON,d=.03,ppu=ppu,wob=0,th=.03,round=.02,bevel=1.3,emi=PERSIMMON,glow=glow,glowlo=1.); n.g=g
     for q in n.sheets: q.flags|=PUPPET
     return n
 
