@@ -46,7 +46,7 @@ def voices():
             if n in('s1a','s1c','s1e'): p=.12 if k=='h' else -.12
             y=pan(x,p)*g; r,s=ROOMS[room]; put(dry,y,t); put(wet[room],y*(s*(.55 if vo else 1.)),t); e=np.abs(x)*g; put(key if vo or k in 'nwclto' else keys,e.astype(np.float32),t)
     for n,id_,t in timeline.MEMORY:      # remembered, not heard: far away, without breath or edge
-        x,_=sf.read(VO+id_+'.wav'); y=pan(bp(bp(x,260,2300),320),.08)*db(-7.); put(dry,y*.40,S[n]+t); put(wet['mind'],y*.55,S[n]+t)
+        x,_=sf.read(VO+id_+'.wav'); y=pan(bp(bp(x,260,2300),320),.08)*db(-11.5); put(dry,y*.30,S[n]+t); put(wet['mind'],y*.75,S[n]+t)
     for k,(r,s) in ROOMS.items():
         if abs(wet[k]).max()>0: w=np.stack([oaconvolve(wet[k][:,c],r[:,c])[:NT] for c in range(2)],1); dry+=w.astype(np.float32)
     return dry,key,keys
@@ -106,10 +106,10 @@ EXTRA=[('s1a','pop',x,.9,-.1+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s1
     ('s3a','wind',3.55,.95,-.2),('s3a','paper',4.18,.45,-.2),('s3a','paper',4.50,.4,.1),('s3a','cloth',4.67,.8,-.1),('s3a','flutter',5.46,.8,.1),('s3a','whoosh',5.66,.4,.3),('s3a','cloth',5.17,.4,-.1),('s3a','flutter',6.20,.35,.4),('s3a','whoosh',8.00,.35,.6),
     ('s3b','lamp_off',_o[7],1.,-.25),('s3b','lamp_off',_o[10],1.,0.),('s3b','lamp_off',_o[11],1.,.25),
     ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2c','pen',3.02,.8,.35),
-    ('s3b','cloth',5.0,.22,0.),('s4e','paper',7.16,.25,.3),('s6e','bus_come',4.35,.8,.3),('s1e','gasp',.02,.45,.3),('s1a','tap',4.45,.3,-.6),('s6a','bump',3.67,.34,.08)]      # the last one: the bump of long ago, under the first bass note
+    ('s3b','cloth',5.0,.22,0.),('s4e','paper',7.16,.25,.3),('s6e','bus_come',4.35,.8,.3),('s1e','gasp',.02,.45,.3),('s1a','tap',4.45,.3,-.6),('s6a','bump',3.67,.55,.08)]      # the last one: the bump of long ago, under the first bass note
 FXG=5.   # all effects a little louder
 DIES={('s3a','wind'):(6.7,8.5),('s3a','flutter'):(6.7,8.4),('s3a','whoosh'):(8.15,8.60),('s6f','bus_go'):(1.3,2.75)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
-CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.,('s6a','bump'):420.}   # in s1g one must not know yet whether she laughs or cries
+CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.,('s6a','bump'):650.}   # in s1g one must not know yet whether she laughs or cries
 CHALK=dict(s4a=.50,s4b=.38)     # how long a chalk line is drawn, where the shot does not say it
 def lowpass(x,fc):
     from scipy.signal import butter,sosfiltfilt

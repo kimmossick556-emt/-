@@ -561,7 +561,8 @@ def s3d(c):
         else: u=p-TL; k=smooth(u/.17); m=smooth((u-.08)/.54); x,z,d=PX+.02*k+1.30*m,PZ+.25*k-.10*m,.17*k+.14*m; r=-8*k*(1-m)-10*m
         hs.x,hs.z,hs.d,hs.rot=x,z,.010+d,r; hs.visible=x<1.58; a=TI<=p<TI+.10; sq=(1-ramp(p,TL-.05,TL+.05)) if p>=TS else .5*a; hs.sz=1-.034*sq; hs.sx=1+.012*sq; grip.z=-.014*sq
         pr.n.visible=p>=TS
-        w=p-TS; j=math.exp(-w*13)*math.cos(w*45) if w>=0 else 0.; ev.d=.112+.012*max(0,j); ev.rot=1.2-.5*j; pp.rot=-1.4+.35*j         # the table feels it
+        # at first a corner of the envelope still looks out of the folded scarf, as in s3b; the cloth takes it along
+        w=p-TS; j=math.exp(-w*13)*math.cos(w*45) if w>=0 else 0.; kE=1-ramp(P0,G0+.03,G0+.38); ev.x=-.368-.012*kE; ev.z=-.01+.142*kE; ev.d=.112+.012*max(0,j); ev.rot=1.2-.5*j+17.5*kE; pp.rot=-1.4+.35*j         # the table feels it
         # left hand: counts the three letters, waits, goes from the first to its twin and on
         x,z=kf(p,*KL); hop=lambda a:math.sin(math.pi*clamp((p-a+.06)/.30)); far=clamp((p-2.90)/(T2[0]-.02-2.90))
         air=math.sin(math.pi*clamp((p-1.06)/.40))+.40*math.sin(math.pi*clamp((p-2.50)/.30))+math.sin(math.pi*far)+.45*sum(math.sin(math.pi*clamp((p-b+.17)/.17)) for b in T1[1:]+T2[1:]); lw.x,lw.z=x,z+.020*air; dn=smooth((x-.0)/.13); lw.d=.128-.112*dn+.05*air; lh.pitch=-3-27*dn
