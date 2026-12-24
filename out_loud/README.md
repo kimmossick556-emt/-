@@ -9,7 +9,7 @@
 
 | 폴더 | 내용 |
 |---|---|
-| `submit/` | 출품 글(작품명, 설명, 연출 의도, 사용 도구)과 제출 방법 |
+| `submit/` | 출품 글(작품명, 설명, 연출 의도, 사용 도구), 제출 방법, 썸네일, 자막, 제작 과정 그림 |
 | `docs/` | 공모전 요강 정리, 시나리오, 장면 목록 |
 | `audio/voice`, `audio/fx` | 고른 목소리와 효과음, 음절별 시각 |
 | `engine/` | 영화를 만드는 코드 전부 |
@@ -25,7 +25,7 @@
 | `s1.py` ~ `s7.py`, `s5r.py`, `s6x.py` | 장면 연출 44개 |
 | `score.py` | 음악 |
 | `mix.py`, `sounds.py`, `voices.py`, `eleven.py` | 소리 만들기와 섞기 |
-| `captions.py`, `assemble.py`, `poster.py` | 자막, 이어 붙이기, 썸네일 |
+| `captions.py`, `assemble.py`, `poster.py`, `making.py` | 자막, 이어 붙이기, 썸네일, 제작 과정 그림 |
 
 ## 다시 만들기
 
