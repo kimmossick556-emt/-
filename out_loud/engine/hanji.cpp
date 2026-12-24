@@ -29,8 +29,8 @@ static inline uint64_t hf(uint64_t h,const float*p,int n){for(int i=0;i<n;i++){f
 extern "C" {
 struct Sheet{ // keep in step with engine/stage.py
   float o[3],u[3],v[3]; float x0,z0,x1,z1; int alpha,color,ink,grain;
-  float rgb[3],inkrgb[3],emi[3],ergb[3]; float glowlo,trans; float gscale,gox,goz,grot,gcon,gbump; float bevel,warp,th,lm; int flags,seed; float gain; float pad;
-}; // flags: 1 casts shadow, 2 unlit, 4 additive, 8 no ambient occlusion on it, 16 no fog, 32 no shadow received, 64 puppet (its shadows live in their own layer), 128 no lens blur; pad = reach of its shadow, 0 = no limit
+  float rgb[3],inkrgb[3],emi[3],ergb[3]; float glowlo,trans; float gscale,gox,goz,grot,gcon,gbump; float bevel,warp,th,lm; int flags,seed; float gain; float pad; float front;
+}; // flags: 1 casts shadow, 2 unlit, 4 additive, 8 no ambient occlusion on it, 16 no fog, 32 no shadow received, 64 puppet (its shadows live in their own layer), 128 no lens blur; pad = reach of its shadow, 0 = no limit; front = is seen as if it stood this much nearer to us (place, size and sharpness stay; it is only covered and shaded by sheets that are brought to the front too)
 struct Light{float p[3],n[3],rgb[3];float r;int type;float cosp;float range;float amb;}; // type 0 area/point, 1 directional (p = direction to light, r = tan(angular radius))
 struct Cam{float pos[3],right[3],up[3],fwd[3];float tx,ty,ap,focus;};
 struct Cfg{int W,H,smin,smax;float var;float ambf[3],ambt[3];float ao,aor;float fog[3];float fogk,fog0;float bg[3];int frame;float clampv;};
@@ -81,7 +81,7 @@ extern "C" int hanji_render(const Sheet*sh,int n,const Light*li,int m,const Cam*
   T1=omp_get_wtime(); LCF++; vector<vector<vector<int>>> cast(n); // [sheet][2*light+layer]
   #pragma omp parallel for schedule(dynamic,2)
   for(int i=0;i<n;i++){ if(!q[i].lw)continue; const Sheet&s=sh[i]; cast[i].resize(2*(m+1)); if(s.flags&32)continue; V3 c[5]; for(int k=0;k<4;k++)c[k]=q[i].o+q[i].U*(k&1?s.x1:s.x0)+q[i].V*(k&2?s.z1:s.z0); c[4]=(c[0]+c[3])*.5f;
-    for(int l=0;l<=m;l++){ if(l<m&&li[l].rgb[0]+li[l].rgb[1]+li[l].rgb[2]<=0)continue; for(int j=0;j<n;j++)if(j!=i&&(sh[j].flags&1)&&hits(i,j,l,c,2.1f))cast[i][2*l+((sh[j].flags&64)?1:0)].push_back(j);} }
+    for(int l=0;l<=m;l++){ if(l<m&&li[l].rgb[0]+li[l].rgb[1]+li[l].rgb[2]<=0)continue; for(int j=0;j<n;j++)if(j!=i&&(sh[j].flags&1)&&!(s.front>0&&sh[j].front<=0)&&hits(i,j,l,c,2.1f))cast[i][2*l+((sh[j].flags&64)?1:0)].push_back(j);} }
   vector<uint64_t> G(n),LH(m); for(int i=0;i<n;i++){const Sheet&s=sh[i]; uint64_t h=hf(17,s.o,9); h=hf(h,&s.x0,4); h=mx(h,s.alpha>=0?TX[s.alpha]->uid:0); h=hf(h,&s.trans,1); h=hf(h,&s.pad,1); if(s.trans>0)h=hf(h,s.rgb,3); G[i]=h;}
   for(int l=0;l<m;l++){const Light&L=li[l]; float f[11]={L.p[0],L.p[1],L.p[2],L.n[0],L.n[1],L.n[2],L.r,(float)L.type,L.cosp,L.range,L.amb}; LH[l]=hf(91,f,11);}
   struct Slot{int s,l,ly;uint64_t base;LP b,prev;}; vector<Slot> todo; vector<vector<LP>> sl(n); vector<uint64_t> fk(n,0); const int BS=24; auto nb=[&](const S2&r){return (size_t)((r.lw+BS-1)/BS)*((r.lh+BS-1)/BS);};
@@ -134,16 +134,16 @@ extern "C" int hanji_render(const Sheet*sh,int n,const Light*li,int m,const Cam*
   const int TS=32; int tx=(W+TS-1)/TS,ty=(H+TS-1)/TS; vector<int> ord(n); for(int i=0;i<n;i++)ord[i]=i; std::sort(ord.begin(),ord.end(),[&](int a,int b){return q[a].depth<q[b].depth;});
   #pragma omp parallel for schedule(dynamic,2) collapse(2)
   for(int tj=0;tj<ty;tj++)for(int ti=0;ti<tx;ti++){ int x0=ti*TS,y0=tj*TS,x1=min(W,x0+TS),y1=min(H,y0+TS); vector<int> L; L.reserve(64); for(int i:ord){const S2&r=q[i]; if(r.bx1>=x0&&r.bx0<=x1&&r.by1>=y0&&r.by0<=y1)L.push_back(i);}
-    struct Hit{float t,x,z,a;int s,e;}; Hit hb[96];
+    struct Hit{float t,x,z,a;int s,e;float o;}; Hit hb[96];
     for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){ uint32_t sd=hsh((uint32_t)(y*W+x)*9781u+(uint32_t)cf->frame*26699u); float r1=u01(sd),r2=u01(sd+1),r3=u01(sd+2),r4=u01(sd+3); float ac[3]={0,0,0},a2=0,al=0;int ns=0;
       for(int si=0;si<cf->smax;si++){ float a=r1+si*.7548776662f,b=r2+si*.5698402909f,c=r3+si*.8191725134f,d=r4+si*.6710436067f; a-=floorf(a);b-=floorf(b);c-=floorf(c);d-=floorf(d);
         float jx=a<.5f?sqrtf(2*a)-1:1-sqrtf(2-2*a),jy=b<.5f?sqrtf(2*b)-1:1-sqrtf(2-2*b); float sx=((x+.5f+jx*.8f)/W*2-1)*cam->tx,sy=(1-(y+.5f+jy*.8f)/H*2)*cam->ty; V3 D0=cfw+cr*sx+cu*sy,DL=D0,OL=cp; if(cam->ap>0){float rr=sqrtf(c)*cam->ap,th=6.2831853f*d; V3 F=cp+D0*cam->focus; OL=cp+cr*(rr*cosf(th))+cu*(rr*sinf(th)); DL=(F-OL)*(1/cam->focus);}
         int nh=0; float tO=1e9f;
-        for(int i:L){const S2&r=q[i];const Sheet&s=sh[i]; const V3 D=(s.flags&128)?D0:DL,O=(s.flags&128)?cp:OL; float dn=dot(D,r.n); if(fabsf(dn)<1e-7f)continue; float t=(r.d0-dot(O,r.n))/dn; if(t<.05f||t>=tO)continue; V3 X=O+D*t-r.o; float lx=dot(X,r.uu),lz=dot(X,r.vv); float u=(lx-s.x0)*r.iw,v=(lz-s.z0)*r.ih; float al_=0; if(u>=0&&u<=1&&v>=0&&v<=1)al_=s.alpha>=0?sA(*TX[s.alpha],u,v,r.alod):1.f; int e=0;
+        for(int i:L){const S2&r=q[i];const Sheet&s=sh[i]; const V3 D=(s.flags&128)?D0:DL,O=(s.flags&128)?cp:OL; const float fr=s.front; float dn=dot(D,r.n); if(fabsf(dn)<1e-7f)continue; float t=(r.d0-dot(O,r.n))/dn; if(t<.05f||t-fr>=tO)continue; V3 X=O+D*t-r.o; float lx=dot(X,r.uu),lz=dot(X,r.vv); float u=(lx-s.x0)*r.iw,v=(lz-s.z0)*r.ih; float al_=0; if(u>=0&&u<=1&&v>=0&&v<=1)al_=s.alpha>=0?sA(*TX[s.alpha],u,v,r.alod):1.f; int e=0;
           if(al_<.5f&&s.th>0&&!(s.flags&4)){ // cut edge: look for the body of the sheet just behind the face
-            for(int k=1;k<=2;k++){float tt=(r.d0-r.side*s.th*k*.5f-dot(O,r.n))/dn; if(tt<=0||tt>=tO)continue; V3 Y=O+D*tt-r.o; float uu=(dot(Y,r.uu)-s.x0)*r.iw,vv=(dot(Y,r.vv)-s.z0)*r.ih; if(uu<0||uu>1||vv<0||vv>1)continue; float a3=s.alpha>=0?sA(*TX[s.alpha],uu,vv,r.alod):1.f; if(a3>al_+.25f&&nh<90){ if(al_>.004f)hb[nh++]={t,lx,lz,al_,i,0}; al_=a3;t=tt;lx=uu/r.iw+s.x0;lz=vv/r.ih+s.z0;e=1;break;}}}
-          if(al_<.004f)continue; if(nh<95)hb[nh++]={t,lx,lz,al_,i,e}; if(al_>.995f&&!(s.flags&4)&&t<tO)tO=t; }
-        if(nh>1)std::sort(hb,hb+nh,[](const Hit&a,const Hit&b){return a.t<b.t;});
+            for(int k=1;k<=2;k++){float tt=(r.d0-r.side*s.th*k*.5f-dot(O,r.n))/dn; if(tt<=0||tt-fr>=tO)continue; V3 Y=O+D*tt-r.o; float uu=(dot(Y,r.uu)-s.x0)*r.iw,vv=(dot(Y,r.vv)-s.z0)*r.ih; if(uu<0||uu>1||vv<0||vv>1)continue; float a3=s.alpha>=0?sA(*TX[s.alpha],uu,vv,r.alod):1.f; if(a3>al_+.25f&&nh<90){ if(al_>.004f)hb[nh++]={t,lx,lz,al_,i,0,t-fr}; al_=a3;t=tt;lx=uu/r.iw+s.x0;lz=vv/r.ih+s.z0;e=1;break;}}}
+          if(al_<.004f)continue; if(nh<95)hb[nh++]={t,lx,lz,al_,i,e,t-fr}; if(al_>.995f&&!(s.flags&4)&&t-fr<tO)tO=t-fr; }
+        if(nh>1)std::sort(hb,hb+nh,[](const Hit&a,const Hit&b){return a.o<b.o;});
         float T=1,C[3]={0,0,0};
         for(int h=0;h<nh&&T>.004f;h++){const Hit&k=hb[h];const Sheet&s=sh[k.s];const S2&r=q[k.s]; float u=(k.x-s.x0)*r.iw,v=(k.z-s.z0)*r.ih; float col[3]={s.rgb[0],s.rgb[1],s.rgb[2]}; if(k.e){col[0]=s.ergb[0];col[1]=s.ergb[1];col[2]=s.ergb[2];} float gv=1,nx=0,nz=0;
           if(s.color>=0&&!k.e){float o[4]; const Tex&t=*TX[s.color]; if(t.c==4)sC<4>(t,u,v,r.ilod,o);else sC<3>(t,u,v,r.ilod,o); for(int e=0;e<3;e++)col[e]*=o[e]*o[e];}

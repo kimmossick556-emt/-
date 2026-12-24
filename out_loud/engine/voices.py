@@ -73,6 +73,16 @@ def finish(x,sr,db=-20.):
     """trim, gentle high-pass, level to a common loudness, soft ends"""
     from scipy.signal import butter,sosfiltfilt
     x=sosfiltfilt(butter(2,75,'hp',fs=sr,output='sos'),x); e=np.convolve(np.abs(x),np.ones(480)/480,'same'); on=np.nonzero(e>.008)[0]; i0=max(0,on[0]-int(.03*sr)); i1=min(len(x),on[-1]+int(.12*sr)); x=x[i0:i1]; k=e[i0:i1]>.02; r=np.sqrt((x[k]**2).mean()); x=x*10**(db/20)/r; n=int(.012*sr); x[:n]*=np.linspace(0,1,n); m=int(.06*sr); x[-m:]*=np.linspace(1,0,m); return x,i0/sr
+# syllable times measured in the spectrogram of the finished clips. The alignment of the voice service was up to 1 s late here (a drawn-out or whispered syllable, a pause it did not notice), and mouths, letters and lamps follow this table
+FIXED=dict(h2=[(.027,.20),(.27,.79)],                                                                                     # 여탕
+ h4=[(.03,.27),(.28,.58),(.61,.79),(.80,.97),(1.00,1.35)],                                                   # 식후 삼십 분
+ w7=[(.03,.22),(.22,.38),(.39,.49),(.49,.95),(.95,1.17),(1.18,1.42),(1.65,1.80),(1.82,2.03),(2.03,2.16),(2.17,2.28),(2.28,2.46),(2.47,3.35)],      # 뭐라고요 내가 귀가 어두워서
+ o1=[(.00,.03),(.03,.17),(.18,.33),(.34,.55),(.56,.70),(.71,.90)],                                                      # (저) 고맙습니다: the first word is swallowed
+ l3=[(.03,.26),(.27,.95),(1.58,1.68),(1.69,1.77),(1.77,1.85),(1.85,2.09),(2.09,2.17),(2.17,2.29)],                      # 많이 시끄러웠지요
+ n15=[(.05,.22),(.23,.70),(.89,.98),(.99,1.13),(1.14,1.30),(1.33,1.75),(1.98,2.10),(2.12,2.21),(2.22,2.41),(2.46,2.52),(2.53,2.79)])     # 여보 이제 나도 시끄럽지요
+def corrected(info):
+    for k,m in FIXED.items(): c=info[k]['chars']; assert len(c)==len(m),k; info[k]['chars']=[(q[0],a,b) for q,(a,b) in zip(c,m)]
+    return info
 def export():
     info={}
     for g,t in PICK.items():
@@ -93,7 +103,7 @@ def export():
     x,sr=sf.read(f'{OUT}/w2.wav'); i=info['w2']; c=i['chars']; cutlen=max(0,c[1][1]-1.9); m=c[1][1]-.35; a_,b_=int((m-cutlen)*sr),int(m*sr); f=int(.03*sr); y=np.concatenate([x[:a_],x[a_:a_+f]*np.linspace(1,0,f)+x[b_:b_+f]*np.linspace(0,1,f),x[b_+f:]]); sf.write(f'{OUT}/w2.wav',y.astype(np.float32),sr,subtype='PCM_16'); i['dur']=round(len(y)/sr,3); i['chars']=[c[0]]+[(q,round(a-cutlen,3),round(b-cutlen,3)) for q,a,b in c[1:]]
     # the call that breaks off: only three syllables
     x,sr=sf.read(f'{OUT}/h1.wav'); i=info['h1']; n=int((i['chars'][3][1]-.05)*sr); y=x[:n].copy(); f=int(.05*sr); y[-f:]*=np.linspace(1,0,f); sf.write(f'{OUT}/h1x.wav',y.astype(np.float32),sr,subtype='PCM_16'); info['h1x']=dict(text='행! 복! 약!',dur=round(n/sr,3),chars=i['chars'][:3])
-    json.dump(info,open(OUT+'/lines.json','w'),ensure_ascii=False,indent=0); return info
+    json.dump(corrected(info),open(OUT+'/lines.json','w'),ensure_ascii=False,indent=0); return info
 def analyse(x,sr):
     s=parselmouth.Sound(x,sr); f=s.to_pitch(None,75,600).selected_array['frequency']; f=f[f>0]; r=20*np.log10(np.sqrt((x**2).mean())+1e-9); return dict(dur=round(len(x)/sr,2),f0=int(np.median(f)) if len(f) else 0,rms=round(r,1),peak=round(float(abs(x).max()),2))
 if __name__=='__main__':

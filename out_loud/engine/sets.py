@@ -26,6 +26,9 @@ def stampmark(p,x=0,z=0,s=.16,t=0.,d=.004,seed=NAMESEED):
 def sealstick(p,s=1.):
     """the wooden name seal, held upright"""
     n=p.node(sx=s,sz=s); n.sheet(rrect(-.055,0,.11,.30,.03),'#a4673c',d=0,th=.09,bevel=1.5,round=.03,ppu=700); n.sheet(rrect(-.058,-.012,.116,.05,.008),'#7c2f22',d=.012,th=.09,ppu=700); n.sheet(ell(-.02,.2,.008,.05),'#d79a66',d=.012,th=0,ppu=700,flags=0); return n
+def capsule(x=0.,z=.215,L=.205,w=.088,a=35.,line=.011):
+    """the sign of the pharmacy bag: a capsule like the one she takes. returns (red half, outline). No cross: a red cross on white is a protected emblem"""
+    R=lambda g:move(g,x,z,a); b=rrect(-L/2,-w/2,L,w,w/2-1e-4); red=clip(b.buffer(-line*.5),box(0,-1,1,1)); return R(red),R(union(cut(b.buffer(line*.5),b.buffer(-line*.5)),rrect(-line/2,-w/2,line,w,0)))
 def medicine(p,ppu=560,w=.50,h=.64,blank=False):
     """pharmacy paper bag. The printed side can not be read by her, only the digits. n.set(t)"""
     n=p.node(); g=poly([(-w/2,-h/2),(w/2,-h/2),(w/2+.008,h/2-.05),(w/2-.02,h/2),(-w/2+.02,h/2),(-w/2-.008,h/2-.05)]); q=n.face=n.sheet(g,'#fbf8f0',d=0,th=.03,ppu=ppu,bevel=1.1); n.sheet(rrect(-w/2+.01,h/2-.075,w-.02,.012,.004),'#ddd6c8',d=.004,th=0,flags=0,ppu=ppu)
@@ -35,7 +38,7 @@ def medicine(p,ppu=560,w=.50,h=.64,blank=False):
         for txt,f,sz,z,sd in (('식후 30분','jua-400',.125,-.01,5),('행복약국','jua-400',.075,-.235,3)): m=np.maximum(m,glyph.text((W,H),txt,f,sz*R,t,seed=sd,y=Z(z)))
         q.ink=mask_tex(m); q.inkcolor=lin('#2b4a7c')
     n.set=set_
-    if not blank: n.sheet(union(rrect(-.03,.135,.06,.17,.006),rrect(-.085,.19,.17,.06,.006)),'#c8402f',d=.006,th=.003,ppu=ppu); set_(0.)
+    if not blank: red,line=capsule(); n.sheet(red,'#c8402f',d=.006,th=.003,ppu=ppu,wob=.001); n.sheet(line,'#2b4a7c',d=.007,th=.002,ppu=ppu,wob=.001); set_(0.)
     return n
 def notebook(p,w=.30,h=.05,color='#5d7fb0',ppu=300): n=p.node(); n.sheet(rrect(-w/2,0,w,h,.008),color,d=0,th=.2,ppu=ppu); n.sheet(rrect(-w/2+.006,h*.25,w-.03,h*.5,0),'#f5efe0',d=.004,th=0,flags=0,ppu=ppu); return n
 def scarf_hung(p,ppu=420,s=1.):

@@ -33,6 +33,14 @@ for k,v in dict(lane='s1a s1b s1d s1e s1g s2e s3a s3b s3c s4d s4f s5e s5f s5i',b
 # voice levels relative to the common -20 dB of the clips
 VG=dict(n=0.,w=-.5,h=0.,c=-2.5,t=-2.,g=-6.,o=-3.,l=-.5); VX=dict(h7=-15.,n6a=-.5,n6b=-.5,w3=-3.5,w2=1.5,w4=-.5,h6=-3.,h1=1.5,w5=2.5,w6=1.5,h2=1.5,h4=1.,h5=1.,w7=.5,w9=0.,l3=.5)
 SPOKEN=('n15',)      # her last line is no longer a thought: she says it aloud into the snow
+# In six lines the recording runs up to a quarter of a second ahead of the picture: the alignment had put a syllable too late, and letters, lamps and mouths were drawn after it. Every one of these syllables stands between two silences,
+# so it is moved as a whole to the moment its letter lights up. {clip: [(cut in the recording, how much later everything after it is heard), ...]}; the recordings themselves stay as they are
+MOVE=dict(h1=[(.752,.25),(1.36,.21),(2.10,.04)],h1x=[(.752,.25),(1.36,.21)],w2=[(1.30,.22),(2.80,.07)],w3=[(1.00,.20),(2.10,0.)],w5=[(.80,.217),(1.70,.132),(2.70,.142)],w9=[(1.088,.09)])
+def moved(id_,x):
+    if id_ not in MOVE: return x
+    c=[0.]+[a for a,_ in MOVE[id_]]+[len(x)/SR]; y=np.zeros(len(x)+int(.3*SR),x.dtype)
+    for a,b,q in zip(c[:-1],c[1:],[0.]+[d for _,d in MOVE[id_]]): i,j=int(round(a*SR)),min(len(x),int(round(b*SR))); u=fade(x[i:j],.004 if i else 0,.004 if j<len(x) else 0); k=i+int(round(q*SR)); y[k:k+len(u)]+=u
+    return y
 def voices():
     dry=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}; key=np.zeros(NT,np.float32); keys=np.zeros(NT,np.float32)
     for n,d,q in timeline.TL:
@@ -43,6 +51,7 @@ def voices():
             if vo: x=x+.18*bp(bp(x,None,260),110)                                                  # closeness
             if id_=='h7': x=bp(x,250,3800)
             if id_=='w5': x=x*np.interp(np.arange(len(x))/SR,(2.93,2.97),(1.,1.4)).astype(np.float32)      # the last syllable was the weakest in the recording; in the picture it is the biggest
+            x=moved(id_,x)
             p={'c':.30,'g1':-.4,'g2':.35,'g3':-.15,'g4':.55,'t':-.3,'o':-.25}.get(id_,{'c':.30,'t':-.3,'o':-.25}.get(k,0.)); 
             if n in('s1a','s1c','s1e'): p=.12 if k=='h' else -.12
             y=pan(x,p)*g; r,s=ROOMS[room]; put(dry,y,t); put(wet[room],y*(s*(.55 if vo else 1.)),t); e=np.abs(x)*g; put(key if vo or k in 'nwclto' else keys,e.astype(np.float32),t)

@@ -57,7 +57,7 @@ def polys(g): return [p for p in (g.geoms if hasattr(g,'geoms') else [g]) if p.g
 _so=os.path.join(HERE,'hanji.so')
 if not os.path.exists(_so) or os.path.getmtime(_so)<os.path.getmtime(os.path.join(HERE,'hanji.cpp')): os.system(f'"{HERE}/build.sh" >/dev/null')
 F=C.c_float; I=C.c_int; lib=C.CDLL(_so)
-class CS(C.Structure): _fields_=[('o',F*3),('u',F*3),('v',F*3)]+[(k,F) for k in ('x0','z0','x1','z1')]+[(k,I) for k in ('alpha','color','ink','grain')]+[(k,F*3) for k in ('rgb','inkrgb','emi','ergb')]+[(k,F) for k in ('glowlo','trans','gscale','gox','goz','grot','gcon','gbump','bevel','warp','th','lm')]+[('flags',I),('seed',I),('gain',F),('pad',F)]
+class CS(C.Structure): _fields_=[('o',F*3),('u',F*3),('v',F*3)]+[(k,F) for k in ('x0','z0','x1','z1')]+[(k,I) for k in ('alpha','color','ink','grain')]+[(k,F*3) for k in ('rgb','inkrgb','emi','ergb')]+[(k,F) for k in ('glowlo','trans','gscale','gox','goz','grot','gcon','gbump','bevel','warp','th','lm')]+[('flags',I),('seed',I),('gain',F),('pad',F),('front',F)]
 class CL(C.Structure): _fields_=[('p',F*3),('n',F*3),('rgb',F*3),('r',F),('type',I),('cosp',F),('range',F),('amb',F)]
 class CC(C.Structure): _fields_=[('pos',F*3),('right',F*3),('up',F*3),('fwd',F*3),('tx',F),('ty',F),('ap',F),('focus',F)]
 class CG(C.Structure): _fields_=[('W',I),('H',I),('smin',I),('smax',I),('var',F),('ambf',F*3),('ambt',F*3),('ao',F),('aor',F),('fog',F*3),('fogk',F),('fog0',F),('bg',F*3),('frame',I),('clampv',F)]
@@ -102,7 +102,7 @@ class Sheet:
         if rect is not None: s.alpha,s.b=None,rect
         else: s.g=handcut(g,wob,step,s.seed); s.alpha,s.b=shape_tex(s.g,ppu,round)
         s.color=lin(color); s.trans,s.emi,s.glow,s.glowlo=trans,lin(emi) if emi else (0,0,0),glow if emi else 0.,glowlo; s.edge=lin(edge) if edge else mix(color,'#efe6d2',.42); s.grain=s.seed%3 if grain is None else grain
-        s.gscale,s.gcon,s.gbump,s.bevel,s.th,s.lm,s.flags,s.warp,s.gain=gscale,gcon,gbump,bevel,th,lm,flags,warp,gain; s.ink,s.inkcolor,s.tex=ink,lin(inkcolor),tex; s.reach=(.22 if th<=.0065 else 0.) if reach is None else reach; r=np.random.default_rng(s.seed); s.go=(r.random(),r.random(),r.uniform(0,6.28))
+        s.gscale,s.gcon,s.gbump,s.bevel,s.th,s.lm,s.flags,s.warp,s.gain=gscale,gcon,gbump,bevel,th,lm,flags,warp,gain; s.ink,s.inkcolor,s.tex=ink,lin(inkcolor),tex; s.reach=(.22 if th<=.0065 else 0.) if reach is None else reach; s.front=0.; r=np.random.default_rng(s.seed); s.go=(r.random(),r.random(),r.uniform(0,6.28))
 def _rot(x=0,z=0,d=0,rot=0,yaw=0,pitch=0,sx=1,sz=1):
     r,y,p=map(math.radians,(rot,yaw,pitch)); cr,sr,cy,sy,cp,sp=math.cos(r),math.sin(r),math.cos(y),math.sin(y),math.cos(p),math.sin(p)
     R=np.array([[cr,-sr,0],[sr,cr,0],[0,0,1.]]); P=np.array([[1,0,0],[0,cp,-sp],[0,sp,cp]]); Y=np.array([[cy,0,-sy],[0,1,0],[sy,0,cy]]); M=np.eye(4); M[:3,:3]=Y@P@R@np.diag([sx,sz,1]); M[:3,3]=(x,z,d); return M
@@ -131,7 +131,7 @@ class Stage(Node):
             for q in nd.sheets:
                 if not q.visible: continue
                 K=M@_rot(q.x,q.z,q.d,q.rot,q.yaw,q.pitch,q.sx,q.sz); U,V,o=K[:3,0],K[:3,1],K[:3,3]; c=CS(); c.o[:]=_w(o);c.u[:]=_w(U);c.v[:]=_w(V); c.x0,c.z0,c.x1,c.z1=q.b; c.alpha=q.alpha.id if q.alpha else -1; c.color=q.tex.id if q.tex else -1; c.ink=q.ink.id if q.ink else -1; c.grain=grain(q.grain).id if q.grain>=0 else -1
-                c.rgb[:]=q.color;c.inkrgb[:]=q.inkcolor;c.ergb[:]=q.edge;c.emi[:]=[e*q.glow for e in q.emi]; c.glowlo,c.trans,c.gscale,c.gcon,c.gbump,c.bevel,c.warp,c.th,c.lm,c.gain=q.glowlo,q.trans,q.gscale,q.gcon,q.gbump,q.bevel,q.warp,q.th,q.lm,q.gain; c.gox,c.goz,c.grot=q.go; c.flags,c.seed,c.pad=q.flags,q.seed,q.reach; Q.append(c); keep.append(q)
+                c.rgb[:]=q.color;c.inkrgb[:]=q.inkcolor;c.ergb[:]=q.edge;c.emi[:]=[e*q.glow for e in q.emi]; c.glowlo,c.trans,c.gscale,c.gcon,c.gbump,c.bevel,c.warp,c.th,c.lm,c.gain=q.glowlo,q.trans,q.gscale,q.gcon,q.gbump,q.bevel,q.warp,q.th,q.lm,q.gain; c.gox,c.goz,c.grot=q.go; c.flags,c.seed,c.pad,c.front=q.flags,q.seed,q.reach,q.front; Q.append(c); keep.append(q)
             for l in nd.lights:
                 if l.power<=1e-5: continue
                 c=CL(); p=M@np.array([l.x,l.z,l.d,1.]); 

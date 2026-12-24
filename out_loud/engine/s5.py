@@ -332,7 +332,7 @@ def s5d(c):
     c.snd('cloth',LOOK+2.62,.35,0,'he lifts the hat he holds, felt and coat'); c.snd('cloth',LOOK+T[10]-.30,.6,.1,'coat sleeve, the hat swings up'); c.snd('cloth',LOOK+HATON,.45,0,'felt hat set on a head, soft and dull'); c.snd('cloth',LOOK+CUP-.12,.5,-.2,'sleeve: a hand goes up behind the ear')
     c.snd('cloth',LOOK+.0,.22,-.6,'her bandage, heard through the door'); c.snd('cloth',LOOK+1.05,.18,-.6,'her bandage, through the door'); c.snd('cloth',LOOK+T[13]-.05,.24,-.6,'her bandage again, very quiet: his ears are perfectly good')
     def up(t):
-        t=t*.40 if t<1.0 else t-LOOK; p=twos(t); wind=2*math.pi*1.15*p+2*math.pi*1.15*LOOK*min(1.,p/.4); busy=1-ramp(p,2.2,3.0)
+        wind=2*math.pi*1.15*(twos(t-LOOK)+LOOK); t=t*.40 if t<1.0 else t-LOOK; p=twos(t); busy=1-ramp(p,2.2,3.0)
         # he: a small step back from the gap; at the end he leans to it again and his half smile comes into the light
         back=ramp(p,2.30,2.95); m.root.x=.300+.085*back-.034*ramp(p,T[18]-.02,T[20]+.30)-.010*ramp(p,END+.1,END+1.1); tilt=kf(p,(0,-1.5),(1.55,-1.),(2.3,-3.),(2.75,-1.),(3.3,-2.5),(3.6,1.),(HATON,1.),(HATON+.08,-1.5),(HATON+.22,1.),(T[13]+.10,5.),(CUP-.05,6.),(CUP+.08,9.),(T[18],8.),(T[20],9.5),(END+.30,9.3),(LOW+.34,10.8),(UP,10.8),(UP+.30,10.2),(DUR,10.1)); m.neck.rot=tilt+.35*math.sin(p*2.1); m.hip.sz=1+.005*math.sin(p*2.0)-.006*ramp(p,1.7,2.3)+.006*ramp(p,3.2,3.5)+.006*ramp(p,END+.05,END+.75)-.007*ramp(p,LOW+.1,UP+.1); m.head.pitch=kf(p,(1.5,0.),(2.2,6.),(2.6,6.),(2.9,11.),(3.3,11.),(HATON,3.),(HATON+.3,0.)); m.neck.z=1.265-.010*ramp(p,1.6,2.3)+.012*ramp(p,3.3,3.9)
         # face

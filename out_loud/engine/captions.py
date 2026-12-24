@@ -7,7 +7,7 @@ CAP=dict(w4='영희… 씨.',n1='당신은 참 시끄러운 사람이었어요.'
 FULL=dict(l3='많이… 시끄러웠지요?',h1='행! 복! 약! 국!',h2='여탕!',h7='두부! 쌀! 국밥!',h4='식후 삼십 분!',h5='머리 조심!',h1x='행! 복! 약!',g1='기역!',w2='김…|영…|희.',w4='영희… 씨.|천천히… 읽어요.|나는 이제…|바쁠 일이 없으니.',w5='행! 복! 약! 국!',w6='일 번, 기차역!|이 번, 시장!|삼 번, 은행!',w8='시끄러운 당신.',w9='이 영상은 생성형 AI 기반으로 만들어졌습니다')
 HIS=('h','l')
 SHIFT=dict(n5=330,w4=200)      # moved to the right: under her hands nothing may hide the bandage, and the first word of the letter stays clear of the envelope
-ON={('w4','나는 이제…'):.58,('w3','국.'):-.20,('w2','영…'):-.21}      # seconds: parts that begin later or earlier in the recording than the alignment says
+ON={('w4','나는 이제…'):.58}      # seconds: a part that begins later in the recording than the alignment says
 INK=('n13',)      # written on light paper: dark ink instead of light letters
 def cues(full=False):
     """[(start, end, text, who)]"""

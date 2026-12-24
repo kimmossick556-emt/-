@@ -446,9 +446,12 @@ def s5e(c):
     return up
 # ================================================================ s5h
 def blankbag(p,ppu=760):
-    """the back of the pharmacy bag: crumpled white paper. The print of the other side shines through, pale and mirrored: a red cross and "식후 30분" """
+    """the back of the pharmacy bag: crumpled white paper. The print of the other side shines through, pale and mirrored: the capsule and "식후 30분" """
     n=medicine(p,ppu=ppu,blank=True); n.sheets.pop(1); q=n.sheets[0]; q.color=lin('#fffdf6'); n.sheet(poly([(-.249,-.318),(.249,-.318),(.196,-.246),(-.196,-.246)]),'#f8f4ea',d=.004,th=.004,ppu=ppu,wob=.001,flags=0)
-    W,H,Z=500,600,1000; m=glyph.text((W,H),'식후 30분','jua-400',.125*Z,1.,seed=5,y=H/2+.01*Z)[:,::-1]; k=np.zeros((H,W),np.float32); cv2.rectangle(k,(W//2-30,H//2-305),(W//2+30,H//2-135),1,-1); cv2.rectangle(k,(W//2-85,H//2-250),(W//2+85,H//2-190),1,-1)
+    W,H,Z=500,600,1000; m=glyph.text((W,H),'식후 30분','jua-400',.125*Z,1.,seed=5,y=H/2+.01*Z)[:,::-1]; k,o=[np.zeros((H,W),np.float32) for _ in range(2)]
+    for a,g in zip((k,o),capsule()):
+        for q_ in polys(g): cv2.fillPoly(a,[np.round([(W/2-x*Z,H/2-z*Z) for x,z in r_.coords]).astype(np.int32) for r_ in (q_.exterior,*q_.interiors)],1)
+    m=np.maximum(m,o)
     for a,cl,u in ((m,'#2b4a7c',.40),(k,'#c8402f',.42)): h=n.sheet(None,cl,rect=(-W/2/Z,-H/2/Z,W/2/Z,H/2/Z),d=.0035,th=0,flags=0); h.alpha=mask_tex(cv2.GaussianBlur(np.ascontiguousarray(a,np.float32),(0,0),4.)*u)
     inked(q,ppu,lambda line,dot:[line([(-.245,.02),(-.205,.035),(-.180,.012)],.0035),line([(-.245,-.06),(-.215,-.045)],.003),line([(.245,.03),(.205,.052)],.0035),line([(.245,-.05),(.21,-.03),(.19,-.05)],.003)],'#cfc6b4'); return n
 ROOM5=dict(hb=(.83,2.50),w=(-1.02,1.25),table=(-.21,1.75),lamp=(-.245,-.66),sees=.46,pill_at_lips=.95,shout=1.10,pill_stops=1.13,pill_down=(2.45,2.85),smiles=2.66)      # ROOM1 of s1f, 2.0 s later, seen from his place: he is near and large on the right, she sits across the table
@@ -593,7 +596,7 @@ def s5i(c):
         aL.set(*kf(p,(2.03,AIR),(2.17,BROW),(FO+.04,BROW),(FO+.24,TEMPLE),(FO+.50,CHEEK))); aR.set(*kf(p,(2.03,FLY),(2.20,SIDE),(2.45,KNEE)))
         hatjump(h,u,h=.17,T=.44,tilt=-16); h.hat.rot+=(5+4*f)*(p>=2.2); h.hat.z+=.022*(p>=2.2); lump.visible=p>FO; lx_,lz_,_=ball(-.055,.338,h.R,h.ZC,math.radians(h.turn*h.DEG),h.nod*.05); lump.x,lump.z=lx_,lz_
         # ---------- she follows two steps behind. s1g showed her face until the bump and then her back; from this side it is the other way round: her back, a start, and then she turns to the wall and we see what she hid
-        xw=XW(p); ta=ramp(p,1.93,2.20,clamp); w.root.visible=ta<.5; v.root.visible=not w.root.visible; w.root.x=xw; w.root.sx=max(.40,math.cos(math.pi*ta)); v.root.sx=max(.40,-math.cos(math.pi*ta))
+        xw=XW(p); ta=ramp(p,1.95,2.10,clamp); w.root.visible=ta<.5; v.root.visible=not w.root.visible; w.root.x=xw; w.root.sx=max(.40,math.cos(math.pi*ta)); v.root.sx=max(.40,-math.cos(math.pi*ta))
         if p<1.66: walk(w,p,DW(p),step=.30,sway=3.4,lift=.045,legs=18)
         else: stand(w)
         up_=ramp(p,.92,1.04)-ramp(p,1.30,1.42); hop=math.sin(math.pi*clamp((u-.02)/.18)) if after else 0.; w.root.z=.045*hop; w.neck.z=.80+.012*hop+.010*up_-.012*(p>=1.62)*(not after); w.neck.x=-.012; w.neck.rot=1.5+4.5*up_-3.*hop; w.hip.rot-=1.5
@@ -612,4 +615,6 @@ def s5i(c):
         key.power=1.7+.5*joy; kw.power=1.0+.2*joy; lamp.power=4.6+2.6*joy; pool.power=.35+2.0*joy; key.x=-.2+.1*joy; key.z=1.75-.35*joy; c.grade=dict(warm=.55*joy)
         z=ramp(t,1.85,3.75,smoother); q=ramp(t,0.,1.85,lambda e:clamp(e)*(1.5-.5*clamp(e)**2)); jolt=.014*spring(t-BU,7.,9.) if t>BU else 0.; X_=.72-.36*q-.14*z; look(S,X_,1.24-.22*z,6.95-1.40*z-.05*ramp(t,3.7,c.dur),X_,1.26-.27*z+jolt,1.3,fov=33,ap=.02,focus=5.4-1.62*z)
         cm=S.cam; k_=(cm['d']-2.55)/(cm['d']-FD); FR.x,FR.z,FR.d=cm['x']*(1-k_),cm['z']*(1-k_),2.55-FD; FR.sx=FR.sz=k_
+        for n,_ in m.root.walk():      # he goes through the gate, but sign and beam must not cut his pointing hand and his face in two: he is always seen in front of them
+            for q in n.sheets: q.front=.85
     return up
