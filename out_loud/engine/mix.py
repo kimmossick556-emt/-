@@ -81,7 +81,7 @@ def bank():
     B['bus_come']=([fade(fxload('bus_come')[int(2.4*SR):],.9,.5)],-20); B['bus_go']=([fade(fxload('bus_go')[int(1.0*SR):],.25,1.6)],-20); B['rain']=([fade(fxload('amb_rain'),.3,.6)],-30); B['tap']=([bp(q,150,3500) for q in cutouts('stamp',post=.12)],-26)
     for k,a,b,l in (('sigh',.18,1.15,-31),('puff',.28,1.20,-31),('gasp',.0,.95,-29),('breath',.92,1.80,-34),('sniff',.78,2.35,-29),('chuckle',.70,2.10,-25)): B[k]=([fade(fxload(k)[int(a*SR):int(b*SR)],.02,.12)],l)
     g=ROOT+'/audio/voice/giggle.wav'
-    if os.path.exists(g): B['giggle']=([st(sf.read(g)[0])],-22)
+    if os.path.exists(g): q=st(sf.read(g)[0]); B['giggle']=([q],-22); B['titter']=([fade(q[int(2.52*SR):int(3.27*SR)],.02,.08)],-22)      # a few notes of the same laugh
     r=np.random.default_rng(3); t=np.arange(int(.9*SR))/SR; B['chime']=([st(sum(np.sin(2*np.pi*f*t)*np.exp(-t*k)*a for f,k,a in ((1760,5,.5),(2637,7,.25),(3520,9,.15))))],-28)
     t=np.arange(int(.35*SR))/SR; B['gulp']=([st(np.sin(2*np.pi*np.cumsum(180+160*np.exp(-t*30))/SR)*np.exp(-((t-.06)/.05)**2))],-30)
     t=np.arange(int(5.9*SR))/SR; hum=sum(v*np.sin(2*np.pi*f*t+.7*i)*(1+.25*np.sin(2*np.pi*(.23+.07*i)*t+i)) for i,(f,v) in enumerate(((60,.45),(120,1.),(180,.22),(240,.40),(360,.16),(480,.10)))); B['hush']=([fade(st(hum),.7,1.4)],-45)   # many old lamps humming
@@ -106,7 +106,7 @@ EXTRA=[('s1a','pop',x,.9,-.1+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s1
     ('s3a','wind',3.55,.95,-.2),('s3a','paper',4.18,.45,-.2),('s3a','paper',4.50,.4,.1),('s3a','cloth',4.67,.8,-.1),('s3a','flutter',5.46,.8,.1),('s3a','whoosh',5.66,.4,.3),('s3a','cloth',5.17,.4,-.1),('s3a','flutter',6.20,.35,.4),('s3a','whoosh',8.00,.35,.6),
     ('s3b','lamp_off',_o[7],1.,-.25),('s3b','lamp_off',_o[10],1.,0.),('s3b','lamp_off',_o[11],1.,.25),
     ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2c','pen',3.02,.8,.35),
-    ('s3b','cloth',5.0,.22,0.),('s4e','paper',7.16,.25,.3),('s6e','bus_come',4.35,.8,.3),('s1e','gasp',.02,.45,.3),('s1a','tap',4.45,.3,-.6),('s6a','bump',3.67,.55,.08)]      # the last one: the bump of long ago, under the first bass note
+    ('s3b','cloth',5.0,.22,0.),('s4e','paper',7.16,.25,.3),('s6e','bus_come',4.35,.8,.3),('s1e','gasp',.02,.45,.3),('s1a','tap',4.45,.3,-.6),('s6c','cloth',7.90,.30,-.1),('s6c','titter',8.27,1.9,-.1),('s6a','bump',3.67,.55,.08)]      # the last one: the bump of long ago, under the first bass note
 FXG=5.   # all effects a little louder
 DIES={('s3a','wind'):(6.7,8.5),('s3a','flutter'):(6.7,8.4),('s3a','whoosh'):(8.15,8.60),('s6f','bus_go'):(1.3,2.75)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
 CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.,('s6a','bump'):650.,('s2b','step_shoe'):1500.}   # in s1g one must not know yet whether she laughs or cries; in s2b he walks behind the paper door
@@ -166,7 +166,7 @@ def limiter(x,ceil=-1.2,look=.004,rel=.12):
     y=np.minimum(np.repeat(o,h),g[:len(o)*h]); y=np.concatenate([y,np.full(len(x)-len(y),y[-1])]); y=uniform_filter1d(y,n); return x*np.minimum(y,1)[:,None]
 MUSIC=-27.   # loudness target of the music bed before ducking
 RIDE=dict(s6c=-4.,s6d=-2.)   # the shouts stay in front of the full orchestra
-DIPS=[('s2b',4.45,5.30,-7.)]      # his steps behind the door go away: the music makes room
+DIPS=[('s2b',4.45,5.30,-7.),('s6c',8.20,8.72,-4.)]      # his steps behind the door go away, and her laugh behind the hand: the music makes room
 def ride():
     g=np.zeros(NT//480+1)
     for n,v in RIDE.items(): g[int(S[n]*100):int((S[n]+D[n])*100)]=v
