@@ -55,7 +55,7 @@ TL=[
 BY={n:(d,c) for n,d,c in TL}
 def starts():
     t=0.; o={}
-    for n,d,_ in TL: o[n]=t; t+=d
+    for n,d,_ in TL: o[n]=t; t+=round(d*24)/24      # whole frames, exactly as the pictures are joined, so that sound and picture never drift apart
     return o,t
 if __name__=='__main__':
     o,t=starts(); print(f'{t:.1f} s = {int(t//60)}:{t%60:04.1f}', {k:round(v,1) for k,v in o.items() if k.endswith('a')})

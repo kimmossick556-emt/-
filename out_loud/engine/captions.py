@@ -23,7 +23,7 @@ def cues(full=False):
         if a[1]>b[0]-.04 and not full: a[1]=b[0]-.04
     return o
 def tm(t,srt=False): t=max(0,t); h,m=int(t//3600),int(t%3600//60); s=t%60; return f'{h:02d}:{m:02d}:{int(s):02d},{int(round((s%1)*1000))%1000:03d}' if srt else f'{h}:{m:02d}:{s:05.2f}'
-def ass(path,size=63):
+def ass(path,size=74):      # large enough for a phone
     H=f'''[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
@@ -34,15 +34,15 @@ YCbCr Matrix: TV.709
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: her,Gowun Batang,{size},&H00F0FAFF,&H00F0FAFF,&H00201812,&H00000000,-1,0,0,0,100,100,1,0,1,2.2,0,2,80,80,52,1
-Style: his,Gowun Batang,{size},&H00A6D6FF,&H00A6D6FF,&H00201812,&H00000000,-1,0,0,0,100,100,1,0,1,2.2,0,2,80,80,52,1
+Style: her,Gowun Batang,{size},&H00F0FAFF,&H00F0FAFF,&H00201812,&H00000000,-1,0,0,0,100,100,1,0,1,2.6,0,2,80,80,46,1
+Style: his,Gowun Batang,{size},&H00A6D6FF,&H00A6D6FF,&H00201812,&H00000000,-1,0,0,0,100,100,1,0,1,2.6,0,2,80,80,46,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 '''
     E=[]
     for a,b,t,i in cues():
-        s='his' if i[0] in HIS else 'her'; E.append(f'Dialogue: 0,{tm(a)},{tm(b)},{s},,0,0,0,,{{\\fad(110,140)\\bord9\\blur9\\3c&H1A120C&\\3a&H50&\\1a&HFF&}}{t}'); E.append(f'Dialogue: 1,{tm(a)},{tm(b)},{s},,0,0,0,,{{\\fad(110,140)\\blur0.6}}{t}')
+        s='his' if i[0] in HIS else 'her'; E.append(f'Dialogue: 0,{tm(a)},{tm(b)},{s},,0,0,0,,{{\\fad(110,140)\\bord11\\blur10\\3c&H1A120C&\\3a&H50&\\1a&HFF&}}{t}'); E.append(f'Dialogue: 1,{tm(a)},{tm(b)},{s},,0,0,0,,{{\\fad(110,140)\\blur0.6}}{t}')
     open(path,'w').write(H+'\n'.join(E)+'\n'); return path
 def srt(path): open(path,'w').write('\n'.join(f'{k+1}\n{tm(a,True)} --> {tm(b,True)}\n{t}\n' for k,(a,b,t,i) in enumerate(cues(True)))); return path
 if __name__=='__main__':

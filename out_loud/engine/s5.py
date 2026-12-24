@@ -480,7 +480,7 @@ def s5j(c):
         q=p-CUT; r.snow.set(t); n=L.n; n.x,n.z,n.d,n.pitch,n.rot=.20,.475,.92,30,2+1.2*math.sin(p*1.6)
         turn=kf(p,(5.36,0.),(5.78,.52),(c.dur,.50)); nod=kf(p,(5.30,.75),(5.70,-.25),(5.96,-.25),(6.10,-.62),(6.32,1.55),(6.40,1.50),(6.68,-.34),(6.86,-.16),(c.dur,-.20)); bow(w,nod); yes=kf(p,(5.96,0.),(6.10,-.25),(6.32,1.),(6.40,.97),(6.68,-.08),(6.86,0.)); w.neck.rot=kf(p,(5.36,2.),(5.78,-4.),(6.10,-4.5),(6.32,-3.),(6.62,-4.5),(c.dur,-4.)); w.neck.z=.80-.012*nod-.020*yes; w.neck.d=.035+.03*max(0,yes); w.hip.sz=1+.005*math.sin(p*2.1)+.012*ramp(p,5.75,6.10)*(1-ramp(p,6.15,6.7))
         ey='shut' if p<5.02 or 5.24<p<5.34 or 6.18<p<6.50 else 'down' if p<5.3 else 'open'; lk=kf(p,(5.20,(0.,-1.)),(5.34,(1.,.75)),(5.80,(.75,.75)),(6.1,(.75,.75)),(6.45,(.8,.75))); sm=kf(p,(4.98,0.),(5.45,.45),(6.05,.55),(6.5,1.),(c.dur,.92)); act(w,p,eyes=ey,mouth_=(round(sm,1),round(.0011*math.sin(p*9.1)+.0006*math.sin(p*17),4),round(.0010*math.sin(p*7.3+1),4),1.),look=lk,turn=turn,brow=kf(p,(4.7,.35),(5.5,.6),(c.dur,.5)),seed=5,blink=False)
-        x,z=kf(p,(CUT-.06,(.045,.950)),(CUT+.20,(-.045,.935)),(CUT+.50,(-.10,.60)),(CUT+.68,(-.10,.56))); hold(w,w.armL,x,z,du=.10,dl=.20,elbow=1); hold(w,w.armR,n.x+.215,n.z-.06,dl=.22,elbow=1)
+        x,z=kf(p,(CUT-.06,(.045,.950)),(CUT+.20,(-.045,.935)),(CUT+.50,(-.10,.60)),(CUT+.68,(-.10,.56))); hold(w,w.armL,x,z,du=.10,dl=.085,elbow=1); w.armL['hand'].d=.012; hold(w,w.armR,n.x+.215,n.z-.06,dl=.22,elbow=1)      # the wiping hand stays behind the lamp glow, so that it is lit
         e=smoother((t-5.2)/1.1); look(S,-.50+.04*e,.45,3.35,.20+.23*e,1.07+.07*e,.70,fov=31+5.6*e,ap=.03,focus=2.80)
     def up(t):
         p=twos(t); a=t<CUT; A.visible=a; B.visible=not a; sl.power=0.

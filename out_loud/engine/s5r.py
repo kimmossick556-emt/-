@@ -283,6 +283,7 @@ def s5g(c):
     c.snd('cloth',HANDON,.4,.4,'her hand on the door curtain'); c.snd('hat',.98,.4,-.4,'his hat jumps: a small felt hop'); c.snd('cloth',GO,.35,.4,'the curtain swings back')
     # way of the wife: x(t), nearer to us when she passes him
     X=lambda t:kf(t,(0.,2.30),(1.06,1.60),(STOP,1.50),(GO,1.50),(c.dur,.10),f=lambda u:u) if t>1.06 else kf(t,(0.,2.30),(1.06,1.60),f=lambda u:u); D=lambda t:.62+.98*smooth((t-GO)/.85)
+    MEGA=(.37,1.21)      # his free hand beside the mouth, never in front of the eyes
     k0=None
     for i in range(int(c.dur*24)):
         k=math.floor((2.3-X(i/24))/.20-.5)
@@ -305,7 +306,7 @@ def s5g(c):
         hatjump(m,u); tu=kf(p,(0,.4),(.30,.4),(.46,1.9),(GO,1.95)) if p<GO else fo; lk=(1,0) if p<.66 else (1.3,.3) if p<.84 else (1.2,-.1) if p<GO else (1.1,-.7)
         m.nod=round(kf(p,(0,.35),(.3,.35),(.46,-.1),(SH,-.1),(SH+.1,.25),(T[0],.2),(GO,0),(2.6,-.35)),2); act(m,p,eyes='warm' if p<.62 else 'open' if p<SH else 'wide' if p<2.06 else 'shut' if p<2.36 else 'warm',mouth_='smile' if p<.7 else 'shut' if p<SH else 'u' if p<T[0]-.06 else mouth('h2',p-t0) if p<T[1]+.4 else 'o' if p<2.36 else 'smile',look=lk,turn=tu,brow=.2+.8*(SH<p<2.06),seed=8,blink=False)
         m.root.z=.055*math.sin(math.pi*clamp(u/.16)) if 0<u<.16 else 0.; m.hip.sz=1+.03*an-.02*rel*(1-ramp(p,2.6,3.0)); m.hip.rot=-1.5*an+3.5*k*(1-rel)+.8*pu; m.neck.rot=-2*an+2.5*pu*(p>T[0]-.2)-3*rel
-        m.bend(m.armL,-8-92*k*(1-rel)-5*pu*(p>T[0]-.2)*(1-rel),6-4*k*(1-rel)); hh=kf(p,(0,(.26,.66)),(SH,(.26,.66)),(SH+.14,(.30,.86)),(T[0]-.05,(.27,.92)),(T[0]+.05,(.25,1.24)),(2.1,(.25,1.24)),(2.45,(.10,.98)),(c.dur,(.10,.98))); hand_to(m,m.armR,hh[0],hh[1],kf(p,(0,5),(SH,5),(SH+.14,30),(T[0]-.05,40),(T[0]+.05,190),(2.1,190),(2.45,280)) if p<2.12 else kf(p,(2.12,190),(2.45,262)),.10)
+        m.bend(m.armL,-8-92*k*(1-rel)-5*pu*(p>T[0]-.2)*(1-rel),6-4*k*(1-rel)); hh=kf(p,(0,(.26,.66)),(SH,(.26,.66)),(SH+.14,(.30,.86)),(T[0]-.05,(.33,.94)),(T[0]+.05,MEGA),(2.1,MEGA),(2.45,(.10,.98)),(c.dur,(.10,.98))); hand_to(m,m.armR,hh[0],hh[1],kf(p,(0,5),(SH,5),(SH+.14,30),(T[0]-.05,120),(T[0]+.05,204),(2.1,204),(2.45,262)),.10,elbow=-1 if T[0]-.12<p<2.28 else None)
         sh.set(p); z=smoother(t/c.dur); cx=-1.30-.10*z; look(S,cx,1.36,4.95-.15*z,.50-.22*z,1.36,.4,fov=33,ap=.02,focus=4.4)
     return up
 # ------------------------------------------------------------------ close shots: lids, whites, blown cheeks, a pointing finger, a big listening ear
@@ -412,7 +413,7 @@ def s5e(c):
         tu=kf(p,(H+.04,-.55),(.76,.95),(1.50,1.0),(1.64,.35),(1.86,.35),(B1,.80),(3.08,.80),(3.24,.55)); lk=kf(p,(H-.04,(-1.,.6)),(H+.05,(1.25,-.25)),(1.48,(1.25,-.45)),(1.58,(-.30,0)),(1.86,(-.30,0)),(1.98,(1.2,-.3)),(3.06,(1.2,-.3)),(3.16,(-.70,.1)))
         ey='open' if p<H else 'wide' if p<H+.20 else 'sly' if p<B0+.10 else 'open' if p<3.08 else 'slywink' if 3.30<=p<3.62 else 'sly'
         act(m,p,turn=tu,look=lk,eyes=ey,mouth_='a' if p<H else 'shut' if p<.70 else 'smile' if p<B0 else 'shut' if p<c.at('h3') else mouth('h3',p-c.at('h3'),'smile'),brow=kf(p,(H,.0),(H+.08,.9),(.70,.7),(.90,.15),(1.50,.15),(1.62,.7),(B0,.4),(B1,1.),(3.05,1.),(3.2,.3)),seed=1,blink=.9<p<1.4)
-        key.power=1.8-.45*b; z=smoother(t/c.dur); q=-.03+.19*smooth((t-.9)/2.); look(S,q,1.30-.06*z,7.0-.18*z,q,1.30-.07*z,2.6,fov=32,ap=.018,focus=3.6-.18*z)
+        key.power=1.8-.45*b; z=smoother(t/c.dur); q=-.09+.25*smooth((t-.7)/2.2); look(S,q,1.30-.06*z,7.0-.18*z,q,1.30-.07*z,2.6,fov=32,ap=.018,focus=3.6-.18*z)
     return up
 # ================================================================ s5h
 def blankbag(p,ppu=760):

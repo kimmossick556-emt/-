@@ -189,7 +189,7 @@ def s1c(c):
             q.root.x=q._x+s_*v*st; walk(q,p,v*st,step=.24,sway=2.6); tw=max(-1.,min(1.,(x-q.root.x)*.9)); act(q,p,turn=(1-hd)*.35*s_+hd*tw*(.92+.0*i),look=(hd*tw,.1*hd),mouth_='u' if hd>.4 and p<HT+1.15+.12*i else ('smile' if i!=2 else 'shut'),brow=hd*.8,seed=k+4,blink=p<HT or p>2.2); q.neck.rot=-3*hd*tw; q.root.z=.018*spring(p-HT,2.5,9)
         # he sees where she is going, breathes in, calls and points to the other door
         no=ramp(p,.52,.62); k=over(ramp(p,T[0]-.20,T[0]+.05,lambda x:x),1.4) if p>T[0]-.20 else 0; an=ramp(p,.60,.70)-ramp(p,.74,.86); pu=sum(math.exp(-abs(p-x)*9) for x in T); cl=ramp(p,1.75,2.15)
-        m.bend(m.armL,-7+4*an-(88-22*cl)*k-5*pu,6-6*k); hand(m,m.armR,*kf(p,(T[0]-.18,(.262,.64,0,-.012,1.)),(T[0]+.03,(.285,1.262,192,.11,1.12)),(1.72,(.285,1.262,192,.11,1.12)),(2.05,(.262,.64,0,.05,1.)),f=smoother))
+        m.bend(m.armL,-7+4*an-(88-22*cl)*k-5*pu,6-6*k); hand(m,m.armR,*kf(p,(T[0]-.18,(.262,.64,0,-.012,1.)),(T[0]+.03,(.355,1.235,202,.11,1.12)),(1.72,(.355,1.235,202,.11,1.12)),(2.05,(.262,.64,0,.05,1.)),f=smoother),elbow=-1 if T[0]-.10<p<1.90 else None)      # beside the mouth, elbow down: the arm never crosses his face
         fo=max(-1.,min(1.,x*.95)); act(m,p,turn=(-.35+.95*no)*(1-cl)+fo*cl,eyes='shut',mouth_=mouth('h2',p-c.at('h2'),'shut' if p<1.8 else 'smile'),seed=1); m.hip.sz=1+.012*an+.004*math.sin(p*2); m.neck.rot=2.5*pu-4*no*(1-k)*(p<.9)+3*math.sin(clamp((p-2.0)/.5)*math.pi)*(p>2.0); m.hip.rot=2.2*k*(1-cl); m.hip.z=.02*an+.03*spring(p-T[0]+.02,2.2,7)
         # she: left curtain? right curtain? this one. Then the shout
         w.root.x=x; w.root.d=W0[1]+(W1[1]-W0[1])*smooth((p-TR)/.30); j=p-T[0]; fr=smooth((p-HF+.06)/.14); mv=smooth((p-TR)/.2)
