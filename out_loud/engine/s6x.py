@@ -23,7 +23,7 @@ class Cry:
 @shot('s6c',exp=1.04,sat=1.16)
 def s6c(c):
     """0-1.4 she comes from the left and stops two steps ahead of the other one, as he always did. 1.6 she looks back over her shoulder (his look of s5f) and sees what she knows from herself: a healthy hand in a bandage. A small smile, eyes shut, a deep breath; a cloud has taken the sun. 4.2 she shouts. Every letter strikes its lantern and lands on the roof, the last one is the biggest: the note that has been missing since he left"""
-    S,R=lane6(c,ts=0.); st=Stop(S); T=c.syl('w5'); L=R['signs']['행복약국'].L; X1,NX=-1.30,-2.50; T0,T3=T[0],T[3]; END=T3+.33
+    S,R=lane6(c,ts=0.); st=Stop(S); st.hd=0.; T=c.syl('w5'); L=R['signs']['행복약국'].L; X1,NX=-1.30,-2.50; T0,T3=T[0],T[3]; END=T3+.33
     w=Wry(S,x=X1,d=1.38,ppu=560); w.scarfn.visible=True; fi=finger(w,w.armR); n=Nb(S,x=NX,d=1.22,ppu=560); bandage(n,n.armR); dots(w,n)
     lx=[-.675+.45*i for i in range(4)]; cry=Cry(S,'행복약국',T,(X1+.24,.90),[(x,1.74) for x in lx],[(-1.03,2.53,.62,-6),(-.42,2.57,.70,4),(.27,2.60,.80,-4),(1.13,2.65,1.04,5)])
     for g in L: g.glow0=1.9; g.power=1.15; g.halo=.38; g.aura=halo(g.hang,.62,d=-.02)
@@ -63,6 +63,8 @@ def s6c(c):
         for i,g in enumerate(L):
             v=p-hs[i]; g.set(0 if v<0 else (.7 if v<.05 else 1.35-.35*clamp((v-.05)/.3)),0 if v<.04 else clamp((v-.04)/.36)); g.hang.rot=9*spring(v,8,2.0)+(2.2*spring(p-T3,7,1.6) if p>T3 else 0); hsets(g.aura,0 if v<0 else .60*(1.5-.5*clamp(v/.35)+.03*math.sin(p*3+i))); q=g.snow; y=v-.02; q.visible=y<.20; q.z=g.h/2+.062+(1.5*y-7*y*y if y>0 else 0); q.rot=60*y if y>0 else 0; q.d=.075+(.05 if y>0 else 0)
         for q in pw+land+eave: q.set(p)
+        hd=clamp((p-T3-.42)/.46)      # the name of the stop is the same word: it becomes readable with the last lantern
+        if hd!=st.hd: st.hd=hd; st.header(hd)
         cry.set(p); pr.set(p); bt.set(p)
         dim=ramp(t,1.30,2.40)*(1-.62*ramp(t,T3+.02,T3+.80)); S.sun.power=1.45*(1-.62*dim); S.ambk=.50-.10*dim; S.skysheet.gain=1.55*(1-.20*dim); warm.power=sum(.34*ramp(p,a,a+.10)*(1+.5*math.exp(-max(0,p-a)*5)) for a in hs)
         X,Z,D,tz=(float(q) for q in CAM(t)); look(S,X,Z,D,X,tz,.9,fov=33.5,ap=.040,focus=D-1.35); br.visible=t<1.9; c.grade=dict(exp=1.04-.05*dim+.01*ramp(t,T3+.1,T3+.9))

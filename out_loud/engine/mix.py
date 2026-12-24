@@ -101,11 +101,12 @@ def ls_(shot,id_):
     t=next(c[1] for n,_,q in timeline.TL if n==shot for c in q if c[0]==id_); return [t+a for _,a,_ in L[id_]['chars']]
 _t,_o=ls_('s3a','h1x'),ls_('s3b','n7')
 EXTRA=[('s1a','pop',x,.9,-.1+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s1a','lamp_on',x+.04,.6,-.15+.12*i) for i,x in enumerate(ls_('s1a','h1'))]+[('s3a','step_shoe',.10,.6,-.1),('s3a','step_rubber',.20,.6,-.3)]+[('s3a','pop',x,1.,-.25+.2*i) for i,x in enumerate(_t[:3])]+[('s3a','lamp_on',x+.04,.6,-.2+.13*i) for i,x in enumerate(_t[:3])]+[   # (shot, name, time, gain, pan) added by hand in the mix
-    ('s3a','wind',3.55,.95,-.2),('s3a','paper',4.18,.45,-.2),('s3a','paper',4.50,.4,.1),('s3a','cloth',5.36,.8,-.1),('s3a','flutter',5.46,.8,.1),('s3a','whoosh',5.66,.4,.3),('s3a','cloth',5.88,.4,-.1),('s3a','flutter',6.20,.35,.4),('s3a','whoosh',8.00,.35,.6),
+    ('s3a','wind',3.55,.95,-.2),('s3a','paper',4.18,.45,-.2),('s3a','paper',4.50,.4,.1),('s3a','cloth',4.67,.8,-.1),('s3a','flutter',5.46,.8,.1),('s3a','whoosh',5.66,.4,.3),('s3a','cloth',5.17,.4,-.1),('s3a','flutter',6.20,.35,.4),('s3a','whoosh',8.00,.35,.6),
     ('s3b','lamp_off',_o[7],1.,-.25),('s3b','lamp_off',_o[10],1.,0.),('s3b','lamp_off',_o[11],1.,.25),
-    ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2c','pen',3.02,.8,.35)]
+    ('s2c','paper',2.40,.5,.15),('s2c','paper',2.86,.35,.35),('s2c','pen',3.02,.8,.35),
+    ('s3b','cloth',5.0,.22,0.),('s4e','paper',7.16,.25,.3),('s6e','bus_come',4.35,.8,.3),('s1e','gasp',.02,.45,.3),('s1a','tap',4.45,.3,-.6)]
 FXG=5.   # all effects a little louder
-DIES={('s3a','wind'):(6.7,8.4),('s3a','flutter'):(6.7,8.4),('s6f','bus_go'):(1.3,2.75)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
+DIES={('s3a','wind'):(6.7,8.5),('s3a','flutter'):(6.7,8.4),('s3a','whoosh'):(8.15,8.60),('s6f','bus_go'):(1.3,2.75)}      # when he has gone, the world falls silent: (fade from, silent at), seconds in the shot
 CUTS=('giggle','pen','chalk'); MUFFLED={('s1g','giggle'):700.}   # in s1g one must not know yet whether she laughs or cries
 CHALK=dict(s4a=.50,s4b=.38)     # how long a chalk line is drawn, where the shot does not say it
 def lowpass(x,fc):
@@ -137,7 +138,7 @@ def effects(log=print):
 # ---------------- ambience beds: (from shot, to shot inclusive, file, level dB, fade in, fade out, low-pass)
 AMB=[('s1a','s1b','amb_night',-43,.4,.3,None),('s1c','s1c','amb_bath',-45,.15,.2,1500),('s1c','s1e','amb_night',-45,.3,.3,None),('s1f','s1f','amb_room',-47,.15,.2,None),('s1g','s1g','amb_night',-44,.15,1.2,None),
 ('s2b','s2b','amb_room',-46,.5,.2,None),('s2c','s2c','amb_bank',-46,.12,.1,None),('s2d','s2d','amb_bank',-47,.1,.12,None),('s2d','s2d','amb_rain',-44,.1,.15,None),('s2e','s2e','amb_night',-48,.3,.4,None),
-('s3a','s3a','amb_night',-46,.3,1.5,None),('s3c','s3c','wind',-46,.8,.8,900),('s3d','s3d','amb_room',-47,.2,.2,None),('s3e','s3f','amb_bank',-47,.1,1.8,None),
+('s3a','s3a','amb_night',-46,.3,2.6,None),('s3c','s3c','wind',-46,.8,.8,900),('s3d','s3d','amb_room',-47,.2,.2,None),('s3e','s3f','amb_bank',-47,.1,1.8,None),
 ('s4a','s4a','amb_class',-42,.3,.2,None),('s4b','s4b','amb_field',-45,.3,.5,6000),('s4c','s4d','amb_night',-49,.5,.5,None),('s4f','s4f','amb_night',-47,.4,.4,None),('s4g','s4g','amb_field',-52,.4,.6,4000),
 ('s5a','s5d','amb_room',-46,.8,.3,None),('s5e','s5g','amb_night',-46,.2,.2,None),('s5g','s5g','amb_bath',-47,.15,.15,1500),('s5h','s5h','amb_room',-47,.1,.1,None),('s5i','s5i','amb_night',-45,.15,.5,None),('s5j','s5j','amb_room',-46,.3,.8,None),
 ('s6a','s6g','amb_snow',-43,1.,1.2,None)]

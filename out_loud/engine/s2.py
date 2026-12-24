@@ -342,10 +342,12 @@ def s2e(c):
     gr=[silvergrass(S,x,d,h,s_) for x,d,h,s_ in ((-.02,-.35,.62,1),(1.72,-1.5,.62,2),(2.35,-1.1,.80,3),(3.05,-1.6,.70,4),(3.60,-.9,.92,5),(4.35,-1.4,.80,6))]
     W0,H0=-.72,.41; SW,SH=.375,.5
     def go(t,v,t1,t2): return v*(min(t,t1)+(0 if t<t1 else (lambda u:u-u*u/(2*(t2-t1)))(min(t,t2)-t1)))
-    wd=lambda t:.1875+go(t,.62,.97,2.05)+(.5*(t-4.05)**2 if t>4.05 else 0)
+    wd=lambda t:.1875+go(t,.62,.97,2.05)+(0 if t<4.05 else .5*(t-4.05)**2 if t<4.67 else .192+.62*(t-4.67))      # she goes on when he has gone two steps ahead
     hd=lambda t:.25+go(t,.62,2.55,3.10)+(0 if t<3.75 else .62*((t-3.75)**2/.8 if t<4.15 else (t-4.15)+.2))
     steps_of(c,hd,SH,0,c.dur,'step_shoe',.55,.35,'on wet ground'); steps_of(c,wd,SW,0,c.dur,'step_rubber',.40,-.25,'on wet ground'); c.snd('drop',DROP,.9,.05,'one drop falls from the branch into the puddle between them, in the silence where her words should be'); c.snd('cloth',3.0,.22,-.25,'the bandaged hand slips behind her back')
     A=(.36,.50,62,-.012,1.); B=(.50,.76,100,-.012,1.)
+    from scipy.interpolate import PchipInterpolator as PI
+    CX=PI((-.6,0.,.55,2.2,3.3,4.2,5.0,5.9,6.6),(-.14,-.14,-.09,.60,1.00,1.14,1.36,1.82,2.22))      # it walks with them, waits with them, goes on with them
     def up(t):
         p=twos(t); m.root.x=H0+hd(p)-.25; w.root.x=W0+wd(p)-.1875; stop=ramp(p,2.55,3.1)*(1-ramp(p,3.75,4.15))
         # he
@@ -363,7 +365,7 @@ def s2e(c):
         for q in gr: q.rot=2.2*math.sin(1.5*t-1.1*q.x)+1.0*math.sin(2.7*t-1.9*q.x)+1.5
         # drop and water
         u=p-(DROP-.33); g_=ramp(p,1.2,2.40); dr.visible=t<DROP; k_=.45+.95*g_; dr.sx=k_; dr.sz=k_*(1.55 if t>DROP-.30 else 1.); dr.z=ZW(XD)-.028*k_-((ZW(XD)-.03)*clamp((t-DROP+.33)/.33)**2 if t>DROP-.33 else 0); W.set(t); v=t-DROP; mir.x=.018*math.exp(-3*v)*math.sin(24*v) if v>0 else 0
-        z=smoother(t/c.dur); cx=-.14+1.30*z; look(S,cx,1.45,9.6,cx,.665,1.3,fov=30.,ap=.04,focus=8.3)
+        cx=float(CX(t)); look(S,cx,1.45,9.6,cx,.665,1.3,fov=30.,ap=.04,focus=8.3)
     return up
 # ------------------------------------------------------------------ the bank again, the winter after (s3e, s3f)
 def winter_office(S,ppu=300):

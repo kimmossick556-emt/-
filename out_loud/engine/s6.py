@@ -387,40 +387,12 @@ def s6b(c):
             st.n.sx=st.n.sz=1.; b.root.x=XC; stand(b)
             if t<B:   # the hand
                 u=p-A; b.front(b.armR,True,.10); b.front(b.armL,True,.080); tug=math.sin(math.pi*clamp((u-.25)/.22))+.8*math.sin(math.pi*clamp((u-.62)/.2)); b.reach(b.armR,.085,.605+.006*tug,h=8-9*tug); b.reach(b.armL,-.115+.012*tug,.545+.012*tug,h=22-10*tug,elbow=-1)
-                act(b,p,eyes='sad',turn=.05,look=(0,-1),seed=5,blink=False); b.neck.rot=0; z=(t-A)/(B-A); look(S,XC,.72,4.05-.10*z,XC,.62,1.35,fov=19,ap=.02,focus=2.7-.1*z)
+                act(b,p,eyes='sad',turn=.05,look=(0,-1),seed=5,blink=False); b.neck.rot=0; z=(t-A)/(B-A); look(S,XC,.69,4.05-.10*z,XC,.587,1.35,fov=19,ap=.02,focus=2.7-.1*z)
             else:     # who can she ask? ... somebody is coming: hide it
                 u=p-B; hide=ramp(p,4.55,4.80); st_=over(ramp(p,4.42,4.62,lambda x:x)) if p>4.42 else 0; b.armR['up'].d=.10 if hide<.5 else -.03; b.armL['up'].d=.08 if hide<.5 else -.03
                 b.reach(b.armR,.085+.24*hide,.605-.12*hide,h=8) if hide<1 else b.bend(b.armR,16,-70); b.reach(b.armL,-.115-.21*hide,.545-.06*hide,h=22*(1-hide),elbow=-1) if hide<1 else b.bend(b.armL,-16,70)
                 lk=kf(p,(B,.9),(B+.30,.9),(B+.42,-.9),(4.40,-.9),(4.50,-1),(5.0,-1),(5.10,.2),f=smooth); b.root.z=.05*math.sin(math.pi*clamp((p-4.42)/.16)); b.hip.sz=1+.03*hide
                 act(b,p,eyes='wide' if 4.42<p<5.0 else 'open',turn=lk*.55 if p<5.02 else .15,look=(lk,.1 if p<5.02 else .9),mouth_='shut' if p<5.05 else 'smile',brow=.6 if p<5.02 else .9,seed=5,blink=p<4.2); b.neck.rot=-3*lk*(p<5.02); z=(t-B)/(c.dur-B); look(S,-2.47,1.24,7.2-.2*z,-2.47,1.30,1.1,fov=28,ap=.035,focus=5.85-.2*z)
-    return up
-@shot('s6c',exp=1.04,sat=1.16)
-def s6c(c):
-    S,R=lane6(c,ts=0.); st=Stop(S); T=c.syl('w5'); L=R['signs']['행복약국'].L; X1=-1.30
-    w=Wife(S,x=X1,d=1.38); w.scarfn.visible=True; n=Neighbour(S,x=-2.50,d=1.22); bandage(n,n.armR)
-    sh=Shout(S,'행복약국',T,(X1+.26,.92),[(-.38,1.00,.42,-7),(.07,.86,.44,5),(.54,.97,.42,-4),(1.00,.85,.46,8)],d=1.85)
-    for g in L: g.glow0=1.9; g.power=1.15; g.halo=.38; g.aura=halo(g.hang,.62,d=-.02)
-    br=snowbranch(S,1.98,3.10,3.4,s=.62)
-    pw=[Powder(S,-.675+.45*i,1.98,.80,T[i]+.03,seed=i) for i in range(4)]
-    fx=lambda t: -3.42+(X1+3.42)*(1-(1-clamp(t/1.40))**1.35); ST=steps(fx,.36,0,1.4); pr=Prints(S,ST,1.38)
-    for t,x,k in ST: c.snd('step_snow',t,.7,clamp(x/3,-1,1),'her quick steps in the snow; the last one at 1.4, then one second of nothing')
-    for i,t in enumerate(T): c.snd('pop',t,.9,-.2+.2*i,'orange letter'); c.snd('lamp_on',t,.6,-.2+.13*i); c.snd('fold',t+.06,.8,-.2+.13*i,'the lantern becomes readable'); c.snd('whoosh',t+.15,.15,-.2+.13*i,'a little snow slides off the lantern')
-    def up(t):
-        p=twos(t); x=fx(p); w.root.x=x; stand(w); stand(n)
-        if p<1.4: walk(w,p,x-fx(0),step=.36)
-        k=over(ramp(p,2.16,2.48,lambda x:x),1.5) if p>2.16 else 0; an=ramp(p,1.98,2.14)*(1-ramp(p,2.16,2.30)); pu=sum(math.exp(-(p-x)*8) for x in T if p>=x)
-        stretch(w.armR,1+.85*clamp(k)); w.behind(); 
-        if k>0: w.armR['up'].d=-.012; w.bend(w.armR,16+122*k+4*pu,-70+60*k)
-        w.hip.sz=1+.055*clamp(k)-.05*an+.02*pu; w.hip.rot+=3.2*k-2.5*an+1.2*pu; w.neck.rot=4*k-2.5*pu-3*an; tail(w,p,1+.8*pu)
-        peek=1.62<=p<2.02; act(w,p,turn=.10 if peek else .45+.2*k,look=(-1,0) if peek else (.8,.5*k),mouth_=mouth('w5',p-c.at('w5'),rest='smile' if 1.7<p else 'shut'),brow=.5*k,seed=2,blink=not(1.5<p<2.6)); loud(w); breathe(w,p) if k<=0 and an<=0 else None
-        # the neighbour: follows her with her eyes, starts, then reads along from lantern to lantern
-        j=sum(1 for a in T if p>=a+.12); u=p-T[0]; jump=max(0,math.sin(math.pi*clamp(u/.24)))*.10 if u>0 else 0; n.root.z=jump; dx=clamp((x+2.50)/1.2,-1,1)
-        n.hip.rot=(4.5*math.exp(-u*3.2)*math.cos(u*6) if u>0 else 0); n.neck.rot=(3*math.exp(-u*4) if u>0 else 0)+(-1.5*j if j else 0)
-        act(n,p,eyes='wide' if j or u>0 else 'open',turn=(.35+.10*j) if j else .30*dx,look=(.65+.08*j,.9) if j else (dx,.1),mouth_='shut' if u<0 else ('o' if p<T[1]+.35 else ('smile' if j>=4 else 'shut')),brow=.8 if u>0 else .15,seed=5,blink=not(-.3<u<.6)); breathe(n,p)
-        for i,g in enumerate(L):
-            v=p-T[i]; g.set(0 if v<0 else (.7 if v<.05 else 1.35-.35*clamp((v-.05)/.3)),0 if v<.04 else clamp((v-.04)/.42)); g.hang.rot=6*spring(v,8,2.2); hsets(g.aura,0 if v<0 else .55*(1.5-.5*clamp(v/.35)+.03*math.sin(p*3+i))); q=g.snow; y=v-.03; q.visible=y<.20; q.z=g.h/2+.062+(1.5*y-7*y*y if y>0 else 0); q.rot=60*y if y>0 else 0; q.d=.075+(.05 if y>0 else 0)
-        for q in pw: q.set(p)
-        sh.set(p); noshade(sh,p); pr.set(p); z=smoother((t-1.32)/1.22); y=smooth((t-2.3)/4.1); D=10.9-2.15*z-.20*y; X_=-.80+.14*z+.02*y; look(S,X_,1.50,D,X_,1.62-.06*z,.6,fov=33.5,ap=.045,focus=D-1.5)      # in the second of silence the camera comes closer: this is her shout
     return up
 
 class Fly:
@@ -510,20 +482,3 @@ def s6e(c):
         z=smoother(t/c.dur); look(S,CX,1.24,5.4-.18*z,CX,1.15-.01*z,1.40,fov=36.5,ap=.012,focus=3.8)
     return up
 # <<< s6e
-@shot('s6f',exp=1.06,sat=1.14)
-def s6f(c):
-    S,R=lane6(c,ts=1.,salon=-6.6); st=Stop(S,x=-3.62,t=1.); L=R['signs']['행복약국'].L; HX,TS,TG=-1.36,.50,1.62; WX=-1.18
-    for g in L: g.snow.visible=False; g.glow0=1.7; g.power=.9; g.halo=.3; g.set(1,1); g.aura=halo(g.hang,.62,d=-.02); hsets(g.aura,.5)
-    b=Bus(S,x=HX); w=Wife(S,x=WX,d=1.62,ppu=420); w.scarfn.visible=True; n=Neighbour(S,x=-2.0,d=1.45,ppu=420); bandage(n,n.armR); dr=Man2(b.b,x=-1.64,d=-.16,ppu=360); dr.root.z=.12; act(dr,0,turn=-.5,look=(-1,0),mouth_='smile'); bm=Beam(S,-.30,1.15,w=.50); sn=Snow(S,54,(-4.2,2.6,0,3.6,.7,4.2),r=(.012,.026),speed=.26,seed=9)
-    bx=lambda t: HX+1.05*(1-out(t/TS,2.)) if t<TS else HX-(1.12*max(0,t-TG)**2 if t<TG+1.8 else 1.12*1.8**2+4.03*(t-TG-1.8))
-    c.snd('bus_come',0.,.9,.5,'bus 3 rolls the last metre and stops: brakes hiss at .45, folding doors on the far side at .6'); c.snd('bus_go',1.25,.9,-.2,'doors close at 1.3, it drives off slowly at 1.62 and is gone to the left at 3.8'); c.snd('step_snow',.70,.4,-.4); c.snd('tap',.95,.4,-.5,'she climbs the step of the bus')
-    def up(t):
-        p=twos(t); X=bx(t); b.n.x=X; a=spring(t-TS+.05,10,5); b.set(HX+1.05-X,nod=(.9*ramp(t,.12,TS-.05)*(1-ramp(t,TS-.05,TS+.12))-.5*a) if t<TG else -.8*ramp(t,TG,TG+.25)*(1-ramp(t,TG+.4,TG+.9)),lift=.012*abs(spring(t-TS,16,5))+.005*math.sin(t*38)*(1 if t<TS or t>TG else .5)); hsets(b.glow,.5); b.n.visible=X>-5.6
-        # the neighbour climbs in on the far side, turns round and waves with the hand she used to hide
-        u=clamp((p-.62)/.55); hop=abs(math.sin(math.pi*2*clamp(u)))*.05; nx=-2.0+(HX-.95+2.0)*smooth(u) if t<TG else X-.95; n.root.x=nx; n.root.z=.28*smooth(u)+hop+b.b.z; n.root.d=1.45 if u<.5 else 2.35; stand(n); wv=ramp(p,1.20,1.40); a_=n.armR; a_['up'].d=.10; stretch(a_,1+.20*wv); n.reach(a_,.24+.165*wv+.035*math.sin(p*13)*wv,.52+.48*wv,h=(8+22*math.sin(p*13+.6))*wv,elbow=1)
-        act(n,p,turn=-.2 if u<1 else .42,look=(-.5,.2) if u<1 else (1,-.3),eyes='open' if p<1.4 else 'smile',mouth_='smile',brow=.3,seed=5); n.neck.rot=-3*wv+1.5*math.sin(p*6.5)*wv
-        gone=ramp(p,3.10,3.42); h=ramp(p,1.45,1.65)*(1-ramp(p,3.34,3.62)); w.behind(); w.armR['up'].d=.10 if h>.35 else -.03; w.reach(w.armR,.30+.09*h+.03*math.sin(p*11)*h,.45+.53*h,h=16*math.sin(p*11+.5)*h,elbow=1) if h>0 else None
-        up_=ramp(p,4.12,4.40); act(w,p,turn=-.42*(1-gone)+(.52-.12*up_)*gone,look=(-1,.5) if gone<.5 else ((1,-.45) if p<4.16 else (.75,1)),mouth_='smile',brow=.25+.35*up_,seed=2,blink=not(3.0<p<4.6)); breathe(w,p,amt=.006); w.neck.rot=3.*(1-gone)-3.5*gone*(1-up_)+3.5*up_; tail(w,p,1.3)
-        L[0].hang.rot=2.2*spring(p-4.45,5,1.2); bm.set(t,ramp(t,2.9,4.0)); sn.set(t)
-        z=smoother(t/c.dur); look(S,-1.34+.86*z,1.42,11.5-2.0*z,-1.34+.86*z,1.24+.03*z,.6,fov=30,ap=.03,focus=9.9-2.0*z); c.grade=dict(exp=1.05+.09*ramp(t,2.6,4.6),warm=.10*ramp(t,2.6,4.6))
-    return up

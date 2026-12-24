@@ -72,16 +72,16 @@ def compose():
         for i,(ba,c) in enumerate(C): note('bass',b[i],P(ba)+tr,.6,52); [note('pizz',b[i]+.417*k,[P(q)+tr for q in c],.2,36) for k in (1,2)]
         for q,p in ((0,'D5'),(.417,'B4'),(1.25,'A4'),(1.667,'F#4')): note('celesta',b[0]+q,P(p)+tr,.6,30)
     # s2e: his step on ONE as always, but where her words should be there is nothing except a drop of rain (2.75)
-    s=S['s2e']; note('bass',s+.15,'B2',.7,56); [note('pizz',s+.15+.47*k,['F#3','B3','D4'],.2,34) for k in (1,2)]; note('bass',s+1.57,'G2',.6,54); note('pizz',s+2.04,['G3','B3','D4'],.2,30); note('bass',s+3.42,'F#2',.8,52); [note('pizz',s+3.42+.42*k,['F#3','A#3','C#4'],.2,32) for k in (1,2)]
-    note('cello',s+.15,'F#3',1.40,56); note('cello',s+1.57,'D3',.88,54); note('cello',s+3.42,'C#3',.96,50); swell('cello',[(s+.15,50),(s+1.4,96),(s+2.30,60),(s+2.48,6),(s+3.42,40),(s+3.8,84),(s+4.4,24)])
+    s=S['s2e']; note('bass',s+.15,'B2',.7,56); [note('pizz',s+.15+.47*k,['F#3','B3','D4'],.2,34) for k in (1,2)]; note('bass',s+1.57,'G2',.6,54); note('pizz',s+2.04,['G3','B3','D4'],.2,30); note('bass',s+4.38,'F#2',1.0,52); [note('pizz',s+4.38+.47*k,['F#3','A#3','C#4'],.2,32) for k in (1,2)]      # nothing from the drop until he walks on: the chord stays a question
+    note('cello',s+.15,'F#3',1.40,56); note('cello',s+1.57,'D3',.88,54); note('cello',s+4.38,'C#3',1.35,50); swell('cello',[(s+.15,50),(s+1.4,96),(s+2.30,60),(s+2.48,6),(s+4.38,40),(s+4.9,84),(s+5.8,20)])
     # ---- 3. the quiet world
     s=S['s3a']; T=syl('s3a','h1x'); hit4(T,notes=('A','F#','E')); note('harp',T[2]+.02,['E3','B3','E4'],1.2,44,arp=.03)
-    q=s+4.85; pad('slow',q,4.5,['G3','B3','D4','F#4'],40); swell('slow',[(q,4),(q+1.3,78),(q+2.9,60),(q+4.6,2)]); note('violin',q+.3,'A5',1.2,46); note('violin',q+1.5,'F#5',1.,42); note('violin',q+2.6,'E5',1.6,36); swell('violin',[(q,10),(q+1.,86),(q+2.8,64),(q+4.2,4)])
+    q=s+4.85; pad('slow',q,3.3,['G3','B3','D4','F#4'],40); swell('slow',[(q,4),(q+1.3,78),(q+2.3,58),(q+3.3,2)]); note('violin',q+.3,'A5',1.2,46); note('violin',q+1.5,'F#5',1.,42); note('violin',q+2.6,'E5',.8,36); swell('violin',[(q,10),(q+1.,86),(q+2.6,60),(q+3.35,3)])      # it ends with the gust that takes the hat: the empty moon is silent
     for i,p in enumerate(('D4','E4','F#4','A4','B4','D5','E5','F#5','A5','B5','D6')): note('harp',q+.10+i*.165,p,1.2,44-2*i)   # he rises
     note('celesta',s+6.96,'A5',1.6,40); note('glock',s+6.96,'A5',1.4,22)   # the hat on the moon: the note that will be the last letter of her name
     T=syl('s3b','n7')
     for k,p,o in ((7,'A3','A2'),(10,'F#3','F#2'),(11,'E3','E2')): note('piano',T[k]+.03,p,3.5,44); note('piano',T[k]+.03,o,3.5,34)
-    s=S['s3d']+.70; [note('koto',s+.18+i*.26,p,.9,46) for i,p in enumerate(('A4','D4','F#4'))]; t=s+3.35; [note('celesta',t+i*.26,p,1.2,46) for i,p in enumerate(('A5','D5','F#5'))]; [note('koto',t+i*.26,p,.9,30) for i,p in enumerate(('A4','D4','F#4'))]; pad('slow',s+1.6,3.2,['B2','F#3'],34); swell('slow',[(s+1.6,6),(s+3.2,58),(s+4.8,4)])
+    s=S['s3d']+.70; [note('koto',s+.30+i*.27,p,.9,46) for i,p in enumerate(('A4','D4','F#4'))]; t=s+3.35; [note('celesta',t+i*.26,p,1.2,46) for i,p in enumerate(('A5','D5','F#5'))]; [note('koto',t+i*.26,p,.9,30) for i,p in enumerate(('A4','D4','F#4'))]; pad('slow',s+1.6,3.2,['B2','F#3'],34); swell('slow',[(s+1.6,6),(s+3.2,58),(s+4.8,4)])
     s=S['s3e']; note('pizz',s+.15,['F#4'],.3,34); note('pizz',s+2.05,['E4'],.3,38); note('pizzL',s+2.35,['A2'],.4,40)
     s=S['s3f']; e=S['s4a']+.55; b=np.linspace(s+.5,e,5); pat=[0,1,2,1,3,1]
     for i,c in enumerate((['D3','A3','D4','F#4'],['B2','F#3','D4','F#4'],['G2','D3','B3','D4'],['A2','E3','C#4','E4'])):
@@ -125,7 +125,8 @@ def compose():
     T=syl('s5g','h2'); b=[T[0]-1.3,T[0],T[0]+1.3]; acc(b[:2],[CH[3]],v1=64,v2=46); mel('clar',b[:2],[TH[3]],0,58); note('pizz',T[0],['G3','D4','G4'],.3,90); note('pizz',T[1],['G3','B3','G4','B4'],.3,96); note('bass',T[0],'G1',.5,84); note('glock',T[1],'B5',.8,54); note('violin',T[1]+.02,'B5',.9,50); swell('violin',[(T[1],96),(T[1]+.9,30)])
     t=syl('s5h','h4'); b=[t[0]-1.3,t[0]]; acc(b,[CH[7]],v1=62,v2=44); mel('clar',b,[TH[7]],0,56); note('pizz',t[0],['A3','E4','G4','C#5'],.25,88); note('bass',t[0],'A1',.4,82); note('pizz',t[4],['A3','E4','A4'],.25,94); note('harp',t[4]+.35,['A3','C#4','E4','G4'],.8,38,arp=.05)
     s=S['s5i']
-    for i,p in enumerate(('D2','A2','D2','A2')): note('pizzL',s+.02+i*.43,p,.3,70); note('bassoon',s+.02+i*.43,p,.18,42)
+    for i,p in enumerate(('D2','A2','D2')): note('pizzL',s+.02+i*.43,p,.3,70); note('bassoon',s+.02+i*.43,p,.18,42)
+    note('celesta',s+1.46,'A5',.4,46); note('pizz',s+1.46,'A5',.15,34)      # his wink, where the fourth step was the first time: he does it on purpose
     k=s+1.75; note('bass',k,['D1','D2'],.16,84); note('drum',k,[36],.2,66); note('wood',k,60,.15,78)
     e4=S['s5j']; b=[s+3.45,s+4.95,e4+.35,e4+2.35,e4+4.70,e4+6.35]
     for i,(ba,c) in enumerate(CH[8:12]):
@@ -152,7 +153,7 @@ def compose():
     s=S['s6g']; q=[s+.55,s+1.15,s+1.6,s+2.05]; hit4(q,6,52,sts=('celesta',)); note('harp',q[3]+.02,['D3','A3','D4','F#4','A4'],2.,48,arp=.05); pad('slow',q[0],q[3]-q[0],['G3','B3','A4'],36); pad('slow',q[3],1.4,['D3','A3','F#4'],38); swell('slow',[(q[0],10),(q[2],62),(q[3]+.6,66),(q[3]+1.5,4)])
     T=syl('s6h','w8'); 
     for t,p in zip(T,('D4','E4','F#4','G4','A4','D5')): note('pizz',t,[p],.25,70); note('wood',t,72,.1,34)
-    note('pizz',T[4],['A3','C#4'],.25,74); note('bass',T[4],'A1',.3,82); note('pizz',T[5],['D3','F#3','A3'],.3,82); note('bass',T[5],'D2',1.2,90); note('harp',T[5]+.04,['D3','A3','D4','F#4','A4','D5'],1.6,54,arp=.03); note('glock',T[5]+.25,'D6',1.,44); hq=T[5]+.62; note('celesta',hq,['A5','D6'],1.6,46); note('harp',hq+.02,['D4','F#4','A4','D5'],1.5,38,arp=.06); note('bass',hq,'D2',1.0,56)
+    note('pizz',T[4],['A3','C#4'],.25,74); note('bass',T[4],'A1',.3,82); note('pizz',T[5],['D3','F#3','A3'],.3,82); note('bass',T[5],'D2',1.2,90); note('harp',T[5]+.04,['D3','A3','D4','F#4','A4','D5'],1.6,54,arp=.03); note('glock',T[5]+.25,'D6',1.,44); hq=T[5]+.62; note('celesta',hq,['A5','D6'],1.6,46); note('harp',hq+.02,['D4','F#4','A4','D5'],1.5,38,arp=.06); note('bass',hq,'D2',1.6,56); pad('slow',T[5]+.05,3.3,['D3','A3','F#4'],40); swell('slow',[(T[5],8),(hq+.2,62),(S['s6h']+3.6,40),(S['s6h']+4.7,2)])
     s=S['s6i']; t=CUE[('s6i','w9')]+L['w9']['dur']; b=list(np.linspace(s+.40,t+.02,5)); acc(b,CH[4:8],v1=54,v2=36); mel('clar',b,TH[4:8],0,42); note('bass',t+.02,'D2',.5,88); note('pizz',t+.30,['F#3','A3','D4'],.2,66); note('pizz',t+.58,['F#3','A3','D4','F#4'],.25,72); note('celesta',t+.58,'D6',1.2,48); note('harp',t+.58,['D3','A3','D4'],1.4,44,arp=.02)
 # ------------------------------------------------------------------ playing it
 def vlq(n):
