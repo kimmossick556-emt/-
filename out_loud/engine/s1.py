@@ -471,7 +471,7 @@ def s1g(c):
             v_=p-T[i]; n.visible=v_>=0 and u<.60
             if not n.visible: continue
             a=out(v_/.17,3); n.x=x+.15+(lx-x-.15)*a; n.z=1.40+(lz-1.40)*a+.16*math.sin(math.pi*clamp(v_/.17)); n.sx=n.sz=max(.05,over(v_/.21,2.2)); n.rot=lr+(1-a)*40+2*math.sin(v_*9)*math.exp(-v_*4); n.pitch=0
-            if u>=0: f=max(0.,u-.035*i); n.z+=.10*math.sin(math.pi*clamp(f/.17))-3.6*max(0,f-.10)**2; n.rot+=(60 if i%2 else -50)*f; n.pitch=-60*clamp(f/.4)
+            if u>=0: f=max(0.,u-.035*i); n.z+=.10*math.sin(math.pi*clamp(f/.17))-3.6*max(0,f-.10)**2; n.rot+=(60 if i%2 else -50)*f; n.pitch=-60*clamp(f/.4); n.visible=n.z>1.58      # wholly behind the wall: gone, a tipped letter must not poke through the stones
         # she
         w.root.x=XW(p); fl=math.exp(-(p-T[0])*7)*(p>=T[0]); q=ramp(p,TA,TB+.02,lambda z_:z_); ang=180*smooth(q); bk=ang>=90; w.back(bk); w.root.yaw=ang-180 if bk else ang
         for a in (w.armL,w.armR): a['up'].visible=True; a['up'].z=.74; a['hand'].sx=a['hand'].sz=1.06

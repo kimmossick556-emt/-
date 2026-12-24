@@ -28,7 +28,7 @@ class Hub(Husband):
                 ex,ez,c=sph(k*R*.999,.205)
                 if c>-.12 and k*sg<0: s.S(F,ell(ex-k*.004,.2-nu*.5,.034,.055),SKIN2,d=.016,bevel=1.3); s.S(F,ell(ex-k*.008,.2-nu*.5,.016,.033),mix(SKIN2,'#a05a3c',.35),d=.019,th=0,wob=0,bevel=0,flags=0)
                 elif k*sg>0 and c>-.5: s.S(F,ell(k*.226*min(1,1.12+c*.6),.2-nu*.5,.030,.050),SKIN2,d=-.032)
-            zs=np.linspace(.075,.40,13); f0=math.radians(-101)*sg; ro=lambda z:math.sqrt(max(1e-4,(R+.012)**2-(z-ZC)**2)); edge=[(ro(z)*math.sin(f0*(1 if z<.29 else 1-.10*(z-.29)/.11)+th),z) for z in zs]; rim=[(-sg*ro(z)*1.02,z) for z in zs]
+            zs=np.linspace(.075,.40,13); f0=math.radians(-101)*sg; ro=lambda z:math.sqrt(max(1e-4,(R+.012)**2-(z-ZC)**2)); edge=[(ro(z)*math.sin(f0*(1 if z<.29 else 1-.10*(z-.29)/.11)+th),z) for z in zs]; rim=[(-sg*ro(z)*1.02,z) for z in zs]; edge=[(-sg*min(-sg*x_,math.sqrt(max(1e-4,R*R-(z-ZC)**2))-.012),z) for x_,z in edge]      # the hair never stands off from the head
             if abs(edge[6][0]-rim[6][0])>.012: s.S(F,poly(edge+rim[::-1]),'#d9d4cc',d=.008,bevel=1.2,th=.012)
         for k in (-1,1):
             x,z,c=sph(k*.145,.13)
@@ -603,7 +603,7 @@ def s5i(c):
         # ---------- gate, stars, leaves, light
         g.rot=.7*spring(u,6.,7.)*after; j=11*spring(u,1.3,1.1)*after+.8*math.sin(p*1.7); sn.rot=j; sn.x=SX+.13*math.sin(math.radians(j)); sn.z=SZ; sh.set(min(p,BU))
         if after:
-            for n,*_,i in sh.L: q=max(0.,u-.035*i); n.z+=.12*math.sin(math.pi*clamp(q/.17))-4.6*max(0,q-.10)**2; n.rot+=(60 if i%2 else -50)*q; n.pitch=-60*clamp(q/.4); n.visible=n.z>.55
+            for n,*_,i in sh.L: q=max(0.,u-.035*i); n.z+=.12*math.sin(math.pi*clamp(q/.17))-4.6*max(0,q-.10)**2; n.rot+=(60 if i%2 else -50)*q; n.pitch=-60*clamp(q/.4); n.visible=n.z>1.08
         shine.gain=.13*ramp(p,2.16,2.42)*(1-.6*ramp(p,3.2,3.9)); sta.set(p); dust.set(p); flash.visible=0<=u<.24; flash.sx=flash.sz=kf(p,(BU,.80),(BU+.083,1.12),(BU+.167,.82),(BU+.25,.4)); flash.rot=14*int(round(p*12))
         for n,x_,z_,d_,t0,L,ph in lf: q=(p-t0)/L; n.visible=0<=q<1; q=clamp(q); n.z=z_-(z_-.02)*q; n.x=x_+.16*math.sin(q*9+ph)-.10*q; n.d=d_; n.pitch=-35+30*math.sin(q*11+ph); n.rot=60*math.sin(q*9+ph+1); n.yaw=40*math.sin(q*7+ph)
         key.power=1.7+.5*joy; kw.power=1.0+.2*joy; lamp.power=4.6+2.6*joy; pool.power=.35+2.0*joy; key.x=-.2+.1*joy; key.z=1.75-.35*joy; c.grade=dict(warm=.55*joy)
