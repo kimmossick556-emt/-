@@ -31,7 +31,7 @@ WHERE={}   # which space a shot is in
 for k,v in dict(lane='s1a s1b s1d s1e s1g s2e s3a s3b s3c s4d s4f s5e s5f s5i',bath='s1c s5g',room='s1f s2b s3d s5a s5b s5c s5d s5h s5j s4c',bank='s2c s2d s3e s3f',classr='s4a',field='s4b s4g',snow='s6a s6b s6c s6d s6e s6f s6g s6h s6i',mind='s2a s4e').items():
     for n in v.split(): WHERE[n]=k
 # voice levels relative to the common -20 dB of the clips
-VG=dict(n=0.,w=-.5,h=0.,c=-2.5,t=-2.,g=-6.,o=-3.,l=-.5); VX=dict(h7=-15.,n6a=-.5,n6b=-.5,w3=-5.,w2=-1.,w4=-.5,h6=-3.,h1=1.5,w5=2.5,w6=1.5,h2=1.5,h4=1.,h5=1.,w7=.5,w9=0.,l3=.5)
+VG=dict(n=0.,w=-.5,h=0.,c=-2.5,t=-2.,g=-6.,o=-3.,l=-.5); VX=dict(h7=-15.,n6a=-.5,n6b=-.5,w3=-3.5,w2=1.5,w4=-.5,h6=-3.,h1=1.5,w5=2.5,w6=1.5,h2=1.5,h4=1.,h5=1.,w7=.5,w9=0.,l3=.5)
 SPOKEN=('n15',)      # her last line is no longer a thought: she says it aloud into the snow
 def voices():
     dry=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}; key=np.zeros(NT,np.float32); keys=np.zeros(NT,np.float32)
@@ -42,6 +42,7 @@ def voices():
             x=bp(x,90 if k in 'nwcgto' else 75); x=x+.16*bp(x,2500)                                   # a little presence
             if vo: x=x+.18*bp(bp(x,None,260),110)                                                  # closeness
             if id_=='h7': x=bp(x,250,3800)
+            if id_=='w5': x=x*np.interp(np.arange(len(x))/SR,(2.93,2.97),(1.,1.4)).astype(np.float32)      # the last syllable was the weakest in the recording; in the picture it is the biggest
             p={'c':.30,'g1':-.4,'g2':.35,'g3':-.15,'g4':.55,'t':-.3,'o':-.25}.get(id_,{'c':.30,'t':-.3,'o':-.25}.get(k,0.)); 
             if n in('s1a','s1c','s1e'): p=.12 if k=='h' else -.12
             y=pan(x,p)*g; r,s=ROOMS[room]; put(dry,y,t); put(wet[room],y*(s*(.55 if vo else 1.)),t); e=np.abs(x)*g; put(key if vo or k in 'nwclto' else keys,e.astype(np.float32),t)
@@ -166,7 +167,7 @@ def limiter(x,ceil=-1.2,look=.004,rel=.12):
     y=np.minimum(np.repeat(o,h),g[:len(o)*h]); y=np.concatenate([y,np.full(len(x)-len(y),y[-1])]); y=uniform_filter1d(y,n); return x*np.minimum(y,1)[:,None]
 MUSIC=-27.   # loudness target of the music bed before ducking
 RIDE=dict(s6c=-4.,s6d=-2.)   # the shouts stay in front of the full orchestra
-DIPS=[('s2b',4.45,5.30,-7.),('s6c',8.20,8.72,-4.)]      # his steps behind the door go away, and her laugh behind the hand: the music makes room
+DIPS=[('s2b',4.45,5.30,-7.),('s6c',8.20,8.72,-4.),('s4e',4.35,5.20,-4.),('s5d',2.55,3.60,-6.),('s5e',.30,2.00,-3.)]      # the music makes room: for his steps behind the door, her laugh behind the hand, the last syllable of her name, the silence between his two sentences, her whisper
 def ride():
     g=np.zeros(NT//480+1)
     for n,v in RIDE.items(): g[int(S[n]*100):int((S[n]+D[n])*100)]=v
@@ -178,7 +179,7 @@ def mix(path=None,parts=False,log=print):
     y=v+fx+am+m; lo=M.integrated_loudness(y); log('before master:',round(lo,1),'LUFS | voice',round(M.integrated_loudness(v),1),'fx',round(M.integrated_loudness(fx),1),'music (ducked)',round(M.integrated_loudness(m),1),'amb',round(M.integrated_loudness(am),1))
     g=-14.-lo
     for _ in range(3): z=limiter(y*db(g)); l=M.integrated_loudness(z); g+=-14.-l
-    z[-int(.5*SR):]*=np.linspace(1,0,int(.5*SR))[:,None]; z=z[:int(round(END*SR))]; path=path or CACHE+'/mix.wav'; sf.write(path,z,SR,subtype='PCM_24'); log('master',round(M.integrated_loudness(z),2),'LUFS, sample peak',round(20*np.log10(abs(z).max()),2),'dB, gain',round(g,1)); 
+    z=z[:int(round(END*SR))]; z[-int(.5*SR):]*=np.linspace(1,0,int(.5*SR))[:,None]; path=path or CACHE+'/mix.wav'; sf.write(path,z,SR,subtype='PCM_24'); log('master',round(M.integrated_loudness(z),2),'LUFS, sample peak',round(20*np.log10(abs(z).max()),2),'dB, gain',round(g,1)); 
     if parts:
         for n,q in (('voice',v),('fx',fx),('amb',am),('music',m)): sf.write(f'{CACHE}/part_{n}.wav',q*db(g),SR,subtype='PCM_16')
     return z,(v*db(g),fx*db(g),am*db(g),m*db(g))

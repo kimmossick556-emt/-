@@ -39,7 +39,7 @@ python score.py && python mix.py parts           # 음악과 소리
 python assemble.py final ../build/out_loud.mp4   # 전체 이어 붙이기
 ```
 
-1080p 한 장을 그리는 데 CPU 코어 하나로 6초쯤 걸린다. 전체는 약 5,800장(4분 1초)이다.
+1080p 한 장을 그리는 데 CPU 코어 하나로 장면에 따라 2초에서 50초, 평균 11초쯤 걸린다. 전체는 약 5,800장(4분 1초)이다.
 
 ## 다른 곳에 올릴 때 꼭 넣을 문장
 

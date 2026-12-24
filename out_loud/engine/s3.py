@@ -199,10 +199,10 @@ def s3a(c):
         wx=WX-.25+.25*out(clamp(p/.30),1.6); w.root.x=wx; stand(w)
         if p<.30: walk(w,p,wx-WX+.5,step=.26)
         # she looks at him, down after the scarf, and up along his way to the moon
-        nod(w,kf(p,(3.4,.15),(3.8,.30),(4.70,.30),(5.08,-.55),(5.34,-.45),(5.62,.25),(6.10,.80),(6.75,1.),(8.20,1.),(8.95,.80))); tn=kf(p,(GU,.45),(GU+.3,.75),(4.75,.75),(5.08,.62),(5.36,.62),(5.62,.80),(6.10,1.0)); gz=kf(p,(3.4,(.8,.6)),(3.75,(.9,.6)),(4.70,(.9,.5)),(5.02,(.7,-1.)),(5.36,(.7,-.9)),(5.55,(.9,.5)),(6.0,(1.,1.1)),(8.05,(1.,1.1)),(8.30,(1.1,1.2)),(8.70,(1.1,1.2)),(8.95,(.9,.9)))
-        act(w,p,turn=tn,look=gz,eyes='open',mouth_='o' if p>GU+.1 else 'shut',brow=.6*ramp(p,GU,GU+.2),seed=2,blink=p<4.0); breathe(w,p); w.neck.rot=kf(p,(4.7,0.),(5.08,-4.),(5.36,-3.),(5.62,1.),(6.10,6.),(6.75,9.),(8.20,9.),(8.95,6.)); w.hip.rot-=2.*ramp(p,4.5,4.85)+2.5*ramp(p,5.44,5.95)-1.5*ramp(p,8.3,9.0)
+        nod(w,kf(p,(3.4,.15),(3.8,.30),(4.70,.30),(5.08,-.55),(5.34,-.45),(5.62,.25),(6.10,.80),(6.75,1.),(8.66,1.),(9.08,-.55))); tn=kf(p,(GU,.45),(GU+.3,.75),(4.75,.75),(5.08,.62),(5.36,.62),(5.62,.80),(6.10,1.0),(8.66,1.0),(9.08,.62)); gz=kf(p,(3.4,(.8,.6)),(3.75,(.9,.6)),(4.70,(.9,.5)),(5.02,(.7,-1.)),(5.36,(.7,-.9)),(5.55,(.9,.5)),(6.0,(1.,1.1)),(8.05,(1.,1.1)),(8.30,(1.1,1.2)),(8.58,(1.1,1.2)),(8.72,(.7,-1.)))
+        act(w,p,turn=tn,look=gz,eyes='open',mouth_='sad' if p>=8.35 else 'o' if GU+.1<p<7.20 else 'shut',brow=.6*ramp(p,GU,GU+.2)+.5*ramp(p,8.20,8.50),seed=2,blink=p<4.0); breathe(w,p); w.neck.rot=kf(p,(4.7,0.),(5.08,-4.),(5.36,-3.),(5.62,1.),(6.10,6.),(6.75,9.),(8.66,9.),(9.08,-4.)); w.hip.rot-=2.*ramp(p,4.5,4.85)+2.5*ramp(p,5.44,5.95)-1.5*ramp(p,8.3,9.0)
         # her hand: a start at the gust; when he leaves it reaches out after him and stays there until the hat is gone
-        A=kf(p,(4.42,(16,-70,0)),(4.58,(40,-20,0)),(4.80,(66,18,4)),(5.12,(58,16,-6)),(5.40,(60,18,-4)),(5.72,(96,20,4)),(6.02,(106,14,8)),(6.50,(110,14,6)),(8.25,(108,14,6)),(9.05,(60,14,-10))); A=(A[0]+1.2*math.sin(p*1.9)*ramp(p,6.,6.6),A[1],A[2]); w.bend(w.armR,*A); w.front(w.armR,p>=4.54)
+        A=kf(p,(4.42,(16,-70,0)),(4.58,(40,-20,0)),(4.80,(66,18,4)),(5.12,(58,16,-6)),(5.40,(60,18,-4)),(5.72,(96,20,4)),(6.02,(106,14,8)),(6.50,(110,14,6)),(8.25,(108,14,6)),(9.08,(40,16,-10))); A=(A[0]+1.2*math.sin(p*1.9)*ramp(p,6.,6.6),A[1],A[2]); w.bend(w.armR,*A); w.front(w.armR,p>=4.54)
         for i,g in enumerate(L): u=p-(T+[99])[i]; lamp_up(g,u); swing(g,(2+6*wind)*math.sin(p*4.2+i*.8)*wind*.5+(4*math.sin(u*8)*math.exp(-u*2.2) if u>0 else 0))
         for i,g in enumerate(L): on=[p>=x for x in T]+[False]; paper(g,0. if on[i] else .30*sum(on))
         pool.power=.7*ramp(p,4.75,5.35)+2.7*ramp(p,LO+.35,LO+1.); warm.power=.55+.55*sum(ramp(p,x,x+.1) for x in T)
@@ -279,6 +279,7 @@ class Wif(Wife):
             if c<.10: continue
             s.S(F,stroke(P([(k*.052,.292+br*.03),(k*.095,.308+br*.012),(k*.137,.29-br*.012)],.004),[.012,.019,.010]),'#a9a099',d=.004,th=.003,wob=0)
             if e=='shut': s.S(F,stroke([(ex-.034*w,ez+.002),(ex,ez-.015),(ex+.034*w,ez+.002)],[.007,.013,.007]),INKC,d=.004,th=.002,wob=0)
+            elif e=='squeeze': s.S(F,stroke([(ex+k*.032*w,ez+.020),(ex-k*.024*w,ez-.001),(ex+k*.032*w,ez-.020)],[.007,.013,.007],tension=.15),INKC,d=.004,th=.002,wob=0)
             elif e in('smile','laugh'): q=1.25 if e=='laugh' else 1.; s.S(F,stroke([(ex-.034*w*q,ez-.012*q),(ex,ez+.014*q),(ex+.034*w*q,ez-.012*q)],[.007,.014*q,.007]),INKC,d=.004,th=.002,wob=0)
             else:
                 rx,rz=(.0245*.86,.0245) if e=='wide' else (.021*.86,.021); px,pz=ex+lx*.015*w,ez+lz*.014
@@ -428,7 +429,7 @@ def s3c(c):
     br=bare(S,2.12,3.02,6.2,s=.62,r=.165); S.light(Light(.85,2.75,7.2,.55,'#ffe0b8',r=.15,range=1.7)); lf=Rock(S,1.72,2.86,-.55,3.5,HX+.06,d+.02,r=.145); Shaft(S,HX,d-.35,k=.055); onground(S,((-3.3,2.2,20,.09,1),(-.35,1.9,130,.08,2),(.9,.8,40,.08,0),(2.1,1.6,75,.09,1),(-2.0,2.6,200,.08,0)))
     pf=[Puff(S,.56,0,.87,d+.225,seed=1,k=.36,size=.15,vx=.16,dur=.85),Puff(S,2.66,WX+.27,.87,d+.225,seed=0,k=.42,size=.19,dur=1.35)]
     c.snd('breath',2.66,.35,-.5,'she had braced herself and held it; now it goes, a small cloud'); c.snd('paper',2.84,.12,-.3,'one dry leaf lands on the empty place, hardly heard')
-    BR=(2.32,2.62)      # the moment when he would shout (as long after her last step as in s1a): out of habit she shuts her eyes and draws in her head. Nothing comes
+    BR=(2.32,2.66)      # the moment when he would shout (as long after her last step as in s1a): out of habit she flinches exactly as she did there, eyes squeezed, head between the shoulders. Nothing comes
     # nobody comes who reads it for her. CU: seen from where she stands. All she can do is compare shapes: she holds the slip under the dark lanterns, finds the same four signs here and there, one after the other, and lets it sink
     U0,U1,V0,V1=3.08,3.50,4.33,4.86; CU=72/24; XL,ZL=R['pharm'].x+1.25,1.72; G4=G['행복약국'].L; nl=S.light(Light(XL-.55,2.10,4.75,0.,'#e6eaff',r=.22,range=2.4))
     def four(q,PX=1500,k=.40):      # 행복 / 약국, every stroke lying exactly as it lies on the lanterns
@@ -455,10 +456,10 @@ def s3c(c):
         tr.set(w,p); pf[0].x=tr.x(p)+.27      # the first breath goes before her and is gone before she could walk into it
         a=ramp(p,1.62,1.80); b=ramp(p,2.08,2.30); e=ramp(p,V0,V1); j=ramp(p,U0,U1)*(1-e); g=ramp(p,3.62,3.88)*(1-ramp(p,4.10,4.33)); k=ramp(p,U0+.08,U1)*(1-g); h=ramp(p,BR[0]-.08,BR[0]+.08)*(1-ramp(p,BR[1],BR[1]+.55))
         nod(w,kf(p,(.6,-.2),(.9,-.9),(1.62,-1.),(1.80,.85),(2.08,.85),(2.30,.25),(BR[0]-.06,.25),(BR[0]+.08,-.15),(BR[1],-.15),(BR[1]+.25,.3),(U0,.3),(U1,-.30),(3.62,-.30),(3.88,.70),(4.10,.70),(4.33,-.30),(4.45,-.30),(V1,-.75)))
-        act(w,p,eyes='shut' if BR[0]<=p<BR[1] else 'open',mouth_='sad' if p>=BR[0] else 'shut',turn=.35+.45*a+.55*b-.20*k,look=(.3,-1.) if p<1.62 else (.9,1.2) if p<2.08 else kf(p,(2.08,(1.1,.4)),(U0,(1.1,.4)),(U1-.08,(1.,-.7)),(3.58,(1.,-.7)),(3.76,(1.1,1.1)),(4.06,(1.1,1.1)),(4.24,(1.,-.7)),(4.45,(1.,-.7)),(V1,(.8,-1.))),seed=4,brow=.2+.5*a+.2*b-.9*h*(p<BR[1])-.3*e,blink=p<1.5 or p>3.7)
-        w.neck.rot=3-8*a+4*b+1.5*h-2*k+2.5*g-1.*e; w.neck.z=.80-.020*h; breathe(w,p,.006); w.hip.sz*=1+.012*ramp(p,2.30,BR[0])*(1-ramp(p,BR[1]+.05,BR[1]+.9))
+        act(w,p,eyes='squeeze' if BR[0]<=p<BR[1] else 'open',mouth_='sad' if p>=BR[1]+.10 else 'shut',turn=.35+.45*a+.55*b-.20*k,look=(.3,-1.) if p<1.62 else (.9,1.2) if p<2.08 else kf(p,(2.08,(1.1,.4)),(U0,(1.1,.4)),(U1-.08,(1.,-.7)),(3.58,(1.,-.7)),(3.76,(1.1,1.1)),(4.06,(1.1,1.1)),(4.24,(1.,-.7)),(4.45,(1.,-.7)),(V1,(.8,-1.))),seed=4,brow=.2+.5*a+.2*b-.9*h*(p<BR[1])-.3*e,blink=p<1.5 or p>3.7)
+        w.neck.rot=3-8*a+4*b+5.*h-2*k+2.5*g-1.*e; w.neck.z=.80-.065*h; w.armL['up'].z=w.armR['up'].z=.74+.035*h; breathe(w,p,.006); w.hip.sz*=1+.012*ramp(p,2.30,BR[0])*(1-ramp(p,BR[1]+.05,BR[1]+.9))
         # the slip goes out to the side (m), never over her face
-        q=ramp(p,BR[1]+.05,BR[1]+.75); hand_to(w,w.armR,.115,.560+.015*h-.075*q,None,.085); u,v=w.armR['up'].rot,(w.armR['lo'].rot+180)%360-180; m=math.sin(math.pi*j); w.bend(w.armR,u+(44-u)*j+24*m,v+(-243-v)*j); aim(w.armR,172-14*q+13*j-48*m); hand_to(w,w.armL,-.06,.51+.012*h-.055*q,112,.02)
+        q=ramp(p,BR[1]+.05,BR[1]+.75); hand_to(w,w.armR,.115+.020*h,.560-.085*h-.075*q,None,.085); u,v=w.armR['up'].rot,(w.armR['lo'].rot+180)%360-180; m=math.sin(math.pi*j); w.bend(w.armR,u+(44-u)*j+24*m,v+(-243-v)*j); aim(w.armR,172-14*q+13*j-48*m); hand_to(w,w.armL,-.06,.51+.012*h-.055*q,112,.02)
         for x in pf: x.set(p)
         lf.set(p); br.P[0].rot=1.6*math.sin(p*1.7)
         z=smoother(t/c.dur); look(S,-.25,2.15,13.3+.6*z,-.25,1.55,.6,fov=33.5,ap=.045,focus=11.9+.6*z)

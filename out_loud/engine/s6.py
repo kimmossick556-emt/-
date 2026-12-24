@@ -321,10 +321,10 @@ def s6a(c):
         if not B:
             x=fA(p) if p<C2 else fC(p); w.root.x=x; w.root.d=path(x); stand(w); w.behind(); w.hip.sz=1; w.armR['hand'].sx=w.armR['hand'].sz=1; tail(w,p,1.); dk=0; w.neck.z=.80; w.feat.z=0
             if p<2.28: walk(w,p,x-X0,step=STP,sway=2.8,lift=.045)
-            elif p>=C2: walk(w,p,x-X2+STP*.5,step=STP,sway=3.0,lift=.05); dk=ramp(x,.30,.66)*(1-ramp(x,1.12,1.42)); w.neck.rot=-7*dk; w.neck.z=.80-.060*dk; w.feat.z=-.016*dk; w.hip.rot-=4*dk
+            elif p>=C2: walk(w,p,x-X2+STP*.5,step=STP,sway=3.0,lift=.05); dk=ramp(x,.30,.66)*(1-ramp(x,1.12,1.42)); w.neck.rot=-14*dk; w.neck.z=.80-.130*dk; w.feat.z=-.022*dk; w.hip.rot-=9*dk; w.hip.sz=1-.05*dk
             else: breathe(w,p); w.hip.rot=1.4*spring(p-2.28,11,6)
             lk=ramp(p,2.16,2.34) if p<C2 else 0; w.neck.rot=3.5*lk if p<C2 else w.neck.rot
-            if p>=C2: hand(w,w.armR,.287,.758+.004*math.sin(p*5),260,.105,1.14,elbow=-1)
+            if p>=C2: hand(w,w.armR,.287,.758-.035*dk+.004*math.sin(p*5),260,.105 if dk<.25 else .028,1.14,elbow=-1)
             act(w,p,turn=.45+.1*lk,look=(1,.05+1.1*lk),eyes='smile' if dk>.55 else 'warm',mouth_='shut' if p<C2 else 'smile',brow=.3*lk,seed=9,blink=False)
             z=smoother(t/C1) if p<C2 else smooth((t-C2)/(c.dur-C2)); look(S,-.14+.03*z,3.10,11.-.15*z,-.14+.03*z,1.22,.9,fov=36,ap=.03,focus=9.9) if t<C2 else look(S,.38+.24*z,2.50,11.,.38+.24*z,1.20,.9,fov=31,ap=.03,focus=9.8)
         else:
