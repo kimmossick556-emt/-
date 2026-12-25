@@ -45,7 +45,7 @@ TL=[
  ('andme',  2.90,[('g9',1.05)]),
  ('free2',  1.80,[('f6',.50),('m3',.45)]),
  ('tang',   3.70,[('g8',1.85)]),
- ('morning',12.5,[('g10',.90),('f7',3.55),('m5',5.60)]),
+ ('morning',12.85,[('g10',.90),('f7',3.55),('m5',5.60)]),
 ]
 MARK=dict(tower=dict(tang=0.,tang2=.50,drop=2.78),lawyer=dict(tag=1.12),order=dict(murmur=0.,tang=.88),bag=dict(faint=3.05,clack=3.41),photo=dict(flash=0.),gap=dict(throw=1.75,plop=2.35),words=dict(cut=2.45),me=dict(jump=.30),
  whom=dict(leave=1.30,mouth=3.15),hand=dict(hand=1.05),open=dict(drop=.45,land=1.05,tip=3.35),free=dict(lift=.55),plate=dict(step1=.75,step2=1.45),leave=dict(drag=.45,rest=1.05,cut=1.35),

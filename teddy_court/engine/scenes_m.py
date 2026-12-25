@@ -72,7 +72,7 @@ class morning(Shot):
         L=s.C.L; L['sun'][0].data.energy=L['sun'][1]*dict(squeak=.70,label=.72).get(now,1.)
         for n,o,e in s.lamps: o.data.energy=e; o.hide_render=now not in n
     def act(s,t):
-        C=s.C; D=s.M['drop']; s.flap_(None); now=[n for n in ('wide','top','mother','girl','squeak','label') if t>=CUT.get(n,0)-.01][-1]; F,G,M=s.F,s.G,s.M_; look=s.cam.look
+        t=min(t,12.42); C=s.C; D=s.M['drop']; s.flap_(None); now=[n for n in ('wide','top','mother','girl','squeak','label') if t>=CUT.get(n,0)-.01][-1]; F,G,M=s.F,s.G,s.M_; look=s.cam.look
         M.show(now=='mother'); [setattr(o,'hide_render',now!='top') for o in s.dad.children_recursive]; [setattr(q,'hide_render',now!='mother') for q in [s.cup,*s.cup.children_recursive]]
         (C.hide if now=='top' else C.show)('roof','rack'); C.tent.j.scale=C.rack.scale=(1.1,1,1.26) if now=='girl' else (1,1,1); s.H.squash(-1,0.); s.light(now)      # after C.show, which sets all lamps of the court again
         if now in('wide','top','mother','girl'): s.hat()

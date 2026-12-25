@@ -32,7 +32,7 @@ class enter(Home):
     """the picture of `lawyer` once more: the bear on the right, on the left the empty place. Low down a big hand pushes the blanket aside, a wedge of warm light runs over the quilts; then his head comes through, no higher than the bear, a clothes-peg in the hair.
     He looks up at her (she stands behind the camera), is asked who he is, lifts the block out of the way and kneels in exactly its place: a man far too big for it. The label drops beside him once more, with a name on it"""
     grade=dict(exposure=.45,bloom=.18); k_room=1.2; LAMP=(-.60,-1.75,0.); HER=(.0,1.05,.70); HER2=(.0,1.20,.80); PLACE=(.255,-.03); KNEEL=(.215,-.12); IN=(.035,-.52); HEAD=-3.
-    cut=dict(vignette=.3,dust=.5,labels=[dict(name='seat2',t0=4.35,t1=5.9,x=.71,y=.475,w=.52,rot=-3)])
+    cut=dict(vignette=.3,dust=.5,labels=[dict(name='e4',t0=.50,t1=1.75,x=.20,y=.12,w=.22,rot=-4),dict(name='seat2',t0=4.35,t1=5.9,x=.71,y=.475,w=.52,rot=-3)])
     def build(s):
         import props; super().build(); T=s.W; F,M=s.F,s.D; T.lay(*T.REST,k=.4); T.stool.scale=(1,1,1); T.saucer.location=(0,0,-9); T.C.hide('crate',solid=True); s.block=Vector((*s.PLACE,0))
         s.B=b=bear(loc=(-.185,.10,0),rot=(0,0,-10),**FUR); b.pose(**SUNK); props.peg(parent=F.head.root,loc=(-.050,-.030,.322),rot=(-14,-30,24),scale=1.25)
