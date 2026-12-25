@@ -20,11 +20,12 @@ def apart(L,P):
     for o in P.root.children_recursive:
         if o.type in('MESH','CURVES'): c.objects.link(o); c.collection_objects[-1].light_linking.link_state='EXCLUDE'
     L.light_linking.receiver_collection=c
+THROAT=(.8,.0066)      # how far the skin bulges on its way to the collar, how far it stays inside the cloth
 def throat(F,rows=30,n=30):
     """father's neck fills the neck hole of his shirt. The stuffed neck of the model is narrower than the collar, and the collar hangs forward when he bends: one saw a black hole under his chin. Here the skin of the neck runs on until it touches the collar all round, wherever the cloth has come to lie, and goes on inside it. Same points, same wool; call it once after father(...)"""
     b,c=(next(o for o in F.soft if o.name==q) for q in ('bust','shirt')); F.soft.remove(b); F.soft.append(b); I=c.patch['collar']['ids'][:,:-1]; W=c.X[I[0]]; m=W.mean(0); a=np.unwrap(np.arctan2(W[:,0]-m[0],-(W[:,1]-m[1]))); N=len(a); j=np.interp(np.arange(n)/n*2*np.pi,np.r_[a-2*np.pi,a,a+2*np.pi],np.arange(-N,2*N)); i0=np.floor(j).astype(int); f=(j-i0)[None,:,None]; up=8; unit=lambda v:v/np.linalg.norm(v,axis=-1,keepdims=True)
     def follow(M,B,down,fl):
-        X=b.carried(M).reshape(rows,n,3); C=c.x[I]; C=C[:,i0%N]*(1-f)+C[:,(i0+1)%N]*f; q=unit(C.mean((0,1))-C); T=C[3]+q[3]*.0066; A=X[up]; d=unit(X[up]-X[up-3]); u=np.linspace(0,1,15)[1:,None,None]; H=A+d*np.clip(((T-A)*d).sum(1,keepdims=True)*.8,.004,.06)
+        X=b.carried(M).reshape(rows,n,3); C=c.x[I]; C=C[:,i0%N]*(1-f)+C[:,(i0+1)%N]*f; q=unit(C.mean((0,1))-C); T=C[3]+q[3]*THROAT[1]; A=X[up]; d=unit(X[up]-X[up-3]); u=np.linspace(0,1,15)[1:,None,None]; H=A+d*np.clip(((T-A)*d).sum(1,keepdims=True)*THROAT[0],.004,.06)
         L=(1-u)**2*A+2*u*(1-u)*H+u**2*T; v=np.linspace(0,1,rows-up-1-14+1)[1:,None,None]; E=C[0]+(C[0]-C[3])*.5+q[0]*.018; X[up+1:]=np.concatenate([L,T+(E-T)*v]); b.x=X.reshape(-1,3); b.fine(); b.redress()
     b.follow=follow; F._key=None; return F
 class Home(Shot):

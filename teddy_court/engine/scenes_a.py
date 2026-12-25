@@ -7,6 +7,7 @@ def fit(eye,top,bottom,ytop,ybot,side=0.):
 class tower(Shot):
     """bang: a teddy bear blinks into a hard white light. bang: far above him a judge as big as a house. Then the giant leans down over the edge of the table, toward him"""
     grade=dict(exposure=.55,bloom=.18); cut=dict(shake=[(0.,20,.30),(.50,18,.45)],dust=.7); SMALL,GROW,NEAR,BIG=.70,.41,1.50,1.60
+    BOW=12.
     LEAN={11:-.05,12:.24,13:.56,14:.86,15:1.05,16:1.05}      # pose -> how far the giant has leaned down (from .92; the overshoot is held for two poses, from 1.42 it stands)
     DUCK={19:(-.03,-6,4),20:(.22,22,38),21:(.22,22,38),22:(.15,10,30),23:(0.,-26,8),24:(-.03,-36,0)}      # "곰돌이": squashed, head, ears back; then he looks up
     def build(s):
@@ -19,7 +20,7 @@ class tower(Shot):
         world('#0a1022',.02); s.F=F=toys.bear(rot=(0,0,180),**FUR); F.pose(**STAND); s.f=[lamp('SPOT',(.20,.80,1.32),(0,.05,.375),92.,'#f8f8ff',.010,12.5,.45),lamp('AREA',(.13,1.10,.60),(0,.09,.33),3.,'#ffffff',.09),lamp('AREA',(-.42,-.34,.52),(0,0,.27),7.,'#a9bdff',.12),lamp('AREA',(.42,-.34,.44),(0,0,.27),5.,'#a9bdff',.12),lamp('AREA',(.05,.55,.02),(0,.05,.24),.22,'#dfe6ff',.2)]; [setattr(o,'visible_camera',False) for o in s.f]; c=bpy.data.collections.new('beads'); [c.objects.link(o) for q in 'LR' for o in F.j['eye'+q].children if o.type=='MESH']; s.f[1].light_linking.receiver_collection=c; S.keep('face')      # the second lamp is only the spark in his eyes
     def lean(s,x):
         """0 upright .. 1 head and shoulders hang over the edge of the table. Both hands stay where they are: the left shoulder gives way so far that the torch does not move"""
-        G=s.G; m=lambda a,b:a+(b-a)*x; G.shift(hips=(0,-.08*x,-.33*x)); G.pose(hips=(m(6,28),0,0),spine=(m(12,27),0,0),chest=(m(12,23),0,0),neck=(m(-2,12),0,0)); a0=np.array([.018+.06*x,-.006,.012]); a=a0.copy()
+        G=s.G; m=lambda a,b:a+(b-a)*x; G.shift(hips=(0,-.08*x,-.33*x)); G.pose(hips=(m(6,28),0,0),spine=(m(12,27),0,0),chest=(m(12,23),0,0),neck=(m(-2,s.BOW),0,0)); a0=np.array([.018+.06*x,-.006,.012]); a=a0.copy()
         for _ in range(4): G.shift(armL=tuple(a)); G.reach('L',(.40,-.38,.84),fingers=(.45,-1,-.05),palm=(-1,-.4,-.1),elbow=(1,.2,-.5),at='root'); M=G.frames(G.state()); a=a+np.linalg.inv(M['chest'][:3,:3])@(s.wrist-M['handL'][:3,3])*min(1.,abs(x)*4)
         G.shift(armR=(-.018-.06*x,-.006+.03*x,.012),padL=tuple(a0+[.008,0,.004]+.75*(a-a0)),padR=(-.026-.06*x,-.006,.016)); G.reach('R',(-.12,-.25,.385),fingers=(.05,-.30,-1.),palm=(-1,-.6,.1),elbow=(1,m(.2,.5),m(.3,.8)),at='root'); G.aim('R',tuple(s.N.C.desk.matrix_world.translation+Vector((-.42,-.20,.075))),thumb=True)
     def arm(s,h):
