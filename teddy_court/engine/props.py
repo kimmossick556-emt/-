@@ -18,23 +18,27 @@ def _at(P,i,j):
     """points of a closed grid P (n,m,3) at fractional places (i,j)"""
     from scipy.ndimage import map_coordinates as mc
     n=len(P); Q=np.concatenate([P[-3:],P,P[:3]]); c=np.stack([np.mod(np.asarray(i,float),n)+3,np.asarray(j,float)]); return np.stack([mc(Q[...,k],c,order=1,mode='nearest') for k in range(3)],1)
-def _knit_tube(name,Z,parent,ribs=32,rib_rows=.13,rib=.0010,hem=9,thick=.0011,seed=0,fuzz=5200,side='in',ends_=True,floor=None):
-    """the finished sock from the rough cloth grid Z (n around, m along): finer grid, ribbed cuff with a real edge, heel, toe seam, loose threads, fuzz"""
-    P=refine(Z,2,2); n,m=P.shape[:2]; Nn=grid_normals(P); c=P.mean(0,keepdims=True)
-    if ((P-c)*Nn).sum()<0: Nn=-Nn; flip=True
-    else: flip=False
-    a=np.arange(n)*2*np.pi/n; v=np.arange(m)/(m-1); fade=np.clip((rib_rows-v)/.02,0,1); d=thick+rib*np.sign(np.sin(a*ribs))[:,None]*np.abs(np.sin(a*ribs))[:,None]**.6*fade+.0006*np.exp(-((v-rib_rows)/.012)**2); O=P+Nn*d[...,None]
-    inn=(P-Nn*(thick*1.1-.4*rib*np.sin(a*ribs)[:,None]*fade)[...,None])[:,hem:0:-1]; rim=(O[:,:1]+inn[:,-1:])/2+(P[:,:1]-P[:,3:4])*.10; end=O[:,-1:].mean(0,keepdims=True)+0*O[:,:1]; G=np.concatenate([inn,rim,O,end],1); k=inn.shape[1]+1
-    s=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(G,axis=1),axis=-1).mean(0))]); U=np.stack(np.broadcast_arrays(np.arange(n+1)[:,None]*3./n,s[None]/.0585),-1); i0=np.arange(n+1)%n; f=np.minimum(i0,n-i0)*2./n; vv=np.concatenate([np.full(k,0.),v,[1.]])
-    heel=np.clip((f[:,None]-.42-np.abs((vv[None]-.545)/.125)*.58)*14,0,1)*(np.abs(vv[None]-.545)<.125); toe=np.clip((vv[None]-.895+.02*np.cos(np.pi*f)[:,None])*60,0,1); o=sheet(name,G,knitted(MUSTARD,face=side=='out',uv=True,color2=mix(MUSTARD,'#7a4a08',.33)),parent,uv=U,closed=True,flip=flip,attrs=dict(paint=np.maximum(heel,toe)))
-    at=lambda i,j,h=0.:_at(O,i,j)+_at(Nn,i,j)*h; dark=mix(MUSTARD,'#6a3f08',.30); yarn=mat('wool',dark,scale=30.,bump=.4,tone=.4); M=m-1
-    # the seam across the toes and the lines of the heel stand up on the inside of a sock
-    t=np.linspace(-.40,.40,40); i,j=t*n,(.893+.02*np.cos(2*np.pi*t))*M; C=at(i,j,.0006); thread('toe_seam',C,.0013,yarn,o); stitches('toe_over',at(i,j,.0012),_at(Nn,i,j),.0007,mix(MUSTARD,'#ffffff',.10),o,gap=.0033,across=.0062,lift=1.2,seed=seed)
-    for g in (-1,1):
-        w=np.linspace(0,1,14); i=np.concatenate([g*(.5-.29*w),g*(.21+.29*w)])*n; j=np.concatenate([.545-.125*(1-w),.545+.125*w])*M; stitches('heel',at(i,j,.0004),_at(Nn,i,j),.0008,dark,o,size=.0042,gap=.0008,lift=.9,seed=seed+g)
-    if ends_:
-        q=np.random.default_rng(seed+5); I=np.array([-.40,.40,.21,-.21,.43,-.36,.30]); J=np.array([.875,.875,.545,.545,.43,.665,.893]); p=at(I*n,J*M,.0005); ends('ends',p,_at(Nn,I*n,J*M)*.8+q.normal(size=(7,3))*.5,.026,.00062,yarn,o,seed=seed,floor=floor)
-    fluff(o,fuzz,.0036,.00013,MUSTARD,seed+1,spread=.8,curl=1.1,pts=4,vary=.5); return o
+SEAM=mix(MUSTARD,'#6a3f08',.30)
+def _dyed(vv,f):
+    """1 where the sock is knitted from the darker yarn: heel and toe. vv: rows 0..1 from cuff to toe, f: 0 front edge .. 1 back edge"""
+    return np.maximum(np.clip((f[:,None]-.42-np.abs((vv[None]-.545)/.125)*.58)*14,0,1)*(np.abs(vv[None]-.545)<.125),np.clip((vv[None]-.895+.02*np.cos(np.pi*f)[:,None])*60,0,1))
+def _ribs(a,v,ribs=32,rib_rows=.13):
+    """ribbing of the cuff: -1..1 around the angles a, fading out at the row rib_rows"""
+    r=np.sin(a*ribs)[:,None]; return np.sign(r)*np.abs(r)**.6*np.clip((rib_rows-v)/.02,0,1)
+def _yarns(O,Nn,parent,seed=0,loose=True,floor=None):
+    """what one sees only on the inside of a sock, on the grid O (n,m,3) with normals Nn: the raised seam across the toes, the lines of the heel, loose ends of yarn"""
+    n,M=len(O),O.shape[1]-1; at=lambda i,j,h=0.:_at(O,i,j)+_at(Nn,i,j)*h; yarn=mat('wool',SEAM,scale=30.,bump=.4,tone=.4); out=[]
+    t=np.linspace(-.40,.40,40); i,j=t*n,(.893+.02*np.cos(2*np.pi*t))*M; out+=[thread('toe_seam',at(i,j,.0006),.0013,yarn,parent),stitches('toe_over',at(i,j,.0012),_at(Nn,i,j),.0007,mix(MUSTARD,'#ffffff',.10),parent,gap=.0033,across=.0062,lift=1.2,seed=seed)]
+    for g in (-1,1): w=np.linspace(0,1,14); i=np.concatenate([g*(.5-.29*w),g*(.21+.29*w)])*n; j=np.concatenate([.545-.125*(1-w),.545+.125*w])*M; out.append(stitches('heel',at(i,j,.0004),_at(Nn,i,j),.0008,SEAM,parent,size=.0042,gap=.0008,lift=.9,seed=seed+g))
+    if loose: q=np.random.default_rng(seed+5); I=np.array([-.40,.40,.21,-.21,.43,-.36,.30]); J=np.array([.875,.875,.545,.545,.43,.665,.893]); out.append(ends('ends',at(I*n,J*M,.0005),_at(Nn,I*n,J*M)*.8+q.normal(size=(7,3))*.5,.026,.00062,yarn,parent,seed=seed,floor=floor))
+    return out
+def _knit_tube(name,Z,parent,hem=9,thick=.0011,rib=.0010,seed=0,fuzz=5200,floor=None):
+    """the finished sock from the rough cloth grid Z (n around, m along), inside out: finer grid, ribbed cuff with a real edge, heel, toe seam, loose threads, fuzz"""
+    P=refine(Z,2,2); n,m=P.shape[:2]; Nn=grid_normals(P); flip=((P-P.mean(0,keepdims=True))*Nn).sum()<0; Nn=-Nn if flip else Nn
+    a=np.arange(n)*2*np.pi/n; v=np.arange(m)/(m-1); r=_ribs(a,v); O=P+Nn*(thick+rib*r+.0006*np.exp(-((v-.13)/.012)**2))[...,None]
+    inn=(P-Nn*(thick*1.1-.4*rib*np.sin(a*32)[:,None]*np.clip((.13-v)/.02,0,1))[...,None])[:,hem:0:-1]; rim=(O[:,:1]+inn[:,-1:])/2+(P[:,:1]-P[:,3:4])*.10; end=O[:,-1:].mean(0,keepdims=True)+0*O[:,:1]; G=np.concatenate([inn,rim,O,end],1); k=inn.shape[1]+1
+    s=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(G,axis=1),axis=-1).mean(0))]); U=np.stack(np.broadcast_arrays(np.arange(n+1)[:,None]*3./n,s[None]/.0585),-1); i0=np.arange(n+1)%n
+    o=sheet(name,G,knitted(MUSTARD,face=False,uv=True,color2=mix(MUSTARD,'#7a4a08',.33)),parent,uv=U,closed=True,flip=flip,attrs=dict(paint=_dyed(np.concatenate([np.full(k,0.),v,[1.]]),np.minimum(i0,n-i0)*2./n))); _yarns(O,Nn,o,seed,floor=floor); fluff(o,fuzz,.0036,.00013,MUSTARD,seed+1,spread=.8,curl=1.1,pts=4,vary=.5); return o
 def _sock_flat():
     R=_pattern(); n,m=R.shape[:2]; phi=np.arange(n)*2*np.pi/n; w=np.linalg.norm(R[0]-R[n//2],axis=-1); y=np.sin(phi)[:,None]*w[None]*.20; v=np.linspace(0,1,m); X,Zz=R[...,0],R[...,2]
     # thrown on the floor: the leg pushed together a little, the foot turned
@@ -58,13 +62,82 @@ def _sock_bag():
     """the sock standing in a narrow bag, slumped a little: the leg up, the toe against the side"""
     R=_pattern(); n,m=R.shape[:2]; f=np.arange(n)*2*np.pi/n; w=np.linalg.norm(R[0]-R[n//2],axis=-1); y=np.sin(f)[:,None]*np.minimum(w*.22,.0096)[None]; X=np.clip(-.086+(R[...,0]+.0525)*.88,-.0885,.0885); Z_=R[...,2]+.057; y=y+.002*np.sin(X*70+Z_*50)
     return dict(P=press(np.stack([X,y,Z_],-1),warp_weft(R,bend=1e-6),planes=[((0,0,1),.012,.6),((1,0,0),-.091,.4),((-1,0,0),-.091,.4),((0,1,0),-.012,3.),((0,-1,0),-.012,3.)],time_=.3,damp=3.,g=(0,0,-3.)))
+def _palm(g=.0015):
+    """the father's flat hand with the forearm as a mitten, g thicker than it is: fingers to +X, thumb up (+Z), the tip of the middle finger at x=0, the wrist at x=-.141"""
+    A=lambda f,t:(f-.141,0.,t); c=lambda a,b,r0,r1:sdf.round_cone(a,b,r0+g,r1+g); kt=(.0245,.0082,-.0082,-.0235); kf=(.068,.071,.068,.061); T=[(.016,.014),(.044,.034),(.064,.041),(.082,.0425)]
+    fingers=[c(A(k-.01,t),A(k+l,t*1.02),.0102,.0095) for t,k,l in zip(kt,kf,(.052,.059,.054,.043))]; hand=[c(A(.012,t*.45),A(k-.004,t*.97),.0145,.0128) for t,k in zip(kt,kf)]+[c(A(-.02,0),A(.016,0),.0268,.0215),c(A(-.36,0),A(-.02,0),.0390,.0270)]
+    return sdf.blend(sdf.blend(*fingers,k=.012),sdf.blend(*hand,k=.012),sdf.blend(*[c(A(*a),A(*b),r0,r1) for a,b,r0,r1 in zip(T,T[1:],(.0150,.0122,.0110),(.0122,.0110,.0105))],k=.006),k=.012)
+def _outline_x(body,x,m):
+    """bottom, top and half depth of a body at the places x, m further out"""
+    from scipy.ndimage import gaussian_filter1d as gf
+    g=np.linspace(-.08,.08,161); Y,Z_=np.meshgrid(g,g,indexing='ij'); out=[]
+    for a in x: d=body(np.stack([np.full(Y.size,a),Y.ravel(),Z_.ravel()],1)).reshape(Y.shape)<0; out.append((Z_[d].min(),Z_[d].max(),Y[d].max()) if d.any() else (0,0,0))
+    o=gf(np.array(out),2.,axis=0); return o[:,0]-m,o[:,1]+m,o[:,2]+m
+def _sock_turn(front=.272,back=.352,wide=1.22,mu=.6,w=8,h=.010,end=.955):
+    """The whole action as real cloth: the inside-out sock hangs from its open cuff (k=-1), a hand slides into it down to the toe (0), the cuff is folded over (.08) and pulled over the hand by two grips, above and below, while the fingertips hold the toe (.93); then the hand goes and the toe jumps out (1).
+    front, back: lengths of the sock over instep and heel, wide: stretched like after a day on a foot, w: half width of a grip in threads, h: seconds per step of the hands, end: how far they pull"""
+    R=_pattern(); n,m=R.shape[:2]; A,B=R[0],R[n//2]; fa,fb=(np.linalg.norm(np.diff(X,axis=0),axis=1) for X in (A,B)); me,di=(fa+fb)/2,(fb-fa)/2; me*=(front+back)/2/me.sum(); di*=(back-front)/2/di.sum(); a=np.arange(n)*2*np.pi/n; ca,sa=np.cos(a),np.sin(a); up=(np.arange(n)+1)%n; I=np.arange(n*m).reshape(n,m); ease=lambda q:q*q*(3-2*q)
+    lv=(me-di)[None]+2*di[None]*(((1-ca)/2)**1.5)[:,None]; lu=np.broadcast_to(2*np.linalg.norm(A-B,axis=1)*wide/n,(n,m)); dg=np.sqrt(((lu[:,1:]+lu[:,:-1])/2)**2+((lv+lv[up])/2)**2); T=weave(lu,lv,dg,dg,shear=6e-6,bend=2e-6,round_=4e-6)
+    # it is put on: rings round the hand, the heel as a bag below
+    hand=_palm(); x=np.append(0,np.cumsum(me-di)); L=x[-1]; x=x-L+.0045; z0,z1,y=_outline_x(hand,np.minimum(x,-.004),.0065); cap=np.sqrt(np.clip(1-((x+.030)/.0345).clip(0,1)**2,0,1)); mid,hi,y=(z0+z1)/2,(z1-z0)/2*cap+.0004,y*cap+.0004
+    P=np.stack([np.broadcast_to(x,(n,m)),(np.sign(sa)*np.abs(sa)**.85)[:,None]*y[None],mid[None]+(np.sign(ca)*np.abs(ca)**.85)[:,None]*hi[None]],-1); heel=np.exp(-((np.arange(m)-(np.arange(m-1)*di**2).sum()/(di**2).sum())/7.)**2); b=0.
+    while np.linalg.norm(np.diff(P[n//2]-np.outer(heel*b,[0,0,1.]),axis=0),axis=1).sum()<lv[n//2].sum() and b<.08: b+=.001
+    P[...,2]-=(np.clip(-ca,0,1)**1.6)[:,None]*heel[None]*b
+    S=Press(P,T,body=hand,body_mu=mu,rub=.18,damp=3.,g=(0,0,-6.)); G=lambda:S.p.reshape(n,m,3); toe,ring=I[:,-7:].ravel(),I[:,0]; S.w[toe]=S.w[ring]=0; S.run(.25); out=[(0.,0.,G().copy())]; rest=S.p.copy(); keep=lambda k,x:out.append((k,x,G().copy()))
+    # the hand goes in; calculated backwards: it is drawn out and the empty sock sinks down
+    o=S.o.copy(); opt=S.opt; S.opt=(.08,*opt[1:]); S.w[toe]=1; S.g[2]=-9.
+    for i in range(110):
+        q=(i+1)/110; S.o=o-[.31*q,0,0]; S.run(h)
+        if i%7==5: keep(-.86*q,-.31*q)
+    for i in range(8): S.run(.045 if i<7 else .3); keep(-.86-.14*(i+1)/8,-.31-.05*(i+1)/8)
+    S.o=o; S.opt=opt; S.w[toe]=0; S.g[2]=-6.; S.p[:]=rest
+    # the cuff is folded over
+    last=0.; k1,k2=.08,.93; p0=S.p[ring].copy(); r=unit((p0-[x[0],0,mid[0]])*[0,1,1])
+    for i in range(40):
+        q=(i+1)/40; e=min(1,q*1.6); S.p[ring]=p0+r*.0130*ease(e)+np.array([1.,0,0])*(.036*ease(q)-.004*np.sin(np.pi*e)); S.run(h)
+        if i%6==5 or i==39: keep(k1*q,0.)
+    # and pulled over the hand; the lower grip gives way to the bag of the heel
+    from scipy.ndimage import maximum_filter1d as mx
+    X=np.linspace(x[0],0.,60); z0,z1,_=_outline_x(hand,X,.0125); X=np.append(X,[.02,.09,.5]); top=mx(np.append(z1,[max(z1[-1],.046),.046,.046]),5); low=-mx(-np.append(z0,[min(z0[-1],-.046),-.046,-.046]),5); u=2*w+1; S.w[ring]=1; grip=np.concatenate([I[np.arange(-w,w+1)%n,0],I[(n//2+np.arange(-w,w+1))%n,0]]); S.w[grip]=0; p0=S.p[grip].copy(); g0=p0[:,0].mean(); d=p0-[g0,0,0]; t0,b0=p0[:u,2].mean(),p0[u:,2].mean(); zb=b0; last=k1
+    for i in range(300):
+        q=(i+1)/300; g=g0+(L*end-g0)*(.35*ease(q)+.65*q); e=min(1,(i+1)/12); Q=G(); un=Q[:,int(np.argmin(Q[n//2,:,0]))+3:].reshape(-1,3); un=un[np.abs(un[:,0]-g)<.026]; l=np.interp(g,X,low); l=min(l,un[:,2].min()-.011) if len(un) else l; zb=max(zb-.0022,min(zb+.0016,l*e+b0*(1-e)))
+        S.p[grip]=np.stack([g+d[:,0],d[:,1]*(1-.4*q),np.concatenate([d[:u,2]-t0+np.interp(g,X,top)*e+t0*(1-e),d[u:,2]-b0+zb])],1); S.run(h); k=k1+(k2-k1)*q
+        if k>=last+.0118: keep(k,0.); last=k
+    # the hand lets go, the toe jumps out and stays round
+    S.touch(None); E=S.p[toe].reshape(n,-1,3).copy(); rx=E[:,0,0].mean(); p0=S.p[grip].copy()
+    for i in range(44):
+        q=(i+1)/44; e=ease(min(1,q*2.2)); S.p[toe]=(E-[1.,0,0]*(2*(E[...,:1]-rx)*e+.008*e)).reshape(-1,3); S.p[grip]=p0-[.012*ease(q),0,0]; S.g[2]=-6.-4*q; S.run(h)
+        if i%3==2 or i==43: keep(k2+(1-k2)*q,-.10*ease(min(1,q*1.4)))
+    out.sort(key=lambda a:a[0]); return dict(P=np.round(np.array([a[2] for a in out])*6e4).astype(np.int16),k=np.array([a[0] for a in out]),hand=np.array([a[1] for a in out]))
+def _turning(S,fuzz):
+    """the sock of _sock_turn() as a thing that can act: right side and wrong side are two skins 3 mm apart that share the edge of the cuff"""
+    d=baked('sock_turn',_sock_turn,1,_ROWS.tolist()); ks,hx=d['k'],d['hand']; Q=d['P']; n,m=Q.shape[1]*2,Q.shape[2]*2-1; a=np.arange(n)*2*np.pi/n; v=np.arange(m)/(m-1); r=_ribs(a,v)*.0010+.0006*np.exp(-((v-.13)/.012)**2); S.k=0.
+    def grid(k):
+        i=int(np.clip(np.searchsorted(ks,k)-1,0,len(ks)-2)); t=float(np.clip((k-ks[i])/(ks[i+1]-ks[i]),0,1)); S.Z=(Q[i]*(1-t)+Q[i+1]*t)/6e4; S.x=float(hx[i]*(1-t)+hx[i+1]*t); P=refine(S.Z,2,2); N_=grid_normals(P); R,W=P+N_*(.0010+r)[...,None],P-N_*(.0012-r*.6)[...,None]
+        rim=(R[:,:1]+W[:,:1])/2+(P[:,:1]-P[:,3:4])*.10; close=lambda A:np.concatenate([rim,A,A[:,-1:].mean(0,keepdims=True)+0*A[:,:1]],1); return R,W,N_,close(R),close(W)
+    R,W,N_,CR,CW=grid(0.); s=np.concatenate([[0,.0012],.0012+np.cumsum(np.linalg.norm(np.diff(P_:=(R+W)/2,axis=1),axis=-1).mean(0)),[0]]); s[-1]=s[-2]+.001; U=np.stack(np.broadcast_arrays(np.arange(n+1)[:,None]*3./n,s[None]/.0585),-1); i0=np.arange(n+1)%n; dye=dict(paint=_dyed(np.concatenate([[0.],v,[1.]]),np.minimum(i0,n-i0)*2./n)); dark=lambda c:mix(c,'#7a4a08',.33); fresh,dull=mix(MUSTARD,'#ffbe26',.28),mix(MUSTARD,'#7d6a45',.24)      # the right side has kept its colour, the inside is a little greyer
+    A=S.add('right',sheet('right',CR,knitted(fresh,face=True,uv=True,color2=dark(fresh)),S.root,uv=U,closed=True,attrs=dye)); B=S.add('wrong',sheet('wrong',CW,knitted(dull,face=False,uv=True,color2=dark(dull)),S.root,uv=U,closed=True,flip=True,attrs=dye))
+    _yarns(W,-N_,B); [fluff(o,int(5200*fuzz),.0036,.00013,c,i,spread=.8,curl=1.1,pts=4,vary=.5) for i,(o,c) in enumerate(((A,fresh),(B,dull)))]; skins=(Skin(R,N_,A.children),Skin(W,-N_,B.children))
+    def turn(k):
+        """-1 hangs empty from its open cuff .. 0 the hand is in it down to the toe .. .93 the right side has come out .. 1 the toe has jumped out"""
+        S.k=k; R,W,N_,CR,CW=grid(k); wrap=lambda C:np.concatenate([C,C[:1]]); set_points(A,wrap(CR)); set_points(B,wrap(CW)); skins[0].move(R,N_); skins[1].move(W,-N_,dict(ends=.06+.94*np.clip((W[...,0]-W[:,:1,0])/.012-.5,0,1)) if k>0 else None); return S      # loose ends curl up when the other half of the sock lies over them
+    def at(what='top'):
+        """a place on the sock in the world: 'top','bottom','front','back' of the cuff (top and bottom are where it is pulled), 'cuff' its middle, 'toe' the tip, 'heel', 'fold' the middle of the fold, 'foldtop','foldbottom'"""
+        Z=S.Z; n,m=Z.shape[:2]; j=Z[...,0].argmin(1) if 0<S.k<.97 else np.zeros(n,int); q=dict(top=(0,0),bottom=(n//2,0),back=(n//4,0),front=(3*n//4,0),heel=(n//2,round(.545*(m-1))),foldtop=(0,j[0]),foldbottom=(n//2,j[n//2]))
+        bpy.context.view_layer.update(); return S.root.matrix_world@Vector(Z[q[what]] if what in q else Z[:,-1].mean(0) if what=='toe' else Z[:,0].mean(0) if what=='cuff' else Z[np.arange(n),j].mean(0))
+    def hand():
+        """where the hand that is in the sock has its wrist (matrix in the world, for a hand of the parents: fingers along the sock, thumb up)"""
+        bpy.context.view_layer.update(); return S.root.matrix_world@Matrix(((0,0,-1,S.x-.141),(1,0,0,0),(0,-1,0,0),(0,0,0,1)))
+    S.turn,S.at,S.hand=turn,at,hand; return S
 def sock(kind='flat',parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fuzz=1.):
     """father's mustard sock, knitted and turned inside out.
     kind 'flat': lying on its side on the floor (z=0), cuff toward +Y, toe toward +X, about 0.20 x 0.18;
     'hat': pulled halfway onto the top of the head of bear(), between the ears; the toe flops to the bear's left hand side (+X). Use parent=B.j['head'], then S.tuck(B) presses the fur under it (S.tuck(B,False) lets it rise again);
-    'bag': standing upright as in the evidence bag, sole at z=0.014"""
-    S=Prop('sock',parent,loc,rot,scale); make=dict(flat=(_sock_flat,()),hat=(lambda:_sock_hat(**_HAT),(repr(_HAT),)),bag=(_sock_bag,()))[kind]
-    Z=baked('sock_'+kind,make[0],3,_ROWS.tolist(),*make[1])['P']; S.add('sock',_knit_tube('sock',Z,S.root,fuzz=int(5200*fuzz),floor=.0008 if kind=='flat' else None)); S.Z=Z
+    'bag': standing upright as in the evidence bag, sole at z=0.014;
+    'turn': the sock that is turned right side out by hands. It lies along X, 0.27 long; the fingertips of the father's hand end at the origin (toe), his arm comes from -X, thumb up (+Z). .turn(k): -1 it hangs empty from its open cuff, 0 his hand is in it, 0..08 the cuff is folded over, ...93 it is pulled over his hand toward +X, .93..1 his hand goes and the toe jumps out; then the sock reaches from the toe (0) to the cuff (+0.25). .at(place): 'top','bottom' (where her hands pull), 'cuff','toe','heel','fold' in the world; .hand(): matrix of his wrist in the world"""
+    S=Prop('sock',parent,loc,rot,scale)
+    if kind=='turn': return _turning(S,fuzz)
+    make=dict(flat=(_sock_flat,()),hat=(lambda:_sock_hat(**_HAT),(repr(_HAT),)),bag=(_sock_bag,()))[kind]; Z=baked('sock_'+kind,make[0],3,_ROWS.tolist(),*make[1])['P']; S.add('sock',_knit_tube('sock',Z,S.root,fuzz=int(5200*fuzz),floor=.0008 if kind=='flat' else None)); S.Z=Z
     def tuck(B,on=True):
         """presses the bear's fur flat where the sock covers it, so that no hair comes through"""
         h=next(c for c in B.p['head'].children if c.type=='CURVES')

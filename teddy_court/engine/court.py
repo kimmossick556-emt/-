@@ -618,7 +618,10 @@ class Court:
         s.hook=joint(R,(0,0,0),name='hook'); s.torch=joint(s.hook,(.10,-.150,1.478),name='torch'); aim(s.torch,(0,0,0)); c=plastic('#6d7a70',.55); s.part['torch']=[s.torch]
         lathe('body',[(-.140,.0225),(-.136,.0245),(-.108,.0245),(-.086,.0155),(-.080,.0145),(-.012,.0145),(-.006,.0135),(0,.009)],c,s.torch); lathe('rib',[(-.070,.0150),(-.068,.0158),(-.030,.0158),(-.028,.0150)],plastic('#4d564f',.6),s.torch,seg=30,flutes=15,span=(-.07,-.028),depth=.12); s.lens=ball('lens',(.0215,.0215,.003),glow('#ffe2b0',14.,'lens'),s.torch,(0,0,-.1405),seg=24); pin(s.torch,(0,0,.004),(180,0,0)); _only_camera(s.lens); s.part['torch'].append(pin(s.hook,(.10,-.150,1.500),(0,14,80)))
         s.places=dict(accused=(0,0,0,0),witness=(.52,.22,.18,-40),prosecutor=(-.45,.15,0,50),judge=(0,1.10,TOP,0),left1=(-.655,-.25,.039,60),left2=(-.845,-.245,.112,65),left3=(-.850,-.585,.100,75),right1=(.66,-.20,.026,-60),right2=(.85,-.215,.112,-65),right3=(.858,-.56,.096,-75),bench=(0,.90,TOP+.2165,0))
-        [bpy.app.handlers.render_pre.remove(h) for h in list(bpy.app.handlers.render_pre) if getattr(h,'court',0)]; h=lambda *a:s._follow(); h.court=1; bpy.app.handlers.render_pre.append(h); s._gable=[x for o in s.part['back'] for x in (o,*o.children_recursive)]; s.part['back'].append(s.drape); s._lamps(); s.slit(0,0); s.grow(0.); s.noir(1.)
+        front=s.part['front'][:2]; s._real={k:[x for o in s.part[k] if o not in front for x in (o,*o.children_recursive)] for k in ('back','roof','rack','left','right','front','room')}; s._dream=dict(back=s.drape)
+        for k,x in (('left',-1),('right',1)): o=s._dream[k]=link(bpy.data.objects.new('drape_'+k,s.drape.data),R,(x*(FAR+.05),.35,0),scale=(1.32,1.6,3.)); o.rotation_euler.z=-x*math.pi/2; o.location=(x*(FAR+.05-1.555*1.6),.35,0)
+        for k,o in s._dream.items(): s.part[k].append(o)
+        [bpy.app.handlers.render_pre.remove(h) for h in list(bpy.app.handlers.render_pre) if getattr(h,'court',0)]; h=lambda *a:s._follow(); h.court=1; bpy.app.handlers.render_pre.append(h); s._lamps(); s.slit(0,0); s.grow(0.); s.noir(1.)
     # ----- parts -----
     def _all(s,names,f):
         def go(o): f(o); [go(c) for c in o.children]
@@ -643,11 +646,12 @@ class Court:
         return s
     def grow(s,k):
         """how the accused sees it: 0 = the real heap of quilts (0.80 high), 1 = a tower (2.40 high): two more heaps rise through the floor, tent and chairs stretch with it.
-        From 0.4 on a curtain without end hangs behind the judge instead of the gable of the tent, so nobody sees yet what this place really is"""
+        From 0.4 on roof, walls and bars of the tent and the living room are gone; curtains without end hang around the court (only the two blankets at the front with their slit stay), so nobody sees yet what this place really is"""
         s._g=k; s.pile.location.z=s.LIFT*k; s.tent.j.scale=s.rack.scale=(1+s.NAVE[0]*k,1,1+s.NAVE[1]*k); [setattr(c.scale,'z',1+.7*k) for c in s.chairs]
-        far=k>.4; s.drape.hide_render='back' in s._off or not far
+        far=k>.4
         for m in s.more: m.hide_render='tower' in s._off or k<=.001
-        for m in s._gable: m.hide_render='back' in s._off or far
+        for n,L in s._real.items(): [setattr(o,'hide_render',far or n in s._off) for o in L]
+        for n,o in s._dream.items(): o.hide_render=not far or n in s._off
         s._place(); return s
     def open_crate(s,on=True): """the witness box with its open side up (the witness stands in it) or down (stands on it)"""; turn(s.crate,x=180 if on else 0); return s
     # ----- light -----
@@ -656,8 +660,8 @@ class Court:
         def add(k,g,*a,**q): o=lamp(*a,parent=R,**q); o.visible_camera=False; l[k]=[o,o.data.energy,g]; return o
         add('spot','noir','SPOT',(0,0,1),power=59.,color='#fff1dc',size=.012,angle=14,blend=.10); add('spill','noir','SPOT',(0,0,1),power=1.6,color='#f6ead8',size=.05,angle=50,blend=1.); s.beam=beam(R,'#fff0da')
         for k in ('halo','fill'): add(k,'noir','AREA',(0,0,1),power=1.,color=dict(fill='#d9d5da',halo='#9fb4e6')[k],size=dict(halo=.30,fill=.5)[k])
-        for k in ('rimL','rimR','rimT'): q=add(k,'noir','SPOT',(0,0,1),power=1.,color='#b3c6f4',size=.04,angle=40,blend=.7).data; q.use_nodes=True; next(x for x in q.node_tree.nodes if x.type=='EMISSION').inputs['Strength'].default_value=12.
-        add('rake','noir','SPOT',(0,0,1),power=1.,color='#b4c3ea',size=.03,angle=60,blend=1.); add('rake2','noir','SPOT',(0,0,1),power=1.,color='#a5b5e0',size=.10,angle=60,blend=1.); add('foot','noir','AREA',(0,.16,.05),(0,.70,.20),power=1.5,color='#e6d3bd',size=.16)
+        for k in ('rimL','rimR','rimT'): q=add(k,'noir','SPOT',(0,0,1),power=1.,color='#b3c6f4',size=.04,angle=40,blend=.7).data; q.use_nodes=True; next(x for x in q.node_tree.nodes if x.type=='EMISSION').inputs['Strength'].default_value=30.
+        add('rake','noir','SPOT',(0,0,1),power=1.,color='#b4c3ea',size=.03,angle=60,blend=1.); add('rake2','noir','SPOT',(0,0,1),power=1.,color='#a5b5e0',size=.10,angle=60,blend=1.); add('foot','noir','AREA',(0,.16,.05),(0,.70,.20),power=.85,color='#e6d3bd',size=.16)
         s.haze=haze(R,(0,1.33,1.3),(1.,.8),'#6f8fd0')
         add('stripes','stripes','SPOT',(-.74,-.66,1.00),(.02,.72,.42),power=95.,color='#c3d2ff',size=.004,angle=58,blend=.25); _bars_of_shadow(l['stripes'][0].data,62.,.066,.46)
         add('lantern','tent','POINT',(.06,-.10,1.28),power=26.,color='#ffd3a0',size=.075); add('soft','tent','AREA',(-.36,-.50,.90),(.05,.55,.42),power=29.,color='#ffe0bd',size=.36); add('back','tent','AREA',(.42,1.16,1.12),(0,.25,.45),power=9.,color='#ffcf9c',size=.30); l['soft'][0].data.spread=math.radians(105); l['back'][0].data.spread=math.radians(95); add('room','tent','AREA',(0,-2.6,2.0),(0,0,.5),power=16.,color='#ffd0a0',size=1.2)
@@ -672,8 +676,8 @@ class Court:
     def _place(s):
         """put the noir lamps where the height of the tower needs them"""
         g=s._g; h=TOP+s.LIFT*g; z=1+g; s.hook.location.z=1.497*s.NAVE[1]*g; aim(s.torch,(0,0,-1.497*s.NAVE[1]*g)); put=lambda k,a,b,e,sz=None:(setattr(s.L[k][0],'location',a),aim(s.L[k][0],b),s.L[k].__setitem__(1,e))
-        q=.60+.52*g; e=s.rim*(1+1.2*g); put('rimL',(-.24-.20*g,1.33,h+q),(-.13,.99,h+.40+.12*g),5*e); put('rimR',(.24+.20*g,1.33,h+q),(.13,.99,h+.40+.12*g),5*e); put('rimT',(0,1.36,h+q+.12+.12*g),(0,1.02,h+.50+.12*g),3.7*e); put('halo',(0,1.27,h+.02),(0,1.50,h+.60+.3*g),9*(1+1.5*g)); put('rake',(-.82,.24,h*.74+.22),(.16,.74,h*.70),22*(1+g)*s.stone); put('rake2',(.44,.02,1.20*z),(0,.72,h*.80),6*z*z*s.stone); put('fill',(-.42,-1.5,.55),(0,0,.22),1.5); put('cols',(0,-.30,.80*z),(0,.62,.40*z),2.6*z*z)
-        s.L['veil'][1]=30.*g; s._follow()
+        q=.60+.52*g; e=s.rim*(1+1.2*g); put('rimL',(-.24-.20*g,1.33,h+q),(-.13,.99,h+.40+.12*g),5*e); put('rimR',(.24+.20*g,1.33,h+q),(.13,.99,h+.40+.12*g),5*e); put('rimT',(0,1.36,h+q+.12+.12*g),(0,1.02,h+.50+.12*g),3.7*e); put('halo',(0,1.27,h+.02),(0,1.50,h+.60+.3*g),9*(1+1.5*g)); put('rake',(-.82,.24,h*.74+.22),(.16,.74,h*.70),22*(1+g)*s.stone); put('rake2',(.44,.02,1.20*z),(0,.72,h*.80),2.4*z*z*s.stone); put('fill',(-.42,-1.5,.55),(0,0,.22),.35); put('cols',(0,-.30,.80*z),(0,.62,.40*z),1.1*z*z)
+        s.L['veil'][1]=15.*g; s._follow()
         s.haze.location=(0,1.33,h+.45+.10*g); s.haze.scale=(1.0+.45*g,1,.75+.45*g); t=s._t
         if t is None: s._spot(*s._aimed)
         else: s.climb(t,*s._climb)
@@ -689,7 +693,7 @@ class Court:
         """strength of all lamps, sky, haze, beam and prints from the weights"""
         w=s.w
         for o,e,g in s.L.values(): p=e*w[g]; o.data.energy=p; o.hide_render=p<1e-4
-        W=dict(noir=('#1b2748',.050),tent=('#6a4630',.16),night=('#1e2a4c',.10),morning=('#b9c8e8',.80),stripes=('#1b2748',.0)); c=sum(np.array(lin(a))*k*w[g] for g,(a,k) in W.items()); b=bpy.context.scene.world.node_tree.nodes['Background']; b.inputs[0].default_value=(*[float(x) for x in c],1); b.inputs[1].default_value=1.
+        W=dict(noir=('#1b2748',.030),tent=('#6a4630',.16),night=('#1e2a4c',.10),morning=('#b9c8e8',.80),stripes=('#1b2748',.0)); c=sum(np.array(lin(a))*k*w[g] for g,(a,k) in W.items()); b=bpy.context.scene.world.node_tree.nodes['Background']; b.inputs[0].default_value=(*[float(x) for x in c],1); b.inputs[1].default_value=1.
         M=dict(noir=0.,tent=.70,night=.75,morning=1.); set_mood(sum(M[k]*w[k] for k in M)/max(sum(w[k] for k in M),1e-6))
         s.lens.data.materials[0].node_tree.nodes['Emission'].inputs[1].default_value=6*w['noir']+4*w['tent']+14*w['night']+.05
         for o,k in ((s.beam,.036*s.air[0]),(s.haze,.26*s.air[1])): v=k*w['noir']; o.data.materials[0].node_tree.nodes['k'].outputs[0].default_value=v; o.hide_render=v<1e-5

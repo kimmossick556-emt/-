@@ -15,3 +15,63 @@ class bear(Shot):
     grade=dict(exposure=.35,bloom=.14); cut=dict(zoom=(1.,1.04,.5,.4),dust=.5)
     def build(s): s.N=N=Night(1); N.front(); s.B=N.bear; s.cam.look((.06,1.35,.34),(0,0,.235),25,3.2,(0,.08,.3))
     def act(s,t): s.B.pose(head=poses(t,(0,dict(h=(-14,0,0))),(.40,dict(h=(-14,0,0))),(.62,dict(h=(20,0,4)),'over'),(1.25,dict(h=(20,0,4))),(1.50,dict(h=(-12,0,0)),'over'))['h'])
+class lawyer(Shot):
+    """and my lawyer? He looks at the empty block. Then up again"""
+    grade=dict(exposure=.35,bloom=.14); cut=dict(dust=.5)
+    def build(s): s.N=N=Night(1); N.front(); s.B=N.bear; N.beam(at=(.02,.015,.17),r=.225,hand=(.24,.92,1.62)); s.cam.look((.16,1.16,.33),(.105,0,.215),27,3.2,(.02,.07,.32))
+    def act(s,t):
+        q=poses(t,(0,dict(h=(-12,0,0),b=(0,0,0))),(.17,dict(h=(-12,0,0))),(.33,dict(h=(4,-4,-46),b=(0,0,-7)),'over'),(1.02,dict(h=(6,-5,-48),b=(0,0,-7))),(1.25,dict(h=(-17,5,0),b=(0,0,0)),'over')); s.B.pose(head=q['h'],hips=q['b'])
+class order(Shot):
+    """the gallery whispers. TANG: from the judge's seat steeply down into the depth"""
+    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[('title',1.55,2.75,.5,.27,.78)])
+    def build(s):
+        s.S=S=Sets(); s.N=N=Night(1); s.G=G=judge(N,'gavel',head=girl_head); G.settle(); s.p0=G.state(); s.hit(0.); bpy.context.view_layer.update(); N.hold(G,k=1.5,air=2.4); s.B=N.bear; s.B.pose(head=(-30,0,0)); S.keep('deep')
+        import props; world('#0a1022',.10); f=.62; s.Q=Q=dict(octopus=props.octopus(loc=(-.02,.16,.150),rot=(0,0,8)),robot=props.robot(loc=(.150,.05,.02),rot=(0,0,-18)),duck=props.duck(loc=(-.125,-.04,.0),rot=(0,0,52)),whale=props.whale(loc=(.085,-.15,.0),rot=(0,0,-34)))
+        s.rl=[lamp('AREA',(-.75,.42,.62),(0,.03,.15),7.,'#a9bdff',.16),lamp('AREA',(.72,.46,.50),(.05,0,.15),6.,'#a9bdff',.16),lamp('AREA',(.25,-1.2,.75),(0,0,.14),1.3,'#dfe6ff',.3)]; [setattr(o,'visible_camera',False) for o in s.rl]; S.keep('gallery'); S.use('gallery')
+    def hit(s,h):
+        """h 1 the hammer is raised .. 0 it lies on the table"""
+        G=s.G; G.reach('L',(.17,-.60,.70),elbow=(1,.2,-.3),fingers=(.05,-.83,.55),palm=(-1,0,0),at='root'); G.sleeve('L',.6); G.reach('R',k(h,(0,(-.165,-.375,.700)),(1,(-.20,-.20,.93))),elbow=(1,.1,-.4),fingers=(-.05,-1,-.08+.6*h),palm=(-1,.2,0),at='root')
+    def act(s,t):
+        i=int(round(t*12))
+        if t<s.M['tang']-.01:
+            s.S.use('gallery'); q=lambda n,a,b:float(rng(n,i//3).uniform(a,b)); Q=s.Q; Q['duck'].look(turn=-26+q('d',-10,10),up=8+q('e',-5,5),tilt=q('f',-7,7)); Q['octopus'].look(turn=16+q('o',-14,14),up=-14+q('p',-4,4),tilt=q('r',-8,8)); Q['robot'].look(turn=30+q('s',-12,12),up=-3,tilt=q('t',-9,9)); Q['whale'].look(turn=12+q('u',-9,9),up=6+q('v',-3,5),tilt=q('w',-5,5)); s.cam.look((.02,-1.05,.24),(.005,.02,.175),26,3.2,(0,-.05,.2))
+        else:
+            s.S.use('deep'); h=k(t,(.88,.0),(1.0,0.),(1.12,.14,'out'),(1.4,.05)); s.hit(on(h,20)); s.cam.look((.0,.70,3.22),(0,-.02,.10),50,None)
+class nose(Shot):
+    """nose to nose. The dinosaur bends down over him"""
+    grade=dict(exposure=.35,bloom=.14); cut=dict(zoom=(1.,1.05,.45,.5),vignette=.35)
+    def build(s):
+        from dino import dino; s.N=N=Night(1); N.front(); s.B=N.bear; N.C.hide('gallery','chairs','left','right','crate',solid=True); N.stool.scale=(0,0,0); s.D=dino(loc=(-.02,.268,.0),rot=(0,0,6)); N.beam(at=(0,.10,.26),r=.24,hand=(-.55,.75,1.55),k=.8,air=0.); s.r=lamp('AREA',(-.75,.05,.62),(0,.10,.34),6.,'#a9bdff',.14); s.f=lamp('AREA',(.95,-.35,.30),(0,.08,.30),1.1,'#dfe6ff',.3); [setattr(o,'visible_camera',False) for o in(s.r,s.f)]
+        s.cam.look((1.02,.09,.335),(0,.085,.338),17.5,4.,(0,.10,.32))
+    def act(s,t):
+        v=t-s.cue['p4']; o,w=lips('p4',v); a=k(t,(0,.0),(.12,.0),(.35,1.,'over'),(1.,1.)); p=k(t,(0,0.),(.83,0.),(1.0,1.,'over'),(1.85,.85)); D=s.D
+        D.pose(spine=(1+7*a+3*p,0,0),neck=(-2+2*a+1*p,0,0),head=(7-6*a-2*p,0,7),jaw=(on(17*o,4),0,0)); D.face(lids=k(t,(0,.30),(.2,.30),(.38,.52)),low=k(t,(0,0.),(.2,0.),(.38,.4)),frown=.95,tilt=8); D.look(tuple(s.B.j['head'].matrix_world.translation+Vector((0,.06,.07))))
+        s.B.pose(head=(-13-7*p-2*a,0,-17),neck=(-3*p,0,0),hips=(-1.5*p,0,0)); s.B.pose(lidL=(-38-10*a,14,0),lidR=(-38-10*a,-14,0))
+class stitch(Shot):
+    """...it is sewn shut. A paw touches the thread, then nothing moves"""
+    grade=dict(exposure=.35,bloom=.14); cut=dict(vignette=.35)
+    def build(s): s.N=N=Night(1); N.front(); s.B=N.bear; N.beam(at=(0,.03,.26),r=.21,hand=(.30,.95,1.35),k=.8,air=0.)
+    def act(s,t):
+        B=s.B; h=k(t,(0,-6.),(.35,-6.),(.55,3.),(.95,3.),(1.5,-3.),(3.7,-3.)); n=2.2*max(0.,loud('b2',t-s.cue['b2'])) if t<2.75 else 0.; B.pose(head=(on(h+n,2),0,k(t,(0,0.),(.5,-3.),(1.6,-2.))))
+        x=k(t,(0,0.),(.45,0.),(.80,1.,'io'),(1.62,1.),(2.15,0.,'io'))
+        B.pose(armR=(0,6,0),foreR=(0,0,0))
+        if x>0: B.pose(**paw(B,'R',(-.006+k(t,(0,0.),(.95,0.),(1.25,.012),(1.5,.0)),-.113,.036),k=on(x,8)))
+        u=k(t,(0,0.),(3.0,1.,'io'),(3.7,1.)); s.cam.look((.03-.03*u,.80-.42*u,.345-.045*u),(0,0,.292+.020*u),21-6.5*u,3.6,(0,.10,.31))
+class me(Shot):
+    """it was me! He jumps up and throws both arms into the air"""
+    grade=dict(exposure=.35,bloom=.14); cut=dict(shake=[(.60,5,.2)],dust=.6)
+    def build(s): s.N=N=Night(1); N.front(); s.B=N.bear; N.beam(at=(0,.015,.20),r=.23,hand=(.24,.92,1.62)); s.cam.look((.05,1.30,.22),(0,0,.275),23.5,3.2,(0,.08,.3))
+    def act(s,t):
+        i=int(round(t*12)); B=s.B; z=k(t,(0,0.),(.25,0.),(.42,.062,'out'),(.59,0.,'in'),(1.40,0.),(1.52,.022,'out'),(1.64,0.,'in')); q=k(t,(0,0.),(.08,0.),(.25,1.),(.33,-.6),(.42,0.),(.58,0.),(.67,.8),(.84,0.),(1.4,0.),(1.64,.0),(1.7,.35),(1.84,0.)); a=k(t,(0,0.),(.17,-.08),(.25,-.10),(.42,1.,'over'),(2.65,1.)); w=rng('arms',i//1).normal(0,1,4)*k(t,(0,0.),(1.,0.),(1.3,1.),(2.65,2.6)); n=3.*max(0.,loud('b3',t-s.cue['b3']))
+        B.root.location=(0,0,STANDZ+SAUCER+z-.014*q); B.root.scale=(1+.05*q,1+.05*q,1-.09*q); B.pose(head=(-13-5*a-n,0,0),armL=(on(-168*a,2),-6+40*a+w[0],0),armR=(on(-168*a,2),6-40*a+w[1],0),foreL=(-4*a+w[2],-14*a,0),foreR=(-4*a+w[3],14*a,0),legL=(82+4*(z>0),0,0),legR=(82+4*(z>0),0,0))
+class stop(Shot):
+    """far up, the judge. For the first time the huge shoulders draw together"""
+    grade=dict(exposure=.55,bloom=.18); cut=dict(zoom=(1.,1.06,.5,.38),dust=.6)
+    def build(s):
+        s.N=N=Night(.76,small=.52,slim=.84); N.C.hide('front'); s.G=G=judge(N,'stand',up=-.10,head=girl_head); s.arm(0.); G.settle(); N.behind(.82); N.hold(G,k=1.7,air=4.); G.head.face('M',lids=(1,1)); s.cam.look((.04,-1.55,.32),(.02,.85,2.60),18.5,None)
+    def arm(s,x):
+        """x: 0 the giant .. 1 a small somebody with shoulders at the ears"""
+        G=s.G; m=lambda a,b:tuple(p+(q-p)*x for p,q in zip(a,b)); G.pose(hips=(6,0,0),spine=(12+6*x,0,0),chest=(12+9*x,0,0),neck=(-2+20*x,0,0)); G.pair(pad=(0,-7+11*x,0)); G.shift(armL=m((.050,-.012,.030),(-.010,-.010,.054)),armR=m((-.050,-.006,.030),(.010,-.010,.054)),padL=m((.052,-.012,.036),(-.030,-.004,.052)),padR=m((-.052,-.012,.036),(.030,-.004,.052)))
+        G.reach('L',m((.42,-.36,.86),(.27,-.34,.80)),fingers=m((.45,-1,-.05),(.1,-1,-.25)),palm=(-1,-.4,-.1),elbow=m((1,.2,-.1),(.6,.3,-1)),at='root'); G.sleeve('L',.55-.25*x); G.reach('R',m((-.40,-.24,.62),(-.13,-.24,.66)),fingers=m((-.3,-1,.0),(.5,-1,.2)),palm=(-1,.2,-.1),elbow=m((1,.2,.1),(.7,.3,-1)),at='root')
+    def act(s,t):
+        x=k(t,(0,0.),(.25,0.),(.42,-.08),(.67,.72,'out'),(1.0,1.,'io'),(1.75,1.)); s.arm(on(x,20)); i=int(round(t*12)); q=rng('beam',i).normal(0,1,2)*k(t,(0,0.),(.4,0.),(.67,.016),(1.75,.008)); s.N.hold(s.G,k=1.7,air=4.,at=(q[0],q[1],.09))

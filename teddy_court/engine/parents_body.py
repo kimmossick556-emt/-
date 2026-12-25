@@ -395,7 +395,7 @@ class Person(Puppet):
     def turn(s,A,B,joints): return max([s.angle(k,A,B) for k in joints if k!='root'],default=0.)
     def nearest(s,B,cloth=None):
         """the base poses from which the clothes come into the state B, with their shares: one if it is near, two or three on the way between them. cloth: only the joints count that this cloth can feel, and poses that are the same for it count once (a shirt does not care about a raised foot)"""
-        f=lambda k:.3 if k.startswith('foot') else 1.; J=[k for k in s.up if k!='root' and not k.startswith(('neck','hand','toe'))]; T=s.bases
+        f=lambda k:.3 if k.startswith('foot') else 1.; J=[k for k in s.up if k!='root' and not k.startswith(('neck','hand','toe','grip'))]; T=s.bases
         if cloth:
             own=cloth.reach_(); near_={q[0] for q,a in zip(s.shapes,cloth.felt()) if a}-own; J=[k for k in J if k in own or k in near_]; f=lambda k:(.3 if k.startswith('foot') else 1.)*(1. if k in own else .5); T={}; O=[k for k in J if k in own]
             for n,A in s.bases.items():
@@ -459,6 +459,13 @@ class Person(Puppet):
         s._limb('arm'+side,'fore'+side,to,d['up'],d['fo'],bow or (g*.35,1.,.15),1)
         if flat: w=math.radians(-g*yaw); s.aim('hand'+side,[[math.cos(w),-math.sin(w),0],[math.sin(w),math.cos(w),0],[0,0,1]])
         return s
+    def here(s,p):
+        """a point of the stage as seen from the root of this person, for reach(), grasp() and look() when he has been moved or turned"""
+        return tuple(float(v) for v in (np.linalg.inv(s.world())@np.array([*p,1.]))[:3])
+    def grasp(s,side,to,fingers=(0,-1,0),thumb=(0,0,1),kind='pinch',bow=None):
+        """the hand takes hold of the point to: arm, wrist and hand are turned so that the grip (see hand()) lies exactly there. fingers: where the fingers point, thumb: where the thumb side points, kind: 'pinch' or 'hold', bow: where the elbow points.
+        Whatever is held may hang on P.j['gripL'] or P.j['gripR']"""
+        g=1 if side=='L' else -1; d=s.spec; s.hand(side,kind); f=_unit(np.asarray(fingers,float)); t=np.asarray(thumb,float); t=_unit(t-f*(t@f)); n=np.cross(f,t)*g; R=np.stack([-g*n,-t,-f],1); s._limb('arm'+side,'fore'+side,np.asarray(to,float)-R@np.array(_grip(g,d,kind)),d['up'],d['fo'],bow or (g*.55,.8,-.25),1); return s.aim('hand'+side,R)
     def step(s,side,to,bow=None,yaw=0.,pitch=0.):
         """put the ankle of leg 'L' or 'R' on the point to; (x,y) = the foot stands on the ground. bow: where the knee points, yaw: toes outward, pitch: heel up"""
         g=1 if side=='L' else -1; d=s.spec; to=(*to,.0695*d['foot']+s.sole[side]) if len(to)==2 else to; s._limb('thigh'+side,'shin'+side,to,d['th'],d['sh'],bow or (g*.15,-1.,0),-1); s.aim('foot'+side,sdf.euler_matrix((pitch,0,g*yaw))); return s
@@ -547,8 +554,9 @@ class Person(Puppet):
             s.sole[q]=.0105 if on else 0.
         return s
     def hand(s,side,kind):
-        """side 'L' or 'R'; kind: flat (stretched, as in school), relaxed, floor (palm on the ground), hold (closed round something thin)"""
-        s.kinds[side]=kind
+        """side 'L' or 'R'; kind: flat (stretched, as in school), relaxed, floor (palm on the ground), hold (closed round a handle of radius .010), pinch (thumb and forefinger hold cloth or paper).
+        Things that are held hang on the joint gripL/R: with 'hold' it is the middle of the handle, which lies along Y (-Y = side of the thumb, as in the girl's hands), with 'pinch' the point between the two finger tips"""
+        s.kinds[side]=kind; s.j['grip'+side].location=_grip(1 if side=='L' else -1,s.spec,kind)
         for k in KINDS:
             o=s.p.get(f'hand{side}_{k}')
             if o is not None:
@@ -556,14 +564,16 @@ class Person(Puppet):
         return s
 
 # ================= measures =================
-KINDS=('flat','relaxed','floor','hold')
+KINDS=('flat','relaxed','floor','hold','pinch')
+GRIP=dict(hold=(.0460,0.,.0275),pinch=(.0700,.0245,.0455))      # where things are held, in a hand of size 1: toward the fingers, toward the thumb, out of the palm
 TRUNK,ARML,ARMR,FOREL,FORER,THIL,THIR,SHIL,SHIR,FOOL,FOOR,SEAT,CUFL,CUFR=range(14)      # bits of the body shapes
 DAD=dict(sock='L',skin='#dcaa85',blush='#c9775c',hip=.800,spine=.085,chest=.150,neck=.300,sx=.140,sz=.222,up=.245,fo=.225,tx=.074,tz=-.030,th=.355,sh=.345,wr=.0275,thick=1.,belly=1.06,hand=1.,foot=1.,head=(.160,(.125,.125,.155)),hair='#17120f')
 MOM=dict(skin='#e8bd9d',blush='#d4836a',hip=.763,spine=.080,chest=.140,neck=.283,sx=.121,sz=.206,up=.230,fo=.212,tx=.072,tz=-.028,th=.337,sh=.324,wr=.0245,thick=.92,belly=.94,hand=.90,foot=.87,head=(.150,(.122,.120,.148)),hair='#33211a')
+def _grip(s,d,kind): f,t,n=np.array(GRIP.get(kind,GRIP['hold']))*d['hand']; return (-s*n,-t,-f)
 def _bones(P):
     d=P.spec; P.joint('hips','root',(0,0,d['hip'])); P.joint('spine','hips',(0,0,d['spine'])); P.joint('chest','spine',(0,0,d['chest'])); P.joint('neck','chest',(0,0,d['neck']))
     for s,q in ((1,'L'),(-1,'R')):
-        P.joint('arm'+q,'chest',(s*d['sx'],.004,d['sz'])); P.joint('fore'+q,'arm'+q,(0,0,-d['up'])); P.joint('hand'+q,'fore'+q,(0,0,-d['fo'])); P.joint('thigh'+q,'hips',(s*d['tx'],0,d['tz'])); _leg(P,s,q,'thigh'+q,(0,0,-d['th']))
+        P.joint('arm'+q,'chest',(s*d['sx'],.004,d['sz'])); P.joint('fore'+q,'arm'+q,(0,0,-d['up'])); P.joint('hand'+q,'fore'+q,(0,0,-d['fo'])); P.joint('grip'+q,'hand'+q,_grip(s,d,'hold')); P.joint('thigh'+q,'hips',(s*d['tx'],0,d['tz'])); _leg(P,s,q,'thigh'+q,(0,0,-d['th']))
 def _leg(P,s,q,parent,loc): d=P.spec; k=d['foot']; P.joint('shin'+q,parent,loc); P.joint('foot'+q,'shin'+q,(0,0,-d['sh'])); P.joint('toes'+q,'foot'+q,(0,-.108*k,-.052*k)); d.get('sock')==q and P.joint('toe1'+q,'toes'+q,(-s*.0262*k,-.012*k,.001*k))
 def _legshapes(P,s,q,thigh=True):
     """shapes of one leg; the foot in a sock is a little slimmer, so that the sock stands on the ground"""
@@ -615,7 +625,7 @@ def _hand(kind,k=1.):
     ef,et,en=np.array([0,0,-1.]),np.array([0,-1.,0]),np.array([-1.,0,0]); o=np.zeros(3)
     if kind=='floor': ef,et,en=np.array([0,-1.,0]),np.array([-1.,0,0]),np.array([0,0,-1.]); o=np.array([0,.004,-.0265])
     A=lambda f,t,n=0.:(o+f*ef+t*et+n*en)*k; cone=lambda a,b,r0,r1:sdf.round_cone(a,b,r0*k,r1*k); kt=np.array([.0245,.0082,-.0082,-.0235]); kf=np.array([.068,.071,.068,.061]); Ls=np.array([.052,.059,.054,.043]); R=np.array([.0100,.0102,.0098,.0088])
-    spread,curl=dict(flat=((5,1,-3,-8),((2,3,3),(2,3,3),(2,3,4),(3,4,4))),relaxed=((3,1,-1,-3),((16,22,14),(20,26,16),(24,30,18),(28,32,20))),floor=((13,3,-7,-18),((-3,3,3),)*4),hold=((2,0,-1,-3),((58,82,48),(60,84,50),(62,84,50),(64,82,50))))[kind]
+    spread,curl=dict(flat=((5,1,-3,-8),((2,3,3),(2,3,3),(2,3,4),(3,4,4))),relaxed=((3,1,-1,-3),((16,22,14),(20,26,16),(24,30,18),(28,32,20))),floor=((13,3,-7,-18),((-3,3,3),)*4),hold=((2,0,-1,-3),((56,66,34),(56,64,34),(58,66,36),(64,72,44))),pinch=((1,1,-1,-3),((38,48,28),(46,56,32),(54,62,36),(62,66,38))))[kind]
     palm=[cone(A(.012,t*.45,.001),A(f-.004,t*.97,.001),.0145,.0128) for t,f in zip(kt,kf)]+[cone(A(-.002,0),A(.016,0),.0262 if kind!='floor' else .021,.0215)]
     if kind=='floor': palm+=[cone(np.zeros(3),A(.006,0,.0),.0275,.0205)]
     F=[]
@@ -623,8 +633,8 @@ def _hand(kind,k=1.):
         p=np.array([f-.010,t,0.]); a=0.; c=[]
         for g,(l,b) in enumerate(zip((.45,.30,.25),cu)): a+=math.radians(b); q=math.radians(sp_); e=np.array([math.cos(a)*math.cos(q),math.cos(a)*math.sin(q),math.sin(a)]); L_=L*l+(.010 if g==0 else 0); c.append(cone(A(*p),A(*(p+e*L_)),r*(1-.03*g),r*(.97-.03*g))); p=p+e*L_
         F.append(sdf.blend(*c,k=.003*k))
-    T=dict(flat=[(.016,.014,.003),(.044,.035,.004),(.064,.043,.004),(.082,.0455,.004)],relaxed=[(.016,.014,.004),(.042,.032,.012),(.061,.038,.019),(.077,.038,.024)],floor=[(.014,.014,.002),(.034,.038,.0045),(.050,.054,.006),(.063,.065,.007)],hold=[(.016,.013,.005),(.040,.029,.018),(.054,.022,.032),(.060,.006,.038)])[kind]
-    th=sdf.blend(*[cone(A(*a),A(*b),r0,r1) for a,b,r0,r1 in zip(T,T[1:],(.0155,.0125,.0112),(.0125,.0112,.0108))],k=.004*k); return sdf.blend(sdf.blend(*F,k=.0012*k),sdf.blend(*palm,th,k=.010*k),k=.007*k)
+    T=dict(flat=[(.016,.014,.003),(.044,.035,.004),(.064,.043,.004),(.082,.0455,.004)],relaxed=[(.016,.014,.004),(.042,.032,.012),(.061,.038,.019),(.077,.038,.024)],floor=[(.014,.014,.002),(.034,.038,.0045),(.050,.054,.006),(.063,.065,.007)],hold=[(.014,.016,.005),(.021,.037,.024),(.034,.037,.046),(.049,.026,.0625)],pinch=[(.016,.014,.005),(.036,.034,.020),(.051,.033,.035),(.0605,.0255,.0435)])[kind]
+    th=sdf.blend(*[cone(A(*a),A(*b),r0,r1) for a,b,r0,r1 in zip(T,T[1:],(.0155,.0125,.0112),(.0125,.0112,.0108))],k=.004*k); return sdf.blend(sdf.blend(*F,k=.0012*k),sdf.blend(*palm,th,k=.010*k),k=(.0035 if kind in GRIP else .007)*k)
 def _hands(P,nap=1500,kinds=KINDS):
     d=P.spec; m=mat('wool',_dark(d['skin']),scale=8.,bump=.4)
     for kind in kinds:
@@ -772,7 +782,7 @@ def _sock(P,s,q,color=MUSTARD,N=40,Nst=48,H=.0042,yr=.00125):
     return c
 
 # ================= the clothes of father =================
-GREY='#8f9094'
+GREY='#75767c'
 def _grey_legs(c,sides='LR',n=9000):
     """cuffs, side seams and fuzz of the sweatpants. n: fibres"""
     g=GREY; c.skin(fabric('wool',g,scale=7.,bump=.5,tone=.5,mottle=.35),.006); dark=mix(g,'#33343a',.45); light=mix(g,'#ffffff',.35)
@@ -780,7 +790,7 @@ def _grey_legs(c,sides='LR',n=9000):
         c.ribs('cuff'+q,34,.0021,mix(g,'#5c5d63',.35)); R=c.patch['leg'+q]['R']; i=np.linspace(0,R-1.6,40); c.yarn([(i,np.full(40,20.),-.0002)],.0011,fibre(dark,.2,.1),ply=1,name='side',piece='leg'+q)
         for e in (-.38,.38): c.stitches('leg'+q,i,20+e,light,size=.0048,gap=.0036,r=.00048,h=.0006,seed=3+int(e*10))
         c.stitches('leg'+q,np.full(50,R-1.5),np.linspace(0,c.patch['leg'+q]['C']-1.01,50),light,size=.0046,gap=.0034,r=.00048,h=.0006,seed=8)
-    c.fuzz(n,.0046,.00021,'#a6a7ab',71,spread=.8,curl=1.,lift=.55,vary=.35,clump=.25); return c
+    c.fuzz(n,.0046,.00021,mix(g,'#ffffff',.10),71,spread=.8,curl=1.,lift=.55,vary=.35,clump=.25); return c
 def _sweatpants(P):
     """grey sweatpants: ribbed cuffs (the left one pushed up, so that the sock shows), drawstring, side seams, a patch on the seat"""
     c=_grey_legs(Cloth(P,'trousers',*_trousers(P,end=(.150,.026),cuffs=(.335,.25),cuffrows=6,slack=.975,bag=.07,grip=.20)),n=15000); c.applique('seat',8.0,46.6,.034,.030,-9,fabric('wool','#6b6660',scale=9.,bump=.5),'#7d776f','#d9cdb4',seed=4)

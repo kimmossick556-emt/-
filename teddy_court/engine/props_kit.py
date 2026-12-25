@@ -123,24 +123,34 @@ def _press():
         if not os.path.exists(so) or os.path.getmtime(so)<os.path.getmtime(src): os.system(f'g++ -O3 -march=native -ffast-math -shared -fPIC {src} -o {so}.{os.getpid()} && mv {so}.{os.getpid()} {so}')
         _L=ctypes.CDLL(so)
     return _L
-def warp_weft(R,closed=True,pull=2e-7,push=2e-6,shear=2e-6,bend=4e-5):
-    """threads of a cloth from its cutting pattern R (n around, m along, 3): (pairs, lengths, softness pulled, softness pushed)"""
-    n,m=R.shape[:2]; I=np.arange(n*m).reshape(n,m); E=[]; q=lambda a,b,l,s,c:E.append((a.ravel(),b.ravel(),l.ravel(),np.full(a.size,s),np.full(a.size,c)))
-    k=n if closed else n-1; i=np.arange(k); up=(i+1)%n; D=lambda a,b:np.linalg.norm(a-b,axis=-1); lu=D(R[i],R[up]); lv=D(R[:,1:],R[:,:-1]); q(I[i],I[up],lu,pull,push); q(I[:,:-1],I[:,1:],lv,pull,push)
-    q(I[i][:,:-1],I[up][:,1:],D(R[i][:,:-1],R[up][:,1:]),shear,shear); q(I[i][:,1:],I[up][:,:-1],D(R[i][:,1:],R[up][:,:-1]),shear,shear)
-    j=np.arange(k if closed else k-1); q(I[j],I[(j+2)%n],lu[j]+lu[(j+1)%k],-1.,bend); q(I[:,:-2],I[:,2:],lv[:,:-1]+lv[:,1:],-1.,bend)
+def weave(lu,lv,d1,d2,closed=True,pull=2e-7,push=2e-6,shear=2e-6,bend=4e-5,round_=None):
+    """threads of a cloth, n points around and m along: (pairs, lengths, softness pulled, softness pushed). lu (k,m): lengths around, lv (n,m-1): along, d1,d2 (k,m-1): the diagonals; round_: softness around, if the knitting gives more in this direction"""
+    k,n,m=len(lu),len(lv),lu.shape[1]; I=np.arange(n*m).reshape(n,m); E=[]; q=lambda a,b,l,s,c:E.append((a.ravel(),b.ravel(),l.ravel(),np.full(a.size,s),np.full(a.size,c))); i=np.arange(k); up=(i+1)%n; j=np.arange(k if closed else k-1)
+    q(I[i],I[up],lu,round_ or pull,push); q(I[:,:-1],I[:,1:],lv,pull,push); q(I[i][:,:-1],I[up][:,1:],d1,shear,shear); q(I[i][:,1:],I[up][:,:-1],d2,shear,shear); q(I[j],I[(j+2)%n],lu[j]+lu[(j+1)%k],-1.,bend); q(I[:,:-2],I[:,2:],lv[:,:-1]+lv[:,1:],-1.,bend)
     a,b,l,s,c=(np.concatenate(x) for x in zip(*E)); return np.stack([a,b],1).astype(np.int32),l,s,c
-def press(P,threads,fixed=None,planes=(),body=None,cell=.004,body_mu=.6,thick=.0034,rub=.3,time_=1.,dt=1/1500,g=(0,0,-9.81),damp=1.2,skip=2,closed=True,vmax=1.5,wire=None):
-    """let the cloth P (n,m,3) fall and fold. planes: (normal, distance, friction); body: a shape of petforge.sdf it lies on; time_: seconds.
-    wire: (points (m,3), rest distance (m), softness (m)): a bent wire inside the tube, as animators use it; every ring is tied loosely to its point"""
-    n,m=P.shape[:2]; e,l,cs,cc=threads; p=np.ascontiguousarray(P.reshape(-1,3),float).copy(); w=np.ones(n*m); c=ctypes; D=lambda a:np.ascontiguousarray(a,np.float64).ctypes.data_as(c.POINTER(c.c_double)); I=lambda a:np.ascontiguousarray(a,np.int32).ctypes.data_as(c.POINTER(c.c_int)); K=n*m
-    if fixed is not None: w[np.asarray(fixed).ravel()]=0
-    if wire is not None:
-        q,r,s=(np.asarray(x,float) for x in wire); i,j=np.meshgrid(np.arange(n),np.arange(m),indexing='ij'); ok=(s[j]>=0).ravel(); k=np.stack([(i*m+j).ravel(),K+j.ravel()],1)[ok]; p=np.vstack([p,q]); w=np.append(w,np.zeros(m)); e=np.concatenate([e,k]); l=np.append(l,r[j].ravel()[ok]); cs=np.append(cs,s[j].ravel()[ok]*3); cc=np.append(cc,s[j].ravel()[ok])
-    pl=np.array([[*np.asarray(a,float)/np.linalg.norm(a),b,f] for a,b,f in planes]).reshape(-1,5); gb=None; bn=np.zeros(3,np.int32); bo=np.zeros(3)
-    if body is not None: lo,hi=body.bounds(); lo=lo-.03; hi=hi+.03; k=np.ceil((hi-lo)/cell).astype(int)+1; ax=[lo[a]+np.arange(k[a])*cell for a in range(3)]; gb=body(np.stack(np.meshgrid(*ax,indexing='ij'),-1).reshape(-1,3)).astype(np.float32); bn=k.astype(np.int32); bo=lo
-    gi,gj=(a.ravel().astype(np.int32) for a in np.meshgrid(np.arange(n),np.arange(m),indexing='ij')); f=c.c_double; E,LL,CS,CC=np.ascontiguousarray(e,np.int32),*(np.ascontiguousarray(a,np.float64) for a in (l,cs,cc)); G=np.array(g,float)
-    _press().cloth(len(p),K,D(p),D(w),len(l),I(E),D(LL),D(CS),D(CC),len(pl),D(pl),gb.ctypes.data_as(c.POINTER(c.c_float)) if gb is not None else None,I(bn),D(bo),f(cell),f(body_mu),I(gi),I(gj),n if closed else 0,skip,f(thick),f(rub),int(time_/dt),f(dt),D(G),f(damp),f(vmax)); return p[:K].reshape(n,m,3)
+def warp_weft(R,closed=True,**k):
+    """threads of a cloth from its cutting pattern R (n around, m along, 3); see weave()"""
+    i=np.arange(len(R) if closed else len(R)-1); A,B=R[i],R[(i+1)%len(R)]; D=lambda a,b:np.linalg.norm(a-b,axis=-1); return weave(D(A,B),D(R[:,1:],R[:,:-1]),D(A[:,:-1],B[:,1:]),D(A[:,1:],B[:,:-1]),closed,**k)
+class Press:
+    """the cloth P (n,m,3) under weight, friction and pins. planes: (normal, distance, friction); body: a shape of petforge.sdf it lies on (move it with .o, the corner of its grid);
+    wire: (points (m,3), rest distance (m), softness (m)): a bent wire inside the tube, as animators use it; every ring is tied loosely to its point.
+    .p the points and .w their inverse weights (0 = held fast) may be changed between two calls of run(seconds)"""
+    def __init__(s,P,threads,fixed=None,planes=(),body=None,cell=.004,body_mu=.6,thick=.0034,rub=.3,dt=1/1500,g=(0,0,-9.81),damp=1.2,skip=2,closed=True,vmax=1.5,wire=None):
+        n,m=P.shape[:2]; K=n*m; e,l,cs,cc=threads; p=np.asarray(P,float).reshape(-1,3).copy(); w=np.ones(K)
+        if fixed is not None: w[np.asarray(fixed).ravel()]=0
+        if wire is not None:
+            q,r,f=(np.asarray(x,float) for x in wire); i,j=np.meshgrid(np.arange(n),np.arange(m),indexing='ij'); ok=(f[j]>=0).ravel(); k=np.stack([(i*m+j).ravel(),K+j.ravel()],1)[ok]; p=np.vstack([p,q]); w=np.append(w,np.zeros(m)); e=np.concatenate([e,k]); l=np.append(l,r[j].ravel()[ok]); cs=np.append(cs,f[j].ravel()[ok]*3); cc=np.append(cc,f[j].ravel()[ok])
+        D=lambda a:np.array(a,np.float64,order='C'); s.n,s.m,s.K=n,m,K; s.p,s.w,s.l,s.cs,s.cc=(D(a) for a in (p,w,l,cs,cc)); s.e=np.array(e,np.int32,order='C'); s.pl=D([[*np.asarray(a,float)/np.linalg.norm(a),b,f] for a,b,f in planes]).reshape(-1,5); s.gi,s.gj=(np.array(a.ravel(),np.int32) for a in np.meshgrid(np.arange(n),np.arange(m),indexing='ij')); s.g=D(g); s.grid=None; s.shape_=np.zeros(3,np.int32); s.o=np.zeros(3); s.cell=cell; s.opt=(body_mu,n if closed else 0,skip,thick,rub,dt,damp,vmax); s.touch(body)
+    def touch(s,body):
+        """the body it lies on, None: nothing"""
+        s.grid=None
+        if body is not None: lo,hi=body.bounds(); lo=lo-.03; hi=hi+.03; k=np.ceil((hi-lo)/s.cell).astype(int)+1; ax=[lo[a]+np.arange(k[a])*s.cell for a in range(3)]; s.grid=body(np.stack(np.meshgrid(*ax,indexing='ij'),-1).reshape(-1,3)).astype(np.float32); s.shape_=k.astype(np.int32); s.o=np.array(lo,float)
+    def run(s,time_):
+        c=ctypes; f=c.c_double; D=lambda a:a.ctypes.data_as(c.POINTER(f)); I=lambda a:a.ctypes.data_as(c.POINTER(c.c_int)); mu,ni,skip,thick,rub,dt,damp,vmax=s.opt
+        _press().cloth(len(s.p),s.K,D(s.p),D(s.w),len(s.l),I(s.e),D(s.l),D(s.cs),D(s.cc),len(s.pl),D(s.pl),s.grid.ctypes.data_as(c.POINTER(c.c_float)) if s.grid is not None else None,I(s.shape_),D(s.o),f(s.cell),f(mu),I(s.gi),I(s.gj),ni,skip,f(thick),f(rub),int(time_/dt),f(dt),D(s.g),f(damp),f(vmax)); return s.p[:s.K].reshape(s.n,s.m,3).copy()
+def press(P,threads,time_=1.,**k):
+    """let the cloth P (n,m,3) fall and fold for time_ seconds; options: see Press"""
+    return Press(P,threads,**k).run(time_)
 def baked(name,make,*key):
     """result of a longer calculation, kept in build/; make() -> dict of arrays. The key must hold every number that matters"""
     h=hashlib.sha1((repr(key)+open(HERE+'/props_cloth.cpp').read()).encode()).hexdigest()[:12]; p=f'{CACHE}/props_{name}_{h}.npz'
@@ -238,6 +248,17 @@ class Rail:
         C,up=s._line(C,s.up if up is None else up); T,S,U=ways(C,up)
         for o,I,k,a,b,c in s.parts: set_points(o,(C[k]+T[k]*a+S[k]*b+U[k]*c)@I[:3,:3].T+I[:3,3])
         return s
+class Skin:
+    """fibres, seams and loose threads that ride on a moving grid of points (n,m,3) with normals: every one keeps its place beside the nearest point of the grid (all objects in the same coordinates)"""
+    def __init__(s,P,Nn,objs):
+        from scipy.spatial import cKDTree
+        near=cKDTree(P.reshape(-1,3)); F=s._ways(P,Nn); s.parts=[]
+        for o in objs: V=points_of(o); c=1 if o.type=='MESH' else o.data.curves[0].points_length; k=np.repeat(near.query(V[::c])[1],c); s.parts.append((o,k,np.einsum('nk,njk->nj',V-P.reshape(-1,3)[k],F[k])))
+    def _ways(s,P,Nn): a=np.roll(P,-1,0)-np.roll(P,1,0); a=unit(a-Nn*(a*Nn).sum(-1,keepdims=True)); return np.stack([a,Nn,np.cross(a,Nn)],-2).reshape(-1,3,3)
+    def move(s,P,Nn,size=None):
+        """size: {beginning of a name: factor for every point of the grid (n,m)}: these things shrink toward the grid"""
+        F=s._ways(P,Nn); Q=P.reshape(-1,3)
+        for o,k,d in s.parts: z=next((f.ravel()[k,None] for a,f in (size or {}).items() if o.name.startswith(a)),1.); set_points(o,Q[k]+np.einsum('nj,njk->nk',d*z,F[k]))
 def dot(p,n,r,h,seg=10):
     """(points, faces) of a small round knob with radius r and height h that sits at p on a surface with normal n"""
     a=np.arange(seg)*2*np.pi/seg; u=unit(np.cross(n,[0,0,1.] if abs(n[2])<.9 else [1.,0,0])); v=np.cross(n,u); V=[p+(u*math.cos(t)+v*math.sin(t))*r*x+n*h*y for x,y in ((1,-.3),(.94,.4),(.58,.86)) for t in a]+[p+n*h]; return np.array(V),[(k*seg+i,k*seg+(i+1)%seg,(k+1)*seg+(i+1)%seg,(k+1)*seg+i) for k in (0,1) for i in range(seg)]+[(2*seg+i,2*seg+(i+1)%seg,3*seg) for i in range(seg)]

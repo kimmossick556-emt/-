@@ -8,7 +8,7 @@ from scipy import sparse
 from scipy.sparse.csgraph import connected_components
 
 KEEP=CACHE+'/girl'; os.makedirs(KEEP,exist_ok=True); SOURCE=b''.join(open(HERE+f,'rb').read() for f in ('/girl_body.py','/girl_body.cpp'))
-SKIN,CREAM,SPRIG,COAT,LINING,RED='#e9bd9c','#efe6d2','#7f9481','#151517','#3a3134','#b3262e'
+SKIN,CREAM,SPRIG,COAT,LINING,RED='#e9bd9c','#efe6d2','#7f9481','#27282e','#3a3134','#b3262e'      # black wool is never really black: it throws back 2 to 3 % of the light
 unit=lambda v:v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-12)
 def step(a,b,x): t=np.clip((np.asarray(x,float)-a)/(b-a),0,1); return t*t*(3-2*t)
 def length(P): return float(np.linalg.norm(np.diff(np.asarray(P,float),axis=0),axis=1).sum())
@@ -724,13 +724,13 @@ class Girl(Puppet):
         ids,w=np.stack([a for a,_ in st],1),np.stack([b for _,b in st],1); z=np.interp(q,[0,.2,.5,1],[.0002,.0046,.0034,.0026]); z=np.tile(z[:,None],(1,len(st))); z[:,[0,-1]]*=.8; S.cover('collar_',ids,w,f,z,(.02,.03),flip=False); e=np.r_[[(i_,0) for i_ in range(7)],[(6,j_) for j_ in range(1,len(st))],[(i_,len(st)-1) for i_ in range(5,-1,-1)]].astype(int); S._sew((SPRIG,.0012,8),ids[e[:,0],e[:,1]][None],w[e[:,0],e[:,1]][None],z[e[:,0],e[:,1]][None],1)
         S.fuzz(3700,.0031,.00011,fz,2); S.finish(); J.vm[J.grid['sleeveL'][4:]]=0x3ffff; J.vm[J.grid['sleeveR'][4:]]=0x6ffff; s._wear('top',J,S,(i,k[i],('chest',),np.ones((len(i),1)),X[i]),over=('trousers',))
     def _coat(s):
-        h=.012; th=math.radians(LIFT); w=fabric('wool',COAT,5.5,bump=.75,tone=.5,mottle=.35,sheen=.6,tint='#949aa8',rough=.9); li=fabric('cloth',LINING,8.,bump=.2,tone=.25,sheen=.3,rough=.7)
+        h=.012; th=math.radians(LIFT); w=fabric('wool',COAT,5.5,bump=.75,tone=.5,mottle=.35,sheen=.9,tint='#aab2c4',rough=.9); li=fabric('cloth',LINING,8.,bump=.2,tone=.25,sheen=.3,rough=.7)
         fold=lambda a,t:.048*(1-t)**1.1*(np.sin(a*8+.6)+.45*np.sin(a*13+2.))*step(.25,.7,np.abs(a))
         C=Cloth('coat'); g=jacket(C,h,neck=(.092,.802,(-.074,.752),(.074,.808)),S=(.278,.786),U=(.258,.535),bf=.128,bb=.122,armh=.076,hem=(-.015,.290,.170,.240),waist=(.42,.248,.140,.145),sleeve=(th,.43,.076,.072),edge=lambda z:.060-.014*float(step(.78,.62,z))+.062*float(step(.45,.0,z)),fold=fold)
         foot=int(np.argmin(np.abs(g['P']['FL'][:,-1,2]-.45))); turned_up(C,g,h,foot,8,lapel=.082,stand=.098,lean=.62); C.pn['collar']['part']=1; C.finish(bend=110,shear=30); s._hang(C)
         X=C.X; d=np.abs(X[:,2]-.793)+np.maximum(0,np.abs(X[:,1])-.03)*.6; k=.25*step(.10,.02,d)*step(.322,.278,np.abs(X[:,0])); c=C.grid['collar']; k[c.ravel()]=np.maximum(k[c.ravel()],.02*step(.60,.76,X[c.ravel(),2])); k[c[0]]=np.maximum(k[c[0]],.12*step(.60,.76,X[c[0],2])); i=np.nonzero(k>.002)[0]; u=step(.05,.13,np.abs(X[i,0])); W=np.stack([1-u,u*(X[i,0]>0),u*(X[i,0]<=0)],1)
         N=normals(X,C.Q); o=unit(X*[1,1,0]-[0,.02,0]); sg=np.ones(C.m); cc=np.setdiff1d(c.ravel(),c[0]); sg[cc]=np.where((N[cc]*o[cc]).sum(1)<0,-1,1); worn=np.zeros(C.fn); S=Surface(C,s.root,.0042,[w,w,li],inside=[2,1])
-        S.fuzz(17000,.0058,.00016,fibre('#202026',.6,.3),11,lay=-.9,spread=.45); n=C.pn['sleeveL']['G'].shape; R=g['FL'].shape[0]-1; F=g['FL'].shape[1]-1; Bc=g['B'].shape[1]-1; K=C.pn['collar']['G'].shape
+        S.fuzz(17000,.0058,.00016,fibre('#3a3b45',.6,.3),11,lay=-.9,spread=.45); n=C.pn['sleeveL']['G'].shape; R=g['FL'].shape[0]-1; F=g['FL'].shape[1]-1; Bc=g['B'].shape[1]-1; K=C.pn['collar']['G'].shape
         for a in 'LR': S.stitch('sleeve'+a,[(n[0]-2.6,0),(n[0]-2.6,n[1]-1)],'#4a4a54',.0075,.0055,.0009,seed=21); S.stitch('front'+a,[(1.6,1),(1.6,F-.9),(foot,F-.9)],'#4a4a54',.0075,.0055,.0009,seed=22)
         S.stitch('back',[(1.6,0),(1.6,Bc)],'#4a4a54',.0075,.0055,.0009,seed=23); S.stitch('collar',[(1.,2),(K[0]-1.8,8),(K[0]-1.8,K[1]-9),(1.,K[1]-3)],'#4a4a54',.0075,.0055,.0009,seed=24,side=-1)
         fl=dict(yarn='#4a4a54',every=(.0070,.0055,.0009)); rw=lambda z:int(np.argmin(np.abs(g['P']['FL'][:,F//2,2]-z))); r=rw(.345)

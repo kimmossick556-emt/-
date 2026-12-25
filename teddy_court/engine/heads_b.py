@@ -131,8 +131,8 @@ class Skin:
         q=np.random.default_rng(9); x,y=E[:s.dyn,:,0],-E[:s.dyn,:,1]; s.pit=np.zeros(x.shape)          # a crumpled chin: irregular little pits, as if threads pulled from inside
         for i in range(5):
             for j in range(-4,5):
-                a=(j+.5*(i%2))*.0056+q.normal(0,.0012); b=.0200+.0043*i+q.normal(0,.0010); k=gauss((a/.0160)**2+((b-.0285)/.0085)**2); s.pit-=k*q.uniform(.45,1.)*gauss(((x-a)**2+(y-b)**2)/q.uniform(.0018,.0026)**2)
-        s.pit+=.30*gauss((x/.0175)**2+((y-.0285)/.0105)**2); s.V=s.shape()
+                a=(j+.5*(i%2))*.0058+q.normal(0,.0012); b=.0185+.0033*i+q.normal(0,.0007); k=gauss((a/.0165)**2+((b-.0245)/.0068)**2); s.pit-=k*q.uniform(.5,1.)*gauss(((x-a)/q.uniform(.0021,.0030))**2+((y-b)/q.uniform(.0014,.0019))**2)
+        s.pit+=.35*gauss((x/.0180)**2+((y-.0245)/.0085)**2); s.V=s.shape()
     def _cast(s,Q):
         r=np.hypot(Q[:,0],Q[:,1]); t=r/RC; k=np.where(r>1e-9,np.sin(t)/np.maximum(r,1e-9),1/RC); d=np.cos(t)[:,None]*s.dm+(k*Q[:,0])[:,None]*np.array([1.,0,0])+(k*Q[:,1])[:,None]*s.up; R=np.full(len(Q),.150)
         for _ in range(12): R-=s.f.distance(C0+d*R[:,None])
@@ -145,7 +145,7 @@ class Skin:
         d-=.0026*gauss((x/.062)**4+((ez-.0055)/.017)**2)*front                                      # the level of the eyes lies a little deeper
         d+=g(-.0052,ex,.0150,ez-.0008,.0122)+g(-.0016,ex+.0165,.005,ez+.0030,.005)                  # eye sockets, their inner corners
         d+=g(.0031,ex,.0143,ez+.0123,.0041)+g(-.0013,ex-.001,.0140,ez+.0222,.0032)+g(.0008,ex-.001,.0140,ez+.0277,.0035)      # lower lids, tired little bags
-        d+=g(-.0012,X-.0092,.0032,z-NOSE+.0030,.0034)+g(-.0008,X-.0125,.0045,z-NOSE-.0055,.007)+g(-.0020,X-.0043,.0016,z-NOSE+.0062,.0014)      # pinched nose, two stitches for the nostrils
+        d+=g(-.0012,X-.0092,.0032,z-NOSE+.0030,.0034)+g(-.0008,X-.0125,.0045,z-NOSE-.0055,.007)+g(-.0010,X-.0041,.0018,z-NOSE+.0074,.0014)      # pinched nose, two shy stitches for the nostrils
         r=np.random.default_rng(4); w=np.zeros(x.shape)
         for lo,hi,am,m in ((28,55,.00030,9),(80,150,.00007,22)):
             for _ in range(m): k=r.normal(size=3); k*=r.uniform(lo,hi)/np.linalg.norm(k); w+=am*np.sin(P@k+r.uniform(0,6.28))
@@ -164,7 +164,7 @@ class Skin:
         rf=FOLD*(a**.85*.9+.1); e=np.clip(D/rf,0,1); d=s.D0[:n]-rf*(1-np.sqrt(np.clip(1-(1-e)**2,0,1))); d+=.0021*np.exp(-((D-.0046)/.0044)**2)*(1.-.15*up)*ss(0,.0052,np.abs(ay))          # soft padded lips
         cx=np.hypot(ax-SLIT,ay); d-=pin*.0021*np.exp(-(cx/.0044)**2)*(1+.5*abs(mood)); d+=pin*.0009*np.exp(-((cx-.0085)/.0035)**2)*(ax>SLIT)     # corners pulled in by a stitch
         d+=push*np.exp(-(D/.0155)**2)-push*.25*np.exp(-((D-.034)/.012)**2)*(1-.5*up); d+=jaw*.0050*np.exp(-((-ay-.044)/.020)**2-(ax/.045)**2); d+=pull*np.exp(-((ax-.047)/.016)**2-((ay-.020)/.014)**2)
-        x=E[...,0]; d+=cry*(.0016*np.exp(-((-ay-.0075)/.005)**2-(x/.016)**2)-.0016*np.exp(-((-ay-.0165)/.0040)**2-(x/.018)**2)+.0015*s.pit)
+        x=E[...,0]; d+=cry*(.0016*np.exp(-((-ay-.0075)/.005)**2-(x/.016)**2)-.0016*np.exp(-((-ay-.0165)/.0040)**2-(x/.018)**2)+.0030*s.pit)
         out=P+M*d[...,None]; ed=unit(np.gradient(out[3],axis=0)); inn=np.cross(M[3],ed); inn*=np.sign(((out[3].mean(0)-out[3])*inn).sum(-1).mean())          # the turned-in edge: behind the fold the cloth goes back into the head
         for i in range(3): out[i]=out[3]-inn*(rf*(1-math.cos(s.ph[i])))[:,None]*1.2-M[3]*(rf*math.sin(-s.ph[i])+.0006*(3-i))[:,None]
         V=s.P0+s.N0*s.D0[...,None]; V[:n]=out; s.M=M; return V
@@ -216,7 +216,8 @@ def _loose(f,seed=8,n=11):
     """single thin plies that have come loose and stand off: they catch the light from behind"""
     r=np.random.default_rng(seed); O=[]
     for i in range(n):
-        a=r.uniform(-np.pi,np.pi); e=r.uniform(.55,1.35) if i<n*.6 else r.uniform(-.1,.5); a=a if abs(a)>.9 or e>.8 else a+np.sign(a)*1.2; u=np.array([math.cos(e)*math.sin(a),-math.cos(e)*math.cos(a),math.sin(e)]); R=.15
+        a=r.uniform(-np.pi,np.pi); e=r.uniform(.55,1.35) if i<n*.6 else r.uniform(-.1,.5); a=a if e>.8 else np.sign(a)*(1.95+abs(a)*.35)      # low down only behind the ears: across the cheek they would look like scratches
+        u=np.array([math.cos(e)*math.sin(a),-math.cos(e)*math.cos(a),math.sin(e)]); R=.15
         for _ in range(12): R-=f((C0+u*R)[None])[0]
         t=unit(np.cross(u,r.normal(size=3))+np.array([0,0,-.5*(e<.5)])); L=r.uniform(.045,.095); s_=np.linspace(0,1,16)[:,None]; H=r.uniform(.005,.014); O.append(C0+u*(R+.008)+u*H*np.sin(np.pi*np.minimum(1,s_*r.uniform(.75,1.05)))+t*L*s_+np.array([0,0,-1.])*r.uniform(.006,.022)*s_**2.2+np.cross(u,t)*.004*np.sin(s_*r.uniform(3,8)+i))
     return O
@@ -238,7 +239,7 @@ def _fuzz(name,S,n,L,r,material,parent,seed=6,out=YARN*.8):
     """the loose fibres of the yarn"""
     q=np.random.default_rng(seed); A=np.vstack([l[:-1] for l in S]); D=np.vstack([np.diff(l,axis=0) for l in S]); w=np.linalg.norm(D,axis=1); i=q.choice(len(A),n,p=w/w.sum()); T=unit(D[i]); v=q.normal(size=(n,3)); v=unit(v-T*(v*T).sum(1,keepdims=True)); P=A[i]+D[i]*q.random((n,1))+v*out; d=unit(v*q.uniform(.3,1.1,(n,1))+T*q.normal(0,.9,(n,1))+q.normal(size=(n,3))*.25); b=q.normal(size=(n,3))*.5; l=L*q.uniform(.35,1.3,(n,1)); t=np.linspace(0,1,4)[None,:,None]; C=P[:,None]+d[:,None]*l[:,None]*t+b[:,None]*l[:,None]*t*t*.5
     c=bpy.data.hair_curves.new(name); c.add_curves([4]*n); c.position_data.foreach_set('vector',C.astype(np.float32).ravel()); a=c.attributes.get('radius') or c.attributes.new('radius','FLOAT','POINT'); a.data.foreach_set('value',np.tile(np.linspace(r,r*.4,4),n).astype(np.float32)); c.materials.append(material); return link(bpy.data.objects.new(name,c),parent),C
-def _wool_black(name='yarn_b',color=HAIR,rough=.72,spec=.24,sheen=.42):
+def _wool_black(name='yarn_b',color=HAIR,rough=.74,spec=.19,sheen=.40):
     """matt black wool; fine lighter and darker fibres run slanting round every ply"""
     g=Nodes(name); n=g.t.nodes; l=g.t.links; h=n.new('ShaderNodeHairInfo').outputs; ge=n.new('ShaderNodeNewGeometry').outputs; v=lambda op,a,b,o:(lambda q:(setattr(q,'operation',op),l.new(a,q.inputs[0]),l.new(b,q.inputs[1]),q.outputs[o])[-1])(n.new('ShaderNodeVectorMath'))
     side=v('DOT_PRODUCT',ge['Normal'],v('CROSS_PRODUCT',h['Tangent Normal'],ge['Tangent'],0),1); s_=g.math('MULTIPLY',h['Intercept'],h['Length']); t=g.math('ADD',g.math('MULTIPLY_ADD',side,8.5,g.math('MULTIPLY',s_,1500.)),g.math('MULTIPLY',h['Random'],40.)); f=g.math('ADD',g.math('SINE',t),g.math('MULTIPLY',g.math('SINE',g.math('MULTIPLY_ADD',side,19.,g.math('MULTIPLY',s_,2310.))),.6)); f=g.math('MULTIPLY_ADD',f,.36,1.)
@@ -272,7 +273,7 @@ class Girl(Puppet):
         return bez([(.0415,.1114),(.0422,.104),(.0460,.092),(.0488,.078),(.0472,.063),(.0440,.048)],64)
     def _marks(s,P):
         x,y,z=P.T; X=np.abs(x); f=ss(.0,-.05,y); g=lambda cx,cz,rx,rz:gauss(((X-cx)/rx)**2+((z-cz)/rz)**2)*f
-        lip=np.append(np.exp(-(s.skin.dist/.0050)**2).ravel(),0); blush=np.clip(.95*g(.066,.084,.024,.018)+.36*g(0,NOSE-.001,.012,.010)+.12*g(0,.028,.03,.012),0,1); tired=.30*g(EYE[0],EYE[1]-.0195,.0150,.0050)+.14*g(EYE[0]-.0135,EYE[1]-.0085,.006,.008); deep=.34*g(EYE[0],EYE[1],.017,.014)+.55*g(.0043,NOSE-.0066,.0017,.0014)+.18*gauss((x/.0012)**2)*f+.35*ss(.05,.03,np.hypot(x,y-.01))*ss(.06,.02,z)
+        lip=np.append(np.exp(-(s.skin.dist/.0050)**2).ravel(),0); blush=np.clip(.95*g(.066,.084,.024,.018)+.36*g(0,NOSE-.001,.012,.010)+.12*g(0,.028,.03,.012),0,1); tired=.30*g(EYE[0],EYE[1]-.0195,.0150,.0050)+.14*g(EYE[0]-.0135,EYE[1]-.0085,.006,.008); deep=.34*g(EYE[0],EYE[1],.017,.014)+.18*gauss((x/.0012)**2)*f+.35*ss(.05,.03,np.hypot(x,y-.01))*ss(.06,.02,z)
         d,i=cKDTree(s.path).query(np.stack([X,z],1)); tr,tk=i/(len(s.path)-1.),ss(.0034,.0014,d)*f; rim=gauss(((X-EYE[0])/.0133)**4+((z-EYE[1]+.0126+((X-EYE[0])/.0133)**2*-.0043)/.0033)**2)*f; k=rim>tk; tr=np.where(k,-.5,tr); tk=np.where(k,rim,tk); return dict(lips=lip,blush=blush,tired=np.clip(tired,0,1),deep=np.clip(deep,0,1),trail=np.where(y<0,tr+np.where(x<0,10,0),99.),track=tk)
     def _neck(s):
         """a short stuffed neck, gathered and tied with a thread; it reaches down into the collar"""
@@ -283,7 +284,7 @@ class Girl(Puppet):
         k=s.skin; c=k.P0[0].mean(0); n=k.N0[0].mean(0); s.joint('mouth','head',tuple(c),(math.degrees(math.atan2(-n[2],-n[1])),0,0)); m=s.j['mouth']; dark=mat('wool','#451619',scale=14.,sheen=.15); v=np.linspace(0,1,11)[:,None]; u=np.linspace(0,2*np.pi,33)[:-1]; a=v*np.pi/2; r=np.cos(a)**.6
         B=np.stack([0.0245*r*np.cos(u),.0062+.027*np.sin(a)+0*u,.0225*r*np.sin(u)-.006],-1).reshape(-1,3); i=np.arange(10)[:,None]*32; j=np.arange(32); w=(j+1)%32; s.joint('bag','mouth'); s.add('bag',mesh('bag',B,np.stack([i+j,i+w,i+32+w,i+32+j],-1).reshape(-1,4),dark,s.j['bag']))
         s.joint('teeth','mouth'); white=mat('wool','#efe2c8',scale=22.,bump=.5,tone=.2); y=lambda x:.0036+x*x*11          # one front tooth is missing: she is seven
-        T=[sdf.rounded_box((w/2,.0019,h/2),.0018,(x,y(x),.0058-h/2)).rotated((0,t,0)) for x,w,h,t in ((-.0038,.0074,.0094,2),(.0102,.0062,.0088,-3),(-.0107,.0062,.0089,2),(-.0162,.0048,.0080,0),(.0157,.0050,.0078,0))]; s.add('teeth',solid('teeth',sdf.blend(*T,k=.0006),white,.0009,s.j['teeth'])); s.add('gum',solid('gum',sdf.spline_tube([(x,y(x)+.0010,.0088+.6*abs(x)) for x in np.linspace(-.020,.020,7)],.0038),mat('wool','#a45a55',scale=20.),.0014,s.j['teeth']))
+        T=[sdf.rounded_box((w/2,.0023,h/2),.0022,(x,y(x),.0062-h/2)).rotated((0,t,0)) for x,w,h,t in ((-.0037,.0064,.0086,3),(.0097,.0052,.0078,-4),(-.0099,.0053,.0079,2),(-.0152,.0046,.0070,-2),(.0149,.0046,.0070,2))]; s.add('teeth',solid('teeth',sdf.blend(*T,k=.0003),white,.0008,s.j['teeth'])); s.add('gum',solid('gum',sdf.spline_tube([(x,y(x)+.0010,.0088+.6*abs(x)) for x in np.linspace(-.020,.020,7)],.0038),mat('wool','#a45a55',scale=20.),.0014,s.j['teeth']))
         s.joint('tongue','mouth'); t=s.add('tongue',solid('tongue',sdf.subtract(sdf.ellipsoid((.0138,.0160,.0066),(0,.0215,-.001)),sdf.capsule((0,.004,.0085),(0,.030,.0085),.0034),k=.005),mat('wool','#b0625c',scale=18.,bump=.5),.0012,s.j['tongue'])); fluff(t,s.many(900),.0016,.00010,'#b96c65',3,spread=.7)
         s.mthread=mat('wool',THREAD,scale=30.,bump=.3,tone=.3); s.lips=Cord('lips',s._lipline(k.V),LT,s.mthread,s.h,twist=1.9)
     def _lipline(s,V):

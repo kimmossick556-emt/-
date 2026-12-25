@@ -288,7 +288,8 @@ def dino(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fur=1.):
         for k,x in enumerate(pos):
             p=np.array([np.interp(x,s,C[:,i]) for i in range(3)]); t=np.array([np.interp(x,s,T[:,i]) for i in range(3)]); t[2]=0; t/=np.linalg.norm(t); n=np.cross(t,(0,0,1.)); n*=np.sign(n@(p-(0,-.05,p[2])))
             f=1-.38*(abs(x)/abs(pos).max())**1.5; hh=h*f*q.uniform(.92,1.08); ww=w*(.55+.45*f)*q.uniform(.94,1.06); d=(0,0,-1. if down else 1.)+n*out; ins=.0030+max(0.,max(node.distance(np.array([p-n*.0030+t*(a*ww/2)-d*b for a in (-1,0,1) for b in (.0020,.0042)])))+.0025); parts.append(put(flat(corner([(-ww/2,-.0042),(ww/2,-.0042),(ww/2,0),(q.normal(0,.0007)+.0006,hh),(q.normal(0,.0007)-.0006,hh),(-ww/2,0)],60,.8),.0024,.1),p-n*ins,t,d))
-        V,Fc=join(parts); a=lip(V[:,1]+(0 if down else H[1]))-(0 if down else H[2]); i=np.flatnonzero((V[:,2]>a+.0004) if down else (V[:,2]<a-.0012)); e=np.maximum(node.distance(V[i])+.0010,0); V[i]-=node.normal(V[i])*e[:,None]      # no root looks out of the lip
+        V,Fc=join(parts); a=lip(V[:,1]+(0 if down else H[1]))-(0 if down else H[2]); i=np.flatnonzero((V[:,2]>a+.0004) if down else (V[:,2]<a-.0012)); X=HEAD if down else JAW
+        for _ in range(3): V[i]-=X.normal(V[i])*np.maximum(X.distance(V[i])+.0018,0)[:,None]      # no root looks out of the lip
         return mesh('teeth',V,Fc,white,joint)
     k=np.arange(5)+.5; B.add('teethU',teeth(SKULL,U,True,np.r_[-k[::-1],k]*.0186,.0212,.0140,.20,head)); k=np.arange(-5,6); B.add('teethD',teeth(JAW_,W,False,k*.0172,.0190,.0128,.06,jaw))
     for s in (-1,1):

@@ -75,6 +75,17 @@ class Shot:
     def mark(s,**kw):
         """remember points or numbers for the cutting room (post.py), e.g. s.mark(lamp=s.at((0,0,1)))"""
         s.note.update(kw)
+class Sets:
+    """several sets in one shot: S=Sets(); build one; S.keep('gap'); build the other; S.keep('court'); then S.use('gap') shows only this one, lamps included. Everything built before the first keep belongs to the first set; the camera stays"""
+    def __init__(s): s.o={}; s.w={}; s.old={o for o in bpy.data.objects if o.type=='CAMERA'}; s.now=None
+    def keep(s,name): new=[o for o in bpy.data.objects if o not in s.old]; s.old|=set(new); s.o[name]=[[o,o.hide_render] for o in new]; b=bpy.context.scene.world.node_tree.nodes['Background'].inputs; s.w[name]=(tuple(b[0].default_value),b[1].default_value); s._off(name); s.now=None
+    def _off(s,name):
+        for q in s.o[name]: q[1]=q[0].hide_render; q[0].hide_render=True
+    def use(s,name):
+        if s.now==name: return
+        if s.now: s._off(s.now)
+        for o,h in s.o[name]: o.hide_render=h
+        b=bpy.context.scene.world.node_tree.nodes['Background'].inputs; b[0].default_value,b[1].default_value=s.w[name]; s.now=name
 def ready():
     """let clothes, ears and all that follows the pose come to rest (the models do that before every picture)"""
     for h in list(bpy.app.handlers.render_pre): h(bpy.context.scene,None)

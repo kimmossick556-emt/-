@@ -1,6 +1,7 @@
 """gap.py - the heart of the film: a dark children's room, the door ajar, and in the bright strip the huge shadows of two parents who quarrel. Below them, on the floor, the bear.
     G=gap()                     builds room, lamps, bear, sock. The bear sits at (0,0,0) in the strip and faces the camera (-Y); door leaf and post stand at y=-.75; the wall with the shadows at y=1.90
     G.quarrel(t)                t in seconds of the shot `gap`: 0 .. 1.75 they quarrel, 1.75 she throws the sock down, 2.35 it lands on the bear's head
+    G.again(t)                  the same quarrel, but her hands are empty and the sock is already on the bear's head
     G.apart()                   the second state: back to back, far apart, motionless; the bear between them with the sock on his head
     G.camera(cam)               the picture: low, from the place where the child hides
     G.beside(cam)               the second, close camera next to the gap for shot `press`: the child's head stands at G.CHILD, one warm rim from the gap, the rest bluish dark
@@ -124,11 +125,14 @@ def gap(at=(0,0,0),fluffy=1.):
         if thrown and not land:
             u=(t-1.75)/.6; e_=Vector((0,-1.80,.40)); w_=Vector((-.02,WALL,1.40)); p0=e_+(w_-e_)*.70; p1=Vector((.0,-.01,.40)); p=p0.lerp(p1,u); p.z=p0.z+.22*4*u*(1-u)*.5+(p1.z-p0.z)*u*u; G.fly.root.location=p; G.fly.root.rotation_euler=[math.radians(q) for q in(84-14*u,-30+230*u,12*math.sin(u*6))]
         nod=k(t,(0,-4.),(2.25,-4.),(2.42,20.,'out'),(2.67,5.,'over'),(3.4,7.)); B.pose(head=(nod,0,k(t,(0,0.),(2.33,0.),(2.5,5.),(2.8,2.)))); bpy.context.view_layer.update(); return G
+    def again(t):
+        """they go on quarrelling with empty hands, the sock is already on the bear's head (t 0 .. 1.7)"""
+        t=round(t*12)/12; a,b=key(HEP,t),key(SHP,t); shades(a,b,kinds=('open','open','down')); cap(True); G.fly.show(False); B.pose(head=(7,0,2)); bpy.context.view_layer.update(); return G
     def apart():
         """back to back, far apart"""
         A=dict(x=-.40,lean=4,spine=8,neck=14,head=18,jaw=0,R0=10,R1=18,R2=0,L0=6,L1=12,L2=0); C=dict(x=.42,lean=3,spine=6,neck=12,head=16,jaw=0,R0=52,R1=108,R2=0,L0=44,L1=100,L2=0); shades(A,C,face=(-1,1),kinds=('down','down','down')); cap(True); G.fly.show(False); B.pose(head=(7,0,2)); bpy.context.view_layer.update(); return G
-    G.quarrel,G.apart=quarrel,apart
+    G.quarrel,G.apart,G.again=quarrel,apart,again
     def camera(cam,push=0.): cam.look((0,-1.80+.12*push,.40),(0,WALL,.512),35.5,4.5,(0,-.03,.2)); return cam
-    def beside(cam,push=0.): x,y,z=CHILD; cam.look((x-.10,y-.95+.1*push,z+.02),(x-.05,y,z-.02),27,2.8,(x,y-.14,z)); return cam
+    def beside(cam,push=0.): x,y,z=CHILD; cam.look((x-.10,y-.95+.1*push,z+.02),(x-.080,y,z-.040),28,2.8,(x,y-.14,z)); return cam
     G.camera,G.beside=camera,beside; G.new=[o for o in bpy.data.objects if o not in G.o and o.parent is None]
     return G

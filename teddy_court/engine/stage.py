@@ -21,6 +21,15 @@ def saucer(parent=None,loc=(0,0,0)):
 def stool(parent=None,loc=(.285,-.015,0),rot=11):
     """the empty wooden block: the place of the lawyer. Nobody says so"""
     j=joint(parent,loc,(0,0,rot),'stool'); s=.052; solid('stool',sdf.rounded_box((s,s,.044),.006,(0,0,.044)),mat('wood','#a98a63',scale=3.,tone=.45),.0035,j); return j
+def paw(B,side,target,k=1.,joint_='head',start=None,tip=.074):
+    """the bear reaches with his paw: 'L' or 'R', target: point in the space of joint_ (default his head) for the end of the paw, k 0..1 from the pose `start` (dict of arm and fore, default: arms hanging). returns the angles as a dict for pose(); call it after the head has been posed"""
+    from scipy.optimize import minimize
+    bpy.context.view_layer.update(); H=B.j['hips'].matrix_world.inverted()@B.j[joint_].matrix_world; T=np.array(H@Vector(target)); g=1 if side=='L' else -1; S=np.array([g*.060,-.004,.158]); E=np.array([g*.012,0,-.052]); q0=start or {'arm':(0,-6*g,0),'fore':(0,0,0)}
+    def rot(a): x,y,z=np.radians(a); cx,sx,cy,sy,cz,sz=math.cos(x),math.sin(x),math.cos(y),math.sin(y),math.cos(z),math.sin(z); return np.array([[cy*cz,sx*sy*cz-cx*sz,cx*sy*cz+sx*sz],[cy*sz,sx*sy*sz+cx*cz,cx*sy*sz-sx*cz],[-sy,sx*cy,cx*cy]])
+    def f(a): A=rot(a[:3]); P=S+A@(E+rot(a[3:])@np.array([0,0,-tip])); return ((P-T)**2).sum()*4e4+(np.array(a)**2*np.array([.2,.6,1.,.2,.6,1.])).sum()*1e-5
+    key=(side,tuple(np.round(T,4)),tip); C=paw.__dict__.setdefault('known',{})
+    if key not in C: C[key]=min((minimize(f,x0,method='Nelder-Mead',options=dict(maxiter=1500,xatol=.05,fatol=1e-4)) for x0 in([-70,-20*g,0,-60,20*g,0],[-110,10*g,20*g,-40,40*g,0])),key=lambda r:r.fun).x
+    a=C[key]; m=lambda p,q:tuple(u+(v-u)*k for u,v in zip(p,q)); return {'arm'+side:m(q0['arm'],a[:3]),'fore'+side:m(q0['fore'],a[3:])}
 class Night:
     def __init__(s,grow=1,bear_=True,fluff=1.,small=1.,place=True,slim=1.):
         """grow: height of the tower, 0 real .. 1 imagined; bear_: put the accused on his saucer; small: size of the accused, his saucer and the block; slim: width of the tower (.82 makes the judge look bigger)"""
