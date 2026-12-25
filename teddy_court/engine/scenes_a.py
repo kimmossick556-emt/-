@@ -12,7 +12,7 @@ class tower(Shot):
         s.B.pose(head=(-24,0,0))
         z=k(t,(0,0.),(s.M['drop'],.06,'lin'),(s.M['drop']+.62,1.,'io')); s.cam.look(k(z,(0,(-.06,-2.0,.15)),(1,(-.02,-.74,.28)),ease='lin'),k(z,(0,(0,.35,.73)),(1,(0,.05,.135)),ease='lin'),k(z,(0,42.),(1,30.),ease='lin'),5.,k(z,(0,(0,0,.2)),(1,(0,-.03,.16)),ease='lin'))
 class bear(Shot):
-    grade=dict(exposure=.35,bloom=.14); cut=dict(zoom=(1.,1.04,.5,.4),dust=.5)
+    grade=dict(exposure=.35,bloom=.14); cut=dict(zoom=(1.,1.04,.5,.4),dust=.5,labels=[dict(name='bear',t0=.55,t1=2.75,x=.27,y=.17,w=.40)])
     def build(s): s.N=N=Night(1); N.front(); s.B=N.bear; s.cam.look((.06,1.35,.34),(0,0,.235),25,3.2,(0,.08,.3))
     def act(s,t): s.B.pose(head=poses(t,(0,dict(h=(-14,0,0))),(.40,dict(h=(-14,0,0))),(.62,dict(h=(20,0,4)),'over'),(1.25,dict(h=(20,0,4))),(1.50,dict(h=(-12,0,0)),'over'))['h'])
 class lawyer(Shot):
@@ -23,18 +23,18 @@ class lawyer(Shot):
         q=poses(t,(0,dict(h=(-12,0,0),b=(0,0,0))),(.17,dict(h=(-12,0,0))),(.33,dict(h=(4,-4,-46),b=(0,0,-7)),'over'),(1.02,dict(h=(6,-5,-48),b=(0,0,-7))),(1.25,dict(h=(-17,5,0),b=(0,0,0)),'over')); s.B.pose(head=q['h'],hips=q['b'])
 class order(Shot):
     """the gallery whispers. TANG: from the judge's seat steeply down into the depth"""
-    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[('title',1.55,2.75,.5,.27,.78)])
+    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=2.80,x=.5,y=.27,w=.80)])
     def build(s):
         s.S=S=Sets(); s.N=N=Night(1); s.G=G=judge(N,'gavel',head=girl_head); G.settle(); s.p0=G.state(); s.hit(0.); bpy.context.view_layer.update(); N.hold(G,k=1.5,air=2.4); s.B=N.bear; s.B.pose(head=(-30,0,0)); S.keep('deep')
-        import props; world('#0a1022',.10); f=.62; s.Q=Q=dict(octopus=props.octopus(loc=(-.02,.16,.150),rot=(0,0,8)),robot=props.robot(loc=(.150,.05,.02),rot=(0,0,-18)),duck=props.duck(loc=(-.125,-.04,.0),rot=(0,0,52)),whale=props.whale(loc=(.085,-.15,.0),rot=(0,0,-34)))
-        s.rl=[lamp('AREA',(-.75,.42,.62),(0,.03,.15),7.,'#a9bdff',.16),lamp('AREA',(.72,.46,.50),(.05,0,.15),6.,'#a9bdff',.16),lamp('AREA',(.25,-1.2,.75),(0,0,.14),1.3,'#dfe6ff',.3)]; [setattr(o,'visible_camera',False) for o in s.rl]; S.keep('gallery'); S.use('gallery')
+        import props; from court import floor; world('#0a1022',.05); floor(); s.Q=Q=dict(octopus=props.octopus(loc=(.115,.14,.0),rot=(0,0,-16)),robot=props.robot(loc=(-.035,.16,.0),rot=(0,0,6)),duck=props.duck(loc=(-.125,-.04,.0),rot=(0,0,40)),whale=props.whale(loc=(.075,-.13,.0),rot=(0,0,-30)))
+        s.rl=[lamp('AREA',(-.75,.42,.62),(0,.03,.15),6.,'#a9bdff',.16),lamp('AREA',(.72,.46,.50),(.05,0,.15),5.,'#a9bdff',.16),lamp('SPOT',(.25,-1.0,.85),(0,.02,.12),13.,'#dfe6ff',.05,26,.8)]; [setattr(o,'visible_camera',False) for o in s.rl]; S.keep('gallery'); S.use('gallery')
     def hit(s,h):
         """h 1 the hammer is raised .. 0 it lies on the table"""
         G=s.G; G.reach('L',(.17,-.60,.70),elbow=(1,.2,-.3),fingers=(.05,-.83,.55),palm=(-1,0,0),at='root'); G.sleeve('L',.6); G.reach('R',k(h,(0,(-.165,-.375,.700)),(1,(-.20,-.20,.93))),elbow=(1,.1,-.4),fingers=(-.05,-1,-.08+.6*h),palm=(-1,.2,0),at='root')
     def act(s,t):
         i=int(round(t*12))
         if t<s.M['tang']-.01:
-            s.S.use('gallery'); q=lambda n,a,b:float(rng(n,i//3).uniform(a,b)); Q=s.Q; Q['duck'].look(turn=-26+q('d',-10,10),up=8+q('e',-5,5),tilt=q('f',-7,7)); Q['octopus'].look(turn=16+q('o',-14,14),up=-14+q('p',-4,4),tilt=q('r',-8,8)); Q['robot'].look(turn=30+q('s',-12,12),up=-3,tilt=q('t',-9,9)); Q['whale'].look(turn=12+q('u',-9,9),up=6+q('v',-3,5),tilt=q('w',-5,5)); s.cam.look((.02,-1.05,.24),(.005,.02,.175),26,3.2,(0,-.05,.2))
+            s.S.use('gallery'); q=lambda n,a,b:float(rng(n,i//3).uniform(a,b)); Q=s.Q; Q['duck'].look(turn=-26+q('d',-10,10),up=8+q('e',-5,5),tilt=q('f',-7,7)); Q['octopus'].look(turn=16+q('o',-14,14),up=-14+q('p',-4,4),tilt=q('r',-8,8)); Q['robot'].look(turn=30+q('s',-12,12),up=-3,tilt=q('t',-9,9)); Q['whale'].look(turn=12+q('u',-9,9),up=6+q('v',-3,5),tilt=q('w',-5,5)); s.cam.look((.02,-1.0,.20),(.005,.02,.118),25,3.2,(0,-.05,.2))
         else:
             s.S.use('deep'); h=k(t,(.88,.0),(1.0,0.),(1.12,.14,'out'),(1.4,.05)); s.hit(on(h,20)); s.cam.look((.0,.70,3.22),(0,-.02,.10),50,None)
 class nose(Shot):

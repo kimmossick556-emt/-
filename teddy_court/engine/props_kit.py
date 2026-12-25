@@ -64,9 +64,9 @@ class Nodes:
         q=s.node('Mix',data_type='RGBA'); s.put(f,q.inputs['Factor']); s.put(a,q.inputs[6]); s.put(b,q.inputs[7]); return q.outputs[2]
     def dim(s,c,f): q=s.node('VectorMath',operation='SCALE'); s.put(c,q.inputs[0]); s.put(f,q.inputs['Scale']); return q.outputs[0]
     def attr(s,name): return s.node('Attribute',attribute_name=name).outputs['Fac']
-    def tex(s,name,scale=1.,uv=False,rot=(0,0,0),blend=.3):
-        """-> tone, height, mottling"""
-        tc=s.node('TexCoord'); mp=s.node('Mapping'); mp.inputs['Scale'].default_value=(scale,)*3 if not hasattr(scale,'__len__') else scale; mp.inputs['Rotation'].default_value=[math.radians(a) for a in rot]; ti=s.node('TexImage',image=ptex(name)); s.t.links.new(tc.outputs['UV' if uv else 'Object'],mp.inputs[0]); s.t.links.new(mp.outputs[0],ti.inputs[0])
+    def tex(s,name,scale=1.,uv=False,rot=(0,0,0),blend=.3,move=0.):
+        """-> tone, height, mottling. move: another place of the texture"""
+        tc=s.node('TexCoord'); mp=s.node('Mapping'); mp.inputs['Scale'].default_value=(scale,)*3 if not hasattr(scale,'__len__') else scale; mp.inputs['Rotation'].default_value=[math.radians(a) for a in rot]; mp.inputs['Location'].default_value=(move*.37,move*.61,move*.23); ti=s.node('TexImage',image=ptex(name)); s.t.links.new(tc.outputs['UV' if uv else 'Object'],mp.inputs[0]); s.t.links.new(mp.outputs[0],ti.inputs[0])
         if not uv: ti.projection='BOX'; ti.projection_blend=blend
         sp=s.node('SeparateColor'); s.t.links.new(ti.outputs[0],sp.inputs[0]); return sp.outputs[0],sp.outputs[1],sp.outputs[2]
     def bump(s,h,dist,strength=1.,normal=None):
@@ -95,24 +95,24 @@ def knitted(color,face=True,uv=True,stitch=.0045,tone=.75,rough=.95,sheen=.45,co
     if trans: b=q.node('BsdfTranslucent'); q.put(d,b.inputs[0]); x=q.node('MixShader'); x.inputs[0].default_value=trans; q.t.links.new(q.b.outputs[0],x.inputs[1]); q.t.links.new(b.outputs[0],x.inputs[2]); return q.out(x.outputs[0])
     return q.m
 @once
-def painted(color,chip=.12,wear=.55,wood='#a07a50',under=None,scale=5.,grain=1.4,dirt=.25,rough=.62,rot=(0,0,0),key=None):
-    """old paint on wood. chip: share of the paint that is gone everywhere, wear: how much more on edges (vertex attribute 'wear', see worn()), under: colour of the first coat that shows around the flakes"""
-    q=Nodes('painted'); t,f,s=q.tex('p_paint',scale); g,gh,gm=q.tex('wood',grain,rot=rot,blend=.12); x=q.math('MULTIPLY_ADD',q.attr('wear'),wear,f); cut=lambda a:q.math('MULTIPLY',q.math('SUBTRACT',x,1-a),40.,clamp=True)
+def painted(color,chip=.12,wear=.55,wood='#a07a50',under=None,scale=5.,grain=1.4,dirt=.25,rough=.62,rot=(0,0,0),seed=0):
+    """old paint on wood. chip: share of the paint that is gone everywhere, wear: how much more on edges (vertex attribute 'wear', see worn()), under: colour of the first coat that shows around the flakes, seed: another place of the paint"""
+    q=Nodes('painted'); t,f,s=q.tex('p_paint',scale,move=seed); g,gh,_=q.tex('wood',grain,rot=rot,blend=.12,move=seed); x=q.math('MULTIPLY_ADD',q.attr('wear'),wear,f); cut=lambda a:q.math('MULTIPLY',q.math('SUBTRACT',x,1-a),40.,clamp=True)
     bare=cut(chip); w=q.dim(lin(wood),q.math('MULTIPLY_ADD',g,.75,.55)); w=q.dim(w,q.math('MULTIPLY_ADD',q.attr('wear'),-.25,1.)); p=q.dim(lin(color),q.math('MULTIPLY_ADD',t,dirt,1.-dirt*.6)); p=q.dim(p,q.math('MULTIPLY_ADD',s,-.35,1.))
     if under: p=q.lerp(cut(chip+.045),p,q.dim(lin(under),q.math('MULTIPLY_ADD',t,.2,.85)))
     n=q.bump(q.math('MULTIPLY_ADD',gh,.35,q.math('MULTIPLY_ADD',bare,-1.,q.math('MULTIPLY',t,.25))),.0006); q.skin(Base_Color=q.lerp(bare,p,w),Roughness=q.math('MULTIPLY_ADD',bare,.9-rough,rough),Specular_IOR_Level=.3,Normal=n); return q.m
 @once
 def foil(color='#b9bcc0',scale=9.,rough=.36,crease=.0022):
     """kitchen foil, crumpled and smoothed again"""
-    q=Nodes('foil'); t,h,m=q.tex('p_crumple',scale); return q.skin(Base_Color=q.dim(lin(color),q.math('MULTIPLY_ADD',t,.45,.7)),Metallic=1.,Roughness=rough,Normal=q.bump(h,crease*5/scale))
+    q=Nodes('foil'); t,h,_=q.tex('p_crumple',scale); return q.skin(Base_Color=q.dim(lin(color),q.math('MULTIPLY_ADD',t,.45,.7)),Metallic=1.,Roughness=rough,Normal=q.bump(h,crease*5/scale))
 @once
 def tin(color='#8e8f8c',rough=.42,dark=.5,scale=14.,metal=1.):
     """dull metal: springs, wire, caps, zips"""
     q=Nodes('tin'); t,h,m=q.tex('wool',scale); return q.skin(Base_Color=q.dim(lin(color),q.math('MULTIPLY_ADD',t,dark,1-dark*.6)),Metallic=metal,Roughness=q.math('MULTIPLY_ADD',m,.25,rough-.1),Normal=q.bump(h,.0002))
 @once
-def rubber(color,rough=.6,scale=9.,dirt=.22,sss=.12,dust=.25,key=None):
+def rubber(color,rough=.6,scale=9.,dirt=.22,sss=.12,dust=.25):
     """soft matt rubber or an old household plastic: dull, a little dusty, finely scratched"""
-    q=Nodes('rubber'); t,f,s=q.tex('p_paint',scale); a,b,c=q.tex('wool',scale*1.7); d=q.dim(lin(color),q.math('MULTIPLY_ADD',t,dirt,1-dirt*.55)); d=q.dim(d,q.math('MULTIPLY_ADD',q.attr('wear'),-dust,1.)); return q.skin(Base_Color=d,Roughness=q.math('MULTIPLY_ADD',s,.2,rough),Specular_IOR_Level=.32,Subsurface_Weight=sss,Subsurface_Radius=(.006,.004,.002),Sheen_Weight=.12,Normal=q.bump(q.math('MULTIPLY_ADD',s,-.6,b),.00016))
+    q=Nodes('rubber'); t,_,s=q.tex('p_paint',scale); _,b,_=q.tex('wool',scale*1.7); d=q.dim(lin(color),q.math('MULTIPLY_ADD',t,dirt,1-dirt*.55)); d=q.dim(d,q.math('MULTIPLY_ADD',q.attr('wear'),-dust,1.)); return q.skin(Base_Color=d,Roughness=q.math('MULTIPLY_ADD',s,.2,rough),Specular_IOR_Level=.32,Subsurface_Weight=sss,Subsurface_Radius=(.006,.004,.002),Sheen_Weight=.12,Normal=q.bump(q.math('MULTIPLY_ADD',s,-.6,b),.00016))
 
 # ================= the cloth press =================
 _L=None
@@ -305,14 +305,24 @@ def topple(P,c,R):
 # ================= puppets that stand on a floor =================
 class Prop(Puppet):
     """a Puppet with extra functions; attributes and functions are added by its maker"""
-    def points(s,joints=None):
+    def points(s):
         """all vertices of the meshes, in the coordinates of the root in rest pose"""
         bpy.context.view_layer.update(); inv=s.root.matrix_world.inverted(); out=[]
         def go(o):
             if o.type=='MESH' and len(o.data.vertices): M=np.array(inv@o.matrix_world); out.append(points_of(o)@M[:3,:3].T+M[:3,3])
             for c in o.children: go(c)
         go(s.root); return np.vstack(out)
-def hull(P,k=400):
+def flat(P,grid=0.):
+    """a flat shape with the outline P (n,2) as triangles: (points, triangles), counter-clockwise, the outline first. grid: distance of extra points inside, for shapes that have to bend"""
+    P=np.asarray(P,float); P=P if np.sum(P[:,0]*np.roll(P[:,1],-1)-np.roll(P[:,0],-1)*P[:,1])>0 else P[::-1]
+    if grid:
+        from scipy.spatial import Delaunay
+        S=shapely.Polygon(P); x0,y0,x1,y1=S.bounds; q=np.stack(np.meshgrid(np.arange(x0,x1,grid),np.arange(y0,y1,grid)),-1).reshape(-1,2); A=np.concatenate([P,q[shapely.contains_xy(S.buffer(-grid*.7),q[:,0],q[:,1])]]); T=Delaunay(A).simplices; m=A[T].mean(1); T=T[shapely.contains_xy(S,m[:,0],m[:,1])]
+    else:
+        from mapbox_earcut import triangulate_float64 as ear
+        A=P; T=ear(P,np.array([len(P)])).reshape(-1,3).astype(int)
+    a,b=A[T[:,1]]-A[T[:,0]],A[T[:,2]]-A[T[:,0]]; return A,[tuple(t) for t in np.where((a[:,0]*b[:,1]-a[:,1]*b[:,0]>0)[:,None],T,T[:,::-1])]
+def hull(P):
     """corner points of the convex hull (they are all that can touch the floor)"""
     from scipy.spatial import ConvexHull
     P=np.asarray(P,float); return P[ConvexHull(P,qhull_options='QJ').vertices]

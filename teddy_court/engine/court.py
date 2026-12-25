@@ -569,12 +569,15 @@ def smoothstep(m,x,a,b): t=m('MINIMUM',m('MAXIMUM',m('DIVIDE',m('SUBTRACT',x,a),
 def beam(parent,color):
     """the visible cone of a spotlight: tip at the origin, radius 1 at z=-1; scale it (r,r,length). Brighter near the lamp and through its middle, as in real haze"""
     def f(T,m):
-        n,l=T.nodes,T.links; g=n.new('ShaderNodeNewGeometry'); w=n.new('ShaderNodeLayerWeight'); w.inputs[0].default_value=.5; c=n.new('ShaderNodeTexCoord'); s=n.new('ShaderNodeSeparateXYZ'); l.new(c.outputs['Object'],s.inputs[0]); z=m('ABSOLUTE',s.outputs[2]); a=m('POWER',m('SUBTRACT',1.,w.outputs[1]),1.35); q=n.new('ShaderNodeTexNoise'); q.inputs['Scale'].default_value=2.3; q.inputs['Detail'].default_value=2; l.new(g.outputs['Position'],q.inputs['Vector']); return m('MULTIPLY',m('MULTIPLY',a,m('SUBTRACT',1.,g.outputs['Backfacing'])),m('MULTIPLY',m('MULTIPLY',m('DIVIDE',.35,m('MAXIMUM',z,.16)),smoothstep(m,z,.10,.55)),m('MULTIPLY_ADD',q.outputs[0],1.,.5)))
+        n,l=T.nodes,T.links; g=n.new('ShaderNodeNewGeometry'); w=n.new('ShaderNodeLayerWeight'); w.inputs[0].default_value=.5; c=n.new('ShaderNodeTexCoord'); s=n.new('ShaderNodeSeparateXYZ'); l.new(c.outputs['Object'],s.inputs[0]); z=m('ABSOLUTE',s.outputs[2]); a=m('POWER',m('SUBTRACT',1.,w.outputs[1]),2.1); q=n.new('ShaderNodeTexNoise'); q.inputs['Scale'].default_value=2.3; q.inputs['Detail'].default_value=2; l.new(g.outputs['Position'],q.inputs['Vector']); return m('MULTIPLY',m('MULTIPLY',m('MULTIPLY',a,1.25),m('SUBTRACT',1.,g.outputs['Backfacing'])),m('MULTIPLY',m('MULTIPLY',m('DIVIDE',.35,m('MAXIMUM',z,.16)),smoothstep(m,z,.10,.55)),m('MULTIPLY_ADD',q.outputs[0],1.,.5)))
     k=48; a=np.arange(k)*2*np.pi/k; Z=np.array([.02,.25,.5,.75,.995]); V=np.concatenate([np.stack([np.cos(a)*z,np.sin(a)*z,np.full(k,-z)],1) for z in Z]); return _only_camera(mesh('beam',V,grid(len(Z),k,close=True),_air('beam',color,0.,f),parent))
 def _bars_of_shadow(L,angle,gap,width):
     """turn a spot lamp into a projector of stripes, as if it shone through the bars of the clothes rack"""
     L.use_nodes=True; T=L.node_tree; n,l=T.nodes,T.links; m=_ops(T)[0]; e=next(x for x in n if x.type=='EMISSION'); c=n.new('ShaderNodeTexCoord'); s=n.new('ShaderNodeSeparateXYZ'); l.new(c.outputs['Normal'],s.inputs[0]); z=m('ABSOLUTE',s.outputs[2]); u,v=m('DIVIDE',s.outputs[0],z),m('DIVIDE',s.outputs[1],z); a=math.radians(angle); w=m('ADD',m('MULTIPLY',u,math.cos(a)),m('MULTIPLY',v,math.sin(a))); g=m('FRACT',m('DIVIDE',m('ADD',w,10.),gap)); d=m('ABSOLUTE',m('SUBTRACT',g,.5)); q=m('DIVIDE',m('SUBTRACT',d,width/2),.045); l.new(m('MINIMUM',m('MAXIMUM',q,0.),1.),e.inputs['Strength'])
 
+def _reach(L,k,a,b):
+    """a lamp k times as strong as it says whose light fades out between a and b metres (it lights the judge, not the floor far below him)"""
+    L.use_nodes=True; T=L.node_tree; n,l=T.nodes,T.links; m=_ops(T)[0]; e=next(x for x in n if x.type=='EMISSION'); r=n.new('ShaderNodeLightPath'); l.new(m('MULTIPLY',m('SUBTRACT',1.,smoothstep(m,r.outputs['Ray Length'],a,b)),k),e.inputs['Strength'])
 def only(o,things):
     """this lamp lights only these objects (and everything that hangs on them)"""
     c=bpy.data.collections.new(o.name+'_on'); [c.objects.link(x) for x in _family(things)]; o.light_linking.receiver_collection=c
@@ -660,12 +663,12 @@ class Court:
         def add(k,g,*a,**q): o=lamp(*a,parent=R,**q); o.visible_camera=False; l[k]=[o,o.data.energy,g]; return o
         add('spot','noir','SPOT',(0,0,1),power=59.,color='#fff1dc',size=.012,angle=14,blend=.10); add('spill','noir','SPOT',(0,0,1),power=1.6,color='#f6ead8',size=.05,angle=50,blend=1.); s.beam=beam(R,'#fff0da')
         for k in ('halo','fill'): add(k,'noir','AREA',(0,0,1),power=1.,color=dict(fill='#d9d5da',halo='#9fb4e6')[k],size=dict(halo=.30,fill=.5)[k])
-        for k in ('rimL','rimR','rimT'): q=add(k,'noir','SPOT',(0,0,1),power=1.,color='#b3c6f4',size=.04,angle=40,blend=.7).data; q.use_nodes=True; next(x for x in q.node_tree.nodes if x.type=='EMISSION').inputs['Strength'].default_value=30.
+        for k in ('rimL','rimR','rimT'): q=add(k,'noir','SPOT',(0,0,1),power=1.,color='#b3c6f4',size=.04,angle=40,blend=.7).data; _reach(q,30.,1.05,1.45)
         add('rake','noir','SPOT',(0,0,1),power=1.,color='#b4c3ea',size=.03,angle=60,blend=1.); add('rake2','noir','SPOT',(0,0,1),power=1.,color='#a5b5e0',size=.10,angle=60,blend=1.); add('foot','noir','AREA',(0,.16,.05),(0,.70,.20),power=.85,color='#e6d3bd',size=.16)
         s.haze=haze(R,(0,1.33,1.3),(1.,.8),'#6f8fd0')
         add('stripes','stripes','SPOT',(-.74,-.66,1.00),(.02,.72,.42),power=95.,color='#c3d2ff',size=.004,angle=58,blend=.25); _bars_of_shadow(l['stripes'][0].data,62.,.066,.46)
         add('lantern','tent','POINT',(.06,-.10,1.28),power=26.,color='#ffd3a0',size=.075); add('soft','tent','AREA',(-.36,-.50,.90),(.05,.55,.42),power=29.,color='#ffe0bd',size=.36); add('back','tent','AREA',(.42,1.16,1.12),(0,.25,.45),power=9.,color='#ffcf9c',size=.30); l['soft'][0].data.spread=math.radians(105); l['back'][0].data.spread=math.radians(95); add('room','tent','AREA',(0,-2.6,2.0),(0,0,.5),power=16.,color='#ffd0a0',size=1.2)
-        add('torch','night','SPOT',(.10,-.15,1.33),(0,0,0),power=46.,color='#eef2ff',size=.02,angle=78,blend=.75); add('torch2','night','POINT',(.09,-.13,1.30),power=4.2,color='#dfe6ff',size=.05); only(add('glow','glow','POINT',(.05,-.05,1.02),power=60.,color='#dbe6ff',size=.12),s.tent.o.values()); only(l['foot'][0],[s.tower]+s.more); only(add('cols','noir','AREA',(0,-.30,.80),(0,.62,.40),power=2.6,color='#aebfe6',size=.22),s.chairs); only(add('veil','noir','AREA',(0,1.4,3.),(0,FAR,3.),power=1.,color='#93aae2',size=.40),[s.drape]); [through(l[k][0],[s.tent.j,s.rack]) for k in l if l[k][2]=='noir']; add('moon','night','AREA',(-1.9,-2.6,2.3),(0,-.3,.5),power=7.,color='#8ea6ee',size=1.)
+        add('torch','night','SPOT',(.10,-.15,1.33),(0,0,0),power=46.,color='#eef2ff',size=.02,angle=78,blend=.75); add('torch2','night','POINT',(.09,-.13,1.30),power=4.2,color='#dfe6ff',size=.05); only(add('glow','glow','POINT',(.05,-.05,1.02),power=60.,color='#dbe6ff',size=.12),s.tent.o.values()); [only(l[k][0],[s.tower]+s.more) for k in ('foot','rake','rake2')]; only(add('cols','noir','AREA',(0,-.30,.80),(0,.62,.40),power=2.6,color='#aebfe6',size=.22),s.chairs); only(add('veil','noir','AREA',(0,1.4,3.),(0,FAR,3.),power=1.,color='#93aae2',size=.40),[s.drape]); [through(l[k][0],[s.tent.j,s.rack]) for k in l if l[k][2]=='noir']; add('moon','night','AREA',(-1.9,-2.6,2.3),(0,-.3,.5),power=7.,color='#8ea6ee',size=1.)
         add('sun','morning','SUN',(0,0,3),(SUN[0],SUN[1],3+SUN[2]),power=13.,color='#fff0d9',size=.7); add('ray','morning','SPOT',(-.27,-.58,1.06),(.02,.90,1.17),power=80.,color='#fff0d9',size=.010,angle=26,blend=.12); add('sky','morning','AREA',(.25,-.52,.66),(0,.8,.55),power=10.,color='#c3d4f7',size=.6); add('sky2','morning','AREA',(.35,.35,1.28),(0,.3,0),power=1.8,color='#cfdcfa',size=.5)
     def _spot(s,a,b,r):
         """light plate of radius r at b, lamp at a (None: high in the front of the tent)"""
@@ -677,18 +680,19 @@ class Court:
         """put the noir lamps where the height of the tower needs them"""
         g=s._g; h=TOP+s.LIFT*g; z=1+g; s.hook.location.z=1.497*s.NAVE[1]*g; aim(s.torch,(0,0,-1.497*s.NAVE[1]*g)); put=lambda k,a,b,e,sz=None:(setattr(s.L[k][0],'location',a),aim(s.L[k][0],b),s.L[k].__setitem__(1,e))
         q=.60+.52*g; e=s.rim*(1+1.2*g); put('rimL',(-.24-.20*g,1.33,h+q),(-.13,.99,h+.40+.12*g),5*e); put('rimR',(.24+.20*g,1.33,h+q),(.13,.99,h+.40+.12*g),5*e); put('rimT',(0,1.36,h+q+.12+.12*g),(0,1.02,h+.50+.12*g),3.7*e); put('halo',(0,1.27,h+.02),(0,1.50,h+.60+.3*g),9*(1+1.5*g)); put('rake',(-.82,.24,h*.74+.22),(.16,.74,h*.70),22*(1+g)*s.stone); put('rake2',(.44,.02,1.20*z),(0,.72,h*.80),2.4*z*z*s.stone); put('fill',(-.42,-1.5,.55),(0,0,.22),.35); put('cols',(0,-.30,.80*z),(0,.62,.40*z),1.1*z*z)
-        s.L['veil'][1]=15.*g; s._follow()
+        s.L['veil'][1]=15.*g
         s.haze.location=(0,1.33,h+.45+.10*g); s.haze.scale=(1.0+.45*g,1,.75+.45*g); t=s._t
         if t is None: s._spot(*s._aimed)
         else: s.climb(t,*s._climb)
         s._update()
     _aimed=(None,(0,0,0),.19); _climb=(None,None,.19)
     def _follow(s,*_):
-        """the light on the far curtain always lies right behind the judge's head, whatever the camera does (called before every picture)"""
+        """what a good gaffer does before every picture: the light on the far curtain lies right behind the judge's head as the camera sees it, and the lamps behind the judge go out when the camera itself stands behind him or at the tower"""
         try: o=s.L['veil'][0]; c=bpy.context.scene.camera
         except ReferenceError: return
         a=s.root.matrix_world.inverted()@(c.matrix_world.translation if c else Vector((0,-2,.15))); b=Vector((0,1.06,s.pile.location.z+TOP+.72)); k=(FAR-a.y)/max(.4,b.y-a.y) if a.y<b.y-.3 else 1.; q=a+(b-a)*k if k>1 else b
-        o.location=(max(-1.2,min(1.2,q.x)),FAR-.74,max(b.z-.3,min(7.,q.z))); aim(o,(o.location.x,FAR,o.location.z))
+        o.location=(max(-1.2,min(1.2,q.x)),FAR-.74,max(b.z-.3,min(7.,q.z))); aim(o,(o.location.x,FAR,o.location.z)); s._behind=1-float(smooth(.35,.85,a.y))
+        for k in ('rimL','rimR','rimT','halo'): o,e,g=s.L[k]; p=e*s.w[g]*s._behind; o.data.energy=p; o.hide_render=p<1e-4
     def _update(s):
         """strength of all lamps, sky, haze, beam and prints from the weights"""
         w=s.w
@@ -697,8 +701,8 @@ class Court:
         M=dict(noir=0.,tent=.70,night=.75,morning=1.); set_mood(sum(M[k]*w[k] for k in M)/max(sum(w[k] for k in M),1e-6))
         s.lens.data.materials[0].node_tree.nodes['Emission'].inputs[1].default_value=6*w['noir']+4*w['tent']+14*w['night']+.05
         for o,k in ((s.beam,.036*s.air[0]),(s.haze,.26*s.air[1])): v=k*w['noir']; o.data.materials[0].node_tree.nodes['k'].outputs[0].default_value=v; o.hide_render=v<1e-5
-        return s
-    air=(1.,1.); rim=1.; stone=1.
+        s._follow(); return s
+    air=(1.,1.); rim=1.; stone=1.; _behind=1.
     def noir(s,k=1.,spot_to=None,spot_size=None,spot_from=None,beam=None,haze=None,rim=None,stone=None):
         """hard warm plate of light on the accused, cold rim behind the judge, black around. k: strength; spot_to: point that is lit (default the origin); spot_size: radius of the plate in metres (0.19);
         spot_from: the lamp (default high in the front of the tent); beam, haze: how strongly the light is seen in the air (1 = normal, 0 = clear air);

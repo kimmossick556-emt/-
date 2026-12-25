@@ -1,7 +1,7 @@
 """reference.py - collects the docstrings of all models and tools into docs/api.md. python reference.py"""
 import ast,os,re
 H=os.path.dirname(os.path.abspath(__file__)); OUT=[]
-PICK=dict(shoot=['k','poses','pose_mix','loud','lips','saying','word','alive','on','Shot'],stage=None,court=['court','Court'],toys=['Puppet','bear','bead'],dino=['dino','Dino'],rabbit=['rabbit','Rabbit','cap'],props=None,girl_body=['girl','Girl','soft'],heads_a=['girl_head','Girl'],heads_parents=None,parents_body=None,turn=None,rooms=None,labels=['nametag','title','care_label'],felt=['lamp','aim','world','Cam','joint','turn','mat','plastic','glow','ball','solid','tube','thread','bez','fluff','link'])
+PICK=dict(shoot=['k','poses','pose_mix','loud','lips','saying','word','alive','on','Shot','Sets'],stage=None,scenes_d=['child','under','hidden'],gap=None,living=None,court=['court','Court'],toys=['Puppet','bear','bead'],dino=['dino','Dino'],rabbit=['rabbit','Rabbit','cap'],props=None,girl_body=['girl','Girl','soft'],heads_a=['girl_head','Girl'],heads_parents=None,parents_body=None,turn=None,rooms=None,labels=['nametag','title','care_label'],felt=['lamp','aim','world','Cam','joint','turn','mat','plastic','glow','ball','solid','tube','thread','bez','fluff','link'])
 SKIP={'parents_body':{'Sew','Ride','Soft','Felt','Cloth','Flap','fabric'}}
 def doc(n): return re.sub(r'\s*\n\s*',' ',ast.get_docstring(n) or '').strip()
 def args(n): a=ast.unparse(n.args); return re.sub(r'^(s|self),?\s*','',a)

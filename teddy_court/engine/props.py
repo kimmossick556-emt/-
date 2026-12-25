@@ -18,7 +18,7 @@ def _at(P,i,j):
     """points of a closed grid P (n,m,3) at fractional places (i,j)"""
     from scipy.ndimage import map_coordinates as mc
     n=len(P); Q=np.concatenate([P[-3:],P,P[:3]]); c=np.stack([np.mod(np.asarray(i,float),n)+3,np.asarray(j,float)]); return np.stack([mc(Q[...,k],c,order=1,mode='nearest') for k in range(3)],1)
-SEAM=mix(MUSTARD,'#6a3f08',.30)
+SEAM=mix(MUSTARD,'#6a3f08',.30); FRESH=mix(MUSTARD,'#ffbe26',.28); _dark=lambda c:mix(c,'#6b3f06',.46)      # yarn of the seams; the right side has kept its colour; heel and toe, as on the other sock
 def _dyed(vv,f):
     """1 where the sock is knitted from the darker yarn: heel and toe. vv: rows 0..1 from cuff to toe, f: 0 front edge .. 1 back edge"""
     return np.maximum(np.clip((f[:,None]-.42-np.abs((vv[None]-.545)/.125)*.58)*14,0,1)*(np.abs(vv[None]-.545)<.125),np.clip((vv[None]-.895+.02*np.cos(np.pi*f)[:,None])*60,0,1))
@@ -32,13 +32,13 @@ def _yarns(O,Nn,parent,seed=0,loose=True,floor=None):
     for g in (-1,1): w=np.linspace(0,1,14); i=np.concatenate([g*(.5-.29*w),g*(.21+.29*w)])*n; j=np.concatenate([.545-.125*(1-w),.545+.125*w])*M; out.append(stitches('heel',at(i,j,.0004),_at(Nn,i,j),.0008,SEAM,parent,size=.0042,gap=.0008,lift=.9,seed=seed+g))
     if loose: q=np.random.default_rng(seed+5); I=np.array([-.40,.40,.21,-.21,.43,-.36,.30]); J=np.array([.875,.875,.545,.545,.43,.665,.893]); out.append(ends('ends',at(I*n,J*M,.0005),_at(Nn,I*n,J*M)*.8+q.normal(size=(7,3))*.5,.026,.00062,yarn,parent,seed=seed,floor=floor))
     return out
-def _knit_tube(name,Z,parent,hem=9,thick=.0011,rib=.0010,seed=0,fuzz=5200,floor=None):
-    """the finished sock from the rough cloth grid Z (n around, m along), inside out: finer grid, ribbed cuff with a real edge, heel, toe seam, loose threads, fuzz"""
+def _knit_tube(name,Z,parent,hem=9,thick=.0011,rib=.0010,seed=0,fuzz=5200,floor=None,right=False):
+    """the finished sock from the rough cloth grid Z (n around, m along): finer grid, ribbed cuff with a real edge, heel, toe, fuzz. Inside out it shows its seams and loose threads, right: the right side is outside"""
     P=refine(Z,2,2); n,m=P.shape[:2]; Nn=grid_normals(P); flip=((P-P.mean(0,keepdims=True))*Nn).sum()<0; Nn=-Nn if flip else Nn
     a=np.arange(n)*2*np.pi/n; v=np.arange(m)/(m-1); r=_ribs(a,v); O=P+Nn*(thick+rib*r+.0006*np.exp(-((v-.13)/.012)**2))[...,None]
     inn=(P-Nn*(thick*1.1-.4*rib*np.sin(a*32)[:,None]*np.clip((.13-v)/.02,0,1))[...,None])[:,hem:0:-1]; rim=(O[:,:1]+inn[:,-1:])/2+(P[:,:1]-P[:,3:4])*.10; end=O[:,-1:].mean(0,keepdims=True)+0*O[:,:1]; G=np.concatenate([inn,rim,O,end],1); k=inn.shape[1]+1
     s=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(G,axis=1),axis=-1).mean(0))]); U=np.stack(np.broadcast_arrays(np.arange(n+1)[:,None]*3./n,s[None]/.0585),-1); i0=np.arange(n+1)%n
-    o=sheet(name,G,knitted(MUSTARD,face=False,uv=True,color2=mix(MUSTARD,'#7a4a08',.33)),parent,uv=U,closed=True,flip=flip,attrs=dict(paint=_dyed(np.concatenate([np.full(k,0.),v,[1.]]),np.minimum(i0,n-i0)*2./n))); _yarns(O,Nn,o,seed,floor=floor); fluff(o,fuzz,.0036,.00013,MUSTARD,seed+1,spread=.8,curl=1.1,pts=4,vary=.5); return o
+    c=FRESH if right else MUSTARD; o=sheet(name,G,knitted(c,face=right,uv=True,color2=_dark(c)),parent,uv=U,closed=True,flip=flip,attrs=dict(paint=_dyed(np.concatenate([np.full(k,0.),v,[1.]]),np.minimum(i0,n-i0)*2./n))); right or _yarns(O,Nn,o,seed,floor=floor); fluff(o,fuzz,.0036,.00013,c,seed+1,spread=.8,curl=1.1,pts=4,vary=.5); return o
 def _sock_flat():
     R=_pattern(); n,m=R.shape[:2]; phi=np.arange(n)*2*np.pi/n; w=np.linalg.norm(R[0]-R[n//2],axis=-1); y=np.sin(phi)[:,None]*w[None]*.20; v=np.linspace(0,1,m); X,Zz=R[...,0],R[...,2]
     # thrown on the floor: the leg pushed together a little, the foot turned
@@ -60,8 +60,12 @@ def _sock_hat(curve,cut,soft,fat,arc,taut,bend,g,T):
     return dict(P=press(P,warp_weft(R,bend=bend),fixed=np.arange(n*m).reshape(n,m)[:,:2],body=_hat_head(),cell=.003,time_=T,damp=2.,g=g,thick=.0036,wire=(C,rad*fat,sf)))
 def _sock_bag():
     """the sock standing in a narrow bag, slumped a little: the leg up, the toe against the side"""
-    R=_pattern(); n,m=R.shape[:2]; f=np.arange(n)*2*np.pi/n; w=np.linalg.norm(R[0]-R[n//2],axis=-1); y=np.sin(f)[:,None]*np.minimum(w*.22,.0096)[None]; X=np.clip(-.086+(R[...,0]+.0525)*.88,-.0885,.0885); Z_=R[...,2]+.057; y=y+.002*np.sin(X*70+Z_*50)
+    R=_pattern(); n=len(R); f=np.arange(n)*2*np.pi/n; w=np.linalg.norm(R[0]-R[n//2],axis=-1); y=np.sin(f)[:,None]*np.minimum(w*.22,.0096)[None]; X=np.clip(-.086+(R[...,0]+.0525)*.88,-.0885,.0885); Z_=R[...,2]+.057; y=y+.002*np.sin(X*70+Z_*50)
     return dict(P=press(np.stack([X,y,Z_],-1),warp_weft(R,bend=1e-6),planes=[((0,0,1),.012,.6),((1,0,0),-.091,.4),((-1,0,0),-.091,.4),((0,1,0),-.012,3.),((0,-1,0),-.012,3.)],time_=.3,damp=3.,g=(0,0,-3.)))
+def _sock_head():
+    """fallen on the forehead of a grown-up who lies on his back: calculated in the coordinates of his head (face -Y, crown +Z, origin at the neck)"""
+    R=_pattern(); n=len(R); f=np.arange(n)*2*np.pi/n; w=np.linalg.norm(R[0]-R[n//2],axis=-1); e=sdf.ellipsoid; h=.015; a=.20; ca,sa=math.cos(a),math.sin(a); X,Z_=R[...,0]-.005,(R[...,2]+.02)*.95
+    return dict(P=press(np.stack([X*ca-Z_*sa-.012,-.146+np.sin(f)[:,None]*w[None]*.18,.204+X*sa+Z_*ca],-1),warp_weft(R,bend=8e-6),body=sdf.blend(e((.1165+h,.1185+h,.110+h),(0,.006,.198)),e((.104+h,.098+h,.088+h),(0,-.010,.126)),k=.050),body_mu=.8,time_=1.1,damp=1.5,g=(0,9.5,-2.4)))
 def _palm(g=.0015):
     """the father's flat hand with the forearm as a mitten, g thicker than it is: fingers to +X, thumb up (+Z), the tip of the middle finger at x=0, the wrist at x=-.141"""
     A=lambda f,t:(f-.141,0.,t); c=lambda a,b,r0,r1:sdf.round_cone(a,b,r0+g,r1+g); kt=(.0245,.0082,-.0082,-.0235); kf=(.068,.071,.068,.061); T=[(.016,.014),(.044,.034),(.064,.041),(.082,.0425)]
@@ -115,9 +119,9 @@ def _turning(S,fuzz):
     def grid(k):
         i=int(np.clip(np.searchsorted(ks,k)-1,0,len(ks)-2)); t=float(np.clip((k-ks[i])/(ks[i+1]-ks[i]),0,1)); S.Z=(Q[i]*(1-t)+Q[i+1]*t)/6e4; S.x=float(hx[i]*(1-t)+hx[i+1]*t); P=refine(S.Z,2,2); N_=grid_normals(P); R,W=P+N_*(.0010+r)[...,None],P-N_*(.0012-r*.6)[...,None]
         rim=(R[:,:1]+W[:,:1])/2+(P[:,:1]-P[:,3:4])*.10; close=lambda A:np.concatenate([rim,A,A[:,-1:].mean(0,keepdims=True)+0*A[:,:1]],1); return R,W,N_,close(R),close(W)
-    R,W,N_,CR,CW=grid(0.); s=np.concatenate([[0,.0012],.0012+np.cumsum(np.linalg.norm(np.diff(P_:=(R+W)/2,axis=1),axis=-1).mean(0)),[0]]); s[-1]=s[-2]+.001; U=np.stack(np.broadcast_arrays(np.arange(n+1)[:,None]*3./n,s[None]/.0585),-1); i0=np.arange(n+1)%n; dye=dict(paint=_dyed(np.concatenate([[0.],v,[1.]]),np.minimum(i0,n-i0)*2./n)); dark=lambda c:mix(c,'#7a4a08',.33); fresh,dull=mix(MUSTARD,'#ffbe26',.28),mix(MUSTARD,'#7d6a45',.24)      # the right side has kept its colour, the inside is a little greyer
-    A=S.add('right',sheet('right',CR,knitted(fresh,face=True,uv=True,color2=dark(fresh)),S.root,uv=U,closed=True,attrs=dye)); B=S.add('wrong',sheet('wrong',CW,knitted(dull,face=False,uv=True,color2=dark(dull)),S.root,uv=U,closed=True,flip=True,attrs=dye))
-    _yarns(W,-N_,B); [fluff(o,int(5200*fuzz),.0036,.00013,c,i,spread=.8,curl=1.1,pts=4,vary=.5) for i,(o,c) in enumerate(((A,fresh),(B,dull)))]; skins=(Skin(R,N_,A.children),Skin(W,-N_,B.children))
+    R,W,N_,CR,CW=grid(0.); s=np.concatenate([[0,.0012],.0012+np.cumsum(np.linalg.norm(np.diff((R+W)/2,axis=1),axis=-1).mean(0)),[0]]); s[-1]=s[-2]+.001; U=np.stack(np.broadcast_arrays(np.arange(n+1)[:,None]*3./n,s[None]/.0585),-1); i0=np.arange(n+1)%n; dye=dict(paint=_dyed(np.concatenate([[0.],v,[1.]]),np.minimum(i0,n-i0)*2./n)); dull=mix(MUSTARD,'#7d6a45',.24)      # beside the right side the inside is a little greyer
+    A=S.add('right',sheet('right',CR,knitted(FRESH,face=True,uv=True,color2=_dark(FRESH)),S.root,uv=U,closed=True,attrs=dye)); B=S.add('wrong',sheet('wrong',CW,knitted(dull,face=False,uv=True,color2=_dark(dull)),S.root,uv=U,closed=True,flip=True,attrs=dye))
+    _yarns(W,-N_,B); [fluff(o,int(5200*fuzz),.0036,.00013,c,i,spread=.8,curl=1.1,pts=4,vary=.5) for i,(o,c) in enumerate(((A,FRESH),(B,dull)))]; skins=(Skin(R,N_,A.children),Skin(W,-N_,B.children))
     def turn(k):
         """-1 hangs empty from its open cuff .. 0 the hand is in it down to the toe .. .93 the right side has come out .. 1 the toe has jumped out"""
         S.k=k; R,W,N_,CR,CW=grid(k); wrap=lambda C:np.concatenate([C,C[:1]]); set_points(A,wrap(CR)); set_points(B,wrap(CW)); skins[0].move(R,N_); skins[1].move(W,-N_,dict(ends=.06+.94*np.clip((W[...,0]-W[:,:1,0])/.012-.5,0,1)) if k>0 else None); return S      # loose ends curl up when the other half of the sock lies over them
@@ -129,15 +133,16 @@ def _turning(S,fuzz):
         """where the hand that is in the sock has its wrist (matrix in the world, for a hand of the parents: fingers along the sock, thumb up)"""
         bpy.context.view_layer.update(); return S.root.matrix_world@Matrix(((0,0,-1,S.x-.141),(1,0,0,0),(0,-1,0,0),(0,0,0,1)))
     S.turn,S.at,S.hand=turn,at,hand; return S
-def sock(kind='flat',parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fuzz=1.):
-    """father's mustard sock, knitted and turned inside out.
+def sock(kind='flat',parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fuzz=1.,right=False):
+    """father's mustard sock, knitted and turned inside out; right=True: right side out, as it is after the shot `turn` (kinds flat, hat, bag, head).
     kind 'flat': lying on its side on the floor (z=0), cuff toward +Y, toe toward +X, about 0.20 x 0.18;
     'hat': pulled halfway onto the top of the head of bear(), between the ears; the toe flops to the bear's left hand side (+X). Use parent=B.j['head'], then S.tuck(B) presses the fur under it (S.tuck(B,False) lets it rise again);
     'bag': standing upright as in the evidence bag, sole at z=0.014;
+    'head': fallen across the forehead of the father who lies on his back; use parent=F.head.root (face -Y, crown +Z, origin at the neck);
     'turn': the sock that is turned right side out by hands. It lies along X, 0.27 long; the fingertips of the father's hand end at the origin (toe), his arm comes from -X, thumb up (+Z). .turn(k): -1 it hangs empty from its open cuff, 0 his hand is in it, 0..08 the cuff is folded over, ...93 it is pulled over his hand toward +X, .93..1 his hand goes and the toe jumps out; then the sock reaches from the toe (0) to the cuff (+0.25). .at(place): 'top','bottom' (where her hands pull), 'cuff','toe','heel','fold' in the world; .hand(): matrix of his wrist in the world"""
     S=Prop('sock',parent,loc,rot,scale)
     if kind=='turn': return _turning(S,fuzz)
-    make=dict(flat=(_sock_flat,()),hat=(lambda:_sock_hat(**_HAT),(repr(_HAT),)),bag=(_sock_bag,()))[kind]; Z=baked('sock_'+kind,make[0],3,_ROWS.tolist(),*make[1])['P']; S.add('sock',_knit_tube('sock',Z,S.root,fuzz=int(5200*fuzz),floor=.0008 if kind=='flat' else None)); S.Z=Z
+    make=dict(flat=(_sock_flat,()),hat=(lambda:_sock_hat(**_HAT),(repr(_HAT),)),bag=(_sock_bag,()),head=(_sock_head,(2,)))[kind]; Z=baked('sock_'+kind,make[0],3,_ROWS.tolist(),*make[1])['P']; S.add('sock',_knit_tube('sock',Z,S.root,fuzz=int(5200*fuzz),floor=.0008 if kind=='flat' else None,right=right)); S.Z=Z
     def tuck(B,on=True):
         """presses the bear's fur flat where the sock covers it, so that no hair comes through"""
         h=next(c for c in B.p['head'].children if c.type=='CURVES')
@@ -150,14 +155,13 @@ def sock(kind='flat',parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fuzz=1.):
 # ================= clothes-peg, thread, evidence bag =================
 def peg(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,color='#b08a5e',open_=0.,seed=0):
     """a wooden clothes-peg, 0.072 long. The origin is the round notch of the jaws (put it on the middle of a bar with a diameter of up to 0.008), the jaws point down (-Z) and end at z=-0.016, the legs point up. It opens along Y. .open(0..1) presses the legs together"""
-    G=Prop('peg',parent,loc,rot,scale); q=rng('peg',seed); tilt=[]
+    G=Prop('peg',parent,loc,rot,scale); q=rng('peg',seed)
     for s in (-1,1):
         j=G.joint('half'+'AB'[s>0],loc=(0,s*.0062,.018)); prof=[(-.034,.0000),(-.034,.0022),(-.030,.0052),(-.012,.0070),(.004,.0074),(.012,.0070),(.036,.0082),(.038,.0070),(.038,.0050),(.012,.0012),(.004,.0004),(-.016,.0004),(-.0165,-.0000),(-.0185,.0026),(-.021,.0002)]
-        from mapbox_earcut import triangulate_float64 as ear
-        P=np.array([(y*s-s*.0062,z) for z,y in prof]); n=len(P); T=ear(P,np.array([n])).reshape(-1,3); V=[];F=[]
+        P,T=flat([(y*s-s*.0062,z) for z,y in prof]); n=len(P); V=[]
         for x in (-.0050,-.0044,.0044,.0050): k=.0006 if abs(x)>.0048 else 0; c=P.mean(0); V+=[(x,*(p-(p-c)/np.linalg.norm(p-c)*k)) for p in P]
-        F=[tuple(t) for t in T]+[tuple(t[::-1]+3*n) for t in T]
-        for a in range(3): F+=[(a*n+i,(a+1)*n+i,(a+1)*n+(i+1)%n,a*n+(i+1)%n) for i in range(n)]
+        F=[t[::-1] for t in T]+[tuple(i+3*n for i in t) for t in T]
+        for a in range(3): F+=[(a*n+i,a*n+(i+1)%n,(a+1)*n+(i+1)%n,(a+1)*n+i) for i in range(n)]
         o=mesh('wood',V,F,mat('wood',mix(color,'#5c4630',q.uniform(0,.25)),scale=3.+q.uniform(0,1)),j,smooth=False); G.add('half'+'AB'[s>0],o)
     w=.0009; st=tin('#77746e'); a=np.linspace(0,2*np.pi*3.5,64); C=np.stack([np.linspace(-.0042,.0042,64),.0032*np.cos(a),.0002+.0032*np.sin(a)],1); G.add('spring',tube('spring',C,w*.6,st,G.root,seg=6,loc=(0,0,.0185)))
     for s in (-1,1): tube('arm',bez([(s*.0044,0,.0215),(s*.0058,s*.004,.0225),(s*.0060,s*.0085,.013),(s*.0056,s*.0086,.0080),(0,s*.0084,.0078),(-s*.0050,s*.0084,.0080)],24),w*.6,st,G.root,seg=6)
@@ -182,7 +186,7 @@ def bag(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,drop=.30,with_peg=True,figu
     joints: swing (+x: the bag swings to the back, +Y; +y: to its right, -X), spin (z: turns thread and bag), hang (x,y: the bag nods at the end of its thread, use it with a delay), tag (x,y,z: the paper tag)"""
     G=Prop('bag',parent,loc,rot,scale)
     if with_peg: G.peg=peg(G.root,rot=(0,0,62)); G.p['peg']=G.peg.root
-    sw=G.joint('swing',loc=(0,0,-.012)); sp=G.joint('spin','swing'); hg=G.joint('hang','spin',(0,0,-drop-.004)); white=mat('wool','#efe9dc',scale=30.,bump=.3,tone=.25)
+    G.joint('swing',loc=(0,0,-.012)); sp=G.joint('spin','swing'); hg=G.joint('hang','spin',(0,0,-drop-.004)); white=mat('wool','#efe9dc',scale=30.,bump=.3,tone=.25)
     t=np.linspace(0,1,30); G.add('thread',thread('thread',np.stack([.0006*np.sin(t*7),.0004*np.sin(t*9+1),.004-t*(drop+.0075)],1),.0011,white,sp,ply=3))
     # the sock and the film that lies over it
     S=sock('bag',hg,(0,0,-.280-.004)); G.sock=S; P=np.stack([S.Z[...,0],S.Z[...,1],S.Z[...,2]-.284],-1); P=refine(P,3,3).reshape(-1,3); x,z,HH=_film_sheets(P); X,Zz=np.meshgrid(x,z,indexing='ij'); cr=picture('p_crumple')
@@ -204,7 +208,7 @@ def _tag(j):
     """a luggage tag of cream paper with a child's figure 1; hangs from the origin on a loop of thread"""
     w,h=.0245,.0760
     n,m=17,33; u=np.linspace(-1,1,n); v=np.linspace(0,1,m); U,V_=np.meshgrid(u,v,indexing='ij'); half=np.interp(v*h,[0,.012,h],[w-.010,w,w])[None]; X=U*half; Z_=-V_*h-.022; bendy=.0035*np.sin(V_*2.6+.4)+.0022*U*V_+.0016*(U*U)*V_; paper=mat('card','#e9dfc6',scale=26.,bump=.05,tone=.10); t=.0005
-    rig=joint(j,(0,0,0),(0,0,4),'tagpaper'); G=sheet('paper',np.stack([X,bendy-t,Z_],-1),paper,rig); sheet('paperb',np.stack([X,bendy+t,Z_],-1),paper,rig,flip=True); E=[(X[i,0],Z_[i,0],bendy[i,0]) for i in range(n)]+[(X[-1,k],Z_[-1,k],bendy[-1,k]) for k in range(1,m)]+[(X[i,-1],Z_[i,-1],bendy[i,-1]) for i in range(n-2,-1,-1)]+[(X[0,k],Z_[0,k],bendy[0,k]) for k in range(m-2,0,-1)]; E=np.array(E); N_=len(E)
+    rig=joint(j,(0,0,0),(0,0,4),'tagpaper'); sheet('paper',np.stack([X,bendy-t,Z_],-1),paper,rig); sheet('paperb',np.stack([X,bendy+t,Z_],-1),paper,rig,flip=True); E=[(X[i,0],Z_[i,0],bendy[i,0]) for i in range(n)]+[(X[-1,k],Z_[-1,k],bendy[-1,k]) for k in range(1,m)]+[(X[i,-1],Z_[i,-1],bendy[i,-1]) for i in range(n-2,-1,-1)]+[(X[0,k],Z_[0,k],bendy[0,k]) for k in range(m-2,0,-1)]; E=np.array(E); N_=len(E)
     mesh('rim',[(a,c-t,b) for a,b,c in E]+[(a,c+t,b) for a,b,c in E],[(i,(i+1)%N_,(i+1)%N_+N_,i+N_) for i in range(N_)],paper,rig); by=lambda x,z:float(np.interp(-(z+.022)/h,v,bendy[n//2]))-t
     turned('ring',round_profile([(.0022,0),(.0050,0),(.0048,.0006),(.0024,.0006)],.0003),mat('card','#b7a37c',scale=20.,bump=.1),rig,seg=20,loc=(0,by(0,-.030)-.0001,-.030),rot=(90,0,0)); turned('hole',[(0,.0008),(.0022,.0008)],plastic('#171412',.9),rig,seg=16,loc=(0,by(0,-.030)-.0001,-.030),rot=(90,0,0))
     white=mat('wool','#efe9dc',scale=30.,bump=.3,tone=.25); y0=by(0,-.030); thread('loop',bez([(.0,.006,.004),(-.004,.003,-.010),(-.0025,y0-.0016,-.024),(0,y0-.0022,-.0305),(.0025,y0-.0016,-.024),(.004,.002,-.010),(.0,.006,.004)],40),.0008,white,j)
@@ -272,7 +276,7 @@ def octopus(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fur=1.):
     """an octopus sewn from plum-coloured felt, 0.21 high, arms spread to about 0.36, slightly offended.
     joints: head (on the ring of arms), arm1..arm8 (at the body) and tip1..tip8 (half way); arm1 and arm2 are the front ones (its right, its left), then they go round over its left hand side, arm8 is on its right; x<0 lifts an arm, z swings it sideways. lidL lidR (x<0 opens, x>0 shuts), browL browR, eyeL eyeR, mouth.
     look(turn,up,tilt); .arms(f): f(k)->((x,y,z) of arm, (x,y,z) of tip) for k=1..8, added to the limp pose; .hand(k,h): puts arm k up, h=0..1, as in school; .cover(h,side): an arm over both eyes; .arm(k,P,h): bends an arm along any points; .dead(side): lifeless, the head sunk to one side"""
-    G=Toy('octopus',parent,loc,rot,scale); q=rng('octopus'); lilac='#d3bcc4'; dark=mix(PLUM,'#140810',.45); skin=mat('wool',mix(PLUM,'#1a0c16',.18),scale=9.); two=mat('wool',mix(PLUM,'#1a0c16',.18),scale=9.,color2=lilac); pale=mat('wool',lilac,scale=12.); yarn='#94708a'; F=lambda o,n,L=.0034,c=mix(PLUM,'#ffffff',.06),seed=0,**k: fluff(o,int(n*fur),L,.00019,c,seed,spread=1.,curl=1.4,vary=.45,**k)
+    G=Toy('octopus',parent,loc,rot,scale); q=rng('octopus'); lilac='#d3bcc4'; skin=mat('wool',mix(PLUM,'#1a0c16',.18),scale=9.); two=mat('wool',mix(PLUM,'#1a0c16',.18),scale=9.,color2=lilac); pale=mat('wool',lilac,scale=12.); yarn='#94708a'; F=lambda o,n,L=.0034,c=mix(PLUM,'#ffffff',.06),seed=0,**k: fluff(o,int(n*fur),L,.00019,c,seed,spread=1.,curl=1.4,vary=.45,**k)
     ring=G.add('ring',solid('ring',sdf.blend(sdf.ellipsoid((.050,.050,.026),(0,0,.034)),sdf.ellipsoid((.040,.040,.028),(0,0,.050)),k=.02),skin,.0034,G.root)); F(ring,1100,seed=1)
     hd=G.joint('head',loc=(0,0,.052)); hs=sdf.blend(sdf.ellipsoid((.046,.045,.036),(0,-.001,.026)),sdf.ellipsoid((.0640,.066,.051),(.003,.019,.086)),sdf.ellipsoid((.042,.044,.030),(.012,.042,.113)),k=.040); h=G.add('head',solid('head',hs,skin,.0033,hd)); ripple(h,.0011,.030,8); F(h,6200,seed=2)
     # the seams between the pieces of felt, sewn by hand
@@ -318,13 +322,13 @@ def octopus(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fur=1.):
     G.look,G.arms,G.arm,G.hand,G.cover,G.dead=look,arms,arm,hand,cover,dead; G.eyes=(0,-.04,.088); G.limits=(70,40); return G
 
 KRAFT='#a98459'
-def _cap(parent,loc,rot,r=.0140,color='#8f9289',inside=False,seed=0):
+def _cap(parent,loc,rot,r=.0140,color='#8f9289',inside=False):
     """a crown cap, 21 flutes; the closed side looks along local +Z, or the open one if inside=True"""
     pr=round_profile([(0,.0040),(r*.80,.0040),(r*.90,.0033),(r*.96,.0010),(r*1.06,-.0016)],.0012,4); k=np.clip((.0036-pr[:,1])/.0050,0,1); a=np.arange(126)*2*np.pi/126; R=pr[:,0][None]*(1+.050*k[None]*np.cos(21*a)[:,None]); o=joint(parent,loc,rot,'cap'); P=np.stack([R*np.cos(a)[:,None],R*np.sin(a)[:,None],np.broadcast_to(pr[:,1],R.shape)],-1); flip=-1 if inside else 1
     m=painted(color,chip=.05,wear=.75,wood='#7c6a58',scale=16.,rough=.42,dirt=.35); b=sheet('cap',P*[1,flip,flip],m,o,closed=True); set_attr(b,'wear',np.concatenate([np.tile(np.clip((k-.55)*2.4,0,1),126),np.clip((k-.55)*2.4,0,1)])); q=b.modifiers.new('s','SOLIDIFY'); q.thickness=-.0005; q.offset=0
     if inside: turned('liner',round_profile([(0,-.0030),(r*.80,-.0030),(r*.84,-.0022)],.0006),rubber('#cfc9ba',rough=.7),o,seg=40)
     return o
-def _button(parent,loc,rot,r=.0075,color='#e6dcc4',yarn='#4a3b30',seed=0):
+def _button(parent,loc,rot,r=.0075,color='#e6dcc4',yarn='#4a3b30'):
     """a sewn-on button with four holes, facing local +Z"""
     o=joint(parent,loc,rot,'button'); m=rubber(color,rough=.42,sss=.1,scale=14.); worn(turned('button',round_profile([(0,-.0004),(r,-.0004),(r,.0018),(r*.80,.0025),(r*.72,.0013),(0,.0011)],.0007),m,o,seg=40)); h=r*.26; T=[]
     for x,y in ((-1,-1),(1,1),(-1,1),(1,-1)): turned('hole',[(0,.00125),(r*.115,.00125)],plastic('#120d0b',.9),o,seg=12,loc=(x*h,y*h,.0002))
@@ -338,10 +342,9 @@ def _tape(parent,a,b,n,w=.012,color='#d9cba6',seed=0,name='tape'):
     o=sheet(name,P,mat('card',color,scale=22.,bump=.18,tone=.22,mottle=.2),parent); return o
 def _card(name,pts,t,parent,loc=(0,0,0),rot=(0,0,0),color=KRAFT,ridge=.0058):
     """a piece cut out of corrugated cardboard: outline pts in x,z, thickness t along y; the waves show at the cut edges"""
-    from mapbox_earcut import triangulate_float64 as ear
-    P=np.asarray(pts,float); n=len(P); T=ear(P,np.array([n])).reshape(-1,3); area=.5*np.sum(P[:,0]*np.roll(P[:,1],-1)-np.roll(P[:,0],-1)*P[:,1]); T=T if area>0 else T[:,::-1]; o=joint(parent,loc,rot,name); m=mat('card',color,scale=8.,bump=.35); liner=.00055
-    for y0,y1 in ((-t/2,-t/2+liner),(t/2-liner,t/2)): V=np.concatenate([np.c_[P[:,0],np.full(n,y),P[:,1]] for y in (y0,y1)]); F=[tuple(f) for f in T]+[tuple(f[::-1]+n) for f in T]+[(i,i+n,(i+1)%n+n,(i+1)%n) if area>0 else (i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]; mesh('liner',V,F,m,o,smooth=False)
-    import shapely; poly=shapely.Polygon(P).buffer(-.0003); V=[];F=[]; x0,_,x1,_=poly.bounds; xs=np.arange(x0,x1,ridge/10); prev=None      # the wave between the two sheets
+    P,T=flat(pts); n=len(P); o=joint(parent,loc,rot,name); m=mat('card',color,scale=8.,bump=.35); liner=.00055
+    for y0,y1 in ((-t/2,-t/2+liner),(t/2-liner,t/2)): V=np.concatenate([np.c_[P[:,0],np.full(n,y),P[:,1]] for y in (y0,y1)]); F=T+[tuple(i+n for i in f[::-1]) for f in T]+[(i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n)]; mesh('liner',V,F,m,o,smooth=False)
+    poly=shapely.Polygon(P).buffer(-.0003); V=[];F=[]; x0,_,x1,_=poly.bounds; xs=np.arange(x0,x1,ridge/10); prev=None      # the wave between the two sheets
     for x in xs:
         c=poly.intersection(shapely.LineString([(x,-1),(x,1)])); g=[l for l in getattr(c,'geoms',[c]) if l.geom_type=='LineString' and l.length>1e-5]; y=(t/2-liner*.9)*math.sin(2*math.pi*x/ridge); row=[]
         for l in g: (_,a),(_,b)=l.coords[0],l.coords[-1]; row.append((len(V),min(a,b),max(a,b))); V+=[(x,y,min(a,b)),(x,y,max(a,b))]
@@ -366,21 +369,21 @@ def robot(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.):
         bulge=np.stack([np.sign(u[:,k])*np.clip(np.abs(u[:,k])*8-7,0,1)*.0016*np.prod(np.cos(np.delete(u,k,1)*1.45),axis=1) for k in range(3)],1); ripple(set_points(o,V+D+bulge),.0004,.014,seed); return G.add(name,o)
     # legs: two rolls, feet: caps
     for s in (-1,1):
-        turned('roll',round_profile([(.0100,.004),(.0142,.004),(.0142,.053),(.0100,.053)],.0006),mat('card',mix(KRAFT,'#ffffff',.10),scale=14.,bump=.15),G.root,seg=36,loc=(s*.0255,.002,0)); _cap(G.root,(s*.0255,.002,.0030),(0,0,q.uniform(0,90)),.0172,('#7d8a78','#c9c0aa')[s>0],seed=s)
+        turned('roll',round_profile([(.0100,.004),(.0142,.004),(.0142,.053),(.0100,.053)],.0006),mat('card',mix(KRAFT,'#ffffff',.10),scale=14.,bump=.15),G.root,seg=36,loc=(s*.0255,.002,0)); _cap(G.root,(s*.0255,.002,.0030),(0,0,q.uniform(0,90)),.0172,('#7d8a78','#c9c0aa')[s>0])
     H=np.array((.0530,.0345,.0550)); box('trunk',H,bd,np.array((0,0,.0550)),2); fy=-.0352
     # foil on the chest, stuck on crookedly, with dials and buttons
     n,m=22,17; X,Z=np.meshgrid(np.linspace(-.037,.037,n),np.linspace(-.026,.026,m),indexing='ij'); r=rng('foil'); X=X+r.normal(0,.0007,X.shape); Z=Z+r.normal(0,.0007,X.shape); a=math.radians(-5); P=np.stack([X*math.cos(a)-Z*math.sin(a),fy-.0011-np.abs(r.normal(0,.0006,X.shape)),.063+X*math.sin(a)+Z*math.cos(a)],-1); G.add('foil',sheet('foil',P,foil(scale=10.),bd)); G.p['foil'].data.polygons.foreach_set('use_smooth',np.zeros(len(G.p['foil'].data.polygons),bool))
     F=(90,0,0)
     for c,d,sd in (((-.043,fy-.0014,.093),(-.024,fy-.0014,.084),1),((.043,fy-.0014,.038),(.024,fy-.0014,.043),2),((.026,fy-.0014,.0845),(.044,fy-.0014,.0905),4)): _tape(bd,c,d,(0,-1,0),.011,seed=sd)
-    _button(bd,(-.0195,fy-.0026,.0655),F,.0098,'#46593f',yarn='#e6dcc4'); _button(bd,(.0035,fy-.0026,.0690),(90,0,25),.0078,'#d9cdb2'); _button(bd,(.0045,fy-.0026,.0500),(90,0,-12),.0068,'#343842',yarn='#e6dcc4'); d=_cap(bd,(.0245,fy-.0010,.0590),F,.0112,'#c9c0aa',seed=5); tube('needle',[(-.0040,-.0028,.0044),(.0020,.0040,.0044)],.0007,black,d,seg=6)
+    _button(bd,(-.0195,fy-.0026,.0655),F,.0098,'#46593f',yarn='#e6dcc4'); _button(bd,(.0035,fy-.0026,.0690),(90,0,25),.0078,'#d9cdb2'); _button(bd,(.0045,fy-.0026,.0500),(90,0,-12),.0068,'#343842',yarn='#e6dcc4'); d=_cap(bd,(.0245,fy-.0010,.0590),F,.0112,'#c9c0aa'); tube('needle',[(-.0040,-.0028,.0044),(.0020,.0040,.0044)],.0007,black,d,seg=6)
     _tape(bd,(-.052,.004,.1118),(.052,.001,.1118),(0,0,1),.018,seed=7); _tape(bd,(.0534,-.012,.024),(.0534,.016,.047),(1,0,0),.013,seed=8)
     # neck and head
     turned('neckroll',round_profile([(.0130,.108),(.0168,.108),(.0168,.128),(.0130,.128)],.0005),mat('card',mix(KRAFT,'#ffffff',.10),scale=14.,bump=.15),bd,seg=36)
     hd=G.joint('head','body',(0,0,.1255)); h=np.array((.0450,.0335,.0340)); box('headbox',h,hd,np.array((0,-.002,.0345)),11); hy=-.0362
-    for s,z,rr,col in ((-1,.0415,.0150,'#d8cfba'),(1,.0400,.0136,'#8b9382')): k='RL'[s>0]; e=G.joint('eye'+k,'head',(s*.0195,hy-.0052,z)); _cap(e,(0,0,0),(90,0,q.uniform(0,40)),rr,col,inside=True,seed=9+s); bead('pupil',.0052,e,(-s*.0010,-.0012,-.0006))
+    for s,z,rr,col in ((-1,.0415,.0150,'#d8cfba'),(1,.0400,.0136,'#8b9382')): k='RL'[s>0]; e=G.joint('eye'+k,'head',(s*.0195,hy-.0052,z)); _cap(e,(0,0,0),(90,0,q.uniform(0,40)),rr,col,inside=True); bead('pupil',.0052,e,(-s*.0010,-.0012,-.0006))
     for x,z0,z1 in ((-.0200,.0205,.0110),(-.0125,.0205,.0098),(-.0045,.0196,.0102),(.0040,.0203,.0095),(.0118,.0198,.0104),(.0195,.0207,.0108)): tube('tooth',bez([(x,hy-.0002,z0),(x+.0005,hy-.0004,(z0+z1)/2),(x-.0002,hy-.0002,z1)],8),.00085,black,hd,seg=6,flat=.4,up=(0,1,0))
     for P in ([(-.0215,.0212),(-.007,.0206),(.008,.0211),(.0215,.0208)],[(-.0208,.0100),(-.006,.0093),(.009,.0099),(.0212,.0101)],[(-.0212,.0214),(-.0206,.0098)],[(.0213,.0211),(.0209,.0097)]): tube('mouth',bez([(x,hy-.0004,z) for x,z in P],24),.00100,black,hd,seg=6,flat=.4,up=(0,1,0))
-    _cap(hd,(-.0466,.0,.036),(0,-90,0),.0130,'#7d8a78',seed=20); _cap(hd,(.0466,.001,.0345),(0,90,0),.0130,'#c9c0aa',seed=21); _tape(hd,(-.047,.005,.0703),(.046,.002,.0703),(0,0,1),.016,seed=12); _tape(hd,(.0300,hy-.0002,.0600),(.0452,hy-.0002,.0680),(0,-1,0),.010,seed=13)
+    _cap(hd,(-.0466,.0,.036),(0,-90,0),.0130,'#7d8a78'); _cap(hd,(.0466,.001,.0345),(0,90,0),.0130,'#c9c0aa'); _tape(hd,(-.047,.005,.0703),(.046,.002,.0703),(0,0,1),.016,seed=12); _tape(hd,(.0300,hy-.0002,.0600),(.0452,hy-.0002,.0680),(0,-1,0),.010,seed=13)
     # antenna: a spring of wire with a button on it
     an=G.joint('antenna','head',(.012,.004,.0690)); a=np.linspace(0,2*np.pi*4,70); C=[(0,0,-.002),(.0006,0,.008)]+[(.0052*math.cos(t)*(1-.4*t/a[-1]),.0052*math.sin(t)*(1-.4*t/a[-1]),.012+.020*t/a[-1]) for t in a]+[(.0008,0,.040),(-.0030,0,.056),(-.0045,.0005,.0640)]; tube('wire',C,.00085,wire,an,seg=7); q2=G.joint('knob','antenna',(-.0048,.0005,.0685)); o=ball('foilball',.0076,foil(scale=16.),q2,seg=18); V=points_of(o); set_points(o,V+rng('fb').normal(0,.0006,V.shape)); o.data.polygons.foreach_set('use_smooth',np.zeros(len(o.data.polygons),bool))
     # arms: foil sticks sewn on with buttons, claws of cardboard
@@ -421,7 +424,7 @@ def whale(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fur=1.):
         p,n=at(.42,s*106,-.004); fj=G.joint('fin'+k,'body',tuple(p),(0,s*27,s*-32)); c=np.stack([s*np.linspace(0,.066,22),.010*np.linspace(0,1,22)**2,0*np.linspace(0,1,22)],1); u=np.linspace(0,1,22); o=G.add('fin'+k,_pillow('fin',c,.0215*np.sqrt(np.clip(1-((u-.42)/.60)**2,0,1))*(1-.25*u)+.0005,.0062*np.sqrt(np.clip(1-u**3,0,1))+.0004,blue,fj)); F(o,420,mix(DEEP,'#ffffff',.12),6+s)
     tl=G.joint('tail','body',(0,.106,.124),(0,0,0))
     for s in (-1,1): u=np.linspace(0,1,28); c=np.stack([s*(.002+.066*u),-.002+.016*u+.030*u**2.2,0*u],1); wd=np.interp(u,[0,.06,.2,.4,.6,.8,.93,1],[.0100,.0150,.0205,.0215,.0180,.0115,.0055,.0006]); rig=joint(tl,(0,0,.0),(40,-s*20,0),'fluke'); o=G.add('fluke'+'RL'[s>0],_pillow('fluke',c,wd,.0062*np.sqrt(np.clip(1-u**2.4,0,1))+.0004,blue,rig)); F(o,420,mix(DEEP,'#ffffff',.12),9+s)
-    p,n=at(.30,0,-.002); sp=G.joint('spout','body',tuple(p),(-6,0,0)); q=rng('spout'); w=mat('wool','#ebe5d6',scale=30.,bump=.4,tone=.3)
+    p,n=at(.30,0,-.002); sp=G.joint('spout','body',tuple(p),(-6,0,0)); w=mat('wool','#ebe5d6',scale=30.,bump=.4,tone=.3)
     for i,(dx,dy,hh,r) in enumerate(((.020,.004,.036,.016),(-.021,.002,.034,.017),(.010,-.014,.030,.012),(-.008,.015,.031,.013),(.004,.001,.040,.006))): c=bez([(dx*.05,dy*.05,-.002),(dx*.12,dy*.12,hh*.55),(dx*.55,dy*.55,hh),(dx,dy,hh*.80),(dx*1.25,dy*1.25,hh*.42)],30); thread('jet',c,.0016,w,sp,ply=3)
     turned('spoutring',round_profile([(.0025,-.001),(.0062,-.001),(.0060,.0012),(.0028,.0012)],.0006),mat('wool',mix(DEEP,'#000000',.2),scale=20.),sp,seg=22)
     H=hull(G.points()); G.H=H
@@ -498,7 +501,7 @@ def _band(name,C,up,w,t,material,parent,edge=None,pad=.6,seed=0):
     if edge:
         for g in (-1,1): stitches('edge',C+s*g*(w[:,None]*.5-.0040)+u*t*.46,u,.0005,edge,o,size=.0036,gap=.0024,seed=seed+g)
     return o
-def _zip(P,Nn,parent,width=.013,cloth='#5f93b8',seed=0,teeth='#d9d5c8'):
+def _zip(P,Nn,parent,width=.013,cloth='#5f93b8',teeth='#d9d5c8'):
     """a zip along the points P on a surface with normals Nn: cloth tape and two rows of teeth"""
     P=np.asarray(P,float); Nn=np.asarray(Nn,float); D=np.gradient(P,axis=0); D/=np.linalg.norm(D,axis=1)[:,None]; s=np.cross(D,Nn); s/=np.linalg.norm(s,axis=1)[:,None]; v=np.linspace(-1,1,5); sheet('ziptape',P[:,None]+s[:,None]*v[None,:,None]*width/2+Nn[:,None]*(.0006-.0004*np.abs(v))[None,:,None],mat('cloth',cloth,scale=16.,bump=.4),parent); L=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]); at=lambda x,A:np.stack([np.interp(x,L,A[:,k]) for k in range(3)],1); x=np.arange(.0012,L[-1]-.001,.00135); p,d,n,b=(at(x,A) for A in (P,D,Nn,s)); g=np.where(np.arange(len(x))%2,1,-1)[:,None]; c=p+b*g*.0010+n*.0011; box=np.array([(i,j,k) for i in (-1,1) for j in (-1,1) for k in (-1,1)],float); V=c[:,None]+d[:,None]*box[None,:,:1]*.00048+b[:,None]*box[None,:,1:2]*.0016+n[:,None]*box[None,:,2:]*.0007; F=np.array([(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]); return mesh('teeth',V.reshape(-1,3),(F[None]+8*np.arange(len(x))[:,None,None]).reshape(-1,4),rubber(teeth,rough=.45),parent,smooth=False)
 def _toothbrush(parent,loc,rot,scale=1.2):
@@ -548,7 +551,7 @@ def backpack(kind='standing',parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,chest=
         for s,k in ((-1,'R'),(1,'L')): C=along([(s*.050,.016,.030),(s*.054,-.004,shoulder-.030),(s*.062,-b*.5,shoulder+.020),(s*.068,-b,shoulder+.022),(s*.074,-b*1.6,shoulder+.004),(s*.078,-b*2.06,shoulder-.070),(s*.080,-b*2.10,shoulder-.135),(s*a*.86,-b*1.80,shoulder-.195),(s*(a+.012),-b*1.05,shoulder-.232),(s*a*.86,-b*.30,shoulder-.246),(s*.086,.014,shoulder-.240)],140); C=tight(C,near,.0055); B.rail[k]=_strap(B,k,C,unit(near(C)[1]),.60,blue,trim,yarn)
         return B
     for s,k in ((-1,'R'),(1,'L')): C=bez([(s*.034,.034,.2250),(s*.046,.062,.2160),(s*.070,.086,.1650),(s*(.098 if s>0 else .084),.092,.0950),(s*(.128 if s>0 else .092),.078,.0380),(s*(.136 if s>0 else .098),.052,.0100),(s*.106,.034,.0090),(s*.086,.030,.0200)],110); up=np.stack([.35*s+0*C[:,0],1+0*C[:,0],np.interp(np.arange(len(C)),[0,30,70,109],[.7,.2,.1,.9])],1); B.rail[k]=_strap(B,k,C,up,.68,blue,trim,yarn)
-    def strap(side='L',point=None):
+    def strap(side='L'):
         """the middle of a strap in the world"""
         bpy.context.view_layer.update(); return B.root.matrix_world@Vector(B.held.get(side,B.rail[side].C[168]))
     def pull(side='L',point=None,floor=0.):
@@ -562,11 +565,10 @@ def _buckle(parent,p,up,d):
     d=np.asarray(d,float); d/=np.linalg.norm(d); u=np.asarray(up,float); u=u-d*(u@d); u/=np.linalg.norm(u); s=np.cross(d,u); M=Matrix(np.stack([s,d,u],1).tolist()).to_euler(); j=joint(parent,tuple(p),tuple(math.degrees(a) for a in M),'buckle'); m=rubber('#dcd6c6',rough=.45,sss=.1); solid('frame',sdf.subtract(sdf.subtract(sdf.rounded_box((.0125,.0085,.0024),.0018),sdf.rounded_box((.0088,.0020,.01),.0008,(0,.0038,0))),sdf.rounded_box((.0088,.0020,.01),.0008,(0,-.0038,0))),m,.0011,j); return j
 def _applique(P2,shape,c,axis,color,parent,seed=0,yarn='#6b5a4a',t=.0016,fuzz=1.):
     """a flat piece of felt (closed outline P2 in the picture plane x,z) laid on a surface and sewn round the edge. c: where its middle is shot from, axis: direction of the shot"""
-    from mapbox_earcut import triangulate_float64 as ear; import shapely
-    P2=np.asarray(P2,float); poly=shapely.Polygon(P2); x0,z0,x1,z1=poly.bounds; g=.0018; X,Z_=np.meshgrid(np.arange(x0,x1,g),np.arange(z0,z1,g)); q=np.stack([X.ravel(),Z_.ravel()],1); q=q[shapely.contains_xy(poly.buffer(-g*.7),q[:,0],q[:,1])]; from scipy.spatial import Delaunay; A=np.concatenate([P2,q]); T=Delaunay(A).simplices; m=A[T].mean(1); T=T[shapely.contains_xy(poly,m[:,0],m[:,1])]; ar=np.cross(np.c_[A[T[:,1]]-A[T[:,0]],0*T[:,0]],np.c_[A[T[:,2]]-A[T[:,0]],0*T[:,0]])[:,2]; T=np.where((ar>0)[:,None],T,T[:,::-1])
+    A,T=flat(P2,.0018); n=len(P2); P2=A[:n]; poly=shapely.Polygon(P2)
     if shape is None: pr=lambda B,h:(np.stack([c[0]+B[:,0],np.full(len(B),c[1]-h),c[2]+B[:,1]],1),np.tile([0,-1.,0],(len(B),1)))
     else: pr=lambda B,h:on(shape,shape.raycast(np.stack([c[0]+B[:,0],np.full(len(B),c[1]),c[2]+B[:,1]],1),np.tile(axis,(len(B),1)).astype(float))[0],h)
-    d=shapely.distance(shapely.points(A),poly.exterior); h=.0004+t*np.clip(d/.0016,0,1)**.5; V,Nn=pr(A,h); n=len(P2); W,_=pr(P2,-.0008); o=mesh('felt',np.concatenate([V,W]),[tuple(f) for f in T]+[(i,len(A)+i,len(A)+(i+1)%n,(i+1)%n) for i in range(n)][::1],mat('wool',color,scale=14.),parent); fluff(o,int(1200*fuzz*poly.area/.0009),.0026,.00014,color,seed,spread=1.,curl=1.2); e=np.concatenate([P2,P2[:1]]); inn=shapely.Polygon(P2).buffer(-.0014).exterior; e=np.array([inn.interpolate(s,normalized=True).coords[0] for s in np.linspace(0,1,120)]); p,n_=pr(e,t*1.0); stitches('sewn',p,n_,.00055,yarn,parent,gap=.0044,across=.0046,seed=seed); return o
+    d=shapely.distance(shapely.points(A),poly.exterior); h=.0004+t*np.clip(d/.0016,0,1)**.5; V,_=pr(A,h); W,_=pr(P2,-.0008); o=mesh('felt',np.concatenate([V,W]),T+[(i,len(A)+i,len(A)+(i+1)%n,(i+1)%n) for i in range(n)],mat('wool',color,scale=14.),parent); fluff(o,int(1200*fuzz*poly.area/.0009),.0026,.00014,color,seed,spread=1.,curl=1.2); e=np.concatenate([P2,P2[:1]]); inn=poly.buffer(-.0014).exterior; e=np.array([inn.interpolate(s,normalized=True).coords[0] for s in np.linspace(0,1,120)]); p,n_=pr(e,t*1.0); stitches('sewn',p,n_,.00055,yarn,parent,gap=.0044,across=.0046,seed=seed); return o
 
 # ================= dressing =================
 _BOOKS=[('#4b5f58','moon'),('#7a5a63','house'),('#39455c','boat'),('#8a7258','tree'),('#6a6f7c','fish')]; _OUT=dict(moon=[(.006,.030),(-.012,.027),(-.024,.012),(-.026,-.006),(-.016,-.022),(.002,-.029),(.018,-.024),(.004,-.018),(-.006,-.004),(-.004,.014)],house=[(-.024,-.026),(.024,-.026),(.024,.004),(.029,.004),(0,.030),(-.029,.004),(-.024,.004)],boat=[(-.030,-.010),(-.020,-.024),(.018,-.024),(.030,-.010),(.003,-.010),(.003,-.004),(.022,-.004),(.001,.030),(-.003,.030),(-.003,-.010)],tree=[(-.005,-.030),(.005,-.030),(.005,-.014),(.024,-.012),(.012,.002),(.019,.004),(.008,.016),(.012,.018),(0,.032),(-.012,.018),(-.008,.016),(-.019,.004),(-.012,.002),(-.024,-.012),(-.005,-.014)],fish=[(-.030,.004),(-.014,.016),(.006,.015),(.018,.004),(.030,.014),(.028,.000),(.030,-.014),(.018,-.003),(.006,-.013),(-.014,-.012)],star=[(math.cos(math.radians(90+36*i))*(.027 if i%2==0 else .0118),math.sin(math.radians(90+36*i))*(.027 if i%2==0 else .0118)) for i in range(10)],circle=[(.021*math.cos(a),.021*math.sin(a)) for a in np.linspace(0,2*np.pi,26,endpoint=False)],triangle=[(-.024,-.018),(.024,-.018),(0,.024)])
@@ -574,10 +576,10 @@ _ROUND=('moon','fish','circle')
 def _outline(motif,k=1.): P=np.array(_OUT[motif])*k; return bez(P,110,closed=True) if motif in _ROUND else np.concatenate([np.linspace(a,b,8,endpoint=False) for a,b in zip(P,np.roll(P,-1,0))])
 def book(look=0,parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,size=(.150,.190,.017),open_=False):
     """a picture book without letters, lying on its back on the floor (z=0): cover up, top toward +Y, spine toward -X. look 0..4: moon, house, boat, tree, fish in five quiet colours; size: width, height, thickness; open_: lies open with a picture on every page. Put rot=(90,0,0) to stand it up"""
-    w,h,t=size; color,motif=_BOOKS[look%5]; B=Prop('book',parent,loc,rot,scale); q=rng('book',look); cl=mat('cloth',color,scale=9.,bump=.4,tone=.2); paper=mat('card','#e6dcc4',scale=9.,bump=.04,tone=.10); leaf=mat('card','#d9cdb0',scale=(30.),bump=.25,tone=.35); c=.0022; ink=mix(color,'#000000',.35); pic='#e2d6ba'
+    w,h,t=size; color,motif=_BOOKS[look%5]; B=Prop('book',parent,loc,rot,scale); cl=mat('cloth',color,scale=9.,bump=.4,tone=.2); paper=mat('card','#e6dcc4',scale=9.,bump=.04,tone=.10); leaf=mat('card','#d9cdb0',scale=(30.),bump=.25,tone=.35); c=.0022; ink=mix(color,'#000000',.35); pic='#e2d6ba'
     if not open_:
         for z in (c/2,t-c/2): board('cover',w,h,c,cl,B.root,(0,0,z))
-        solid('spine',sdf.intersect(sdf.ellipsoid((.0065,h/2+.02,t*.62),(-w/2+.002,0,t/2)),sdf.rounded_box((.02,h/2,t/2),.001,(-w/2-.0065+.0065,0,t/2)),k=.001),cl,.0024,B.root); 
+        solid('spine',sdf.intersect(sdf.ellipsoid((.0065,h/2+.02,t*.62),(-w/2+.002,0,t/2)),sdf.rounded_box((.02,h/2,t/2),.001,(-w/2,0,t/2)),k=.001),cl,.0024,B.root)
         board('pages',w-.007,h-.008,t-2*c,leaf,B.root,(-.0015,0,t/2),corner=.0008,edge=.0003)
         for y in (-h*.33,h*.33): tube('band',[(-w/2-.0048+.0016,y,.0006),(-w/2-.0052,y,t*.25),(-w/2-.0058,y,t*.5),(-w/2-.0052,y,t*.75),(-w/2-.0032,y,t-.0006)],.0009,mat('wool',mix(color,'#ffffff',.35),scale=24.),B.root,seg=6)
         j=joint(B.root,(0,0,t),(-90,0,0)); k=min(w/.150,h/.190)*1.35; _applique(_outline(motif,k),None,(0.004,0,.010*k),(0,1,0),pic,j,seed=look,t=.0010,yarn=ink); f=np.array([(-1,-1),(1,-1),(1,1),(-1,1),(-1,-1)])*[w*.40,h*.43]; f=np.concatenate([np.linspace(a,b,30) for a,b in zip(f,f[1:])]); stitches('frame',np.stack([f[:,0]+.004,0*f[:,0]-.0003,f[:,1]],1),(0,-1,0),.0006,pic,j,size=.0045,gap=.0028,seed=look)
@@ -585,11 +587,11 @@ def book(look=0,parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,size=(.150,.190,.01
         for s in (-1,1):
             board('cover',w,h,c,cl,B.root,(s*w/2,0,c/2)); u=np.linspace(0,1,34); v=np.linspace(-1,1,20); arch=t*.62*np.sin(np.pi*np.clip(u*1.02,0,1))**.55*(1-.45*u)+.0008; X=s*(u*(w-.004)); P=np.stack(np.broadcast_arrays(X[:,None],(v*(h/2-.004))[None],(c+arch)[:,None]+.0009*np.sin(v*3+1)[None]*u[:,None]),-1); sheet('page',P,paper,B.root,flip=s<0); bot=P.copy(); bot[...,2]=c
             for e in (0,-1): sheet('edge',np.stack([P[:,e],bot[:,e]],1),leaf,B.root,flip=(e==0)==(s>0))
-            sheet('edge',np.stack([P[-1],bot[-1]],1),leaf,B.root,flip=s>0); m=[motif,('star','moon','tree','circle','boat')[look%5]][s>0]; O=_outline(m,1.25); xs=s*w*.54+O[:,0]; zs=np.interp(np.abs(xs),u*(w-.004),c+arch); import shapely; from scipy.spatial import Delaunay; g=np.stack(np.meshgrid(np.arange(-.045,.045,.003),np.arange(-.045,.045,.003)),-1).reshape(-1,2); pg=shapely.Polygon(O); g=g[shapely.contains_xy(pg.buffer(-.002),g[:,0],g[:,1])]; A=np.concatenate([O,g]); T=Delaunay(A).simplices; mm=A[T].mean(1); T=T[shapely.contains_xy(pg,mm[:,0],mm[:,1])]; ar=np.cross(np.c_[A[T[:,1]]-A[T[:,0]],0*T[:,0]],np.c_[A[T[:,2]]-A[T[:,0]],0*T[:,0]])[:,2]; T=np.where((ar>0)[:,None],T,T[:,::-1]); xa=s*w*.54+A[:,0]; mesh('print',np.stack([xa,A[:,1],np.interp(np.abs(xa),u*(w-.004),c+arch)+.0011],1),[tuple(f) for f in T],mat('wool',mix(color,'#e6dcc4',.15 if s<0 else .35),scale=9.,bump=.2),B.root)
+            sheet('edge',np.stack([P[-1],bot[-1]],1),leaf,B.root,flip=s>0); m=[motif,('star','moon','tree','circle','boat')[look%5]][s>0]; A,T=flat(_outline(m,1.25),.003); xa=s*w*.54+A[:,0]; mesh('print',np.stack([xa,A[:,1],np.interp(np.abs(xa),u*(w-.004),c+arch)+.0011],1),T,mat('wool',mix(color,'#e6dcc4',.15 if s<0 else .35),scale=9.,bump=.2),B.root)
     return B
 def block(look=0,parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,size=.045):
     """a wooden building block, a cube of 0.045 with chipped paint and a simple shape on every side (no letters). look: 0.. gives different colours and shapes; stands on z=0"""
-    B=Prop('block',parent,loc,rot,scale); h=size/2; cols=('#4e6549','#d8cdb3','#55465f','#6d5a49','#46525f','#8f7a78'); c=cols[look%6]; d=cols[1] if look%6!=1 else cols[(look//6*2)%5 and 4 or 0]; o=solid('cube',sdf.rounded_box((h,h,h),size*.055,(0,0,h)),painted(c,chip=.07,wear=.55,wood=WOOD,scale=9.,key=look),size/22,B.root); worn(o,1.3); B.add('cube',o); m=painted(d,chip=.13,wear=.3,wood=WOOD,scale=9.,key=look); names=['star','circle','triangle','moon','house','tree']; import shapely; from scipy.spatial import Delaunay
+    B=Prop('block',parent,loc,rot,scale); h=size/2; cols=('#4e6549','#d8cdb3','#55465f','#6d5a49','#46525f','#8f7a78'); c=cols[look%6]; d=cols[1] if look%6!=1 else cols[(look//6*2)%5 and 4 or 0]; o=solid('cube',sdf.rounded_box((h,h,h),size*.055,(0,0,h)),painted(c,chip=.07,wear=.55,wood=WOOD,scale=9.,seed=look),size/22,B.root); worn(o,1.3); B.add('cube',o); m=painted(d,chip=.13,wear=.3,wood=WOOD,scale=9.,seed=look); names=['star','circle','triangle','moon','house','tree']
     for k,r in enumerate(((0,0,0),(0,0,90),(0,0,180),(0,0,270),(-90,0,0))):
-        O=_outline(names[(look+k)%6],size/.045*.52); pg=shapely.Polygon(O); T=Delaunay(O).simplices; mm=O[T].mean(1); T=T[shapely.contains_xy(pg,mm[:,0],mm[:,1])]; ar=np.cross(np.c_[O[T[:,1]]-O[T[:,0]],0*T[:,0]],np.c_[O[T[:,2]]-O[T[:,0]],0*T[:,0]])[:,2]; T=np.where((ar>0)[:,None],T,T[:,::-1]); j=joint(B.root,(0,0,h),r); set_attr(mesh('shape',np.stack([O[:,0],np.full(len(O),-h-.00035),O[:,1]],1),[tuple(f) for f in T],m,j,smooth=False),'wear',np.full(len(O),.35))
+        O,T=flat(_outline(names[(look+k)%6],size/.045*.52)); j=joint(B.root,(0,0,h),r); set_attr(mesh('shape',np.stack([O[:,0],np.full(len(O),-h-.00035),O[:,1]],1),T,m,j,smooth=False),'wear',np.full(len(O),.35))
     return B

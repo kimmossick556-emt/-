@@ -5,7 +5,7 @@ from toys import *
 import felt
 from scipy.interpolate import RectBivariateSpline
 
-SKIN,BLUSH,LIP,DARK,HAIR='#e8c3a8','#d4685a','#b05f58','#2a1110','#141317'
+SKIN,BLUSH,LIP,DARK,HAIR='#ecbd9a','#d4685a','#b05f58','#2a1110','#141317'
 EX,EZ,ER,EF=.0505,.1240,.0116,.76      # eyes: distance from the middle, height, radius and flatness of the bead
 MZ,MR=.0680,.0320               # mouth: height, radius of the skin that moves with it
 NB,NL=128,33                    # points around every ring of the skin, across a lid
@@ -25,7 +25,7 @@ def swing(a,b,v):
     c=np.cross(a,b); d=(a*b).sum(1); c=c[:,None]; return v*d[:,None,None]+np.cross(np.broadcast_to(c,v.shape),v)+c*(c*v).sum(2,keepdims=True)/(1+np.maximum(d,-.95))[:,None,None]
 
 # ================= materials with painted colours =================
-def painted(kind='wool',scale=10.,bump_=.15,tone=.42,mottle=.11,sheen=.35,hint=SKIN):
+def painted(kind='wool',scale=10.,bump_=.15,tone=.36,mottle=.05,sheen=.30,hint=SKIN):
     """wool whose colour is painted on the points (attribute 'col', linear rgb). hint: the plain colour that the preview renderer (quick.py) shows instead"""
     k=('painted',kind,lin(hint),scale,bump_,tone,mottle,sheen)
     if k not in felt._M:
@@ -61,7 +61,7 @@ class Fuzz:
             for k in range(1,pts): t=(k/(pts-1))**1.3*clump; D[:,k]=D[:,k]*(1-t)+(D[j,k]+(P[j]-P)*.6)*t
         s.D=D; s.odd=int(n<5000); c=bpy.data.hair_curves.new(name); c.add_curves([pts]*(n-1)+[pts+s.odd]); a=c.attributes.new('radius','FLOAT','POINT'); a.data.foreach_set('value',np.append(np.tile(np.linspace(r,r*.35,pts),n),[r*.35]*s.odd).astype(np.float32)); c.materials.append(painted_fibre(vary,trans)); s.o=airy(link(bpy.data.objects.new(name,c),parent)); s._put(P[:,None]+D); s.paint(col); comb(s.o,s.n); s.count=n; s.root0=P
     def _put(s,C): a=C.astype(np.float32).ravel(); s.o.data.position_data.foreach_set('vector',np.append(a,a[-3:]) if s.odd else a)      # odd: one fibre with one point more makes the preview renderer (quick.py) leave out these few short hairs
-    def paint(s,col): c=(col[s.t]*s.w).sum(1); paint(s.o,c+(1-c)*.20*np.clip(c.mean(1,keepdims=True)*3,0,1),'CURVE')      # down is a little lighter than its skin
+    def paint(s,col): c=(col[s.t]*s.w).sum(1); paint(s.o,c+(np.array([1,.86,.74])-c)*.20*np.clip(c.mean(1,keepdims=True)*3,0,1),'CURVE')      # down is a little lighter than its skin, and warm
     def move(s,V,N,wet=None): n=unit((N[s.t]*s.w).sum(1)); D=swing(s.n,n,s.D); D=D if wet is None else D*(1-.93*wet)[:,None,None]; s._put((V[s.t]*s.w).sum(1)[:,None]+D); comb(s.o,n); s.o.data.update_tag()
 
 # ================= yarn =================
@@ -109,9 +109,9 @@ class Head(sdf.SDF):
     def __init__(s):
         e=sdf.ellipsoid; b=sdf.blend; a=b(e((.121,.117,.119),(0,.006,.165)),e((.086,.078,.073),(0,-.018,.087)),k=.045)      # skull, jaw
         a=b(a,e((.050,.050,.043),(.0700,-.0400,.0960)),e((.051,.050,.044),(-.0700,-.0400,.0945)),k=.050); a=b(a,e((.041,.042,.0315),(.0400,-.0320,.0600)),e((.041,.042,.0315),(-.0400,-.0320,.0594)),k=.050)      # cheeks
-        a=b(a,e((.024,.012,.018),(0,-.0825,.0700)),e((.0258,.0172,.0156),(.0012,-.0735,.0318)),k=.045); s.base=b(a,e((.060,.034,.040),(0,-.0715,.166)),k=.050); s.nose=e((.0080,.0092,.0068),(.0006,-.1098,.1003))      # lips and chin sit back, the forehead is round
+        a=b(a,e((.024,.012,.018),(0,-.0825,.0700)),e((.0258,.0172,.0156),(.0012,-.0735,.0318)),k=.045); s.base=b(a,e((.060,.034,.040),(0,-.0670,.170)),k=.050); s.nose=b(e((.0080,.0092,.0068),(.0006,-.1098,.1003)),sdf.round_cone((.0006,-.1085,.1035),(0,-.1040,.1220),.0064,.0050),k=.008)      # lips and chin sit back, the forehead is round; the nose has a short soft bridge, otherwise a torch from below paints a black spot on it
     def bounds(s): return np.array([-.14,-.14,0.]),np.array([.14,.14,.30])
-    def distance(s,p): d=s.base.distance(p); d=sdf.smin_mix(d,s.nose.distance(p),.010)[0]; return d-.0008*waves(p,.060,3)-.00035*waves(p,.021,4)-.0011*sum(np.exp(-((np.hypot(p[:,0]-k*EX,p[:,2]-EZ)-.0180)/.0085)**2)*(p[:,1]<0) for k in (-1,1))
+    def distance(s,p): d=s.base.distance(p); d=sdf.smin_mix(d,s.nose.distance(p),.010)[0]; return d-.0005*waves(p,.060,3)-.00015*waves(p,.021,4)-.0011*sum(np.exp(-((np.hypot(p[:,0]-k*EX,p[:,2]-EZ)-.0180)/.0085)**2)*(p[:,1]<0) for k in (-1,1))
 
 VOWEL=dict(         # half width, how far the upper and the lower lip go, how far the lips come forward, how pointed the corners are, how round the lips are
     M=(17.0, .0, .0,0.,1.0,0.), A=(15.0,7.5,16.5,.5,1.0,.6), E=(18.0,4.6,9.4,.2,1.15,.2), I=(20.0,2.7,4.0,-.3,1.25,0.), O=(10.2,7.0,10.6,3.4,.95,1.), U=(6.6,3.7,5.0,5.2,.95,1.))
@@ -174,7 +174,7 @@ class Girl(Puppet):
         a=np.degrees(np.arctan2(P[:,0],-P[:,1]+.006)); return step(-.004,.005,P[:,2]-np.interp(a,[-180,-130,-102,-90,-78,-66,-54,-44,-27,-23,-6,-1,30,44,54,66,78,90,102,130,180],[.048,.064,.118,.157,.173,.187,.198,.198,.200,.210,.208,.200,.200,.199,.198,.187,.173,.157,.118,.064,.048])+.004*waves(P,.013,33))
     def _tone(s,P,blush=.5):
         """colour of the wool at the points P: warm skin, uneven, with blush worked into cheeks, nose and chin"""
-        l=lambda c:np.array(lin(c)); C=np.tile(l(SKIN),(len(P),1)); C*=(1+.05*waves(P,.030,21))[:,None]; b=sum(bump(P,(k*.066,-.078,.0935),(.027,.05,.0215)) for k in (-1,1)); b=np.clip(b*(1+.35*waves(P,.012,22)),0,1)*blush*.92; b=b+.45*(.4+blush)*bump(P,(0,-.1195,.0985),.0105)+.18*blush*bump(P,(0,-.100,.036),.016); C=blendc(C,l(BLUSH),np.clip(b,0,.8))
+        l=lambda c:np.array(lin(c)); C=np.tile(l(SKIN),(len(P),1)); C*=(1+.035*waves(P,.030,21))[:,None]; b=sum(bump(P,(k*.066,-.078,.0935),(.027,.05,.0215)) for k in (-1,1)); b=np.clip(b*(1+.35*waves(P,.012,22)),0,1)*blush*.92; b=b+.45*(.4+blush)*bump(P,(0,-.1195,.0985),.0105)+.18*blush*bump(P,(0,-.100,.036),.016); C=blendc(C,l(BLUSH),np.clip(b,0,.8))
         t=sum(bump(P,(k*EX,-.100,EZ-.0165),(.017,.03,.0075)) for k in (-1,1)); C=blendc(C,l('#a9746c'),.28*np.clip(t,0,1)); return blendc(C,l(HAIR),s._scalp(P))      # tired: a shade under the eyes; black wool under the hair
     def _colour(s,V,L,d,blush,mood):
         l=lambda c:np.array(lin(c)); C=s._tone(V,blush); i=1+s.nin; r=np.exp(-(d.ravel()/.0036)**2); C[i:i+s.nm]=blendc(C[i:i+s.nm],l(LIP),np.clip(.72*r,0,1)); k=np.repeat([1.,1.,1.,1.,1.,.97,.85,.45],NB)[:s.nin]; C[1:i]=blendc(np.tile(l(LIP),(s.nin,1)),l(DARK),k); C[0]=l(DARK); return C
@@ -335,7 +335,8 @@ class Girl(Puppet):
     def _bare(s): [setattr(s.p[k],'hide_render',True) for k in ('neck','neckfuzz') if not s.neck]
     def say(s,open,wide,**k):
         """speak: open 0..1 and wide -1 (round) .. 1 (broad) as lips(line,u) of shoot.py gives them; picks the replacement mouth. k: everything else that face() takes, e.g. G.head.say(*lips('g1',u),mood=-.3,lids=(.2,.2))"""
-        m='M' if open<.05 else 'I' if wide>=.35 and open<.31 else 'E' if wide>=.35 else 'A' if wide>.05 else 'U' if wide<-.9 or (-.6<wide<-.2 and open<.37) else 'O'; return s.face(m,1. if m=='M' else min(1.15,open/dict(A=.95,E=.62,I=.27,O=.66,U=.34)[m]),**k)
+        m='M' if open<.05 else 'I' if wide>=.35 and open<.31 else 'E' if wide>=.35 else 'A' if wide>.05 or (wide>-.35 and open>.75) else 'U' if wide<-.9 or (-.6<wide<-.2 and open<.45) else 'O'      # also right for rounded values, on(open,5), on(wide,3)
+        return s.face(m,1. if m=='M' else min(1.15,open/dict(A=.95,E=.62,I=.27,O=.66,U=.34)[m]),**k)
 
 def girl_head(parent=None,loc=(0,0,0),rot=(0,0,0),flat=False,fuzz=1.,neck=True):
     """the head of the girl, design A: needle-felted wool, a bob of black yarn with a fringe she has cut herself. returns a Puppet with .root (joint at the top of the neck), looks toward -Y; about 0.27 wide, 0.29 high.

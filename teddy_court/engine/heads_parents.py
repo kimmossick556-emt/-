@@ -129,7 +129,7 @@ class Father(Adult,FA.Girl):
     A=FA; calm=dict(lids=(.17,.15),brow=((.05,.30),(.10,.34)),mood=-.05); brow_=dict(half=.0160,r=.0017,arch=.0020,high=.0270,ply=3); ear_=dict(y=.012,z=.1370,size=1.24,out=(22,28))
     line=([-180,-150,-130,-112,-98,-88,-80,-72,-62,-48,-34,-20,0,20,34,48,62,72,80,88,98,112,130,150,180],[.060,.066,.086,.118,.150,.150,.126,.150,.196,.222,.247,.249,.241,.249,.247,.222,.196,.150,.126,.150,.150,.118,.086,.066,.060])
     def skull(s):
-        e=sdf.ellipsoid; B=sdf.blend; a=B(e((.1165,.1185,.110),(0,.006,.198)),e((.104,.098,.088),(0,-.010,.126)),k=.050); a=B(a,e((.081,.080,.046),(0,-.024,.066)),k=.046); a=B(a,*_pair((.034,.044,.034),(.052,-.016,.064),1.03),k=.034); a=B(a,*_pair((.038,.040,.030),(.060,-.050,.114),1.02),k=.038); a=B(a,e((.064,.016,.012),(0,-.0965,.1775)),k=.024); a=B(a,e((.034,.023,.026),(.0008,-.0800,.0365)),k=.040); a=B(a,e((.058,.054,.044),(0,.014,.056)),k=.030); return Skull(s.A,a,(.0110,.0100,.0092),(.0054,.0082),.0075,.0012,.0007,11)
+        e=sdf.ellipsoid; B=sdf.blend; a=B(e((.1165,.1185,.110),(0,.006,.198)),e((.104,.098,.088),(0,-.010,.126)),k=.050); a=B(a,e((.081,.080,.046),(0,-.024,.066)),k=.046); a=B(a,*_pair((.034,.044,.034),(.052,-.016,.064),1.03),k=.034); a=B(a,*_pair((.038,.040,.030),(.060,-.050,.114),1.02),k=.038); a=B(a,e((.064,.016,.012),(0,-.0965,.1775)),k=.024); a=B(a,e((.034,.023,.026),(.0008,-.0800,.0365)),k=.040); a=B(a,e((.058,.054,.044),(0,.014,.056)),k=.030); return Skull(s.A,a,(.0110,.0102,.0094),(.0054,.0084),.0104,.0012,.0007,11)
     def _chin(s,P):
         """0..1: where the beard would grow"""
         x,y,z=np.abs(P[:,0]),P[:,1],P[:,2]; A=s.A; j=step(.106,.066,z+.25*np.maximum(0,.050-x))*step(.045,.010,y)*step(-.002,.012,z); u=np.exp(-(((x-.004)/.021)**4))*step(A.MZ+.003,A.MZ+.008,z)*step(A.NZ-.007,A.NZ-.014,z)*(y<-.05); side=step(.074,.088,x)*step(.140,.120,z)*step(.02,-.005,y)*step(-.045,-.025,y); lips_=1-np.exp(-((x/.026)**4+((z-A.MZ)/.0065)**4)); return np.clip(np.maximum(np.maximum(j,u),.35*side)*lips_,0,1)
@@ -165,7 +165,7 @@ class Father(Adult,FA.Girl):
         s.glasses()
     def glasses(s,tilt=0.,slip=0.):
         """how the glasses sit: tilt in degrees (+ = the left lens hangs lower), useful up to 14; slip 0..1: slid down the nose. The arms stay near the ears; on the higher side the arm has left its ear a little"""
-        s.shift(glasses=(.0012*tilt/10,-.0110*slip,-.0230*slip)); s.pose(glasses=(5*slip,tilt,tilt*.18)); g=s.j['glasses']; M=np.array(Euler(g.rotation_euler).to_matrix()); d=np.array(g.location)-np.array(s.rest['glasses'][0])
+        z=s.A.EZ+.0080; s.shift(glasses=(.0012*tilt/10,float(s._y(0,z-.0230*slip)-s._y(0,z))-.0010*slip-.00016*abs(tilt),-.0230*slip)); s.pose(glasses=(5*slip,tilt,tilt*.18)); g=s.j['glasses']; M=np.array(Euler(g.rotation_euler).to_matrix()); d=np.array(g.location)-np.array(s.rest['glasses'][0])
         for k,(h,e) in s.arm.items(): up=.0008*max(0.,-tilt if k=='L' else tilt); v=M.T@(h+e+[0,0,up]-M@h-d); s.j['arm'+k].rotation_euler=Vector(e).rotation_difference(Vector(v)).to_euler('XYZ')
         return s
 def _wire():
@@ -185,7 +185,7 @@ class Mother(Adult,MA.Girl):
     A=MA; calm=dict(lids=(.17,.15),brow=((.05,.06),(.16,.02)),mood=.02,smirk=.10); brow_=dict(half=.0150,r=.00112,arch=.0032,high=.0275,ply=2); ear_=dict(y=.014,z=.1300,size=1.10,out=(16,16)); under=.009; combed=staticmethod(lambda P:np.stack([-4*P[:,0]*(P[:,1]>0),1.3*step(.06,-.02,P[:,1]),.9+0*P[:,1]],1))
     line=([-180,-150,-125,-108,-95,-84,-74,-60,-45,-28,-8,14,30,45,60,74,84,95,108,125,150,180],[.064,.070,.088,.108,.136,.146,.158,.188,.207,.219,.226,.228,.221,.207,.188,.158,.146,.136,.108,.088,.070,.064])
     def skull(s):
-        e=sdf.ellipsoid; B=sdf.blend; a=B(e((.1110,.1125,.104),(0,.006,.184)),e((.100,.092,.078),(0,-.010,.120)),k=.045); a=B(a,e((.069,.070,.041),(0,-.029,.0675)),k=.046); a=B(a,*_pair((.040,.042,.032),(.0600,-.0480,.1040),1.02),k=.036); a=B(a,e((.026,.021,.023),(.0006,-.0770,.0400)),k=.042); a=B(a,e((.049,.046,.040),(0,.013,.060)),k=.030); return Skull(s.A,a,(.0096,.0090,.0083),(.0044,.0066),.0062,.0007,.0004,17)
+        e=sdf.ellipsoid; B=sdf.blend; a=B(e((.1110,.1125,.104),(0,.006,.184)),e((.100,.092,.078),(0,-.010,.120)),k=.045); a=B(a,e((.0760,.070,.0430),(0,-.029,.0675)),k=.046); a=B(a,*_pair((.040,.042,.032),(.0600,-.0480,.1040),1.02),k=.036); a=B(a,e((.026,.021,.023),(.0006,-.0770,.0400)),k=.042); a=B(a,e((.049,.046,.040),(0,.013,.060)),k=.030); return Skull(s.A,a,(.0098,.0092,.0085),(.0044,.0068),.0082,.0007,.0004,17)
     def _tone(s,P,blush=.5,hair=True):
         A=s.A; C=np.tile(_l(A.SKIN),(len(P),1))*(1+.05*waves(P,.030,24))[:,None]; b=sum(bump(P,(k*.062,-.078,.1060),(.025,.05,.019)) for k in (-1,1)); b=np.clip(b*(1+.35*waves(P,.012,22)),0,1)*blush*.9; b=b+(.12+.45*blush)*bump(P,(0,s._y(0,A.NZ)-.005,A.NZ),.0110)+.12*blush*bump(P,(0,-.105,.036),.016); C=blendc(C,_l(A.BLUSH),np.clip(b,0,.8))
         t=sum(bump(P,(k*(A.EX-.002),-.100,A.EZ-.0165),(.0165,.03,.0072)) for k in (-1,1)); C=blendc(C,_l('#97666a'),.42*np.clip(t,0,1)); return blendc(C,_l(A.HAIR),s._scalp(P)) if hair else C

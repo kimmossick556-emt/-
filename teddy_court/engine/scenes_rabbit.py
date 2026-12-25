@@ -18,7 +18,7 @@ class Witness(Shot):
         for nm,g in(('receiver_collection',on),('blocker_collection',block)):
             if g is not None: c=bpy.data.collections.new(nm); [c.objects.link(x) for x in g]; setattr(o.light_linking,nm,c)
         return o
-    def key(s,k=1.):
+    def key(s,k=1.35):
         """white light from the judge's torch on face and chest, cold thin rims"""
         me=s.earso+s.bodyo+s.crateo; s.main=s.lamp('SPOT',(-.36,.62,1.05),(0,.03,.17),26.*k,WHITE,.03,30,.7,on=me); s.fillo=s.lamp('AREA',(.45,.70,.30),(0,.03,.18),.55*k,'#b9c6f0',.4,on=me); s.r1=s.lamp('AREA',(.40,-.34,.42),(0,.02,.16),3.2*k,'#a9bdff',.10,on=me); s.r2=s.lamp('AREA',(-.42,-.30,.34),(0,.02,.16),2.2*k,'#a9bdff',.10,on=me)
     def do(s,bow=0.,up=0.,side=0.,tilt=0.,eye=(0.,0.),lids=.72,brow=.6,say=None,open_=0.,wide=0.,sway=(0.,0.),shiver=0.,i=0,ear=0.,hang=True):
@@ -31,7 +31,7 @@ class Witness(Shot):
         elif hang: R.hang(sway=sway)
 class ears(Witness):
     """two very long ears in the black; the camera climbs along them to the face"""
-    box=False; cut=dict(dust=.4,vignette=.35)
+    box=False; cut=dict(dust=.4,vignette=.35,labels=[dict(name='rabbit',t0=2.55,t1=5.75,x=.76,y=.13,w=.38)])
     def build(s):
         super().build(); s.do(1.,up=-54); bpy.context.view_layer.update(); s.key(.0)
         s.back=[s.lamp('AREA',(.16,-.42,.08),(.03,.08,.02),1.,'#dfe8ff',.10,on=s.earso,block=s.earso),s.lamp('AREA',(-.20,-.40,.12),(-.03,.08,.02),1.,'#dfe8ff',.10,on=s.earso,block=s.earso)]
@@ -61,7 +61,7 @@ class cloth(Witness):
 class both(Witness):
     """both of them said the same words. Behind him the dinosaur lets his arm sink"""
     def build(s):
-        from dino import dino; super().build(); s.key(); s.D=dino(loc=s.p(-.36,-.62,-.18),rot=(0,0,s.TURN+20)); d=[o for o in s.D.root.children_recursive]; s.dr=s.lamp('AREA',(-.75,-.95,.55),(-.36,-.62,.15),5.,'#a9bdff',.15,on=d); s.df=s.lamp('AREA',(.2,.6,.9),(-.36,-.62,.15),2.4,'#e8ecff',.3,on=d); s.act(0)
+        from dino import dino; super().build(); s.key(); s.D=dino(loc=s.p(-.36,-.62,-.18),rot=(0,0,s.TURN+20)); d=[o for o in s.D.root.children_recursive]; s.dr=s.lamp('AREA',(-.75,-.95,.55),(-.36,-.62,.15),17.,'#a9bdff',.15,on=d); s.df=s.lamp('AREA',(.2,.6,.9),(-.36,-.62,.15),8.,'#e8ecff',.3,on=d); s.act(0)
     def act(s,t):
         i=int(round(t*12)); v=t-s.cue['r4']; e=k(t,(0,1.),(.15,1.),(1.05,.0,'io')); up=k(t,(0,-8.),(.9,-24.),(1.6,-22.),(2.0,-27.),(2.7,-26.),(3.35,-32.))
         s.do(k(t,(0,.15),(1.0,.45),(3.35,.55)),up=on(up,2),side=k(t,(0,4.),(.7,0.)),eye=(0,k(t,(0,0.),(.5,-.5),(3.35,-.8))),lids=k(t,(0,.7),(.6,.52),(2.7,.5),(3.1,.34)),brow=.85,say=('r4',v),ear=e if e>.03 else 0.,shiver=k(t,(0,0.),(1.6,0.),(2.0,.25),(3.35,.2)),i=i//2)

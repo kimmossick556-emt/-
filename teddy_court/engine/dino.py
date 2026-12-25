@@ -211,8 +211,8 @@ class Dino(Puppet):
         """both pupils, in metres on the eyeball: x>0 to his left (+x), z>0 up; useful: x -.007...007, z -.005...005"""
         return s.shift(pupilL=(x,0,z),pupilR=(x,0,z))
     def look(s,p,amount=1.):
-        """both pupils toward a point of the world, as far as they can turn"""
-        for k in 'LR': v=np.linalg.inv(s._world()@s._rel('eye'+k))@np.array([*p,1.]); f=lambda a,m:max(-m,min(m,a*amount)); s.j['pupil'+k].rotation_euler=(-f(math.atan2(v[2],math.hypot(v[0],v[1])),.26),0,f(math.atan2(v[0],-v[1]),.42))
+        """both pupils toward a point of the world, as far as they can turn (inward only a little: the snout would hide them)"""
+        for k,q in (('L',1),('R',-1)): v=np.linalg.inv(s._world()@s._rel('eye'+k))@np.array([*p,1.]); h=q*math.atan2(v[0],-v[1])*amount; e=math.atan2(v[2],math.hypot(v[0],v[1]))*amount; s.j['pupil'+k].rotation_euler=(-min(max(e,-.26),.26),0,q*min(max(h,-.13),.42))
         return s
     def face(s,lids=.35,low=0.,frown=.5,lift=0.,liftL=None,liftR=None,tilt=0.):
         """lids 0 wide open ... .5 half ... 1 closed; low 0..1 the lower lids come up; frown -1 (worried) .. 1 (angry); lift -1..1 brows up, liftL/liftR for one of them; tilt: slant of the lid edges in degrees, inner corner down"""

@@ -70,7 +70,7 @@ def _skin(name='skin_b'):
     c=g.mix(g.math('MULTIPLY',g.math('MULTIPLY',g.attr('blush'),blush),rub),c,g.rgb('#d0594b')); c=g.mix(g.attr('tired'),c,g.rgb(TIRED)); c=g.mix(g.attr('deep'),c,g.rgb(DEEP))
     T=g.attr('trail'); w=g.math('MULTIPLY',g.math('MAXIMUM',g.math('LESS_THAN',T,wl),g.math('MULTIPLY',g.math('GREATER_THAN',T,5.),g.math('LESS_THAN',T,g.math('ADD',wr,10.)))),g.attr('track')); f=g.math('MULTIPLY_ADD',tone,.17,.90); f=g.math('MULTIPLY_ADD',mott,.10,g.math('SUBTRACT',f,.05)); f=g.math('MULTIPLY',f,g.math('MULTIPLY_ADD',w,-.38,1.))
     g.set(Base_Color=g.scale(c,f),Roughness=g.math('MULTIPLY_ADD',w,-.55,.92),Specular_IOR_Level=.16,Sheen_Weight=.30,Sheen_Roughness=.5,Sheen_Tint=(*mix(SKIN,'#ffffff',.6),1))
-    b=g.t.nodes.new('ShaderNodeBump'); b.inputs['Strength'].default_value=.75; b.inputs['Distance'].default_value=.0005; g.t.links.new(high,b.inputs['Height']); g.t.links.new(b.outputs[0],g.b.inputs['Normal'])
+    b=g.t.nodes.new('ShaderNodeBump'); b.inputs['Strength'].default_value=.60; b.inputs['Distance'].default_value=.0005; g.t.links.new(high,b.inputs['Height']); g.t.links.new(b.outputs[0],g.b.inputs['Normal'])
     return g.m,blush,(wl,wr)
 
 def _water(name,top,low,rim,gloss,rough,milk):

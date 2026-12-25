@@ -8,7 +8,7 @@ from scipy import sparse
 from scipy.sparse.csgraph import connected_components
 
 KEEP=CACHE+'/girl'; os.makedirs(KEEP,exist_ok=True); SOURCE=b''.join(open(HERE+f,'rb').read() for f in ('/girl_body.py','/girl_body.cpp'))
-SKIN,CREAM,SPRIG,COAT,LINING,RED='#e9bd9c','#efe6d2','#7f9481','#27282e','#3a3134','#b3262e'      # black wool is never really black: it throws back 2 to 3 % of the light
+SKIN,CREAM,SPRIG,COAT,LINING,RED='#e9bd9c','#efe6d2','#7f9481','#1f1f23','#3a3134','#b3262e'      # black wool is never really black: it throws back 2 to 3 % of the light
 unit=lambda v:v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-12)
 def step(a,b,x): t=np.clip((np.asarray(x,float)-a)/(b-a),0,1); return t*t*(3-2*t)
 def length(P): return float(np.linalg.norm(np.diff(np.asarray(P,float),axis=0),axis=1).sum())
@@ -458,12 +458,12 @@ class Girl(Puppet):
         def egg(R,c,r,mu=.4): row(1,mu,*put(R,c),*R[:3,0],*R[:3,1],*R[:3,2],*r)
         egg(M['hips'],(0,.006,-.002),(.078,.062,.070)); egg(M['spine'],(0,-.006,.030),(.073,.060,.075)); egg(M['chest'],(0,0,.055),(.078,.054,.090)); cone('chest',(-.068,.002,.140),(.068,.002,.140),.028,.028); cone('chest',(0,0,.14),(0,-.004,.215),.030,.027)
         for m,a in SIDES:
-            egg(M['hips'],(.036*m,.022,-.040),(.046,.046,.046)); cone('arm'+a,(0,0,0),(0,0,-.145),.026+pad*.8,.021+pad); cone('fore'+a,(0,0,0),(0,0,-.135),.021+pad,.0155+pad*.7); c,r=dict(hold=((-.016*m,0,-.042),(.034,.026,.032)),relaxed=((-.008*m,-.004,-.046),(.024,.028,.036))).get(s.kind.get(a),((-.002*m,-.004,-.048),(.013,.029,.044))); egg(M['hand'+a],c,r)
+            egg(M['hips'],(.036*m,.022,-.040),(.046,.046,.046)); cone('arm'+a,(0,0,0),(0,0,-.145),.026+pad*.8,.021+pad); cone('fore'+a,(0,0,0),(0,0,-.135),.021+pad,.0155+pad*.7); c,r=dict(hold=((-.016*m,0,-.042),(.034,.026,.032)),relaxed=((-.008*m,-.004,-.046),(.024,.028,.036))).get(s.kind.get(a),((-.002*m,-.004,-.048),(.013,.029,.044))); egg(M['hand'+a],c,r); cone('hand'+a,(0,0,.004),(-.003*m,-.0095,-.021),.0165,.0195)      # the ball of the thumb
             cone('thigh'+a,(0,0,0),(0,0,-.205),.043,.031); cone('shin'+a,(0,.002,-.020),(0,0,-.202),.031,.020); cone('foot'+a,(0,.016,-.024),(-.014*m,-.084,-.034),.025,.0175); cone('foot'+a,(.004*m,.010,-.026),(.018*m,-.072,-.036),.022,.0150)
             if who=='top' and 'coat' in s.g and s.g['coat']['on']: row(4,.2,*put(M['arm'+a],(0,0,-.03)),*put(M['fore'+a],(0,0,0)),*put(M['hand'+a],(0,0,-.03)),.046,.036,.031,to=0x10000 if m>0 else 0x40000)
             if big: cone('pad'+a,(-.012*m,.004,-.032),(.176*m,.004,-.042),.037,.034)      # shoulder pads
         if big: egg(M['chest'],(0,.012,.050),(.140,.092,.125),.25); egg(M['spine'],(0,.010,.020),(.128,.096,.120),.25)      # heavy wool keeps the shape of the man who wore it
-        if head: egg(M['neck'],s.skull[0],s.skull[1],.8)
+        if head: egg(M['neck'],*s.skull,.8); [egg(M['neck'],*b,.5) for b in s.bob]
         return np.array(T+s._things(M,gap,t))
     def _things(s,M,gap=.003,t=1.):
         """the rows for everything in around()"""
@@ -685,11 +685,13 @@ class Girl(Puppet):
             if g['on']: g['S'].update(L,tag)
     # ---- the felt body
     def _measure(s):
-        """an ellipsoid round the head with its hair, for collar and scarf"""
+        """ellipsoids round the head (skull) and the lower half of its hair (bob), for collar and scarf"""
         L=np.linalg.inv(world_of(s.j['neck'])); P=[]
         for o in s.j['neck'].children_recursive:
             if o.type=='MESH' and not o.hide_render and len(o.data.vertices): V=np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',V); P.append(put(L@world_of(o),V.reshape(-1,3)))
-        P=np.vstack(P); P=P[P[:,2]>.11]; a,b=np.percentile(P[:,1],[.2,99.8]); s.skull=((0,(a+b)/2,.145),(np.percentile(np.abs(P[:,0]),99.7)+.004,(b-a)/2+.004,P[:,2].max()-.145+.004))
+        P=np.vstack(P); s.bob=[]
+        for lo,hi,z,h,t in ((.03,.12,.082,.098,99.3),(.012,.05,.040,.066,99.6)): Q=P[(P[:,2]>lo)&(P[:,2]<hi)]; a,b=np.percentile(Q[:,1],[100-t,t]); s.bob.append(((0,(a+b)/2,z),(np.percentile(np.abs(Q[:,0]),t)+.003,(b-a)/2+.003,h)))
+        P=P[P[:,2]>.11]; a,b=np.percentile(P[:,1],[.2,99.8]); s.skull=((0,(a+b)/2,.145),(np.percentile(np.abs(P[:,0]),99.7)+.004,(b-a)/2+.004,P[:,2].max()-.145+.004))
     def _skin(s):
         w=mat('wool',SKIN,scale=8.,blush=.55,blushc='#d0705a',sheen=.45)
         s.add('neck',felt_part('neck',(bone,(0,.004,.120),(0,-.002,.222),.034,.0265),w,.005,s.j['chest'],fuzz=(500,.0035),seed=50))
@@ -724,13 +726,13 @@ class Girl(Puppet):
         ids,w=np.stack([a for a,_ in st],1),np.stack([b for _,b in st],1); z=np.interp(q,[0,.2,.5,1],[.0002,.0046,.0034,.0026]); z=np.tile(z[:,None],(1,len(st))); z[:,[0,-1]]*=.8; S.cover('collar_',ids,w,f,z,(.02,.03),flip=False); e=np.r_[[(i_,0) for i_ in range(7)],[(6,j_) for j_ in range(1,len(st))],[(i_,len(st)-1) for i_ in range(5,-1,-1)]].astype(int); S._sew((SPRIG,.0012,8),ids[e[:,0],e[:,1]][None],w[e[:,0],e[:,1]][None],z[e[:,0],e[:,1]][None],1)
         S.fuzz(3700,.0031,.00011,fz,2); S.finish(); J.vm[J.grid['sleeveL'][4:]]=0x3ffff; J.vm[J.grid['sleeveR'][4:]]=0x6ffff; s._wear('top',J,S,(i,k[i],('chest',),np.ones((len(i),1)),X[i]),over=('trousers',))
     def _coat(s):
-        h=.012; th=math.radians(LIFT); w=fabric('wool',COAT,5.5,bump=.75,tone=.5,mottle=.35,sheen=.9,tint='#aab2c4',rough=.9); li=fabric('cloth',LINING,8.,bump=.2,tone=.25,sheen=.3,rough=.7)
+        h=.012; th=math.radians(LIFT); w=fabric('wool',COAT,5.5,bump=.75,tone=.5,mottle=.35,sheen=.75,tint='#aaacb4',rough=.9); li=fabric('cloth',LINING,8.,bump=.2,tone=.25,sheen=.3,rough=.7)
         fold=lambda a,t:.048*(1-t)**1.1*(np.sin(a*8+.6)+.45*np.sin(a*13+2.))*step(.25,.7,np.abs(a))
         C=Cloth('coat'); g=jacket(C,h,neck=(.092,.802,(-.074,.752),(.074,.808)),S=(.278,.786),U=(.258,.535),bf=.128,bb=.122,armh=.076,hem=(-.015,.290,.170,.240),waist=(.42,.248,.140,.145),sleeve=(th,.43,.076,.072),edge=lambda z:.060-.014*float(step(.78,.62,z))+.062*float(step(.45,.0,z)),fold=fold)
         foot=int(np.argmin(np.abs(g['P']['FL'][:,-1,2]-.45))); turned_up(C,g,h,foot,8,lapel=.082,stand=.098,lean=.62); C.pn['collar']['part']=1; C.finish(bend=110,shear=30); s._hang(C)
         X=C.X; d=np.abs(X[:,2]-.793)+np.maximum(0,np.abs(X[:,1])-.03)*.6; k=.25*step(.10,.02,d)*step(.322,.278,np.abs(X[:,0])); c=C.grid['collar']; k[c.ravel()]=np.maximum(k[c.ravel()],.02*step(.60,.76,X[c.ravel(),2])); k[c[0]]=np.maximum(k[c[0]],.12*step(.60,.76,X[c[0],2])); i=np.nonzero(k>.002)[0]; u=step(.05,.13,np.abs(X[i,0])); W=np.stack([1-u,u*(X[i,0]>0),u*(X[i,0]<=0)],1)
         N=normals(X,C.Q); o=unit(X*[1,1,0]-[0,.02,0]); sg=np.ones(C.m); cc=np.setdiff1d(c.ravel(),c[0]); sg[cc]=np.where((N[cc]*o[cc]).sum(1)<0,-1,1); worn=np.zeros(C.fn); S=Surface(C,s.root,.0042,[w,w,li],inside=[2,1])
-        S.fuzz(17000,.0058,.00016,fibre('#3a3b45',.6,.3),11,lay=-.9,spread=.45); n=C.pn['sleeveL']['G'].shape; R=g['FL'].shape[0]-1; F=g['FL'].shape[1]-1; Bc=g['B'].shape[1]-1; K=C.pn['collar']['G'].shape
+        S.fuzz(17000,.0058,.00016,fibre('#2f2f35',.6,.3),11,lay=-.9,spread=.45); n=C.pn['sleeveL']['G'].shape; R=g['FL'].shape[0]-1; F=g['FL'].shape[1]-1; Bc=g['B'].shape[1]-1; K=C.pn['collar']['G'].shape
         for a in 'LR': S.stitch('sleeve'+a,[(n[0]-2.6,0),(n[0]-2.6,n[1]-1)],'#4a4a54',.0075,.0055,.0009,seed=21); S.stitch('front'+a,[(1.6,1),(1.6,F-.9),(foot,F-.9)],'#4a4a54',.0075,.0055,.0009,seed=22)
         S.stitch('back',[(1.6,0),(1.6,Bc)],'#4a4a54',.0075,.0055,.0009,seed=23); S.stitch('collar',[(1.,2),(K[0]-1.8,8),(K[0]-1.8,K[1]-9),(1.,K[1]-3)],'#4a4a54',.0075,.0055,.0009,seed=24,side=-1)
         fl=dict(yarn='#4a4a54',every=(.0070,.0055,.0009)); rw=lambda z:int(np.argmin(np.abs(g['P']['FL'][:,F//2,2]-z))); r=rw(.345)
