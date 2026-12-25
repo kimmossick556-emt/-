@@ -54,20 +54,24 @@ class nose(Shot):
         D.pose(spine=(1+7*a+3*p,0,0),neck=(-2+2*a+1*p,0,0),head=(7-6*a-2*p,0,7),jaw=(on(17*o,4),0,0)); D.face(lids=k(t,(0,.30),(.2,.30),(.38,.52)),low=k(t,(0,0.),(.2,0.),(.38,.4)),frown=.95,tilt=8); D.look(tuple(s.B.j['head'].matrix_world.translation+Vector((0,.06,.07))))
         s.B.pose(head=(-13-7*p-2*a,0,-17),neck=(-3*p,0,0),hips=(-1.5*p,0,0)); s.B.pose(lidL=(-38-10*a,14,0),lidR=(-38-10*a,-14,0))
 class stitch(Shot):
-    """...it is sewn shut. A paw touches the thread, then nothing moves"""
-    grade=dict(exposure=.35,bloom=.14); cut=dict(vignette=.35)
+    """...it is sewn shut. A paw touches the thread, then nothing moves. The torch leaves him, and on the curtain behind him something with two horns grows: the next witness"""
+    grade=dict(exposure=.35,bloom=.14); cut=dict(vignette=.35); CUT=2.75
     def build(s):
-        s.N=N=Night(1); N.front(); s.B=N.bear; N.beam(at=(0,.03,.26),r=.21,hand=(.30,.95,1.35),k=.8,air=0.); s.long=[ball('ear',(.0105,.004,.125),mat('wool','#222222',scale=20.)) for _ in 'LR']; [setattr(o,'visible_camera',False) for o in s.long]
+        s.N=N=Night(1); N.front(); s.B=N.bear; N.C.hide('gallery','chairs','left','right','crate',solid=True); s.L=lamp('SPOT',(.30,.95,1.42),(.0,-.80,.70),150.,WHITE,.004,46,.10); s.L.visible_camera=False
+        m=mat('wool','#222222',scale=20.); s.g=joint(name='ghost')      # the shadow puppet: it hangs just before the curtain, no camera sees it
+        def blob(P): n=len(P); o=mesh('ghost',[(x,0,z) for x,z in P],[tuple(range(n))],m,s.g); o.visible_camera=False; return o
+        a=np.linspace(0,2*np.pi,49)[:-1]; ear=lambda g:[(g*(.070+.10*u+.06*u*u+w*(.030+.034*np.sin(np.pi*u**.9))*(1-u**9)**.5),.10+.62*u) for w,U in ((-1,1-np.linspace(1,0,30)**2),(1,1-np.linspace(0,1,30)**2)) for u in U]
+        s.o=[blob([(.150*np.cos(t),.165*np.sin(t)) for t in a]),blob([(.30*np.cos(t),-.42+.34*np.sin(t)) for t in a]),blob(ear(1)),blob(ear(-1))]
     def act(s,t):
-        B=s.B; h=k(t,(0,-6.),(.35,-6.),(.55,3.),(.95,3.),(1.5,-3.),(3.7,-3.)); n=2.2*max(0.,loud('b2',t-s.cue['b2'])) if t<2.75 else 0.; B.pose(head=(on(h+n,2),0,k(t,(0,0.),(.5,-3.),(1.6,-2.))))
+        B=s.B; i=int(round(t*12)); wide=t>s.CUT-.01; s.L.hide_render=not wide; [setattr(o,'hide_render',not wide) for o in s.o]
+        if wide:
+            u=t-s.CUT; e=k(u,(0,.18),(.42,1.,'out'),(.95,1.04)); r=k(u,(0,0.),(.25,0.),(.50,1.,'io')); s.g.location=(.02,-.64,.02+.60*on(e,24)); s.g.rotation_euler=(0,math.radians(on(3-5*e,2)),0)
+            B.pose(head=(-13-10*r,0,-3+44*r),hips=(0,0,10*r),armR=(0,6,0),foreR=(0,0,0),armL=(0,-6,0),foreL=(0,0,0)); s.N.beam(at=(0,.03,.26),r=.21,hand=(.30,.95,1.35),k=.16,air=0.); s.cam.look((.05,1.62,.27),(.0,0,.375),28,4.,(0,-.02,.3)); return
+        s.N.beam(at=(0,.03,.26),r=.21,hand=(.30,.95,1.35),k=.8,air=0.); h=k(t,(0,-6.),(.35,-6.),(.55,3.),(.95,3.),(1.5,-3.),(3.7,-3.)); n=2.2*max(0.,loud('b2',t-s.cue['b2'])); B.pose(head=(on(h+n,2),0,k(t,(0,0.),(.5,-3.),(1.6,-2.))))
         x=k(t,(0,0.),(.45,0.),(.80,1.,'io'),(1.62,1.),(2.15,0.,'io'))
         B.pose(armR=(0,6,0),foreR=(0,0,0))
         if x>0: B.pose(**paw(B,'R',(-.006+k(t,(0,0.),(.95,0.),(1.25,.012),(1.5,.0)),-.113,.036),k=on(x,8)))
-        u=k(t,(0,0.),(2.75,1.,'io'),(3.7,1.)); s.cam.look((.03-.03*u,.80-.42*u,.345-.045*u),(0,0,.292+.020*u),21-6.5*u,3.6,(0,.10,.31))
-        e=k(t,(0,0.),(2.75,0.),(3.33,1.,'out'),(3.7,1.04)); [s.ear(j,on(e,24)) for j in (0,1)]
-    def ear(s,j,e):
-        """two long shadows come down over him from above: the next witness has very long ears. The ears themselves hang close to the lamp, where the camera does not see them"""
-        o=s.long[j]; o.hide_render=e<=0; P=Vector(s.N.C.L['spot'][0].location); F=Vector((.028*(1 if j else -1)+.001,.100,.3415-.008*j)); n=(F-P).normalized(); up=(Vector((0,0,1))-n*n.z).normalized(); o.rotation_mode='QUATERNION'; o.rotation_quaternion=up.to_track_quat('Z','Y'); o.location=F+(P-F)*.18+up*(.12+.17*(1-e))
+        u=k(t,(0,0.),(2.75,1.,'io')); s.cam.look((.03-.03*u,.80-.42*u,.345-.045*u),(0,0,.292+.020*u),21-6.5*u,3.6,(0,.10,.31))
 class me(Shot):
     """it was me! He jumps up and throws both arms into the air"""
     grade=dict(exposure=.35,bloom=.14); cut=dict(shake=[(.60,5,.2)],dust=.6)

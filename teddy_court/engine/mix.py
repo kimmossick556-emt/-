@@ -115,6 +115,7 @@ def effects():
     m=murmur(); n=int((MK['order']['tang']+.10)*SR); p(fade(m[:n]*db(-1.),.05,.03),T('order',-.10),.12); 
     p(cutout('thread',0,3.2,-25.,fi=.2,fo=.4),T('bag',.05),.10); p(cutout('zipbag',.1,1.2,-27.),T('bag',.75),.1); h=hit('clack'); p(cutout('clack',0,.7,-15.),T('bag','faint')-h,.18); p(cutout('duck',.9,2.3,-31.,fo=.5),T('bag','faint')+.12,.08)
     h=hit('flash'); p(cutout('flash',0,1.9,-8.,hi=8500,fo=.7),T('photo','flash')-h,.10,'night'); p(cutout('plush',0,1.,-28.),T('nose',.0),.1)
+    h=hit('loom'); p(cutout('loom',0,h+.75,-16.,fi=.2,fo=.4),T('stitch',3.10)-h,.15)      # the horned shadow grows
     p(cutout('cloth',.1,1.9,-28.,fi=.2,fo=.4),T('stitch',2.75),.1); p(cutout('cloth',.1,1.9,-29.,fi=.2,fo=.4),T('ears',.75),.1)
     for k,o in enumerate((1.02,1.42,1.86)): p(cutout('plush',.35,.62,-31.+k),T('climb',o),.2)
     d=D['gap']+D['press']; b=fx('ears'); b=bp(b,28,420); b=fade(b[int(1.3*SR):int((1.3+d)*SR)],.03,.03); b=b/np.percentile(np.abs(b),99.9)*db(-11.); p(b,T('gap'),.0); p(fade(quarrel(d)*db(-5.),.05,.03),T('gap'),.10,'head')
