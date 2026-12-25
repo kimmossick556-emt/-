@@ -4,7 +4,7 @@ The clothes are sewn from flat pattern pieces and fall by gravity: a small model
 body again for every pose, so the folds at elbows, knees and waist are true folds. All that belongs to a cloth (fuzz, yarn,
 seams, buttons) rides on it. This happens by itself before every picture; P.settle() does it at once."""
 from toys import *
-import felt
+import felt, hashlib
 import scipy.sparse as sp
 from scipy.spatial import cKDTree
 from numba import njit
@@ -67,6 +67,25 @@ def _keep(name,key,make):
     d=CACHE+'/parents'; os.makedirs(d,exist_ok=True); f=f'{d}/{name}_{h:08x}.npz'
     if not os.path.exists(f): r=make(); np.savez(f+f'.{os.getpid()}.npz',**r); os.replace(f+f'.{os.getpid()}.npz',f)
     with np.load(f) as z: return {k:z[k] for k in z.files}
+def _mark(*a):
+    """fingerprint of arrays, numbers and words: exact, nothing is rounded"""
+    h=hashlib.sha1()
+    for q in a: h.update(q.encode() if isinstance(q,str) else np.ascontiguousarray(np.asarray(q)).tobytes())
+    return h.hexdigest()[:20]
+def _once(mark,make,most=6000):
+    """the cloth of one pose, from the build folder if it has ever been there: shoot.py looks at every pose several times (quick, sheet, lo, hi). The oldest files go when there are too many"""
+    d=CACHE+'/parents/poses'; f=f'{d}/{mark}.npy'
+    try: return np.load(f).astype(float)
+    except (OSError,ValueError,EOFError): pass
+    if not _once.__dict__.get('swept'):
+        os.makedirs(d,exist_ok=True); _once.swept=True; q=[e for e in os.scandir(d) if e.name.endswith('.npy')]
+        if len(q)>most:
+            for e in sorted(q,key=lambda e:e.stat().st_mtime)[:len(q)-most*2//3]:
+                try: os.remove(e.path)
+                except OSError: pass
+    x=np.float32(make()); t=f'{f[:-4]}.{os.getpid()}.tmp'
+    with open(t,'wb') as o: np.save(o,x)
+    os.replace(t,f); return x.astype(float)
 def _refine(F,n):
     """one Catmull-Clark step of a quad mesh as a sparse matrix S (fine points = S @ points) and the fine faces; fine face 4f+k belongs to corner k of face f"""
     F=np.asarray(F); nf=len(F); a=F.ravel(); b=np.roll(F,-1,1).ravel(); f=np.repeat(np.arange(nf),4); key=np.minimum(a,b).astype(np.int64)*n+np.maximum(a,b); u,e=np.unique(key,return_inverse=True); ne=len(u); A,B=u//n,u%n; edge=np.bincount(e,minlength=ne)==1
@@ -182,12 +201,12 @@ class Soft:
         if keep is not None: A=A*keep(s.V[s.f].mean(1))
         f=q.choice(len(A),n,p=A/A.sum()); f.sort(); R=Ride(s,f,q.random((n,2))); O,T,B,N=R.frame(s); O=O+N*h; d=N*lift+q.normal(size=(n,3))*spread+np.asarray(flow(O) if callable(flow) else flow,float); d=_unit(d); b=q.normal(size=(n,3))*curl; b-=d*(b*d).sum(1)[:,None]*.6; l=L*q.uniform(.45,1.25,(n,1)); t=np.linspace(0,1,pts)[None,:,None]; P=O[:,None]-N[:,None]*L*.06+(d*l)[:,None]*t+(b*l)[:,None]*t*t*.55
         if clump>0: m=max(1,n//14); c=q.choice(n,m,replace=False); _,j=cKDTree(O[c]).query(O); G=P[c][j]; t=t**1.3*clump; P=P*(1-t)+(G+(O-O[c][j])[:,None]*.35)*t
-        s.P.fibres+=n; return s.hairs(Ride(s,f,np.stack([R.w[:,1]+R.w[:,2],R.w[:,2]+R.w[:,3]],1),P),np.tile(np.linspace(r,r*.35,pts),n),pts,fibre(color,vary,trans),name)
-    def hairs(s,R,rad,pts,material,name):
-        """curves that follow the ride R. pts: points per curve (one number, or one per curve)"""
-        P=R.at(s).reshape(-1,3); k=[pts]*(len(P)//pts) if np.isscalar(pts) else [int(q) for q in pts]; h=bpy.data.hair_curves.new(s.name+'_'+name); h.add_curves(k); h.position_data.foreach_set('vector',P.astype(np.float32).ravel()); a=h.attributes.get('radius') or h.attributes.new('radius','FLOAT','POINT'); a.data.foreach_set('value',np.broadcast_to(np.asarray(rad,np.float32),(len(P),)).copy()); h.materials.append(material); o=link(bpy.data.objects.new(s.name+'_'+name,h),s.P.root)
+        s.P.fibres+=n; return s.hairs(Ride(s,f,np.stack([R.w[:,1]+R.w[:,2],R.w[:,2]+R.w[:,3]],1),P),np.tile(np.linspace(r,r*.35,pts),n),pts,fibre(color,vary,trans),name,True)
+    def hairs(s,R,rad,pts,material,name,nap=False):
+        """curves that follow the ride R. pts: points per curve (one number, or one per curve). nap: soft fuzz, see _soft"""
+        at=(lambda c:np.vstack([(q:=R.at(c).reshape(-1,3)),q[:2]])) if nap else (lambda c:R.at(c).reshape(-1,3)); P=at(s); k=[pts]*(len(P)//pts)+[2]*nap if np.isscalar(pts) else [int(q) for q in pts]; rad=np.r_[rad,rad[:2]] if nap else rad; h=bpy.data.hair_curves.new(s.name+'_'+name); h.add_curves(k); h.position_data.foreach_set('vector',P.astype(np.float32).ravel()); a=h.attributes.get('radius') or h.attributes.new('radius','FLOAT','POINT'); a.data.foreach_set('value',np.broadcast_to(np.asarray(rad,np.float32),(len(P),)).copy()); h.materials.append(material); o=link(bpy.data.objects.new(s.name+'_'+name,h),s.P.root)
         h['alive']=1
-        def go(c): h.position_data.foreach_set('vector',R.at(c).astype(np.float32).ravel()); h.update_tag()
+        def go(c): h.position_data.foreach_set('vector',at(c).astype(np.float32).ravel()); h.update_tag()
         s.rider.append(go); return o
     def yarn(s,runs,r,material,ply=3,turn=6.5,name='yarn',piece=None):
         """twisted yarn lying on the surface. runs: list of (faces, places, heights) along one length of yarn; with piece: (rows, columns, heights) in the grid of that piece. r: radius of the yarn, turn: length of one twist in radii"""
@@ -262,7 +281,7 @@ class Felt(Soft):
 class Cloth(Soft):
     """a garment. sew: the pieces, msk: bits of the body shapes under it, off: distance to them, pin: 0..1 tied to the skeleton; kt,kc: threads pulled and pushed, kd: diagonals, kb: stiffness against folding; uneven: how irregular the cloth has become with wear; over: cloths that lie under this one, gap: distance to them"""
     def __init__(s,P,name,sew,W,msk,off,pin,bind,kt=1.,kc=.6,kd=.25,kb=.12,mu=.35,damp=.88,g=.0004,fit=700,uneven=.03,over=(),gap=.006):
-        X,F,U,Q=sew.done(); n=len(X); s.msk=np.broadcast_to(np.asarray(msk,np.int64),(n,)).copy(); s.off=np.broadcast_to(np.asarray(off,float),(n,)).copy(); s.pin=np.broadcast_to(np.asarray(pin,float),(n,)).copy(); s.par=(mu,g,damp); s.over=over; s.gap=gap
+        X,F,U,Q=sew.done(); n=len(X); s.msk=np.broadcast_to(np.asarray(msk,np.int64),(n,)).copy(); s.off=np.broadcast_to(np.asarray(off,float),(n,)).copy(); s.pin=np.broadcast_to(np.asarray(pin,float),(n,)).copy(); s.par=(mu,g,damp); s.over=over; s.gap=gap; s.seen=None
         I,L,a,b=_threads(F,Q,n,kt,kc,kd,kb)
         if uneven: r=np.random.default_rng(zlib.crc32(name.encode())); c=np.stack([np.sin((X@r.normal(size=(3,))*q)*1.+r.uniform(0,6.28)) for q in (18,27,41,60,33,52,75,95)],1)@r.normal(size=8)/2.8; L=L*(1+uneven*(c[I[:,0]]+c[I[:,1]])/2)
         for i,l,k in sew.stay: I=np.vstack([I,i.astype(np.int32)]); L=np.r_[L,l]; a=np.r_[a,0*k]; b=np.r_[b,k]
@@ -280,7 +299,11 @@ class Cloth(Soft):
     def look_under(s):
         """the points of the cloths below"""
         if s.over: s.uV=np.vstack([o.V for o in s.over]); s.uN=np.vstack([o.N for o in s.over]); s.under=cKDTree(s.uV)
-    def reach_(s,A):
+    def felt(s):
+        """which of the body shapes this cloth can feel"""
+        if not hasattr(s,'feels'): b=int(np.bitwise_or.reduce(s.msk)); s.feels=np.array([bool(b>>int(q[5])&1) for q in s.P.shapes])
+        return s.feels
+    def reach_(s):
         """the joints that matter for this cloth"""
         if not hasattr(s,'own'):
             s.own=set(s.J)
@@ -289,21 +312,27 @@ class Cloth(Soft):
         return s.own
     def lay(s,A,down,fl,old=None):
         """into the base pose A: long and thorough, until it hangs still. It comes from the sewing pattern, or from another base pose old=(state, points), whose folds it then keeps as far as possible"""
-        P=s.P; way=P.path(old[0] if old else P.pattern(s.bind),A); mu,g,_=s.par; x=(old[1] if old else s.X).copy(); m=way(0.); inv=np.stack([np.linalg.inv(m[q]) for q in s.J]); s.look_under(); n,b,a=10,4,40; air=fl if old else np.array([0,0,1.,-1e3]); amp=float(_step(P.turn(old[0],A,s.reach_(A)),12,60)) if old else 1.
+        P=s.P; way=P.path(old[0] if old else P.pattern(s.bind),A); mu,g,_=s.par; x=(old[1] if old else s.X).copy(); m=way(0.); inv=np.stack([np.linalg.inv(m[q]) for q in s.J]); s.look_under(); n,b,a=10,4,40; air=fl if old else np.array([0,0,1.,-1e3]); amp=float(_step(P.turn(old[0],A,s.reach_()),12,60)) if old else 1.
         for i in range(n):      # the ground only counts at the end, because on the way there the legs may pass through it
             m=way((i+1)/n); last=i==n-1; x=s.carried(m,x,inv); inv=np.stack([np.linalg.inv(m[q]) for q in s.J])
             if last and not old: x=x+fl[:3]*np.clip(fl[3]+s.off*.6-x@fl[:3],0,None)[:,None]      # lift it gently above the ground before it starts to move, or it would be thrown up
             s.fall(x,s.carried(m),P.body(m),mu,down*g,fl if last else air,a+b if last else b,i*b,n*b+a,amp)
-        s.moving=s.fall(x,s.carried(m),P.body(m),mu,down*g,fl,170,1,1,0.); s.x=x; s.fine(P.body(m)); return x
+        s.moving=s.fall(x,s.carried(m),P.body(m),mu,down*g,fl,170,1,1,0.); s.x=x; s.seen=None; s.fine(P.body(m)); return x
     def follow(s,M,B,down,fl):
-        """from the nearest base poses (P.mix) into the present one: a little change of the pose is a little change of the folds"""
+        """from the nearest base poses (P.mix) into the present one: a little change of the pose is a little change of the folds. Nothing happens if nothing has moved that this cloth can feel (only the head turns: the shirt stays as it is)"""
+        P=s.P
+        if not hasattr(s,'id'): s.id=_mark(s.X,s.I,s.L,s.kt,s.kc,s.msk,s.off,s.pin,s.W,np.array([*s.par,s.gap,LAID]))
+        k=_mark(s.id,*[M[j] for j in sorted(s.reach_())],B[s.felt()],down,fl,P.steps,*[q for n,w in P.mix[s.name] for q in (n,w,P.laid[n][s.name],np.array([[*a,*v] for a,v in P.bases[n].values()]))],*[o.seen for o in s.over])
+        if k==s.seen: return
+        s.x=_once(k,lambda:s.hang_(M,B,down,fl)); s.seen=k; s.fine(B); s.redress()
+    def hang_(s,M,B,down,fl):
         P=s.P; mu,g,_=s.par; s.look_under(); end=P.state(); k=10; a=P.steps//2; b=max(2,a//k); out=0.
-        for name,share in P.mix:
-            A=P.bases[name]; way=P.path(A,end); amp=float(_step(P.turn(A,end,s.reach_(A)),12,60)); x=P.laid[name][s.name].copy(); m=way(0.); inv=np.stack([np.linalg.inv(m[q]) for q in s.J])
+        for name,share in P.mix[s.name]:
+            A=P.bases[name]; way=P.path(A,end); amp=float(_step(P.turn(A,end,s.reach_()),12,60)); x=P.laid[name][s.name].copy(); m=way(0.); inv=np.stack([np.linalg.inv(m[q]) for q in s.J])
             for i in range(k): m=way((i+1)/k); x=s.carried(m,x,inv); inv=np.stack([np.linalg.inv(m[q]) for q in s.J]); s.fall(x,s.carried(m),P.body(m),mu,down*g,fl,a+b if i==k-1 else b,i*b,k*b+a,amp)
             out=out+share*x
-        if len(P.mix)>1: s.fall(out,s.carried(M),B,mu,down*g,fl,16,1,1,0.)
-        s.x=out; s.fine(B); s.redress()
+        if len(P.mix[s.name])>1: s.fall(out,s.carried(M),B,mu,down*g,fl,16,1,1,0.)
+        return out
     def fine(s,B=None):
         Soft.fine(s)
         if B is None: return
@@ -364,9 +393,14 @@ class Person(Puppet):
         if s.up[k]=='root': d=Vector((0,0,-1)); return math.degrees((a.inverted()@d).angle(b.inverted()@d))
         w=math.degrees(a.rotation_difference(b).angle); return min(w,360-w)
     def turn(s,A,B,joints): return max([s.angle(k,A,B) for k in joints if k!='root'],default=0.)
-    def nearest(s,B):
-        """the base poses from which the clothes come into the state B, with their shares: one if it is near, two or three on the way between them"""
-        still=lambda k:k.startswith(('neck','hand','toe')); f=lambda k:.3 if k.startswith('foot') else 1.; D={n:math.sqrt(sum((f(k)*s.angle(k,A,B))**2 for k in s.up if k!='root' and not still(k)))+1. for n,A in s.bases.items()}; m=min(D.values()); W={n:float(_step(m/d,.40,1.))**2 for n,d in D.items()}; t=sum(W.values()); W={n:max(0.,w/t-.10) for n,w in W.items()}; t=sum(W.values()); return [(n,w/t) for n,w in sorted(W.items()) if w>0]
+    def nearest(s,B,cloth=None):
+        """the base poses from which the clothes come into the state B, with their shares: one if it is near, two or three on the way between them. cloth: only the joints count that this cloth can feel, and poses that are the same for it count once (a shirt does not care about a raised foot)"""
+        f=lambda k:.3 if k.startswith('foot') else 1.; J=[k for k in s.up if k!='root' and not k.startswith(('neck','hand','toe'))]; T=s.bases
+        if cloth:
+            own=cloth.reach_(); near_={q[0] for q,a in zip(s.shapes,cloth.felt()) if a}-own; J=[k for k in J if k in own or k in near_]; f=lambda k:(.3 if k.startswith('foot') else 1.)*(1. if k in own else .5); T={}; O=[k for k in J if k in own]
+            for n,A in s.bases.items():
+                if not any(s.turn(A,Q,O)<5 and s.turn(A,Q,J)<45 for Q in T.values()): T[n]=A
+        D={n:math.sqrt(sum((f(k)*s.angle(k,A,B))**2 for k in J))+1. for n,A in T.items()}; m=min(D.values()); W={n:float(_step(m/d,.40,1.))**2 for n,d in D.items()}; t=max(W.values()); W={n:max(0.,w-.35*t) for n,w in W.items()}; t=sum(W.values()); return [(n,w/t) for n,w in sorted(W.items()) if w>0]
     def lay(s,name):
         """the clothes in one base pose; made once, kept in the build folder"""
         if name not in s.laid:
@@ -391,9 +425,9 @@ class Person(Puppet):
     def settle(s,force=False):
         """let skin, clothes and all that rides on them follow the present pose (done by itself before every picture)"""
         if s.root.hide_render and not force: return s
-        M=s.fk(); G=s.world(); k=np.linalg.norm(G[:3,0]); R=G[:3,:3]/k; down=R.T@np.array([0,0,-1.]); fl=np.array([*-down,((s.floor if s.floor is not None else -1e3)-G[2,3])/k]); key=np.round(np.concatenate([np.ravel(m) for m in M.values()]+[fl]),6).tobytes()      # walking over the floor changes nothing in the cloth
+        M=s.fk(); G=np.round(s.world(),6); k=round(float(np.linalg.norm(G[:3,0])),4); down=np.round(-G[2,:3]/k,5)+0.; fl=np.array([*(0.-down),((s.floor if s.floor is not None else -1e3)-G[2,3])/k]); key=_mark(*M.values(),fl)      # walking over the floor and turning round change nothing in the cloth
         if key==s._key and not force: return s
-        s._key=key; B=s.body(M); s.mix=s.nearest(s.state()); [s.lay(n) for n,_ in s.mix]
+        s._key=key; B=s.body(M); E=s.state(); s.mix={o.name:s.nearest(E,o) for o in s.soft if isinstance(o,Cloth)}; [s.lay(n) for n in sorted({n for m in s.mix.values() for n,_ in m})]
         for o in s.soft: o.down=down; o.ground=fl; o.follow(M,B,down,fl)
         return s
     # ---- acting: all points are given as seen from the root (metres), angles in degrees
@@ -496,8 +530,8 @@ class Person(Puppet):
             else: s.pose(**{'toes'+q:(amount*.35*math.sin(2*math.pi*1.1*f*t+ph),0,amount*.2*math.sin(2*math.pi*.6*f*t+ph)),'toe1'+q:(amount*1.5*math.sin(2*math.pi*1.1*f*t+ph+.5)-amount*.4,0,0)})
         return s
     def foot_up(s,t,side='L',turn_=48.,high=1.,nod=0.,toe=0.,out=0.,point=-24.):
-        """call it after crawl(): the foot rises slowly behind him. t: 0 = on the ground, 1 = up. turn_: 0 = heel first, sole and toes toward a camera behind him, 48 = half profile (sole, darned spot and loose ends to be seen), 75 = profile like a periscope; high: .6 ... 1.4, nod: the tip of the sock nods (degrees), toe: the big toe alone lifts (-) or curls (+), out: leg away from the body, so that a camera in front sees the foot beside him, point: angle of the ankle, -24 = sole up, 70 = toes to the ceiling, sole toward a camera in front"""
-        u=_step(t,0,1); g=1 if side=='L' else -1; a=s.angles(); th=a.get('thigh'+side,(0,0,0)); sh=a.get('shin'+side,(0,0,0)); f=a.get('foot'+side,(0,0,0)); v=_step(t,.35,1); s.pose(**{'thigh'+side:(th[0]+32*u*high,th[1]-g*out*u,th[2]),'shin'+side:(sh[0]+(122-sh[0])*u,sh[1],sh[2]),'foot'+side:(f[0]+(point-f[0])*_step(t,.1,.9),0,g*turn_*v),'toes'+side:(nod,0,0),'toe1'+side:(toe,0,0)}); return s
+        """call it after crawl(): the foot rises slowly behind him. t: 0 = on the ground, 1 = up. turn_: 0 = heel first, sole and toes toward a camera behind him, 48 = half profile (sole, darned spot and loose ends to be seen), 75 = profile like a periscope; high: .6 ... 1.4, nod: the tip of the sock nods (degrees), toe: the big toe alone lifts (-) or curls (+); a pair (lift, spread) also moves it away from the other toes: that is what a camera sees that looks at the sole, out: leg away from the body, so that a camera in front sees the foot beside him, point: angle of the ankle, -24 = sole up, 70 = toes to the ceiling, sole toward a camera in front"""
+        u=_step(t,0,1); g=1 if side=='L' else -1; a=s.angles(); th=a.get('thigh'+side,(0,0,0)); sh=a.get('shin'+side,(0,0,0)); f=a.get('foot'+side,(0,0,0)); v=_step(t,.35,1); s.pose(**{'thigh'+side:(th[0]+32*u*high,th[1]-g*out*u,th[2]),'shin'+side:(sh[0]+(122-sh[0])*u,sh[1],sh[2]),'foot'+side:(f[0]+(point-f[0])*_step(t,.1,.9),0,g*turn_*v),'toes'+side:(nod,0,0),'toe1'+side:(toe[0],0,-g*toe[1]) if np.ndim(toe) else (toe,0,0)}); return s
     def show(s,on=True):
         Puppet.show(s,on)
         if on:
@@ -555,7 +589,10 @@ def _solid(name,node,material,cell,parent=None,loc=(0,0,0),rot=(0,0,0),mirror=Fa
     return mesh(name,V,(F,),material,parent,attrs={k:f(V) for k,f in (attrs or {}).items()},loc=loc,rot=rot)
 def _nap(P,o,n,L,color,seed,r=.00017,keep=None,**k):
     """the fine nap of needle felt on a part that does not bend"""
-    P.fibres+=n; k={**dict(spread=.75,curl=1.,lift=.55,clump=.2,vary=.3),**k}; return fluff(o,n,L,r,color,seed,keep=keep,**k)
+    P.fibres+=n; k={**dict(spread=.75,curl=1.,lift=.55,clump=.2,vary=.3),**k}; return _soft(fluff(o,n,L,r,color,seed,keep=keep,**k))
+def _soft(f):
+    """a double of the beginning of the first fibre. It cannot be seen, but because its number of points is different the quick preview (quick.py) knows that this is a nap and does not draw it as single dark hairs"""
+    c=f.data; n=len(c.points); P=np.empty(n*3,np.float32); c.position_data.foreach_get('vector',P); r=np.empty(n,np.float32); c.attributes['radius'].data.foreach_get('value',r); c.add_curves([2]); c.position_data.foreach_set('vector',np.r_[P,P[:6]]); c.attributes['radius'].data.foreach_set('value',np.r_[r,r[:2]]); return f
 def _tube(C,RX,RY,n,caps=(1,1)):
     """rings round a line of centres C (from top to bottom) with half widths RX,RY -> points, quads, flat coordinates. caps: round off the ends"""
     C=np.asarray(C,float); RX,RY=(np.broadcast_to(np.asarray(r,float),(len(C),)) for r in (RX,RY)); K=[(c,a,b) for c,a,b in zip(C,RX,RY)]; q=np.linspace(0,np.pi/2,6)[1:]
@@ -611,8 +648,10 @@ def _barefoot(P,s,q,toes=True,nap=2600,shin=.20):
             r=r1*k; ball('nail',(r*.52,r*.44,r*.17),mat('wool',mix(d['skin'],'#fff0e2',.34),scale=20.,bump=.25,mottle=.1),P.j[t],((D[0])*(1 if s>0 else -1),D[1]-r*.30,D[2]+r*.87),(27,0,0),seg=18)
     _shin(P,s,q,shin,nap)
 def _shin(P,s,q,shin=.20,nap=2600):
-    """the lower part of the leg as far as the ankle"""
-    d=P.spec; k=d['foot']; L=d['sh']; C=np.array([[0,.004*t,-L+shin*(1-t)] for t in np.linspace(0,1,16)]); R=np.interp(np.linspace(0,1,16),[0,.6,1],[.047*d['thick'],.0375*k,.0360*k]); X,F,U=_tube(C,R,R,28,(0,1)); o=mesh('ankle',X,F,mat('wool',_dark(d['skin']),scale=8.,bump=.4),P.j['shin'+q]); _nap(P,o,int(nap*.45),.0036,d['skin'],58+s,flow=(0,0,-.35)); u=np.random.default_rng(9); t=np.arange(17)/17*2*np.pi; r=.0368*k; S_=[]      # the foot is sewn to the leg
+    """the lower part of the leg as far as the ankle; in a sock only as far as one can see into it, so that no skin comes through when the foot is stretched"""
+    d=P.spec; k=d['foot']; L=d['sh']; inside=d.get('sock')==q; low=.090*k if inside else 0.; C=np.array([[0,.004*t,-L+low+(shin-low)*(1-t)] for t in np.linspace(0,1,16)]); R=np.interp(np.linspace(0,1,16),[0,.6,1],[.047*d['thick'],.0375*k,.0360*k]); X,F,U=_tube(C,R,R,28,(0,1)); o=mesh('ankle',X,F,mat('wool',_dark(d['skin']),scale=8.,bump=.4),P.j['shin'+q]); _nap(P,o,int(nap*.45*(1-low/shin)),.0036,d['skin'],58+s,flow=(0,0,-.35))
+    if inside: return
+    u=np.random.default_rng(9); t=np.arange(17)/17*2*np.pi; r=.0368*k; S_=[]      # the foot is sewn to the leg
     for a in t: b=a+u.normal(0,.05); h=np.linspace(-1,1,7); w=r*(1+.050*np.cos(h*1.5)); S_.append(np.c_[np.sin(b+h*.07)*w,.004-np.cos(b+h*.07)*w,-L+.006+h*.0062*u.uniform(.8,1.2)])
     for q_ in S_: thread('ankleseam',q_,.00075,mat('wool',mix(d['skin'],'#7a4632',.55),scale=30.,bump=.3),P.j['shin'+q],n=8)
 def _standin(P):

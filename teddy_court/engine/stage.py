@@ -74,6 +74,12 @@ class Tent:
     def fill(s,k=1.):
         """soft cold light in the whole tent, so that it can be read; 1 = normal, 0 = only the torch"""
         s._soft.data.energy=2.2*k; s._soft.hide_render=k<=0; return s
+    def outside(s,k=1.):
+        """for pictures from outside (camera at y<-1): the tent glows coldly from the torch inside, a line of light falls through the slit onto the boards, a weak night light from the left draws whoever stands in front of it"""
+        s._soft.hide_render=True
+        if not hasattr(s,'_out'): s._out=[lamp('AREA',(.05,-.12,.40),(0,-1.0,.55),1.,'#c9d8ff',.55),lamp('SPOT',(.02,.10,.62),(.0,-1.9,0),1.,'#e6eeff',.03,40,.5),lamp('AREA',(-1.5,-2.0,1.3),(.1,-1.2,.1),1.,'#7f9bff',.7)]
+        for o,e in zip(s._out,(16.,70.,3.2)): o.data.energy=e*k; o.hide_render=k<=0; o.visible_camera=False
+        return s
     def warm(s,k=0.,slit=None):
         """0: closed, night. 1: the blankets are parted, warm light from the living room falls in and softly fills the tent"""
         C=s.C

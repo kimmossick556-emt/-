@@ -103,9 +103,9 @@ def _film_sheets(P,w=.100,h=.280,zip_=.030,n=61,m=85,steps=600):
     return np.linspace(-w,w,2*n-1),np.linspace(0,-h,2*m-1),out
 # folds that the film has kept: x0,z0,x1,z1,height. Those that lie across catch the lamp from above
 _CREASES=[(-.098,-.098,.030,-.103,.0036),(.030,-.103,.098,-.094,.0030),(-.070,-.050,-.020,-.066,.0032),(-.090,-.070,-.050,-.082,.0026),(.012,-.052,.040,-.075,.0028),(.040,-.128,.092,-.140,.0032),(.022,-.150,.070,-.165,.0028),(.050,-.172,.096,-.186,.0026),(.000,-.040,.004,-.150,.0018),(-.060,-.036,-.030,-.043,.0026),(.020,-.118,.050,-.112,.0024),(.060,-.200,.094,-.212,.0024)]
-def bag(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,drop=.30,with_peg=True,figure=1,bend=1.):
+def bag(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,drop=.30,with_peg=True,figure=1,bend=1.16):
     """exhibit 1: a clear zip bag 0.20 x 0.28 with the inside-out sock, a paper tag with the hand-drawn figure 1, on a white thread that hangs from a clothes-peg.
-    The origin is the bar in the notch of the peg; the bag's upper edge is drop + 0.016 below it. The bag shows its front to -Y. figure: only 1 is drawn. bend: above 1 (about 1.06) whatever is behind the bag is seen distorted through the film
+    The origin is the bar in the notch of the peg; the bag's upper edge is drop + 0.016 below it. The bag shows its front to -Y. figure: only 1 is drawn. bend: how strongly whatever is behind the bag is distorted by the film (1 = not at all, 1.16 = normal, 1.3 = like water)
     joints: swing (+x: the bag swings to the back, +Y; +y: to its right, -X), spin (z: turns thread and bag), hang (x,y: the bag nods at the end of its thread, use it with a delay), tag (x,y,z: the paper tag)"""
     G=Prop('bag',parent,loc,rot,scale)
     if with_peg: G.peg=peg(G.root,rot=(0,0,62)); G.p['peg']=G.peg.root
@@ -180,14 +180,11 @@ def duck(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,string=True):
     # where it lies still: the centre of its weight has passed over the corner it rolls on
     A=np.arange(60,125,.5); G.lying=float(A[int(np.argmin([.078*math.cos(math.radians(a))+roll2(a)[1] for a in A]))])
     def faint(t,side=1):
-        """t 0..1: 0-.35 it stiffens and sways, .35-.72 it falls like a plank, then two short knocks; 1 = lies still"""
-        t=max(0.,min(1.,t)); L=G.lying
-        if t<.35: a=-5*math.sin(t/.35*math.pi)*(t/.35)**.5
-        elif t<.72: u=(t-.35)/.37; a=L*u**2.6
-        elif t<.86: u=(t-.72)/.14; a=L-9*4*u*(1-u)
-        elif t<.94: u=(t-.86)/.08; a=L-2.5*4*u*(1-u)
-        else: a=L
-        return tip(side*a)
+        """t 0..1: 0-.16 a gasp: beak open, head up; .16-.42 stiff as a board it leans to the wrong side and stands there for a moment; .42-.74 it falls like a plank, two short knocks until .92; the wheels in the air go on turning; 1 = lies still"""
+        t=max(0.,min(1.,t)); L=G.lying; f=lambda a,b:(lambda u:u*u*(3-2*u))(max(0.,min(1.,(t-a)/(b-a)))); g=f(0,.10)*1.25-.25*f(.10,.16); jump=lambda a,b,h:h*4*(t-a)*(b-t)/(b-a)**2 if a<t<b else 0.
+        G.look(0,13*g,0); G.pose(beak=(15*g-7*f(.74,.80),0,0)); u=max(0.,min(1.,(t-.42)/.32)); w=max(0.,(t-.60)/.40)
+        for ax,_ in G.w: ax.rotation_euler.x=(1-(1-w)**2)*5.5*(ax.matrix_basis.translation.x*side<0)
+        return tip(side*(-7*f(.16,.36)*(1-f(.40,.52))+L*u**2.3-jump(.74,.86,9)-jump(.86,.93,2.5)))
     def roll(d):
         """drives d metres forward (-Y); the wheels turn and the body waddles a little because the axles are not quite in the middle"""
         a=d/R; h=[.0011*math.sin(a+math.radians(p)) for _,p in G.w]
@@ -393,7 +390,7 @@ def hammer(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.):
 @once
 def _lens_on(color,k):
     """light of the lamp seen from the front: bright in the middle (vertex attribute 'paint'), rings of the reflector around it"""
-    q=Nodes('lens'); e=q.node('Emission'); e.inputs[0].default_value=(*lin(color),1); q.put(q.math('MULTIPLY',q.attr('paint'),k),e.inputs[1]); return q.out(e.outputs[0])
+    q=Nodes('lens'); q.n.remove(q.b); e=q.node('Emission'); e.inputs[0].default_value=(*lin(color),1); q.put(q.math('MULTIPLY',q.attr('paint'),k),e.inputs[1]); return q.out(e.outputs[0])
 def torch(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,on=True,power=None,angle=26.,color='#ffe0b4',with_peg=True):
     """an ordinary household torch, dark grey and worn, 0.165 long, hanging lens down by its cord from a wooden clothes-peg.
     The origin is the bar in the notch of the peg; the lens is 0.215 below. joints: swing (x>0 swings the lens toward +Y, y>0 toward -X), roll (z, turns the torch round its own axis).

@@ -10,13 +10,22 @@ def shot_at(t):
     for q in NAMES:
         if S[q]<=t+1e-6: n=q
     return n,t-S[n]
-@functools.lru_cache(64)
+BEST=dict(quick=('quick',),lo=('lo','quick'),hi=('hi','lo','quick'))
+@functools.lru_cache(256)
 def info(q,n):
-    f=f'{B}/shots/lo/{n}.json'; return json.load(open(f)) if os.path.exists(f) else None
+    """what is known about a shot in quality q (a shot that does not exist yet in this quality is shown in the next lower one)"""
+    for d in BEST[q]:
+        f=f'{B}/shots/{"lo" if d=="hi" else d}/{n}.json'
+        if os.path.exists(f) and (d!='hi' or os.path.isdir(f'{B}/shots/hi/{n}')): J=json.load(open(f)); J['dir']=d; return J
+    f=f'{B}/shots/quick/{n}.json'
+    if q=='hi' and os.path.isdir(f'{B}/shots/hi/{n}') and os.path.exists(f): J=json.load(open(f)); J['dir']='hi'; return J
+    return None
 @functools.lru_cache(6)
 def pic(q,n,key):
-    f=f'{B}/shots/{q}/{n}/{key}.jpg'; im=cv2.imread(f) if os.path.exists(f) else None
-    if im is None and q=='hi': im=cv2.imread(f'{B}/shots/lo/{n}/{key}.jpg')
+    im=None
+    for d in BEST[q]:
+        f=f'{B}/shots/{d}/{n}/{key}.jpg'; im=cv2.imread(f) if os.path.exists(f) else None
+        if im is not None: break
     if im is None: im=np.full((480,270,3),40,np.uint8)
     if im.shape[0]!=H: im=cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC)
     return im[...,::-1].copy()
@@ -73,6 +82,8 @@ def frame(q,f):
         if a<=u<a+d: e=(1-(u-a)/d)**2; r=np.random.default_rng(int(u*24)*7+3); dx+=k*e*float(r.uniform(-.6,.6)); dy+=k*e*(1 if int((u-a)*24)%2==0 else -1); z=max(z,1+2.2*k/W)
     if z!=1 or dx or dy: im=cv2.warpAffine(im,np.float32([[z,0,cx*W*(1-z)+dx],[0,z,cy*H*(1-z)+dy]]),(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
     for L in C.get('labels',()): im=label(im,L,u)
+    for a,hold,d in C.get('flash',()):      # a flash gun: white for `hold` seconds, then the picture comes back in d seconds
+        if a<=u<a+hold+d: e=1. if u<a+hold else (1-(u-a-hold)/d)**2; im=(255-(255-im.astype(np.float32))*(1-e)).astype(np.uint8)
     a,b=C.get('fade',(0,0)); e=1.
     if a and u<a: e*=io(u/a)
     if b and u>D[n]-b: e*=io((D[n]-u)/b)

@@ -1,6 +1,6 @@
 """props_kit.py - the machines of the prop box: textures computed from real structures (the path of the yarn, flakes of paint,
 crumpled foil), a few more materials, a cloth press (props_cloth.cpp) and small helpers for seams, turned shapes and floor contact."""
-import ctypes, hashlib, shapely, shapely.ops
+import ctypes, hashlib, inspect, shapely, shapely.ops
 import felt
 from felt import *
 from toys import Puppet, bead, seam, cross
@@ -79,9 +79,10 @@ class Nodes:
         return s.m
     def out(s,shader): s.t.links.new(shader,s.n['Material Output'].inputs[0]); return s.m
 def once(f):
-    """a material is made once per scene and shared"""
+    """a material is made once per scene and shared. Its colour stands in the key as numbers: there the quick preview looks for it"""
+    sig=inspect.signature(f)
     def g(*a,**k):
-        key=(f.__name__,repr(a),repr(sorted(k.items())))
+        b=sig.bind(*a,**k); b.apply_defaults(); c=b.arguments.get('color'); key=(f.__name__,)+((tuple(lin(c)),) if c is not None else ())+(repr(a),repr(sorted(k.items())))
         if key not in felt._M: felt._M[key]=f(*a,**k)
         return felt._M[key]
     g.__doc__=f.__doc__; g.__name__=f.__name__; return g
@@ -295,14 +296,14 @@ def hull(P,k=400):
     from scipy.spatial import ConvexHull
     P=np.asarray(P,float); return P[ConvexHull(P,qhull_options='QJ').vertices]
 @once
-def film(gain=.12,base=.006,rough=.19,haze=.05,scale=5.,crease=.0007,tint='#f3f7f4',shade=.88,bend=1.):
-    """clear plastic film that has been folded and used: transparent, with broken highlights and a little dust. gain, base: how much it mirrors at a flat angle and from the front (low values: fewer speckles from mirrored floors), haze: how milky it is, shade: how much light passes to the floor, bend: above 1 (1.02 .. 1.10) things behind it are seen distorted"""
+def film(gain=.12,base=.006,rough=.19,haze=.05,scale=5.,crease=.0007,tint='#f3f7f4',shade=.88,bend=1.,glint=.30):
+    """clear plastic film that has been folded and used: transparent, with broken highlights and a little dust. gain, base: how much it mirrors at a flat angle and from the front (low values: fewer speckles from mirrored floors), haze: how milky it is, shade: how much light passes to the floor, bend: above 1 (1.05 .. 1.35) things behind it are seen distorted, glint: single facets that flash when they meet the lamp; they come and go while the bag turns"""
     q=Nodes('film'); t,h,m=q.tex('p_crumple',scale,uv=True); a,f,s=q.tex('p_paint',3.,uv=True); n=q.bump(h,crease*5/scale); put=lambda x,i:q.t.links.new(x.outputs[0],i)
     g=q.node('BsdfGlossy'); g.inputs['Color'].default_value=(1,1,1,1); g.inputs['Roughness'].default_value=rough; q.put(n,g.inputs['Normal']); p=q.node('BsdfRefraction' if bend>1 else 'BsdfTransparent'); p.inputs[0].default_value=(*lin(tint),1)
     if bend>1: p.inputs['Roughness'].default_value=0.; p.inputs['IOR'].default_value=bend; q.put(n,p.inputs['Normal'])
     d=q.node('BsdfDiffuse'); d.inputs[0].default_value=(.9,.92,.9,1); u=q.node('BsdfTranslucent'); u.inputs[0].default_value=(.9,.92,.9,1); w=q.node('MixShader'); w.inputs[0].default_value=.5; put(d,w.inputs[1]); put(u,w.inputs[2])
     r=q.node('LayerWeight'); r.inputs['Blend'].default_value=.18; q.put(n,r.inputs['Normal']); x=q.node('MixShader'); q.put(q.math('MULTIPLY',q.math('MULTIPLY_ADD',s,1.6,q.math('MULTIPLY_ADD',a,.5,.7)),haze),x.inputs[0]); put(p,x.inputs[1]); put(w,x.inputs[2])
-    y=q.node('MixShader'); q.put(q.math('MULTIPLY_ADD',r.outputs['Fresnel'],gain,base,clamp=True),y.inputs[0]); put(x,y.inputs[1]); put(g,y.inputs[2])
+    y=q.node('MixShader'); q.put(q.math('MULTIPLY_ADD',q.math('MULTIPLY',q.math('MULTIPLY_ADD',t,8.,-5.1,clamp=True),q.math('MULTIPLY_ADD',s,3.,-.6,clamp=True)),glint,q.math('MULTIPLY_ADD',r.outputs['Fresnel'],gain,base),clamp=True),y.inputs[0]); put(x,y.inputs[1]); put(g,y.inputs[2])
     c=q.node('BsdfTransparent'); c.inputs[0].default_value=(shade,)*3+(1,); z=q.node('MixShader'); q.t.links.new(q.node('LightPath').outputs['Is Shadow Ray'],z.inputs[0]); put(y,z.inputs[1]); put(c,z.inputs[2]); return q.out(z.outputs[0])
 def picture(name,channel=1):
     """one of the texture pictures as an array 0..1 (0 mottling, 1 height, 2 tone)"""

@@ -22,6 +22,10 @@ def _tint(m,memo={}):
         elif x.type=='EMISSION' and 'BSDF_PRINCIPLED' not in ty:
             s=x.inputs[1].default_value if not x.inputs[1].is_linked else next((q.outputs[0].default_value for q in n if q.type=='VALUE'),1.)*.5; glow_=tuple(c*s for c in tuple(x.inputs[0].default_value)[:3]); kind=2 if 'BSDF_TRANSPARENT' in ty else 0; col=col or (0,0,0)
         elif x.type in('BSDF_GLASS','BSDF_REFRACTION'): kind=1
+    if col is None or max(col)<=0 and 'BSDF_PRINCIPLED' in ty:      # materials with their own nodes: the first plain colour that is multiplied or mixed
+        for x in n:
+            v=tuple(x.outputs[0].default_value)[:3] if x.type=='RGB' else next((tuple(i.default_value)[:3] for i in x.inputs if i.type in('VECTOR','RGBA') and not i.is_linked and hasattr(i.default_value,'__len__') and max(tuple(i.default_value)[:3])>0),None) if x.type in('VECT_MATH','MIX') else None
+            if v and max(v)>0: col=tuple(float(c)*.8 for c in v); break
     if kind==0 and 'BSDF_TRANSPARENT' in ty and 'BSDF_PRINCIPLED' in ty: kind=1 if any(x.type=='MIX_SHADER' and not x.inputs[0].is_linked and x.inputs[0].default_value>.3 for x in n) else 0
     memo[m.name]=(col or (.45,.42,.40)),glow_,kind,tr; return memo[m.name]
 class Quick:

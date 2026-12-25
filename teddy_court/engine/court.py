@@ -207,10 +207,10 @@ def _ops(T):
 def _ink(T,dull,name,uv,share=1.,size=.6):
     """colour of a printed cloth: dull tone -> print, by the mood of the light"""
     m,mx,attr,pic,put=_ops(T); g=T.nodes.new('ShaderNodeGroup'); g.node_tree=_mood()
-    return mx(m('MULTIPLY',g.outputs[0],share),lin(dull),pic(printed(name),uv,1/size))
+    return mx(m('MULTIPLY',g.outputs[0],share),lin(dull),lin(name) if name[0]=='#' else pic(printed(name),uv,1/size))
 def fabric(dull,name=None,kind='cloth',scale=None,trans=0.,hem=None,share=1.,bump=None,size=.6,flip=False,sheen=.35,shade=None):
     """cloth that is measured along its own surface (UV in metres), so a pattern stays on it when it moves.
-    dull: its tone in the dark; name: a print; kind: weave (cloth wool knit); trans: how much light shines through; hem: colour of the border (attribute 'hem'); shade: attribute that darkens"""
+    dull: its tone in the dark; name: a print, or the plain colour it has in the light; kind: weave (cloth wool knit); trans: how much light shines through; hem: colour of the border (attribute 'hem'), or two colours (dark, light); shade: attribute that darkens"""
     k=('fabric',dull,name,kind,scale,trans,hem,share,bump,size,flip,sheen,shade)
     if k in _M: return _M[k]
     D=dict(cloth=(6.5,.35,.16,.14),wool=(5.,.55,.35,.22),knit=(6.,.9,.5,.12),wood=(1.1,.12,.75,.3),card=(4.,.2,.16,.14))[kind]; scale=scale or D[0]; bump=D[1] if bump is None else bump
@@ -220,7 +220,7 @@ def fabric(dull,name=None,kind='cloth',scale=None,trans=0.,hem=None,share=1.,bum
     q=n.new('ShaderNodeSeparateColor'); l.new(pic(tex(kind),uv,scale,flip),q.inputs[0]); f=m('MULTIPLY_ADD',q.outputs[0],D[2],1-D[2]*.5); f=m('MULTIPLY_ADD',q.outputs[2],D[3],m('ADD',f,-D[3]*.5))
     if shade: f=m('MULTIPLY',f,attr(shade))
     c=_ink(T,dull,name,uv,share,size) if name else lin(dull)
-    if hem: c=mx(attr('hem'),c,lin(hem))
+    if hem: c=mx(attr('hem'),c,_ink(T,*hem,None) if isinstance(hem,tuple) else lin(hem))
     v=n.new('ShaderNodeVectorMath'); v.operation='SCALE'; put(v,0,c) if hasattr(c,'links') else setattr(v.inputs[0],'default_value',c); l.new(f,v.inputs['Scale']); l.new(v.outputs[0],b.inputs['Base Color'])
     if bump: u=n.new('ShaderNodeBump'); u.inputs['Strength'].default_value=min(1,bump); u.inputs['Distance'].default_value=.06*bump/scale; l.new(q.outputs[1],u.inputs['Height']); l.new(u.outputs[0],b.inputs['Normal'])
     if trans: t=n.new('ShaderNodeBsdfTranslucent'); l.new(v.outputs[0],t.inputs[0]); s=n.new('ShaderNodeMixShader'); s.inputs[0].default_value=trans; l.new(b.outputs[0],s.inputs[1]); l.new(t.outputs[0],s.inputs[2]); l.new(s.outputs[0],n['Material Output'].inputs[0])
@@ -293,15 +293,17 @@ def tower(parent=None,fluff=1.,ds=.0046):
     """the tower as one group: every quilt is an object named quilt0 (bottom) .. quilt7 (top). returns (joint, list of objects)"""
     D=kept('tower',_tower,ds,QUILTS,src=(_fold,_settle,_relief,_sheet)); J=joint(parent,name='tower'); out=[]
     for k,q in enumerate(QUILTS):
-        i=np.flatnonzero(D['q']==k); a,b=i[0],i[-1]+1; F=D['F'][(D['F'][:,0]>=a)&(D['F'][:,0]<b)]-a; h=D['h'][a:b]; M=[fabric(q['dull'],q['name'],q['kind'],hem=mixhex(q['hem'],q['dull'],.35)),fabric(mixhex(q['back'],q['dull'],.45),None,'cloth')]
+        i=np.flatnonzero(D['q']==k); a,b=i[0],i[-1]+1; F=D['F'][(D['F'][:,0]>=a)&(D['F'][:,0]<b)]-a; h=D['h'][a:b]; st=stone(q['dull']); M=[fabric(st,q['name'],q['kind'],hem=(stone(mixhex(q['hem'],q['dull'],.55)),q['hem'])),fabric(stone(mixhex(q['back'],q['dull'],.6)),q['back'],'cloth')]
         o=mesh(f'quilt{k}',D['V'][a:b],F,M[0],J,attrs=dict(hem=np.minimum(h,1)),uv=D['U'][a:b]); o.data.materials.append(M[1]); o.data.polygons.foreach_set('material_index',(h[F].min(1)>1.5).astype(np.int32)); o.data.update(); out.append(o)
-        if q['fluff'] and fluff: j=np.flatnonzero(D['Nq']==k)[:int(q['fluff']*fluff)]; strands(f'quilt{k}_f',D['N'][j],np.linspace(.00021,.00009,3),pile(q['dull'],q['name']),o,D['NU'][j])
+        if q['fluff'] and fluff: j=np.flatnonzero(D['Nq']==k)[:int(q['fluff']*fluff)]; strands(f'quilt{k}_f',D['N'][j],np.linspace(.00021,.00009,3),pile(st,q['name']),o,D['NU'][j])
     strands('stitches',D['S'],.00055,mat('wool','#e9dfca',scale=30.,bump=.2),J)
     mesh('core',*_box((-.35,.775,.01),(.35,1.31,TOP-.05)),mat('wool','#14110f'),J); return J,out
+def stone(h,k=.62): """a colour as it looks in her court: nearly grey"""; g=sum(int(h[i:i+2],16)*w for i,w in ((1,.3),(3,.59),(5,.11))); return mixhex(h,'#%02x%02x%02x'%((int(round(g)),)*3),k)
 def mixhex(a,b,t): return '#%02x%02x%02x'%tuple(int(round(int(a[i:i+2],16)*(1-t)+int(b[i:i+2],16)*t)) for i in (1,3,5))
 def _box(a,b): (x,y,z),(X,Y,Z)=a,b; return [(x,y,z),(X,y,z),(X,Y,z),(x,Y,z),(x,y,Z),(X,y,Z),(X,Y,Z),(x,Y,Z)],[(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]
 
 # ================= the tent: blankets hung over bars, a cloth simulation of our own =================
+FAR=2.12      # how far back the curtain of the imagined court hangs
 EAVE,EZ,RZ,Y0,Y1=.985,.945,1.632,-.80,1.45      # side bars, their height, height of the ridge bar, front and back of the tent
 def bars():
     """the clothes rack that carries the tent: name -> (from, to, radius)"""
@@ -399,6 +401,13 @@ def _tent():
         def start(U,V): X=np.interp(U,u,x); T=top(X)+.03; return np.stack([sd*X,np.full_like(X,yf)-.004*sd,np.maximum(T-V*(T+.0),-.002)],-1)
         pin=[(a,0,(sd*b,yf,top(b)+.014)) for a,b in zip(u,x)]+[(1,v,(sd*EAVE,yf,(top(EAVE)+.03)*(1-v)*.99)) for v in (.34,.70,1.)]+[(a,1.,(sd*b,yf-.012,0.)) for a,b in zip(u[:-1],x[:-1])]; o['front'+k+'_P'],o['front'+k+'_C']=_hang(start,lambda U,V:np.stack([sd*U*W,-(top(np.interp(U,u,x))+.03)*1.020*(1-V)],-1),pin,cap,'front'+k,bend=.12,side=sd,fold=.03,wave=(.10,.24),slab=(1,yf-.070,yf+.070)); pg+=[(*p[2],4) for p in pin[(sd>0):len(u)]]
     o['pegs']=np.array(pg); return {k:v.astype(np.float32) for k,v in o.items()}
+def _curtain():
+    """a heavy curtain, 4 m wide and 2.6 m high, gathered at the top; it hangs behind the tower of the imagined court (stretched to twice its height)"""
+    r=rng('curtain'); H=2.6; x=[-2.]; 
+    while x[-1]<2.: x.append(x[-1]+r.uniform(.050,.078))      # half folds: front, back, front ...
+    x=np.array(x)*2/x[-1]; n=len(x); y=1.555+np.where(np.arange(n)%2,1,-1)*r.uniform(.030,.060,n); u=np.concatenate([[0],np.cumsum(np.hypot(np.diff(x),np.diff(y))*1.10)]); W=u[-1]; u/=W; low=waves('low',7,.35,.9,2); mid=waves('mid',6,.5,1.6,2)
+    def start(U,V): f=np.interp(U,u,np.arange(n)); q=f+.55*V*low(np.stack([U*W*.5,V*.6],-1)); a=np.interp(q,np.arange(n),x); b=1.555-np.cos(np.pi*q)*.045*(1+.35*mid(np.stack([U*W*.5,V],-1))); return np.stack([np.interp(U,u,x)*.6+a*.4,b,H-V*H],-1)
+    P,C=_hang(start,lambda U,V:np.stack([U*W,-V*H],-1),[(a,0,(b,c,H)) for a,b,c in zip(u,x,y)],np.zeros((0,7)),'curtain',cell=.0155,n=(900,700,420),bend=.16,floor=-.02,fold=.004,wave=(.2,.7),slab=(1,1.485,1.640)); return dict(P=P.astype(np.float32),C=C.astype(np.float32))
 def hemmed(P,C,r=.0019,w=.015):
     """a net of cloth with folded hems on all four sides. P (nu,nv,3) shape, C (nu,nv,2) flat cloth -> points, colour places, hem 0..1 (all as nets of the same size)"""
     P,C=np.asarray(P,float),np.asarray(C,float); N=np.cross(np.gradient(P,axis=0),np.gradient(P,axis=1)); N/=np.linalg.norm(N,axis=-1,keepdims=True)+1e-12; h=np.zeros(P.shape[:2]); a=np.radians([50,100,150,180]); 
@@ -518,11 +527,11 @@ def block(parent,loc,rot,color,a=.044): return plank('block',(a,a,a),mat('wood',
 # ================= floor =================
 def _mat():
     """the quilted mat: finer near the plate of light where the camera comes close"""
-    R=relief('quilt'); g=lambda a,b,c,d,f,m:np.concatenate([np.arange(a,c,m),np.arange(c,d,f),np.arange(d,b+m*.5,m)]); x=g(-.945,.945,-.44,.44,.0040,.0085); y=g(-.755,1.425,-.60,.52,.0040,.0085); X,Y=np.meshgrid(x,y,indexing='ij'); b=.088; u,v=(X+Y)/2**.5/b,(X-Y)/2**.5/b; e=np.minimum.reduce([X-x[0],x[-1]-X,Y-y[0],y[-1]-Y]); q=waves('mat',6,.15,.6,2)(np.stack([X,Y],-1)); Z=-.0075*(1-look_up(R,u/4,v/4))*smooth(.018,.045,e)+.0012*q-.0004-.0105*(1-smooth(0,.010,e))+.0010*np.exp(-((e-.012)/.006)**2); V=np.stack([X,Y,Z],-1).reshape(-1,3); T=[]
+    R=relief('quilt'); g=lambda a,b,c,d,f,m:np.concatenate([np.arange(a,c,m),np.arange(c,d,f),np.arange(d,b+m*.5,m)]); x=g(-.945,.945,-.44,.44,.0040,.0085); y=g(-.755,1.425,-.60,.52,.0040,.0085); X,Y=np.meshgrid(x,y,indexing='ij'); b=.088; u,v=(X+Y)/2**.5/b,(X-Y)/2**.5/b; e=np.minimum.reduce([X-x[0],x[-1]-X,Y-y[0],y[-1]-Y]); q=waves('mat',6,.15,.6,2)(np.stack([X,Y],-1)); Z=-.0100*(1-look_up(R,u/4,v/4))*smooth(.018,.045,e)+.0012*q-.0004-.0105*(1-smooth(0,.010,e))+.0010*np.exp(-((e-.012)/.006)**2); V=np.stack([X,Y,Z],-1).reshape(-1,3); T=[]
     for k in range(-26,27):      # running stitches along the seams
         for s in (1,-1):
             t=np.arange(-2.4,2.4,.004); c=k*b*2**.5/2; a=np.stack([t,s*t+c*2],1); m=(np.abs(a[:,0])<.925)&(a[:,1]>-.735)&(a[:,1]<1.405); 
-            if m.sum()>8: a=a[m]; T.append(dashes(np.c_[a,np.full(len(a),-.0066)],np.tile([0,0,1.],(len(a),1)),.0078,.0050,.0012,seed=(k,s)))
+            if m.sum()>8: a=a[m]; T.append(dashes(np.c_[a,np.full(len(a),-.0090)],np.tile([0,0,1.],(len(a),1)),.0078,.0050,.0012,seed=(k,s)))
     return dict(V=V.astype(np.float32),n=np.array(X.shape),h=(1-smooth(.0235,.025,e)).ravel().astype(np.float32),S=np.concatenate(T).astype(np.float32))
 def floor(parent=None):
     """quilted mat (its top is z=0) on wooden boards (z=-0.012)"""
@@ -534,11 +543,11 @@ def floor(parent=None):
         while y<3.4:
             L=r.uniform(1.1,2.1); x0,x1,y0,y1=i*w+.0011,(i+1)*w-.0011,y+.0009,y+L-.0009; c=.0022; o=len(V); V+=[(x0,y0,-.022),(x1,y0,-.022),(x1,y1,-.022),(x0,y1,-.022),(x0,y0,-.012-c),(x1,y0,-.012-c),(x1,y1,-.012-c),(x0,y1,-.012-c),(x0+c,y0+c,-.012),(x1-c,y0+c,-.012),(x1-c,y1-c,-.012),(x0+c,y1-c,-.012)]; F+=[(o+a,o+(a+1)%4,o+4+(a+1)%4,o+4+a) for a in range(4)]+[(o+4+a,o+4+(a+1)%4,o+8+(a+1)%4,o+8+a) for a in range(4)]+[(o+8,o+9,o+10,o+11)]; a,b=r.uniform(0,3,2); U+=[(q[1]+a,q[0]+b) for q in V[o:]]; y+=L
     mesh('boards',V,F,fabric('#6b523d',None,'wood',sheen=0.,scale=1.0),J,smooth=False,uv=U); mesh('under',[(-4,-6,-.021),(4,-6,-.021),(4,4,-.021),(-4,4,-.021)],[(0,1,2,3)],mat('wool','#17100b'),J); return J
-SUN=(.60,3.15,-1.02); WINDOW=(.02-SUN[0]*(5.1+.42)/SUN[1],.30-SUN[2]*(5.1+.42)/SUN[1])      # direction of the morning sun; the window lies where it has to be so that the light falls into the tent
+SUN=(.60,3.15,-1.02); WINDOW=(.02-SUN[0]*(5.1+.42)/SUN[1],2.12)      # direction of the morning sun; the window lies where it has to be so that the light falls into the tent
 def room(parent=None):
     """the living room around the tent: papered walls with a skirting board (no ceiling) and, behind the camera, a window through which the morning sun falls"""
     J=joint(parent,name='room'); y1,x1,h=2.35,2.75,7.; w=fabric('#a79f8c',None,'card',scale=2.,sheen=0.); b=mat('wood','#cfc4b0',scale=1.5,tone=.2)
-    y0,(cx,cz),(ww,wh)=-5.1,WINDOW,(1.55,1.62); X=[-x1,cx-ww/2,cx+ww/2,x1]; Z=[-.02,cz-wh/2,cz+wh/2,16.]; [mesh('wall_s',[(X[i],y0,Z[k]),(X[i+1],y0,Z[k]),(X[i+1],y0,Z[k+1]),(X[i],y0,Z[k+1])],[(3,2,1,0)],w,J,uv=[(X[i],Z[k]),(X[i+1],Z[k]),(X[i+1],Z[k+1]),(X[i],Z[k+1])]) for i in range(3) for k in range(3) if (i,k)!=(1,1)]
+    y0,(cx,cz),(ww,wh)=-5.1,WINDOW,(1.62,2.34); X=[-x1,cx-ww/2,cx+ww/2,x1]; Z=[-.02,cz-wh/2,cz+wh/2,16.]; [mesh('wall_s',[(X[i],y0,Z[k]),(X[i+1],y0,Z[k]),(X[i+1],y0,Z[k+1]),(X[i],y0,Z[k+1])],[(3,2,1,0)],w,J,uv=[(X[i],Z[k]),(X[i+1],Z[k]),(X[i+1],Z[k+1]),(X[i],Z[k+1])]) for i in range(3) for k in range(3) if (i,k)!=(1,1)]
     for i in (-1,0,1): plank('frame',(wh+.08,.05,.05 if i==0 else .07),b,J,(cx+i*ww/2,y0,cz),(0,90,0),.004); plank('frame',(ww+.08,.05,.05 if i==0 else .07),b,J,(cx,y0,cz+i*wh/2+(.18 if i==0 else 0)),(0,0,0),.004)
     for n,A,B in (('n',(-x1,y1),(x1,y1)),('w',(-x1,y0),(-x1,y1)),('e',(x1,y1),(x1,y0))):
         L=math.dist(A,B); h=16. if n=='w' else 7.; o=mesh('wall_'+n,[(*A,-.02),(*B,-.02),(*B,h),(*A,h)],[(0,1,2,3)],w,J,uv=[(0,0),(L,0),(L,h),(0,h)]); o.visible_shadow=o.visible_diffuse=False; m=((A[0]+B[0])/2,(A[1]+B[1])/2); plank('skirt',(L,.018,.085),b,J,(m[0]*(1-.009/x1) if n!='n' else 0,m[1]-(.009 if n=='n' else 0),.030),(0,0,0 if n=='n' else 90),.004)
@@ -566,6 +575,14 @@ def _bars_of_shadow(L,angle,gap,width):
     """turn a spot lamp into a projector of stripes, as if it shone through the bars of the clothes rack"""
     L.use_nodes=True; T=L.node_tree; n,l=T.nodes,T.links; m=_ops(T)[0]; e=next(x for x in n if x.type=='EMISSION'); c=n.new('ShaderNodeTexCoord'); s=n.new('ShaderNodeSeparateXYZ'); l.new(c.outputs['Normal'],s.inputs[0]); z=m('ABSOLUTE',s.outputs[2]); u,v=m('DIVIDE',s.outputs[0],z),m('DIVIDE',s.outputs[1],z); a=math.radians(angle); w=m('ADD',m('MULTIPLY',u,math.cos(a)),m('MULTIPLY',v,math.sin(a))); g=m('FRACT',m('DIVIDE',m('ADD',w,10.),gap)); d=m('ABSOLUTE',m('SUBTRACT',g,.5)); q=m('DIVIDE',m('SUBTRACT',d,width/2),.045); l.new(m('MINIMUM',m('MAXIMUM',q,0.),1.),e.inputs['Strength'])
 
+def only(o,things):
+    """this lamp lights only these objects (and everything that hangs on them)"""
+    c=bpy.data.collections.new(o.name+'_on'); [c.objects.link(x) for x in _family(things)]; o.light_linking.receiver_collection=c
+def through(o,things):
+    """the light of this lamp passes through these objects"""
+    c=bpy.data.collections.new(o.name+'_thr'); [c.objects.link(x) for x in _family(things)]; [setattr(q.light_linking,'link_state','EXCLUDE') for q in c.collection_objects]; o.light_linking.blocker_collection=c
+def _family(things): L=[]; [L.append(x) or L.extend(_family(x.children)) for x in things]; return [x for x in dict.fromkeys(L) if x.type!='EMPTY' and x.type!='LIGHT']
+
 # ================= the whole court =================
 class Court:
     """The set with its lamps. Parts (for hide/show): floor room front left right back roof rack chairs tower table crate gallery torch.
@@ -574,9 +591,10 @@ class Court:
     LIFT=1.60      # how much higher the tower stands when grow(1)
     NAVE=(.45,1.75)      # how much wider and higher the tent is then
     def __init__(s,parent=None,loc=(0,0,0),fluff=1.):
-        s.root=joint(parent,loc,name='court'); s.part={}; s.w=dict(noir=0.,tent=0.,night=0.,morning=0.,stripes=0.,glow=0.); s._g=0.; s._t=None; s._open=(0.,0.); s.L={}; R=s.root; bar=mat('wood',PINE,scale=2.)
+        s.root=joint(parent,loc,name='court'); s.part={}; s.w=dict(noir=0.,tent=0.,night=0.,morning=0.,stripes=0.,glow=0.); s._off=set(); s._g=0.; s._t=None; s._open=(0.,0.); s.L={}; R=s.root; bar=mat('wood',PINE,scale=2.)
         s.part['floor']=[floor(R)]; s.part['room']=[room(R)]
-        s.tent=Tent(R); D=s.tent.D; o=s.tent.o; s.part.update(front=[o['frontL'],o['frontR']],left=[o['wallL']],right=[o['wallR']],back=[o['back']],roof=[o['roofL'],o['roofR']])
+        s.tent=Tent(R); D=s.tent.D; o=s.tent.o; d=kept('curtain',_curtain,src=(_drape,_hang,_double)); n,m=d['P'].shape[:2]; s.drape=mesh('drape',d['P'].reshape(-1,3),grid(n,m),fabric('#56546c',None,'wool',sheen=.5),R,loc=(0,FAR-1.555*1.6,0),scale=(1.32,1.6,3.),uv=d['C'].reshape(-1,2)*[1.32,3])
+        s.part.update(front=[o['frontL'],o['frontR']],left=[o['wallL']],right=[o['wallR']],back=[o['back']],roof=[o['roofL'],o['roofR']])
         s.rack=joint(R,name='rack'); s.part['rack']=[s.rack]; [rod(k,a,b,r,bar,s.rack) for k,(a,b,r) in bars().items()]
         for y,w in ((Y0+.012,'front'),(Y1-.012,'back')):
             for sx in (-1,1): s.part[w]+=[rod('gable',(sx*.012,y,RZ-.004),(sx*EAVE,y,EZ-.004),.0080,bar,s.rack),rod('post',(sx*(EAVE-.004),y,-.004),(sx*(EAVE-.004),y,EZ+.010),.0105,bar,s.rack)]
@@ -596,11 +614,11 @@ class Court:
         s.crate=crate(R,(.52,.22,0),-9.); s.part['crate']=[s.crate]; s.part['gallery']=g=[joint(R,name='gallery')]; G=g[0]
         shoebox(G,(-.845,-.245,0),4,'#7f8c80','#93a093'); shoebox(G,(-.850,-.585,0),86,'#a58e7c','#b7a28e',(.170,.26,.100)); [book(G,(-.655+dx,-.250+dy,z),a,k,sz) for dx,dy,z,a,k,sz in ((0,0,0,3,0,(.19,.235)),(.006,.004,.013,-4,1,(.18,.225)),(-.004,-.002,.026,7,2,(.17,.21)))]
         shoebox(G,(.850,-.215,0),-3,'#8d7c86','#a08f98'); shoebox(G,(.858,-.560,0),-88,'#8f8a72','#a39e86',(.165,.27,.096)); [book(G,(.660+dx,-.200+dy,z),180+a,k,sz) for dx,dy,z,a,k,sz in ((0,0,0,-3,3,(.19,.23)),(-.004,.003,.013,5,4,(.18,.22)))]
-        temple(G,(-.600,-.555,0),24); block(G,(.655,-.415,0),17,'#c99f97'); block(G,(.612,-.440,0),-12,'#93a388'); block(G,(.636,-.428,.044),33,'#dccbab'); block(G,(-.560,.520,0),12,'#8d7ba0'); block(G,(.470,-.120,0),40,'#c08a6e')
+        temple(G,(-.600,-.555,0),24); block(G,(.655,-.415,0),17,'#c99f97'); block(G,(.612,-.440,0),-12,'#93a388'); block(G,(.636,-.428,.044),33,'#dccbab'); block(G,(-.560,.520,0),12,'#8d7ba0'); block(G,(.605,.015,0),40,'#c08a6e')
         s.hook=joint(R,(0,0,0),name='hook'); s.torch=joint(s.hook,(.10,-.150,1.478),name='torch'); aim(s.torch,(0,0,0)); c=plastic('#6d7a70',.55); s.part['torch']=[s.torch]
         lathe('body',[(-.140,.0225),(-.136,.0245),(-.108,.0245),(-.086,.0155),(-.080,.0145),(-.012,.0145),(-.006,.0135),(0,.009)],c,s.torch); lathe('rib',[(-.070,.0150),(-.068,.0158),(-.030,.0158),(-.028,.0150)],plastic('#4d564f',.6),s.torch,seg=30,flutes=15,span=(-.07,-.028),depth=.12); s.lens=ball('lens',(.0215,.0215,.003),glow('#ffe2b0',14.,'lens'),s.torch,(0,0,-.1405),seg=24); pin(s.torch,(0,0,.004),(180,0,0)); _only_camera(s.lens); s.part['torch'].append(pin(s.hook,(.10,-.150,1.500),(0,14,80)))
         s.places=dict(accused=(0,0,0,0),witness=(.52,.22,.18,-40),prosecutor=(-.45,.15,0,50),judge=(0,1.10,TOP,0),left1=(-.655,-.25,.039,60),left2=(-.845,-.245,.112,65),left3=(-.850,-.585,.100,75),right1=(.66,-.20,.026,-60),right2=(.85,-.215,.112,-65),right3=(.858,-.56,.096,-75),bench=(0,.90,TOP+.2165,0))
-        s._lamps(); s.slit(0,0); s.noir(1.)
+        [bpy.app.handlers.render_pre.remove(h) for h in list(bpy.app.handlers.render_pre) if getattr(h,'court',0)]; h=lambda *a:s._follow(); h.court=1; bpy.app.handlers.render_pre.append(h); s._gable=[x for o in s.part['back'] for x in (o,*o.children_recursive)]; s.part['back'].append(s.drape); s._lamps(); s.slit(0,0); s.grow(0.); s.noir(1.)
     # ----- parts -----
     def _all(s,names,f):
         def go(o): f(o); [go(c) for c in o.children]
@@ -608,6 +626,7 @@ class Court:
         return s
     def hide(s,*names,solid=False):
         """make parts invisible for the camera; they still stop and reflect light. solid=True takes them away completely"""
+        if solid: s._off|=set(names)
         def f(o):
             if solid: o.hide_render=True
             o.visible_camera=False
@@ -615,67 +634,78 @@ class Court:
     def show(s,*names):
         """bring parts back (without names: everything)"""
         def f(o): o.hide_render=False; o.visible_camera=True
-        s._all(names,f); s.grow(s._g); return s
+        s._off-=set(names or s.part); s._all(names,f); return s.grow(s._g)
     def slit(s,floor=0.,top=0.):
         """open the two blankets at the front: width of the gap in metres at the floor and at the top (0..1.2)"""
         s._open=(floor,top)
         for k,sd in (('L',-1),('R',1)):
-            P=s.tent.D['front'+k+'_P'].astype(float); C=s.tent.D['front'+k+'_C']; h=np.clip(P[...,2]/1.60,0,1); w=(floor*(1-h)+top*h)/2; x=np.abs(P[...,0]); u=np.clip(x/EAVE,0,1); go=w*(1-u)**1.25; q=1-np.clip(w/EAVE*1.0,0,.92); P[...,0]+=sd*go; m=P[...,1].mean(1,keepdims=True)*0+(Y0-.012); P[...,1]=m+(P[...,1]-m)*(1+.9*(1/np.sqrt(q)-1)*(1-u)); V,_,_=hemmed(P,C); me=s.tent.o['front'+k].data; me.vertices.foreach_set('co',V.astype(np.float32).ravel()); me.update()
+            P=s.tent.D['front'+k+'_P'].astype(float); C=s.tent.D['front'+k+'_C']; h=np.clip(P[...,2]/1.60,0,1); w=(floor*(1-h)+top*h)/2; x=np.abs(P[...,0]); u=np.clip(x/EAVE,0,1); go=(w*(1+.13*waves(('edge',k),3,.35,.8,1)(P[...,2:3]))+.006*waves(('edg2',k),4,.18,.5,1)(P[...,2:3])*smooth(0,.03,w))*(1-u)**1.25; q=1-np.clip(w/EAVE*1.0,0,.92); P[...,0]+=sd*go; m=P[...,1].mean(1,keepdims=True)*0+(Y0-.012); P[...,1]=m+(P[...,1]-m)*(1+.9*(1/np.sqrt(q)-1)*(1-u)); V,_,_=hemmed(P,C); me=s.tent.o['front'+k].data; me.vertices.foreach_set('co',V.astype(np.float32).ravel()); me.update()
         return s
     def grow(s,k):
-        """how the accused sees it: 0 = the real heap of quilts (0.80 high), 1 = a tower (2.40 high): two more heaps rise through the floor, tent and chairs stretch with it"""
+        """how the accused sees it: 0 = the real heap of quilts (0.80 high), 1 = a tower (2.40 high): two more heaps rise through the floor, tent and chairs stretch with it.
+        From 0.4 on a curtain without end hangs behind the judge instead of the gable of the tent, so nobody sees yet what this place really is"""
         s._g=k; s.pile.location.z=s.LIFT*k; s.tent.j.scale=s.rack.scale=(1+s.NAVE[0]*k,1,1+s.NAVE[1]*k); [setattr(c.scale,'z',1+.7*k) for c in s.chairs]
-        for m in s.more: m.hide_render=k<=.001
+        far=k>.4; s.drape.hide_render='back' in s._off or not far
+        for m in s.more: m.hide_render='tower' in s._off or k<=.001
+        for m in s._gable: m.hide_render='back' in s._off or far
         s._place(); return s
     def open_crate(s,on=True): """the witness box with its open side up (the witness stands in it) or down (stands on it)"""; turn(s.crate,x=180 if on else 0); return s
     # ----- light -----
     def _lamps(s):
         R=s.root; l=s.L
         def add(k,g,*a,**q): o=lamp(*a,parent=R,**q); o.visible_camera=False; l[k]=[o,o.data.energy,g]; return o
-        add('spot','noir','SPOT',(0,0,1),power=59.,color='#ffdfb0',size=.012,angle=14,blend=.10); add('spill','noir','SPOT',(0,0,1),power=1.6,color='#ffcf98',size=.05,angle=50,blend=1.); s.beam=beam(R,'#ffd9a0')
-        for k in ('halo','fill'): add(k,'noir','AREA',(0,0,1),power=1.,color=dict(fill='#ffcaa0',halo='#9fb4e6')[k],size=dict(halo=.30,fill=.5)[k])
-        for k in ('rimL','rimR','rimT'): add(k,'noir','SPOT',(0,0,1),power=1.,color='#b3c6f4',size=.04,angle=40,blend=.7)
-        add('rake','noir','SPOT',(0,0,1),power=1.,color='#b4c3ea',size=.03,angle=60,blend=1.); add('rake2','noir','SPOT',(0,0,1),power=1.,color='#a5b5e0',size=.10,angle=60,blend=1.); add('foot','noir','AREA',(0,.12,.03),(0,.70,.16),power=1.3,color='#ffb870',size=.16)
+        add('spot','noir','SPOT',(0,0,1),power=59.,color='#fff1dc',size=.012,angle=14,blend=.10); add('spill','noir','SPOT',(0,0,1),power=1.6,color='#f6ead8',size=.05,angle=50,blend=1.); s.beam=beam(R,'#fff0da')
+        for k in ('halo','fill'): add(k,'noir','AREA',(0,0,1),power=1.,color=dict(fill='#d9d5da',halo='#9fb4e6')[k],size=dict(halo=.30,fill=.5)[k])
+        for k in ('rimL','rimR','rimT'): q=add(k,'noir','SPOT',(0,0,1),power=1.,color='#b3c6f4',size=.04,angle=40,blend=.7).data; q.use_nodes=True; next(x for x in q.node_tree.nodes if x.type=='EMISSION').inputs['Strength'].default_value=12.
+        add('rake','noir','SPOT',(0,0,1),power=1.,color='#b4c3ea',size=.03,angle=60,blend=1.); add('rake2','noir','SPOT',(0,0,1),power=1.,color='#a5b5e0',size=.10,angle=60,blend=1.); add('foot','noir','AREA',(0,.16,.05),(0,.70,.20),power=1.5,color='#e6d3bd',size=.16)
         s.haze=haze(R,(0,1.33,1.3),(1.,.8),'#6f8fd0')
         add('stripes','stripes','SPOT',(-.74,-.66,1.00),(.02,.72,.42),power=95.,color='#c3d2ff',size=.004,angle=58,blend=.25); _bars_of_shadow(l['stripes'][0].data,62.,.066,.46)
         add('lantern','tent','POINT',(.06,-.10,1.28),power=26.,color='#ffd3a0',size=.075); add('soft','tent','AREA',(-.36,-.50,.90),(.05,.55,.42),power=29.,color='#ffe0bd',size=.36); add('back','tent','AREA',(.42,1.16,1.12),(0,.25,.45),power=9.,color='#ffcf9c',size=.30); l['soft'][0].data.spread=math.radians(105); l['back'][0].data.spread=math.radians(95); add('room','tent','AREA',(0,-2.6,2.0),(0,0,.5),power=16.,color='#ffd0a0',size=1.2)
-        add('torch','night','SPOT',(.10,-.15,1.33),(0,0,0),power=46.,color='#ffdcaa',size=.02,angle=78,blend=.75); add('torch2','night','POINT',(.09,-.13,1.30),power=4.2,color='#ffc48a',size=.05); o=add('glow','glow','POINT',(.05,-.05,1.02),power=60.,color='#ffc083',size=.12); c=bpy.data.collections.new('cloths'); [c.objects.link(x) for x in s.tent.o.values()]; o.light_linking.receiver_collection=c; add('moon','night','AREA',(-1.9,-2.6,2.3),(0,-.3,.5),power=7.,color='#8ea6ee',size=1.)
+        add('torch','night','SPOT',(.10,-.15,1.33),(0,0,0),power=46.,color='#eef2ff',size=.02,angle=78,blend=.75); add('torch2','night','POINT',(.09,-.13,1.30),power=4.2,color='#dfe6ff',size=.05); only(add('glow','glow','POINT',(.05,-.05,1.02),power=60.,color='#dbe6ff',size=.12),s.tent.o.values()); only(l['foot'][0],[s.tower]+s.more); only(add('cols','noir','AREA',(0,-.30,.80),(0,.62,.40),power=2.6,color='#aebfe6',size=.22),s.chairs); only(add('veil','noir','AREA',(0,1.4,3.),(0,FAR,3.),power=1.,color='#93aae2',size=.40),[s.drape]); [through(l[k][0],[s.tent.j,s.rack]) for k in l if l[k][2]=='noir']; add('moon','night','AREA',(-1.9,-2.6,2.3),(0,-.3,.5),power=7.,color='#8ea6ee',size=1.)
         add('sun','morning','SUN',(0,0,3),(SUN[0],SUN[1],3+SUN[2]),power=13.,color='#fff0d9',size=.7); add('ray','morning','SPOT',(-.27,-.58,1.06),(.02,.90,1.17),power=80.,color='#fff0d9',size=.010,angle=26,blend=.12); add('sky','morning','AREA',(.25,-.52,.66),(0,.8,.55),power=10.,color='#c3d4f7',size=.6); add('sky2','morning','AREA',(.35,.35,1.28),(0,.3,0),power=1.8,color='#cfdcfa',size=.5)
     def _spot(s,a,b,r):
         """light plate of radius r at b, lamp at a (None: high in the front of the tent)"""
         a=a or s._lamp()
         for k,f in (('spot',1.),('spill',3.1)): o,e,_=s.L[k]; o.location=a; aim(o,b); d=(Vector(b)-Vector(a)).length; o.data.spot_size=2*math.atan(r*f/d); s.L[k][1]=(74. if k=='spot' else 1.9)*d*d
         s.beam.location=a; s.beam.rotation_euler=o.rotation_euler; s.beam.scale=(r,r,d); return s
-    def _lamp(s): """usual place of the spotlight: high in the front, right of the middle"""; g=s._g; return (.22+.78*g,-.60-.06*g,1.38+1.55*g)
+    def _lamp(s): """usual place of the spotlight: high in the front, right of the middle, above the blankets (they let it through)"""; g=s._g; return (.42+.85*g,-1.20-.15*g,2.45+1.75*g)
     def _place(s):
         """put the noir lamps where the height of the tower needs them"""
         g=s._g; h=TOP+s.LIFT*g; z=1+g; s.hook.location.z=1.497*s.NAVE[1]*g; aim(s.torch,(0,0,-1.497*s.NAVE[1]*g)); put=lambda k,a,b,e,sz=None:(setattr(s.L[k][0],'location',a),aim(s.L[k][0],b),s.L[k].__setitem__(1,e))
-        q=.60+.52*g; e=s.rim*(1+1.2*g); put('rimL',(-.24-.20*g,1.33,h+q),(-.13,.99,h+.40+.12*g),60*e); put('rimR',(.24+.20*g,1.33,h+q),(.13,.99,h+.40+.12*g),60*e); put('rimT',(0,1.36,h+q+.12+.12*g),(0,1.02,h+.50+.12*g),45*e); put('halo',(0,1.27,h+.02),(0,1.50,h+.60+.3*g),9*(1+1.5*g)); put('rake',(-.82,.24,h*.74+.22),(.16,.74,h*.70),22*(1+g)); put('rake2',(.44,.02,1.20*z),(0,.72,h*.80),6*z*z); put('fill',(-.42,-1.5,.55),(0,0,.22),1.5)
+        q=.60+.52*g; e=s.rim*(1+1.2*g); put('rimL',(-.24-.20*g,1.33,h+q),(-.13,.99,h+.40+.12*g),5*e); put('rimR',(.24+.20*g,1.33,h+q),(.13,.99,h+.40+.12*g),5*e); put('rimT',(0,1.36,h+q+.12+.12*g),(0,1.02,h+.50+.12*g),3.7*e); put('halo',(0,1.27,h+.02),(0,1.50,h+.60+.3*g),9*(1+1.5*g)); put('rake',(-.82,.24,h*.74+.22),(.16,.74,h*.70),22*(1+g)*s.stone); put('rake2',(.44,.02,1.20*z),(0,.72,h*.80),6*z*z*s.stone); put('fill',(-.42,-1.5,.55),(0,0,.22),1.5); put('cols',(0,-.30,.80*z),(0,.62,.40*z),2.6*z*z)
+        s.L['veil'][1]=30.*g; s._follow()
         s.haze.location=(0,1.33,h+.45+.10*g); s.haze.scale=(1.0+.45*g,1,.75+.45*g); t=s._t
         if t is None: s._spot(*s._aimed)
-        else: s.climb(t)
+        else: s.climb(t,*s._climb)
         s._update()
-    _aimed=(None,(0,0,0),.19)
+    _aimed=(None,(0,0,0),.19); _climb=(None,None,.19)
+    def _follow(s,*_):
+        """the light on the far curtain always lies right behind the judge's head, whatever the camera does (called before every picture)"""
+        try: o=s.L['veil'][0]; c=bpy.context.scene.camera
+        except ReferenceError: return
+        a=s.root.matrix_world.inverted()@(c.matrix_world.translation if c else Vector((0,-2,.15))); b=Vector((0,1.06,s.pile.location.z+TOP+.72)); k=(FAR-a.y)/max(.4,b.y-a.y) if a.y<b.y-.3 else 1.; q=a+(b-a)*k if k>1 else b
+        o.location=(max(-1.2,min(1.2,q.x)),FAR-.74,max(b.z-.3,min(7.,q.z))); aim(o,(o.location.x,FAR,o.location.z))
     def _update(s):
         """strength of all lamps, sky, haze, beam and prints from the weights"""
         w=s.w
         for o,e,g in s.L.values(): p=e*w[g]; o.data.energy=p; o.hide_render=p<1e-4
         W=dict(noir=('#1b2748',.050),tent=('#6a4630',.16),night=('#1e2a4c',.10),morning=('#b9c8e8',.80),stripes=('#1b2748',.0)); c=sum(np.array(lin(a))*k*w[g] for g,(a,k) in W.items()); b=bpy.context.scene.world.node_tree.nodes['Background']; b.inputs[0].default_value=(*[float(x) for x in c],1); b.inputs[1].default_value=1.
-        M=dict(noir=0.,tent=.62,night=.40,morning=1.); set_mood(sum(M[k]*w[k] for k in M)/max(sum(w[k] for k in M),1e-6))
+        M=dict(noir=0.,tent=.70,night=.75,morning=1.); set_mood(sum(M[k]*w[k] for k in M)/max(sum(w[k] for k in M),1e-6))
         s.lens.data.materials[0].node_tree.nodes['Emission'].inputs[1].default_value=6*w['noir']+4*w['tent']+14*w['night']+.05
-        for o,k in ((s.beam,.036*s.air[0]),(s.haze,.20*s.air[1])): v=k*w['noir']; o.data.materials[0].node_tree.nodes['k'].outputs[0].default_value=v; o.hide_render=v<1e-5
+        for o,k in ((s.beam,.036*s.air[0]),(s.haze,.26*s.air[1])): v=k*w['noir']; o.data.materials[0].node_tree.nodes['k'].outputs[0].default_value=v; o.hide_render=v<1e-5
         return s
-    air=(1.,1.); rim=1.; glow_=0.
-    def noir(s,k=1.,spot_to=None,spot_size=None,spot_from=None,beam=None,haze=None,rim=None):
+    air=(1.,1.); rim=1.; stone=1.
+    def noir(s,k=1.,spot_to=None,spot_size=None,spot_from=None,beam=None,haze=None,rim=None,stone=None):
         """hard warm plate of light on the accused, cold rim behind the judge, black around. k: strength; spot_to: point that is lit (default the origin); spot_size: radius of the plate in metres (0.19);
         spot_from: the lamp (default high in the front of the tent); beam, haze: how strongly the light is seen in the air (1 = normal, 0 = clear air);
-        rim: strength of the cold lamps behind the judge (0 when the camera sits in the judge's place)"""
-        s.rim=s.rim if rim is None else rim
+        rim: strength of the cold lamps behind the judge (0 when the camera sits in the judge's place); stone: strength of the raking light on the front of the tower"""
+        s.rim=s.rim if rim is None else rim; s.stone=s.stone if stone is None else stone
         s._aimed=(tuple(spot_from) if spot_from is not None else None,tuple(spot_to) if spot_to is not None else (0,0,0),spot_size or .19); s._t=None; s.air=(s.air[0] if beam is None else beam,s.air[1] if haze is None else haze); s.w['noir']=k; s._place(); return s
-    def climb(s,t,face=None):
-        """0..1: the plate of light leaves the accused, crosses the floor, climbs the tower quilt by quilt and stops on the judge's face. face: the point where it ends (default the seat, 0.33 above the quilts)"""
+    def climb(s,t,face=None,hand=None,size=.19):
+        """0..1: the plate of light leaves the accused, crosses the floor, climbs the tower quilt by quilt and stops on the judge's face. face: the point where it ends (default the seat, 0.33 above the quilts);
+        hand: where the lamp is, if the judge holds it: a point, or two points it moves between (start, end). Default: high in the front, sinking to a place opposite the face; size: radius of the plate"""
         s._t=t=float(min(1,max(0,t))); g=s._g; h=TOP+s.LIFT*g; F=np.array(face if face is not None else (0,1.02,h+.37),float); n=len(QUILTS)*(1+2*(g>.4)); Z=np.cumsum([q['T'] for q in QUILTS]*(1+2*(g>.4))); Z=Z*h/Z[-1]; K=[(0,0,0),(0,.36,0),(0,.66,.05)]+[(0,.655,(Z[i]+(Z[i-1] if i else 0))/2) for i in range(1,n)]+[(0,.70,h+.16),tuple(F)]
-        L=np.array([0,1.1,2.0]+list(2.0+.72*np.arange(1,n))+[2.0+.72*(n-1)+1.1,2.0+.72*(n-1)+2.4]); x=t*L[-1]; i=int(np.clip(np.searchsorted(L,x,side='right')-1,0,len(L)-2)); u=(x-L[i])/(L[i+1]-L[i]); u=u*u*(3-2*u); p=np.array(K[i])*(1-u)+np.array(K[i+1])*u; e=smooth(.25,.95,t); a=np.array(s._lamp())*(1-e)+np.array([.16,-.62,h+.62])*e; s._spot(tuple(a),tuple(p),.19+.05*math.sin(math.pi*min(1,t*1.15))-.02*e); return s._update()
+        L=np.array([0,1.1,2.0]+list(2.0+.72*np.arange(1,n))+[2.0+.72*(n-1)+1.1,2.0+.72*(n-1)+2.4]); x=t*L[-1]; i=int(np.clip(np.searchsorted(L,x,side='right')-1,0,len(L)-2)); u=(x-L[i])/(L[i+1]-L[i]); u=u*u*(3-2*u); p=np.array(K[i])*(1-u)+np.array(K[i+1])*u; e=smooth(.25,.95,t); A,B=(s._lamp(),(.16,-.62,h+.62)) if hand is None else (hand if hasattr(hand[0],'__len__') else (hand,hand)); a=np.array(A,float)*(1-e)+np.array(B,float)*e; s._climb=(face,hand,size); s._spot(tuple(a),tuple(p),size+.05*math.sin(math.pi*min(1,t*1.15))-.02*e); return s._update()
     def stripes(s,on=1.): """hard diagonal bars of shadow and light over the tower, as if a lamp shone through the clothes rack. on: strength 0..1"""; s.w['stripes']=float(on); return s._update()
     def tent(s,k=1.): """the lamp opens: warm soft light, everything can be read. k: strength"""; s.w['tent']=float(k); return s._update()
     def night(s,k=1.,glow=0.): """the torch alone lights the tent. k: strength; glow: the blankets shine like a lantern (for pictures from outside)"""; s.w['night']=float(k); s.w['glow']=float(glow); return s._update()

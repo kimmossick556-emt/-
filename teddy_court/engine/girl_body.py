@@ -386,12 +386,13 @@ def between(A,B,t):
         else: x=Euler(a[3:]).to_quaternion(); y=Euler(b[3:]).to_quaternion(); q[k]=np.r_[a[:3]+(b[:3]-a[:3])*t,tuple(x.slerp(y,t).to_euler('XYZ',Euler(a[3:])))]
     return q
 _GIRLS=[]
-def _follow(*_):
+def _follow(*_,photo=False):
     """Blender calls this whenever something has moved and before every picture: the clothes of every girl follow her"""
     for g in _GIRLS[:]:
         try: g.root.name
         except ReferenceError: _GIRLS.remove(g); continue
-        if g.home is not None and g.away is None and not g.busy: g.drape()
+        if (g.home is not None or photo) and g.away is None and not g.busy: g.drape()
+def _photo(*_): _follow(photo=True)
 class Girl(Puppet):
     """see girl()"""
     def __init__(s,head=None,parent=None,loc=(0,0,0),rot=(0,0,0),coat=True,scarf=True):
@@ -400,15 +401,15 @@ class Girl(Puppet):
             if k in LIMBS:
                 for m,a in SIDES: s.joint(k+a,p+a if p in LIMBS else p,(l[0]*m,l[1],l[2]))
             else: s.joint(k,p,l)
-        s.solids=[('floor',0.)]; s.slide=[0.,0.]; s.g={}; s.kind={}; s.book={}; s.ice={}; s.home=s.base=s.last=s.away=None; s.busy=s.frozen=False
-        b=s.state(); 
+        s.solids=[('floor',0.)]; s.slide=[0.,0.]; s.g={}; s.kind={}; s.claw={}; s.book={}; s.ice={}; s.home=s.base=s.last=s.away=None; s.busy=s.frozen=False
+        b=s.state()
         for m,a in SIDES: b['arm'+a][4]=-m*math.radians(LIFT); b['thigh'+a][4]=-m*math.radians(SPREAD)
         b['root'][:]=0; s.bind=b; s.MB=s.frames(b,home=True); s._skin(); s.head=(head or plain_head)(s.j['neck']); s._measure(); s._pyjamas()
         if coat: s._coat()
         if scarf: s._scarf()
         s.hand('L','relaxed').hand('R','relaxed').toes('L',0).toes('R',0); _GIRLS.append(s)
-        for h in (bpy.app.handlers.depsgraph_update_post,bpy.app.handlers.render_pre):
-            if _follow not in h: h.append(_follow)
+        for h,f in ((bpy.app.handlers.depsgraph_update_post,_follow),(bpy.app.handlers.render_pre,_photo)):
+            if f not in h: h.append(f)
     def joint(s,k,parent='root',loc=(0,0,0),rot=(0,0,0)): s.up[k]=parent; return super().joint(k,parent,loc,rot)
     # ---- poses as numbers, so that the cloth can travel from one to the next
     def state(s):
@@ -422,12 +423,12 @@ class Girl(Puppet):
         return s
     def tween(s,a,b,t):
         """the pose between a and b, t: 0..1 (beyond: overshoot is cut off). a, b: names of poses for take() or what state() has returned. The root stays where it is; the hands change at the middle"""
-        A,B=(s._known(x) if isinstance(x,str) else (x,None) for x in (a,b)); s.set(between(A[0],B[0],float(max(0,min(1,t))))); K=(A if t<.5 else B)[1]
-        v=list(s.slide); [s.hand(sd,k) for sd,k in (K or {}).items()]; s.slide=v; return s
+        A,B=(s._known(x) if isinstance(x,str) else (x,{},{}) for x in (a,b)); s.set(between(A[0],B[0],float(max(0,min(1,t))))); v=list(s.slide); _,K,C=A if t<.5 else B
+        [s.hand(sd,k) for sd,k in K.items()]; [s.toes(sd,k) for sd,k in C.items()]; s.slide=v; return s
     def _known(s,name):
         """a pose from take() as numbers, without touching her"""
         if name not in s.book:
-            q,k,h=s.state(),dict(s.kind),s.home; s.home=h or {}; s.take(name); s.book[name]=(s.state(),dict(s.kind)); s.home=h; s.set(q); [s.hand(a,v) for a,v in k.items()]
+            q,k,c,h=s.state(),dict(s.kind),dict(s.claw),s.home; s.home=h or {}; s.take(name); s.book[name]=(s.state(),dict(s.kind),dict(s.claw)); s.home=h; [s.hand(a,v) for a,v in k.items()]; [s.toes(a,v) for a,v in c.items()]; s.set(q)
         return s.book[name]
     def frames(s,q,home=False):
         """world matrix of every joint for the pose q (home: without the place of the root)"""
@@ -517,6 +518,7 @@ class Girl(Puppet):
         return s
     def toes(s,side,v):
         """the foot has three sets of toes: 0 = resting, .5 = tense, 1 = clawed into the ground"""
+        s.claw[side]=float(v)
         for k,w in zip(TOES,(0,.5,1)): s._see(s.p['foot'+side+k],abs(v-w)<=.25 or (w==1 and v>1))
         return s
     def _see(s,o,on):
@@ -598,22 +600,22 @@ class Girl(Puppet):
     def clasp(s,toy,half=.080,high=.105,far=0.,sides='LR',sleeve=.75):
         """her hands take a toy at both sides and stay there wherever it goes: move the toy, then call clasp(toy) again. toy: a puppet or an object. half: from the middle of the toy to the palms, high: height of the hands over its origin,
         far: metres that the hands are already (or still) away from it, sides: which hands, sleeve: how far the sleeves are pushed back"""
-        bpy.context.view_layer.update(); o=getattr(toy,'root',toy); W=s.frames(s.state()); R=W['root']; I=np.linalg.inv(R); p=put(I,np.array(world_of(o))[:3,3]); c=put(I,W['chest'][:3,3]); u=unit((p-c)*[1,1,0]); v=np.array([-u[1],u[0],0])
+        o=getattr(toy,'root',toy); W=s.frames(s.state()); R=W['root']; I=np.linalg.inv(R); p=put(I,np.array(world_of(o))[:3,3]); c=put(I,W['chest'][:3,3]); u=unit((p-c)*[1,1,0]); v=np.array([-u[1],u[0],0])
         for m,a in SIDES:
             if a in sides: w=v*m; q=p+w*(half+.012+far)+np.array([0,0,high])-u*.040; f=(u*1.-w*.10+[0,0,-.10])*[m,1,1]; s.hand(a,'relaxed').sleeve(a,sleeve).reach(a,q,elbow=(1,.25,-.45),fingers=f,palm=(-w)*[m,1,1],at='root')
         return s
-    def satchel(s,B,loc=(0,0,.075)):
+    def satchel(s,B,loc=(0,-.020,.072),rot=(5,0,0)):
         """puts the backpack B = props.backpack('worn') on her back: it hangs at the joint pack; its own stiff straps are replaced by straps that are sewn on to the coat and follow every fold. Call it once, before settle()"""
-        r=B.root; r.parent=s.j['pack']; r.matrix_parent_inverse=Matrix(); r.location=loc; r.rotation_euler=(0,0,0)
+        r=B.root; r.parent=s.j['pack']; r.matrix_parent_inverse=Matrix(); r.location=loc; r.rotation_euler=[math.radians(v) for v in rot]
         for k in ('strapL','strapR'): s._see(B.p[k],False)
-        s.straps(); s.solids=[*s.solids,('slab',s.j['pack'],(loc[0],.058+loc[1],loc[2]-.030),(.098,.052,.128),.035)]; s.home is None or s._mark(s.home); s.p['satchel']=B; return s
-    def straps(s,color='#7fc4ea',wide=.032,half=.070,over=.128,top=.085,low=-.080):
+        s.straps(); s.solids=[*s.solids,('slab',r,(0,.060,-.030),(.098,.050,.126),.035)]; s.home is None or s._mark(s.home); s.p['satchel']=B; return s
+    def straps(s,color='#7fc4ea',wide=.032,half=.056,over=.128,top=.098,low=-.070):
         """two padded straps of a backpack, sewn on to the outermost garment so that they follow every fold; call it once, before settle(). half, over: distance of the straps from the middle at the backpack and on the shoulder,
         top, low: height of their ends on the back, measured from the joint pack. returns the two straps"""
         k='coat' if 'coat' in s.g and s.g['coat']['on'] else 'top'; g=s.g[k]; S,C=g['S'],g['C']; X=C.X; zp=put(s.MB['pack'],(0,0,0))[2]; out=[]; B=C.grid['back']; nB=B.shape[1]-1; q=np.linspace(-1,1,7); m_=fabric('cloth',color,7.,bump=.6,tone=.35,sheen=.35); row=lambda G,z,c:float(np.interp(z,X[G[:,int(c)],2],np.arange(len(G))));
         for m,a in SIDES:
             F=C.grid['front'+a]; R=len(F)-1; b=B if m>0 else B[:,::-1]; at_=lambda G,r,x:float(np.interp(-x,-np.abs(X[G[int(round(r)),:G.shape[1] if G is F else nB//2+1],0]),np.arange(G.shape[1] if G is F else nB//2+1))); r0=row(b,zp+top,8); lo=row(F,zp+low,2); I=[];W=[]
-            t=np.linspace(0,1,9); rb=r0+(R-r0)*t; cb=np.array([at_(b,r,half+(over-half)*float(step(-.2,1.1,u))) for r,u in zip(rb,t)]); t=np.linspace(0,1,24); rf=R+(lo-R)*t; cf=np.array([at_(F,r,over+.010*u) for r,u in zip(rf,t)])*(1-step(.42,1.02,t)); un=np.array([(lo-i*.35,i*1.2) for i in range(0,8)])
+            t=np.linspace(0,1,9); rb=r0+(R-r0)*t; cb=np.array([at_(b,r,half+(over-half)*float(step(-.2,1.1,u))) for r,u in zip(rb,t)]); t=np.linspace(0,1,24); rf=R+(lo-R)*t; cf=np.array([at_(F,r,over+.010*u) for r,u in zip(rf,t)])*(1-step(.42,1.02,t)); rl=row(b,zp+low-.012,16); un=np.array([(lo+(rl-lo)*u,at_(b,rl,.084)*u) for u in np.linspace(0,1,14)])
             sm=lambda r,c:bez(np.stack([r,c,0*r],1)[np.linspace(0,len(r)-1,6).astype(int)],len(r))[:,:2]; back=lambda L:np.stack([L[:,0],L[:,1] if m>0 else nB-L[:,1]],1); lines=[('back',back(sm(rb,cb))),('front'+a,sm(rf,cf)),('back',back(un))]
             for n,L in lines:
                 G=C.grid[n]; T=np.gradient(L,axis=0); ri=np.clip(L[:,0].astype(int),0,len(G)-2); ci=np.clip(L[:,1].astype(int),0,G.shape[1]-2); hr=np.linalg.norm(X[G[ri+1,ci]]-X[G[ri,ci]],axis=1); hc=np.linalg.norm(X[G[ri,ci+1]]-X[G[ri,ci]],axis=1)+1e-6; t=unit(np.stack([T[:,0]*hr,T[:,1]*hc],1)); sd=m if n=='back' else -1; w_=q[None]*wide/2; ids,w=S.spots(n,L[:,:1]-t[:,1:]*w_/hr[:,None]*sd,L[:,1:]+t[:,:1]*w_/hc[:,None]*sd); I.append(ids); W.append(w)
@@ -690,13 +692,13 @@ class Girl(Puppet):
         P=np.vstack(P); P=P[P[:,2]>.11]; a,b=np.percentile(P[:,1],[.2,99.8]); s.skull=((0,(a+b)/2,.145),(np.percentile(np.abs(P[:,0]),99.7)+.004,(b-a)/2+.004,P[:,2].max()-.145+.004))
     def _skin(s):
         w=mat('wool',SKIN,scale=8.,blush=.55,blushc='#d0705a',sheen=.45)
-        s.add('neck',felt_part('neck',(bone,(0,.004,.120),(0,-.002,.222),.034,.0265),w,.005,s.j['chest'],fuzz=(900,.0035),seed=50))
+        s.add('neck',felt_part('neck',(bone,(0,.004,.120),(0,-.002,.222),.034,.0265),w,.005,s.j['chest'],fuzz=(500,.0035),seed=50))
         no=(0,0); s.add('trunk',felt_part('trunk',(chest_shape,),w,.008,s.j['chest'],fuzz=no)); s.add('belly',felt_part('belly',(belly_shape,),w,.010,s.j['hips'],fuzz=no))
         for m,a in SIDES:
-            q=np.array([m,1,1.]); s.add('arm'+a,felt_part('arm',(bone,(0,0,0),(0,0,-.145),.0225,.0175),w,.006,s.j['arm'+a],fuzz=no)); s.add('fore'+a,felt_part('fore',(bone,(0,0,0),(0,0,-.137),.0175,.0128),w,.0045,s.j['fore'+a],fuzz=(700,.0032),seed=51,keep=lambda P:P[:,2]<-.085)); s.add('thigh'+a,felt_part('thigh',(bone,(0,0,0),(0,0,-.205),.038,.028),w,.009,s.j['thigh'+a],fuzz=no))
-            s.add('shin'+a,felt_part('shin',(calf_shape,),w,.0045,s.j['shin'+a],fuzz=(1200,.0034),seed=53,keep=lambda P:P[:,2]<-.09))
-            for k,v in zip(TOES,(0.,.55,1.)): s.add('foot'+a+k,felt_part('foot',(foot_shape,v),w,.0021,s.j['foot'+a],np.diag(q),fuzz=(3000,.0030),seed=55,blush=foot_blush))
-            for k in HANDS: R=np.array([[0,-m,0],[-1,0,0],[0,0,-1.]]); s.add(f'hand{a}_{k}',felt_part('hand',(hand_shape,k),w,.0015,s.j['hand'+a],R,fuzz=(1300,.0024),seed=57,blush=lambda P:.75*step(.058,.076,P[:,2])+.35*step(.024,.034,P[:,0])))
+            q=np.array([m,1,1.]); s.add('arm'+a,felt_part('arm',(bone,(0,0,0),(0,0,-.145),.0225,.0175),w,.006,s.j['arm'+a],fuzz=no)); s.add('fore'+a,felt_part('fore',(bone,(0,0,0),(0,0,-.137),.0175,.0128),w,.0045,s.j['fore'+a],fuzz=(600,.0032),seed=51,keep=lambda P:P[:,2]<-.085)); s.add('thigh'+a,felt_part('thigh',(bone,(0,0,0),(0,0,-.205),.038,.028),w,.009,s.j['thigh'+a],fuzz=no))
+            s.add('shin'+a,felt_part('shin',(calf_shape,),w,.0045,s.j['shin'+a],fuzz=(800,.0034),seed=53,keep=lambda P:P[:,2]<-.09))
+            for k,v in zip(TOES,(0.,.55,1.)): s.add('foot'+a+k,felt_part('foot',(foot_shape,v),w,.0021,s.j['foot'+a],np.diag(q),fuzz=(2000,.0030),seed=55,blush=foot_blush))
+            for k in HANDS: R=np.array([[0,-m,0],[-1,0,0],[0,0,-1.]]); s.add(f'hand{a}_{k}',felt_part('hand',(hand_shape,k),w,.0015,s.j['hand'+a],R,fuzz=(900,.0024),seed=57,blush=lambda P:.75*step(.058,.076,P[:,2])+.35*step(.024,.034,P[:,0])))
             s.joint('grip'+a,'hand'+a,(-m*.0220,0,-.0405))      # middle of the stick in the closed hand; the stick lies along Y, -Y is the side of the thumb
     # ---- the clothes
     def _hang(s,C,**k):
@@ -709,7 +711,7 @@ class Girl(Puppet):
         T=Cloth('trousers'); g=trousers(T,h,waist=(.515,.092,.078,.078),crotch=(.425,.108,.088,.092),fork=.376,legs=[(.425,.066),(.36,.062),(.25,.055),(.105,.050)],spread=SPREAD); T.finish(bend=500,shear=40); s._hang(T)
         k=np.zeros(T.m); k[T.grid['hipL'][-1]]=k[T.grid['hipR'][-1]]=.3; i=np.nonzero(k)[0]; S=Surface(T,s.root,.0016,[f,plain],inside=[1,1]); R,M=[x-1 for x in T.pn['legL']['G'].shape]; q=np.argmin(np.abs(np.linspace(-.7*np.pi,0,g['mo']//2+1)+.5*np.pi))
         for a in 'LR': S.stitch('leg'+a,[(R-1.6,0),(R-1.6,M)],yarn,*fine,seed=3); S.cord('leg'+a,[(R-.02,0),(R-.02,M)],SPRIG,.0014,.1)
-        S.patch('mend','legR',20.2,14.6,q-3.4,q+4.2,fabric('cloth','#aab39b',11.,bump=.4,tone=.35,sheen=.4),slant=1.5,yarn='#5d4636',every=(.0068,.0040,.0009)); S.fuzz(3500,.0030,.00010,fz,1); S.finish(); s._wear('trousers',T,S,(i,k[i],('hips',),np.ones((len(i),1)),T.X[i]),mu=.15)
+        S.patch('mend','legR',20.2,14.6,q-3.4,q+4.2,fabric('cloth','#aab39b',11.,bump=.4,tone=.35,sheen=.4),slant=1.5,yarn='#5d4636',every=(.0068,.0040,.0009)); S.fuzz(2800,.0031,.00011,fz,1); S.finish(); s._wear('trousers',T,S,(i,k[i],('hips',),np.ones((len(i),1)),T.X[i]),mu=.15)
         J=Cloth('top'); g=jacket(J,h,neck=(.050,.800,(-.047,.766),(.040,.803)),S=(.124,.777),U=(.126,.640),bf=.092,bb=.082,armh=.044,hem=(.405,.136,.118,.108),waist=(.53,.124,.102,.092),sleeve=(math.radians(LIFT),.236,.047,.037),fold=lambda a,t:.009*(1-t)*np.sin(a*9+1.)); a,b=g['FL'],g['FR']; J.sew(a[:,-1],b[:,-1],a[:,-2],b[:,-2]); J.finish(bend=500,shear=40); s._hang(J)
         X=J.X; k=.05*step(.035,.0,np.abs(X[:,2]-.790))*step(.115,.085,np.abs(X[:,0])); i=np.nonzero(k>.002)[0]; S=Surface(J,s.root,.0016,[f,plain],inside=[1,1]); R,F=[x-1 for x in g['FL'].shape]; Bc=g['B'].shape[1]-1; n=J.pn['sleeveL']['G'].shape; ns,nl=g['ns'],g['nl']
         for a in 'LR': S.stitch('sleeve'+a,[(n[0]-2.7,0),(n[0]-2.7,n[1]-1)],yarn,*fine,seed=5); S.cord('sleeve'+a,[(n[0]-1.02,0),(n[0]-1.02,n[1]-1)],SPRIG,.0013,.1); S.stitch('front'+a,[(1.4,0),(1.4,F)],yarn,*fine,seed=6)
@@ -720,7 +722,7 @@ class Girl(Puppet):
         for p_,cs in (('frontL',np.linspace(F-.35,ns,13)),('back',np.linspace(ns,Bc-ns,27)[1:-1]),('frontR',np.linspace(ns,F-.35,13))):
             for c in cs: u=step(ns+3,F,c) if p_!='back' else 0.; w_=.033+.010*u; st.append(S.spots(p_,R-q*w_/h,c-q*1.9*step(F-2.2,F-.3,c) if p_!='back' else c+0*q))
         ids,w=np.stack([a for a,_ in st],1),np.stack([b for _,b in st],1); z=np.interp(q,[0,.2,.5,1],[.0002,.0046,.0034,.0026]); z=np.tile(z[:,None],(1,len(st))); z[:,[0,-1]]*=.8; S.cover('collar_',ids,w,f,z,(.02,.03),flip=False); e=np.r_[[(i_,0) for i_ in range(7)],[(6,j_) for j_ in range(1,len(st))],[(i_,len(st)-1) for i_ in range(5,-1,-1)]].astype(int); S._sew((SPRIG,.0012,8),ids[e[:,0],e[:,1]][None],w[e[:,0],e[:,1]][None],z[e[:,0],e[:,1]][None],1)
-        S.fuzz(5000,.0030,.00010,fz,2); S.finish(); J.vm[J.grid['sleeveL'][4:]]=0x3ffff; J.vm[J.grid['sleeveR'][4:]]=0x6ffff; s._wear('top',J,S,(i,k[i],('chest',),np.ones((len(i),1)),X[i]),over=('trousers',))
+        S.fuzz(3700,.0031,.00011,fz,2); S.finish(); J.vm[J.grid['sleeveL'][4:]]=0x3ffff; J.vm[J.grid['sleeveR'][4:]]=0x6ffff; s._wear('top',J,S,(i,k[i],('chest',),np.ones((len(i),1)),X[i]),over=('trousers',))
     def _coat(s):
         h=.012; th=math.radians(LIFT); w=fabric('wool',COAT,5.5,bump=.75,tone=.5,mottle=.35,sheen=.6,tint='#949aa8',rough=.9); li=fabric('cloth',LINING,8.,bump=.2,tone=.25,sheen=.3,rough=.7)
         fold=lambda a,t:.048*(1-t)**1.1*(np.sin(a*8+.6)+.45*np.sin(a*13+2.))*step(.25,.7,np.abs(a))
@@ -728,7 +730,7 @@ class Girl(Puppet):
         foot=int(np.argmin(np.abs(g['P']['FL'][:,-1,2]-.45))); turned_up(C,g,h,foot,8,lapel=.082,stand=.098,lean=.62); C.pn['collar']['part']=1; C.finish(bend=110,shear=30); s._hang(C)
         X=C.X; d=np.abs(X[:,2]-.793)+np.maximum(0,np.abs(X[:,1])-.03)*.6; k=.25*step(.10,.02,d)*step(.322,.278,np.abs(X[:,0])); c=C.grid['collar']; k[c.ravel()]=np.maximum(k[c.ravel()],.02*step(.60,.76,X[c.ravel(),2])); k[c[0]]=np.maximum(k[c[0]],.12*step(.60,.76,X[c[0],2])); i=np.nonzero(k>.002)[0]; u=step(.05,.13,np.abs(X[i,0])); W=np.stack([1-u,u*(X[i,0]>0),u*(X[i,0]<=0)],1)
         N=normals(X,C.Q); o=unit(X*[1,1,0]-[0,.02,0]); sg=np.ones(C.m); cc=np.setdiff1d(c.ravel(),c[0]); sg[cc]=np.where((N[cc]*o[cc]).sum(1)<0,-1,1); worn=np.zeros(C.fn); S=Surface(C,s.root,.0042,[w,w,li],inside=[2,1])
-        S.fuzz(26000,.0052,.00013,fibre('#202026',.6,.3),11,lay=-.9,spread=.45); n=C.pn['sleeveL']['G'].shape; R=g['FL'].shape[0]-1; F=g['FL'].shape[1]-1; Bc=g['B'].shape[1]-1; K=C.pn['collar']['G'].shape
+        S.fuzz(17000,.0058,.00016,fibre('#202026',.6,.3),11,lay=-.9,spread=.45); n=C.pn['sleeveL']['G'].shape; R=g['FL'].shape[0]-1; F=g['FL'].shape[1]-1; Bc=g['B'].shape[1]-1; K=C.pn['collar']['G'].shape
         for a in 'LR': S.stitch('sleeve'+a,[(n[0]-2.6,0),(n[0]-2.6,n[1]-1)],'#4a4a54',.0075,.0055,.0009,seed=21); S.stitch('front'+a,[(1.6,1),(1.6,F-.9),(foot,F-.9)],'#4a4a54',.0075,.0055,.0009,seed=22)
         S.stitch('back',[(1.6,0),(1.6,Bc)],'#4a4a54',.0075,.0055,.0009,seed=23); S.stitch('collar',[(1.,2),(K[0]-1.8,8),(K[0]-1.8,K[1]-9),(1.,K[1]-3)],'#4a4a54',.0075,.0055,.0009,seed=24,side=-1)
         fl=dict(yarn='#4a4a54',every=(.0070,.0055,.0009)); rw=lambda z:int(np.argmin(np.abs(g['P']['FL'][:,F//2,2]-z))); r=rw(.345)
@@ -749,9 +751,10 @@ class Girl(Puppet):
             z=O[2]-.130-(a-.40); x=.152-.026*step(.38,.56,a)+(w-.5)*.165; y=-.085-.095*step(.36,.52,a)+.010*np.sin(w*4*np.pi+.8); ch=np.stack([x,y+0*x,z+0*x],1); b=step(.23,.42,a); P[i]=(hd*(1-b)+ch*b)*[k if k else 1,1,1]
         l=(np.arange(n+1)-n/2)*L/n; rest=np.stack(np.broadcast_arrays((w*W)[None],l[:,None],0.),-1); C=Cloth('scarf'); G=C.panel('scarf',P,rest[...,:2],bones=('neck','chest'),rest=rest,flip=False); k=6; q=np.arange(k+1)[:,None,None]*np.array([0,0,-.0115])
         for e,i in (('A',0),('B',n)): f=C.panel('fringe'+e,P[i][None]+q,bones=('neck','chest'),loose=True); C.sew(f[0],G[i])
-        C.finish(bend=420,shear=16,levels=2); s._hang(C); lv=np.zeros(C.fn); ct=np.bincount(C.fq.ravel(),minlength=C.fn); lv=np.bincount(C.fq.ravel(),C.fu[...,1].ravel(),C.fn)/np.maximum(ct,1); wv=np.bincount(C.fq.ravel(),C.fu[...,0].ravel(),C.fn)/np.maximum(ct,1)/W
+        C.finish(bend=420,shear=16,levels=2); s._hang(C); at=np.full((C.m,2),9.); at[C.grid['scarf'].ravel()]=rest[...,:2].reshape(-1,2); A,B=at[C.e[:,0]],at[C.e[:,1]]; u,v=((A+B)/2).T; tt=np.radians(-43+82*u/W)      # shaped over the head like a cap: the edges are gathered, so they do not flute
+        C.el*=1-(1-np.cos(tt))*.92*step(.31,.20,np.abs(v))*((A-B)[:,1]/np.maximum(np.linalg.norm(A-B,axis=1),1e-6))**2*(np.abs(v)<1); lv=np.zeros(C.fn); ct=np.bincount(C.fq.ravel(),minlength=C.fn); lv=np.bincount(C.fq.ravel(),C.fu[...,1].ravel(),C.fn)/np.maximum(ct,1); wv=np.bincount(C.fq.ravel(),C.fu[...,0].ravel(),C.fn)/np.maximum(ct,1)/W
         rl=.0030*(1+np.cos(2*np.pi*lv/.0272+.35*np.sin(wv*7+lv*9)))*step(L/2,L/2-.02,np.abs(lv)); kn=fabric('girl_knit',RED,1/.112,bump=.75,tone=.55,mottle=.25,sheen=.55,rough=.95); S=Surface(C,s.root,.0046,[kn],relief=rl)
-        S.fuzz(8000,.0062,.00013,fibre('#b8303a',.35,.3),41,lay=-.3,spread=.8,lift=.7); S.fringe('fringeA',RED,seed=1); S.fringe('fringeB',RED,seed=2); C.vm[C.X[:,2]<O[2]-.16]=0x2ffff; i=G[np.abs(l)<.045].ravel(); s._wear('scarf',C,S,(i,np.full(len(i),.10),('neck',),np.ones((len(i),1)),C.X[i]),gap=.0062,apart=.0085,reach=.024,d=.0105,over=('top','coat'),head=True,mu=.55)
+        S.fuzz(6000,.0064,.00015,fibre('#b8303a',.35,.3),41,lay=-.3,spread=.8,lift=.7); S.fringe('fringeA',RED,seed=1); S.fringe('fringeB',RED,seed=2); C.vm[C.X[:,2]<O[2]-.16]=0x2ffff; i=G[np.abs(l)<.045].ravel(); s._wear('scarf',C,S,(i,np.full(len(i),.10),('neck',),np.ones((len(i),1)),C.X[i]),gap=.0062,apart=.0085,reach=.024,d=.0105,over=('top','coat'),head=True,mu=.55)
 def soft(toy):
     """what a toy of the workshop (bear) looks like to the clothes: things for around()"""
     return [('ball',toy.j['hips'],(0,0,.085),(.080,.072,.085)),('ball',toy.j['head'],(0,0,.062),(.094,.084,.082))]

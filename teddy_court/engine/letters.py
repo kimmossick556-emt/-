@@ -32,6 +32,9 @@ def glyph(font,size,thick,c):
 def cues():
     """[(start, end, id, shot)]"""
     o=[[S[n]+a-.04,S[n]+a+L[i]['dur']+HOLD,i,n] for n,_,c in timeline.TL for i,a in c if i!='m3']; o.sort()
+    for c in o:      # the writing leaves with the picture in which it was spoken
+        e=S[c[3]]+D[c[3]]
+        if c[0]+.04+L[c[2]]['dur']<=e+.05: c[1]=min(c[1],e)
     for a,b in zip(o[:-1],o[1:]): a[1]=min(a[1],b[0]-.05)
     return o
 MIX=dict(p7=(2.45,3.35),j3=(.16,.17))      # here the mask falls: letter after letter turns into her handwriting (seconds inside the line)
