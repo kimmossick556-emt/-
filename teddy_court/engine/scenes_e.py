@@ -26,7 +26,7 @@ def her(pose='together',loc=(0,0,0),pack=False,**k):
     G.take(pose); return G
 class open(Shot):
     """she lets go of the torch. It rolls and shows what the court is made of"""
-    grade=dict(exposure=.55,bloom=.16); cut=dict(vignette=.3)
+    grade=dict(exposure=.55,bloom=.16); cut=dict(vignette=.3,labels=[dict(name='e3',t0=.60,t1=1.62,x=.50,y=.155,w=.22,rot=-3)])
     def build(s):
         s.S=S=Sets(); world('#0a1022',.02); s.G=G=child(); G.settle(); s.p0=G.state(); G.take('me'); G.reach('R',(-.196,-.075,.985),elbow=(1,-.5,.1),fingers=(-.06,-.05,1),palm=(0,-1,0),at='root'); G.hand('L','hold'); s.p1=G.state(); G.set(s.p0); G.hand('R','relaxed'); s.lm=under(G); G.set(s.p1); G.hand('R','flat'); s.e0=[l.data.energy for l in s.lm]; bpy.context.view_layer.update(); s.m0=G.torch.root.matrix_world.copy(); s.a0=[l.matrix_world.copy() for l in s.lm[:2]]; S.keep('hand')
         s.t=T=Tent(); T.C.hide('front'); s.Q=dolls(T); s.K=K=small(T); s.up=K.state(); K.reach('R',(-.115,-.235,.646),fingers=(-.5,-1,-.06),palm=(0,0,-1),elbow=(1,.3,-.4),at='root'); K.hand('R','relaxed'); s.dn=K.state(); K.set(s.up); K.head.face('M',lids=(.05,.05)); bpy.context.view_layer.update(); h=K.head.root.matrix_world.translation+Vector((0,0,.06)); s.kl=hidden(lamp('SPOT',(-.55,-.85,1.10),tuple(h),36.,'#dfe8ff',.12,22,.9),lamp('AREA',(.55,.55,1.45),tuple(h),5.,'#8fa8ff',.25)); S.keep('tent'); S.use('hand')

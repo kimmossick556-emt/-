@@ -21,7 +21,7 @@ def _bend(i,to):
 #            tips of the fingers, the four points of the thumb
 GRIPS=dict(pinch=([(.1230,.0175,.0030),(.1250,.0005,.0030),(.0760,-.0130,.0400),(.0640,-.0270,.0370)],[(.014,.016,.006),(.0440,.0385,.0165),(.0770,.0370,.0300),(.1080,.0220,.0277)]),
            beak=([(.1235,.0165,.0030),(.1255,.0000,.0025),(.1195,-.0150,.0040),(.1040,-.0265,.0080)],[(.014,.016,.006),(.0440,.0370,.0165),(.0775,.0335,.0295),(.1085,.0195,.0277)]),
-           stroke=([(.1230,.0175,.0030),(.1250,.0005,.0030),(.0760,-.0130,.0400),(.0640,-.0270,.0370)],[(.014,.016,.006),(.0450,.0370,.0170),(.0820,.0270,.0300),(.1160,.0060,.0277)]),
+           stroke=([(.1230,.0175,.0030),(.1250,.0005,.0030),(.0760,-.0130,.0400),(.0640,-.0270,.0370)],[(.014,.016,.006),(.0452,.0350,.0175),(.0810,.0225,.0305),(.1130,.0010,.0280)]),
            open=([(.1230,.0190,-.0040),(.1260,.0010,-.0050),(.1180,-.0170,-.0020),(.0990,-.0330,.0050)],[(.014,.016,.006),(.0440,.0420,.0150),(.0770,.0500,.0290),(.1070,.0440,.0400)]))      # hers on the cuff; his in the toe, fingers close together; ready to take something
 PINCH=np.array([.1140,.0130,.0150])      # the middle of the cloth between thumb and fingers
 @functools.lru_cache(None)
@@ -121,21 +121,21 @@ def hands(t):
     # hers: half distance, height, tilt (the heel side is longer), middle, depth, how closed. She draws the bag off, comes back, takes the cuff; she pulls while she speaks: over the wrist, over the fingers
     D,z,h,x,y,u=up((.08,(.052,.222,0,0,.002,1)),(.20,(.053,.215,0,0,.002,1)),(.62,(.050,.640,0,0,.002,1),'in'),(.80,(.130,.420,0,0,.002,0)),(1.25,(.061,-.022,.004,0,.002,.2),'out'),(1.42,(.046,-.028,.004,0,.002,1.)),(1.60,(.046,-.026,.004,0,.002,1.)),
                  (2.50,(.046,-.026,.004,0,.002,1)),(2.62,(.047,-.031,.004,0,.002,1)),(2.98,(.060,.040,.006,0,-.014,1),'io'),(3.20,(.064,.080,.008,0,-.014,1),'lin'),(3.60,(.055,.166,.010,0,-.014,1),'out'),(3.92,(.050,.176,.010,0,-.014,1)),(4.62,(.050,.176,.010,0,-.014,1)),(4.95,(.051,.170,.012,0,-.014,1)),(5.40,(.050,.174,.012,0,-.014,1)),(6.38,(.049,.166,.018,0,-.014,1)),(6.50,(.049,.168,.018,0,-.014,1)),
-                 (6.58,(.040,.190,.014,-.008,-.010,1),'lin'),(6.75,(.037,.168,.012,-.008,-.008,1)),(7.08,(.039,.190,.013,-.008,-.008,1)))      # the jerk; then all four lift it up a little
+                 (6.58,(.040,.190,.014,-.008,-.010,1),'lin'),(6.75,(.038,.180,.012,-.008,-.008,1)),(7.08,(.040,.200,.013,-.008,-.008,1)))      # the jerk; then all four lift it up a little
     for s,q in ((1,'mL'),(-1,'mR')): R=frame(q[1],(-s*.55,-.12,-.83),(-s*.05,-1.,.10)); c=np.array([x+s*D,y,z-s*h]); H[q]=(R,c-R@PINCH*KM,KM,('open','pinch',u) if q=='mR' or t<7.1 else ('pinch','stroke',way(t,(7.08,0.),(7.5,1.))[()]))      # at the end her thumb smooths the ribs
     # his right hand stands there with the sock on, the toe between its fingers; holds still while she pulls; then it is his turn: a first tug, the heel is stuck, a long pull, the toe
     x,z,f,u=up((4.62,(0.,.150,-.06,1.)),(4.98,(.002,.090,-.05,1.)),(5.40,(.002,.086,-.05,1.)),(5.85,(.004,.016,-.02,1.),'in'),(6.38,(.012,-.080,-.05,1.),'lin'),(6.50,(.014,-.092,-.06,1.),'lin'),
-               (6.58,(.074,-.078,-1.0,1.),'lin'),(6.67,(.094,-.074,-1.2,1.),'lin'),(6.83,(.097,-.070,-1.25,1.)),(7.08,(.099,-.055,-1.3,1.)))
+               (6.58,(.074,-.078,-1.0,1.),'lin'),(6.67,(.094,-.090,-1.0,1.),'lin'),(6.83,(.098,-.088,-1.0,1.)),(7.08,(.100,-.074,-1.0,1.)))
     R=frame('R',(f,0,1.),(0,-1.,0)); H['dR']=(R,np.array([x,-.012,z])-R@PINCH*KD,KD,('open','beak',u))
     # his left hand comes from below and takes the heel
-    x,z,f,u=up((5.20,(-.190,-.260,.70,0)),(5.80,(-.074,.026,.62,0),'out'),(6.05,(-.060,.040,.60,1)),(6.50,(-.060,.038,.60,1)),(6.58,(-.090,.030,.95,1),'lin'),(6.75,(-.099,.042,1.1,1)),(7.08,(-.094,.060,1.0,1)))
+    x,z,f,u=up((5.20,(-.190,-.260,.70,0)),(5.80,(-.074,.026,.62,0),'out'),(6.05,(-.060,.040,.60,1)),(6.50,(-.060,.038,.60,1)),(6.58,(-.090,.030,.95,1),'lin'),(6.75,(-.097,.034,1.0,1)),(7.08,(-.093,.048,1.0,1)))
     R=frame('L',(f,0,1.),(.10,-1.,0)); H['dL']=(R,np.array([x,-.010,z])-R@PINCH*KD,KD,('open','pinch',u)); return H
 def bones(H,soft=.0033,inside=False):
     """the hands as thick lines for the cloth: from, to, radius, radius, friction. inside: his right hand is in the sock, the cloth keeps clear of all its tips"""
     A=[];B=[];ra=[];rb=[];mu=[]; own=(0,0)
     for q,(R,o,k,g) in H.items():
         n0=len(A)
-        F,P,T=between(*g); w=np.array([-1.,0,0]); L=[(c,[0,0,-.0031][u],[0,-.0008,-.0012][u]) for f in F for u,c in enumerate(f)]+[(c,.0010,0) for c in P]+[(c,[.0006,.0004,-.0025][u],[0,.0006,.0016][u]) for u,c in enumerate(T)]+[((np.array([-.002,0,0]),w*.10,.0275,.0290),.0010,0),((w*.10,w*.25,.0290,.041),.001,0)]
+        F,P,T=between(*g); w=np.array([-1.,0,0]); L=[(c,[0,0,-.0031 if j<2 or q=='dR' else .0016][u],[0,-.0008,-.0012][u]) for j,f in enumerate(F) for u,c in enumerate(f)]+[(c,.0010,0) for c in P]+[(c,[.0006,.0004,-.0025][u],[0,.0006,.0016][u]) for u,c in enumerate(T)]+[((np.array([-.002,0,0]),w*.10,.0275,.0290),.0010,0),((w*.10,w*.25,.0290,.041),.001,0)]
         for (a,b,r0,r1),e,v in L: e=max(e,.0004) if inside and q=='dR' else e; v=np.array([0,0,v]); A.append(R@((np.asarray(a)+v)*k)+o); B.append(R@((np.asarray(b)+v)*k)+o); ra.append(r0*k+soft+e); rb.append(r1*k+soft+e); mu.append(.14 if q[0]=='d' else .2)
         if q=='dR': own=(n0,len(A))
     return np.array(A),np.array(B),np.array(ra),np.array(rb),np.array(mu),own
@@ -156,7 +156,7 @@ def held(t,H,R,cuff=True,heel=False):
                 if v*v+h*h<.0120**2: I.append(i*N+(N//2+d)%N); X.append(c+dn*v+out*h-n*(THICK/2*np.sign(d) if d else 0)*-1)
     A,o,k,_=H['dR']; f,tt,n=A.T; c=A@(PINCH+[way(t,(6.2,0.),(6.5,.005),(6.58,.002,'lin'))[()],0,0])*k+o; Sm=S[-1]
     for i in range(M-5,M):
-        for j in range(N): a=2*np.pi*j/N; wide=np.linalg.norm(R[i,0]-R[i,N//2])/2; X.append(c+f*(Sm-S[i]-(.010 if t<POP else .019))+tt*np.cos(a)*wide+n*(-THICK/2*np.sign(round(np.sin(a),6))*min(1.,abs(np.sin(a))*3))); I.append(i*N+j)
+        for j in range(N): a=2*np.pi*j/N; wide=np.linalg.norm(R[i,0]-R[i,N//2])/2; X.append(c+f*(Sm-S[i]-(.010 if t<POP else .034))+tt*np.cos(a)*wide+n*(-THICK/2*np.sign(round(np.sin(a),6))*min(1.,abs(np.sin(a))*3))); I.append(i*N+j)
     return np.array(I),np.array(X)
 def begin(R):
     """the sock drawn over his hand, still inside out, the cuff turned back by three centimetres"""
@@ -246,7 +246,7 @@ class Knit:
         class Hang:
             @staticmethod
             def at(c):
-                O,T,B_,Nn=s.er.frame(c); t=np.linspace(0,1,k); out=-Nn*.34+T*.8*np.sign(s.eq[:,:1])+B_*.25; D=out[:,None]*((1-t)**3*1.1+.01)[None,:,None]+(np.array([0,0,-1.])+s.eq*np.array([.28,.10,.2]))[:,None]*(t*1.4+.03)[None,:,None]; D/=np.linalg.norm(D,axis=2)[...,None]; P=O[:,None]-Nn[:,None]*.0042+np.cumsum(D,1)*(s.el*s.show/k)[:,None,None]; x=np.cross(D,[.31,.2,.93]); x/=np.linalg.norm(x,axis=2)[...,None]; y=np.cross(D,x); w=t*s.el[:,None]/.0080*2*np.pi+s.eq[:,:1]; am=.0017*np.minimum(1,t*4)*s.show[:,None]; P=P+x*(am*np.cos(w))[...,None]+y*(am*np.sin(w))[...,None]; return PB._ply(P.reshape(-1,3),[k]*6,np.tile([.31,.2,.93],(6*k,1)),.0011*float(1),3,6.5)
+                O,T,B_,Nn=s.er.frame(c); t=np.linspace(0,1,k); out=-Nn*.05+T*.8*np.sign(s.eq[:,:1])+B_*.25; D=out[:,None]*((1-t)**3*1.1+.01)[None,:,None]+(np.array([0,0,-1.])+s.eq*np.array([.28,.10,.2]))[:,None]*(t*1.4+.03)[None,:,None]; D/=np.linalg.norm(D,axis=2)[...,None]; P=O[:,None]-Nn[:,None]*.0032+np.cumsum(D,1)*(s.el*s.show/k)[:,None,None]; x=np.cross(D,[.31,.2,.93]); x/=np.linalg.norm(x,axis=2)[...,None]; y=np.cross(D,x); w=t*s.el[:,None]/.0080*2*np.pi+s.eq[:,:1]; am=.0013*np.minimum(1,t*4)*s.show[:,None]; P=P+x*(am*np.cos(w))[...,None]+y*(am*np.sin(w))[...,None]; return PB._ply(P.reshape(-1,3),[k]*6,np.tile([.31,.2,.93],(6*k,1)),.0011*float(1),3,6.5)
         c.hairs(Hang,.0011*.54,k,fibre(mix(WRONG,'#fff0c0',.10),.2,.15),'ends')
     def lay(s,X,shift=(0,0,0),done=False):
         """X: rows x columns x 3. A loose end is drawn in while the edge of the cuff comes over it; done: the right side is outside, all ends are inside"""
@@ -260,10 +260,10 @@ class Hand:
     def sculpt(s,kind):
         if kind in s.set: return s.set[kind]
         j=joint(s.j,name='sculpt'); d=s.who; sk=d['skin']; m=mat('wool',_dark(sk),scale=8.,bump=.4); N=hand_shape(kind,arm=s.arm); r=PB._keep('turnhand',(repr(kind),s.arm,N(np.random.default_rng(1).uniform(-.05,.13,(300,3))).round(8)),lambda:(lambda d:dict(v=d.vertices,f=d.tris))(meshing.mesh_sdf(N,cell=.0017))); W=s.at(r['v']); F=r['f']; v=np.einsum('ij,ij->i',W[F[:,0]],np.cross(W[F[:,1]],W[F[:,2]])).sum(); F=np.ascontiguousarray(F if v>0 else F[:,::-1]); o=mesh('hand',W,(F,),m,j); K=frames(kind); A=[]
-        nails=[(f[-1],None) for f in K[0]]+[(K[2][-1],np.array([0,0,1.]))]; nm=mat('wool',mix(sk,'#fff0e2',.40),scale=20.,bump=.2,mottle=.1,rough=.6,sheen=.15)
+        nails=[(f[-1],None) for f in K[0]]+[(K[2][-1],np.array([0,0,1.]))]; nm=mat('wool',mix(sk,'#fff0e2',.18),scale=20.,bump=.2,mottle=.1,rough=.55,sheen=.15)
         for (a,b,r0,r1),up in nails:
-            e=(b-a)/np.linalg.norm(b-a); up=np.array([e[2],0,-e[0]]) if up is None else up; up=up-e*(up@e); up/=np.linalg.norm(up); w=np.cross(e,up); th=len(A)==4; c=b-e*r1*(.02 if th else .05)+up*r1*(.93 if th else .90); n=22; t=np.arange(n)/n*2*np.pi; V=[]
-            for q,h in ((1.,-.16),(1.02,.02),(.93,.12),(.6,.17),(.05,.18)): x=q*np.sign(np.cos(t))*np.abs(np.cos(t))**.8*.80; y=q*np.sign(np.sin(t))*np.abs(np.sin(t))**.8*.70; V.append(c+np.outer(x*r1,e)+np.outer(y*r1,w)+np.outer((h-.58*y*y-.16*x*x)*r1,up))
+            e=(b-a)/np.linalg.norm(b-a); up=np.array([e[2],0,-e[0]]) if up is None else up; up=up-e*(up@e); up/=np.linalg.norm(up); w=np.cross(e,up); th=len(A)==4; c=b-e*r1*(.30 if th else .22)+up*r1*(.95 if th else .92); n=22; t=np.arange(n)/n*2*np.pi; V=[]
+            for q,h in ((1.,-.16),(1.02,.02),(.93,.12),(.6,.17),(.0005,.18)): x=q*np.sign(np.cos(t))*np.abs(np.cos(t))**.8*.92; y=q*np.sign(np.sin(t))*np.abs(np.sin(t))**.8*.66; V.append(c+np.outer(x*r1,e)+np.outer(y*r1,w)+np.outer((h-.58*y*y-.10*x*x-.42*np.clip(x-.25,0,1)**2)*r1,up))
             V=np.vstack(V); i=np.arange(4*n).reshape(4,n); G=np.stack([i,np.roll(i,-1,1),np.roll(i,-1,1)+n,i+n],-1).reshape(-1,4); W_=s.at(V); q=W_[G]; G=G if ((np.cross(q[:,1]-q[:,0],q[:,3]-q[:,0]))*(q.mean(1)-s.at(c-up*r1))).sum()>0 else G[:,::-1]; mesh('nail',W_,(np.ascontiguousarray(G),),nm,j); A.append((s.at(c),r1*.72))
         if s.ring:
             from props_kit import tin
@@ -314,4 +314,4 @@ class Turning:
         lift=float(way(t,(.20,0.),(.33,-.004),(.50,.010),(.62,-.006),(.83,-.013),(1.0,.004),(1.17,0.)))      # the film drags the sock along a little; then he settles into the toe
         s.K.lay(X,(0,0,lift),i/FPS>POP)
         for n,h in hands(t).items(): s.H[n].pose(*h,shift=(0,0,lift) if n=='dR' else (0,0,0))
-        b=float(way(t,(.08,0.),(.20,-.007),(.62,.418,'in'),(.7,.6,'lin'))); s.B.at(b,2.5*math.sin(t*9)*min(1,b*20) if b>0 else 0.,float(way(t,(.1,0.),(.33,-9.),(.5,10.),(.6,0.))))
+        b=float(way(t,(.08,0.),(.20,-.007),(.62,.418,'in'),(.7,.6,'lin'))); s.B.at(b,2.5*math.sin(t*9)*min(1,b*20) if 0<b<.5 else 0.,float(way(t,(.1,0.),(.33,-9.),(.5,10.),(.6,0.))))

@@ -67,7 +67,7 @@ class stitch(Shot):
         e=k(t,(0,0.),(2.75,0.),(3.33,1.,'out'),(3.7,1.04)); [s.ear(j,on(e,24)) for j in (0,1)]
     def ear(s,j,e):
         """two long shadows come down over him from above: the next witness has very long ears. The ears themselves hang close to the lamp, where the camera does not see them"""
-        o=s.long[j]; o.hide_render=e<=0; P=Vector(s.N.C.L['spot'][0].location); F=Vector((.036*(1 if j else -1)+.002,.095,.276-.010*j)); n=(F-P).normalized(); up=(Vector((0,0,1))-n*n.z).normalized(); o.rotation_mode='QUATERNION'; o.rotation_quaternion=up.to_track_quat('Z','Y'); o.location=F+(P-F)*.18+up*(.12+.17*(1-e))
+        o=s.long[j]; o.hide_render=e<=0; P=Vector(s.N.C.L['spot'][0].location); F=Vector((.028*(1 if j else -1)+.001,.100,.3415-.008*j)); n=(F-P).normalized(); up=(Vector((0,0,1))-n*n.z).normalized(); o.rotation_mode='QUATERNION'; o.rotation_quaternion=up.to_track_quat('Z','Y'); o.location=F+(P-F)*.18+up*(.12+.17*(1-e))
 class me(Shot):
     """it was me! He jumps up and throws both arms into the air"""
     grade=dict(exposure=.35,bloom=.14); cut=dict(shake=[(.60,5,.2)],dust=.6)

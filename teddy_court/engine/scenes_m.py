@@ -39,11 +39,11 @@ class morning(Shot):
         for _ in range(3): d=T-r.location; G.reach('R',(d.y,-d.x,d.z),fingers=(0,-z,-c),palm=(-1,0,0),elbow=(.7,1,.5),at='root'); bpy.context.view_layer.update(); T+=W-G.j['gripR'].matrix_world.translation
         s.H.root.matrix_world=G.j['gripR'].matrix_world@Matrix.Rotation(math.radians(90),4,'X')
     def girl(s,x,nod=0.,hammer=0.):
-        """x 0: she hides behind the judge, only eyes and hair can be seen .. 1: her chin on the head of the bear. nod: she makes the bear speak; hammer: 0 on the table .. 1 raised beside her head"""
-        G,B=s.G,s.B; G.take('sit'); G.root.location=(0,s.seat.y,s.seat.z-.395); G.root.rotation_euler=(0,0,0); m=((1,'L'),(-1,'R')); G.shift(hips=(0,.020-.045*x,.160+.010*x)); G.pose(hips=(2,0,0),spine=(5+2*x,0,0),chest=(6,0,0),neck=(6+4*x,0,0)); [G.tread(a,(.062*g,.205,.428),knee=(.1,-1,-.6),toes=(-.1,1,-.05),sole=(0,.05,1),at='root') for g,a in m]
+        """x -1: only her hair can be seen, 0: eyes and hair (from below) .. 1: her chin on the head of the bear. nod: she makes the bear speak; hammer: 0 on the table .. 1 raised beside her head"""
+        G,B=s.G,s.B; G.take('sit'); G.root.location=(0,s.seat.y,s.seat.z-.395); G.root.rotation_euler=(0,0,0); m=((1,'L'),(-1,'R')); G.shift(hips=(0,.020-.045*x,.160+(.010 if x>0 else .085)*x)); G.pose(hips=(2,0,0),spine=(5+2*x,0,0),chest=(6,0,0),neck=(6+4*x,0,0)); [G.tread(a,(.062*g,.205,.428),knee=(.1,-1,-.6),toes=(-.1,1,-.05),sole=(0,.05,1),at='root') for g,a in m]
         B.pose(head=(8+9*nod,0,-4),hips=(5*nod,0,0)); B.root.location=(0,s.top.y-.03,s.top.z+.010*max(0,nod)); bpy.context.view_layer.update(); G.clasp(B,half=.085,high=.10,sides='LR' if hammer<=0 else 'L')
         if hammer<=0: s.H.root.matrix_world=Matrix.Translation((-.17,s.top.y-.02,s.top.z+.0385))@Matrix.Rotation(math.radians(12),4,'Z')@Matrix.Rotation(math.radians(90),4,'X')
-        else: G.hand('R','hold'); G.reach('R',(-.215,-.10,.80+.14*hammer),fingers=(-.2,-.9,.3),palm=(-1,.2,-.1),elbow=(1,.1,-.5),at='root'); bpy.context.view_layer.update(); s.H.root.matrix_world=G.j['gripR'].matrix_world@Matrix.Rotation(math.radians(90),4,'X')
+        else: G.hand('R','hold'); G.reach('R',(-.200,-.215,.60+.29*hammer),fingers=(-.2,-.9,.3),palm=(-1,.2,-.1),elbow=(1,.1,-.5),at='root'); bpy.context.view_layer.update(); s.H.root.matrix_world=G.j['gripR'].matrix_world@Matrix.Rotation(math.radians(90),4,'X')
     def mum(s,sip=0.,roll=0.):
         """the mother in the opening, bent forward a little, the cup in her right hand; sip 0..1"""
         M=s.M_; M.rest_pose(); M.pose(hips=(10,0,0),spine=(8,0,0),chest=(6,0,0)); up=sip; M.grasp('R',(-.055+.008*up,-.33+.02*up,1.07+.112*up),fingers=(.75,-.65,.05),thumb=(0,.1,1),kind='hold',bow=(-.5,.1,-1)); M.pose(armL=(-6,-10,0),foreL=(-22,0,20)); M.look((0,-1.5,.35),amount=.9,roll=roll)
@@ -66,7 +66,7 @@ class morning(Shot):
         elif now=='mother':      # the prosecutor of the morning
             o,w=lips('m5',t-s.cue['m5']); p=k(t,(5.6,0.),(6.38,0.),(6.55,1.,'io'),(6.72,1.),(6.90,0.,'io')); b=k(t,(5.6,0.),(6.85,0.),(7.05,1.,'over')); s.mum(sip=on(p,6),roll=on(6*b,1)); M.head.say(on(o,5) if p<.3 else 0.,on(w,3),lids=(.2,.2) if p<.5 else (.7,.7),brow=((.2+.6*b,0),(.2,0)),smirk=.7*b,gaze=(0,-.5)); look((.05,.15,.66),(.02,-1.25,1.21),20.5,4.,(0,-1.25,1.25))
         elif now=='girl':      # she comes out from behind the judge: the first small smile
-            x=k(t,(7.5,0.),(7.67,0.),(7.92,1.,'over')); q=k(t,(8.0,0.),(8.25,0.),(8.55,1.)); h=k(t,(8.0,0.),(8.50,0.),(8.75,1.,'over')); s.girl(on(x,12),hammer=on(h,8)); G.head.face('M',mood=on(q,4),lids=(1,1) if 8.08<=t<8.2 else (.12-.05*q,.12-.05*q),brow=(.4*q,0),gaze=(.05,-.75),blush=.5+.2*q); look((.05,-.42,1.40),(.0,1.0,1.375),17.5,3.2,(0,.90,1.42))
+            x=k(t,(7.5,-1.25),(7.67,-1.25),(8.0,1.,'over')); q=k(t,(8.0,0.),(8.25,0.),(8.55,1.)); h=k(t,(8.0,0.),(8.50,0.),(8.75,1.,'over')); s.girl(on(x,12),nod=on(.35*max(0,x),6),hammer=on(h,8)); G.head.face('M',mood=on(q,4),lids=(1,1) if 8.08<=t<8.2 else (.12-.05*q,.12-.05*q),brow=(.4*q,0),gaze=(.05,-.75),blush=.5+.2*q); look((.05,-.42,1.40),(.0,1.0,1.375),17.5,3.2,(0,.90,1.42))
         elif now=='squeak':
             a=k(t,(8.83,52.),(8.92,60.),(9.0,46.),(9.085,14.),(9.16,0.),(9.26,0.),(9.34,9.),(9.42,14.)); v=k(t,(9.08,0.),(9.16,1.),(9.25,.8),(9.34,.1),(9.42,0.)); s.lie(); s.hat(flat=v); s.strike(a); s.H.squash(-1,v); sh=v>.3
             F.head.face('M',lids=(1,1) if sh else (-.15,-.15),gaze=(-.2,1.),brow=(-.6,-.3) if sh else (.6,.3),mood=-.2*v); look((-.02,-.20,.58),(-.02,.56,.22),25,4.,(0,.45,.22))
