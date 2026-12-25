@@ -62,7 +62,7 @@ class foot(Home):
     def child(s):
         import props; from scenes_h import proof; s.g=g=proof(); g.cam=s.cam; g.build(); G=g.G; low(G,(-.065,-.345,.725)); G.settle(); g.p=G.state(); s.b=props.bag(drop=.035,with_peg=False); G.set(g.p); bpy.context.view_layer.update(); s.b.root.location=G.j['gripR'].matrix_world.translation; s.b.pose(spin=(0,0,14))
     def judge(s,t):
-        g=s.g; G=g.G; e=g.eyes(); g.nod(1.); o=k(t,(3.29,0.),(3.72,0.),(3.80,1.,'out')); up=3.41<t<3.66; dn=t>3.66; G.head.say(on(.34*o,6),on(-.5*o,3),brow=(-.1+.30*up+.45*o,-.55+.35*up+.45*o),lids=(.14-.14*up+.10*dn,)*2,gaze=((0,0),(.10,1.),(-.30,-1.))[1*up+2*dn]); s.cam.look((.08,-1.10,e.z-.05),(-.015,0,e.z-.150),25.5,2.8,tuple(e)); G.head.eyelight((.08,-1.10,e.z-.05))
+        g=s.g; G=g.G; e=g.eyes(); g.nod(1.); o=k(t,(3.29,0.),(3.72,0.),(3.80,1.,'out')); up=3.41<t<3.66; dn=t>3.66; G.head.say(on(.34*o,6),on(-.5*o,3),brow=(-.1+.55*up+.45*o,-.55+.35*up+.45*o),lids=(.14-.36*up+.06*dn,)*2,gaze=((0,0),(.15,1.7),(-.35,-1.2))[1*up+2*dn]); s.cam.look((.08,-1.10,e.z-.05),(-.015,0,e.z-.150),25.5,2.8,tuple(e)); G.head.eyelight((.08,-1.10,e.z-.05))
     def leg(s,u,nod=0.,toe=0.,yaw=25.,point=56.):
         """u 0: the knee on the ground .. 1: the shin stands upright behind him. yaw 0: the sole looks at us, 70: from the side; point: how far the toes reach up"""
         F=s.F; F.foot_up(u,turn_=yaw,point=point,high=0,nod=nod,toe=toe); a=F.angles(); h=a.get('thighL',(0,0,0)); F.pose(thighL=(h[0]+66*u,h[1],h[2]),shinL=(a['shinL'][0]+(96.-a['shinL'][0])*u,*a['shinL'][1:]))
@@ -85,19 +85,19 @@ class order2(Home):
     LAMP,SLIT=APART; CUT=2.17; SIDE=(-.415,-.01,-.02,100)      # where she stands for (b): beside the picture, only the arm reaches in
     def build(s):
         import props; from girl_body import girl; from scenes_h import straps,fists; super().build(); s.F.root.location=(.21,-.42,0); s.D.root.location=(-.205,-.40,0); s.pair(); s.kg=hidden(lamp('AREA',(-.75,-.95,1.2),(0,0,.85),2.5,'#ffd2a0',.4))
-        s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,0,SAUCER)); G.satchel(props.backpack('worn')); straps(G,over=.200,chest=.190); G.around(('floor',0.)); G.take('give'); fists(G,'L'); s.out(1.); G.settle(); s.p1=G.state(); G.reach('R',(-.05,-.51,.70),elbow=(.6,.1,-1),fingers=(0,-1,.4),palm=(0,-.3,-1),at='root'); s.p2=G.state(); s.out(0.); s.p0=G.state(); s.b=props.bag(drop=.035,with_peg=False)
+        s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,0,SAUCER)); G.satchel(props.backpack('worn')); straps(G,over=.200,chest=.190); G.around(('floor',0.)); G.take('give'); fists(G,'L'); s.out(1.); G.settle(); s.p1=G.state(); G.reach('R',(-.05,-.51,.735),elbow=(.6,.1,-1),fingers=(0,-1,.4),palm=(0,-.3,-1),at='root'); s.p2=G.state(); s.out(0.); s.p0=G.state(); s.b=props.bag(drop=.035,with_peg=False)
     def out(s,h): G=s.G; G.reach('R',k(h,(0,(-.065,-.325,.62)),(1,(-.07,-.40,.86))),elbow=(1,.3,-.4),fingers=(0,-1,.05),palm=(0,0,-1),at='root'); G.hand('R','hold'); G.sleeve('R',.75)
     def act(s,t):
         G,F,M,T=s.G,s.F,s.D,s.W; a=t<s.CUT-.01; F.show(not a); M.show(not a); [setattr(l,'hide_render',a) for l in(s.key,s.edge,s.cold)]; s.kg.hide_render=not a; (T.C.hide if a else T.C.show)('front'); (T.C.show if a else T.C.hide)('tower','table','back','rack')
         if a:
             s.b.root.scale=(1,)*3; G.root.location=(0,0,SAUCER); G.root.rotation_euler=(0,0,0); h=k(t,(0,0.),(.17,0.),(.46,1.,'io')); G.tween(s.p0,s.p1,on(h,8)); bpy.context.view_layer.update(); s.b.root.location=G.j['gripR'].matrix_world.translation; sw=k(t,(0,0.),(.25,9.),(.46,-16.),(.71,9.),(.96,-4.),(1.2,0.)); s.b.pose(swing=(on(sw,1),0,0),hang=(on(-.5*sw,1),0,0),spin=(0,0,k(t,(0,14.),(.9,-4.),(1.3,0.)))); o,w=lips('g7',t-s.cue['g7']); G.head.say(on(o,5),on(w,3),brow=(-.15,-.65),lids=(.1,.1),gaze=(k(t,(0,0.),(1.42,0.),(1.5,.6),(1.75,.6),(1.83,-.6),(2.2,-.6)),0)); s.cam.look((.04,-1.30,.80),(-.015,0,.745),34.5,3.,(0,-.1,.9))
         else:
-            G.set(s.p2); G.root.location=s.SIDE[:3]; G.root.rotation_euler=(0,0,math.radians(s.SIDE[3])); bpy.context.view_layer.update(); s.b.root.location=G.j['gripR'].matrix_world.translation; s.b.pose(swing=(0,0,0),hang=(0,0,0),spin=(0,0,180)); u=k(t,(2.2,0.),(2.83,0.),(3.1,1.,'io')); v=k(t,(2.2,0.),(2.92,0.),(3.2,1.,'io')); bg=(0,-.1,.62)
-            F.kneel(sit=.85); M.kneel(sit=.70); F.look(F.here(k(u,(0,bg),(1,(-.2,-.3,.92))))); M.look(M.here(k(v,(0,bg),(1,(.2,-.3,.95))))); F.head.face('M'); M.head.face('M'); s.b.root.scale=(.74,)*3; s.cam.look((.0,.80,.93),(.0,-.40,.665),34,3.,(0,-.36,.9))
+            G.set(s.p2); G.root.location=s.SIDE[:3]; G.root.rotation_euler=(0,0,math.radians(s.SIDE[3])); bpy.context.view_layer.update(); s.b.root.location=G.j['gripR'].matrix_world.translation; s.b.pose(swing=(0,0,0),hang=(0,0,0),spin=(0,0,180)); u=k(t,(2.2,0.),(2.83,0.),(3.1,1.,'io')); v=k(t,(2.2,0.),(2.92,0.),(3.2,1.,'io')); bg=(0,-.1,.65)
+            F.kneel(sit=.85); M.kneel(sit=.70); F.look(F.here(k(u,(0,bg),(1,(-.2,-.3,.92))))); M.look(M.here(k(v,(0,bg),(1,(.2,-.3,.95))))); F.head.face('M'); M.head.face('M'); s.b.root.scale=(.70,)*3; s.cam.look((.0,.80,.93),(.0,-.40,.62),34,3.,(0,-.36,.9))
 class free2(Home):
     """not guilty. The camera of `mother`, the same two people, and no distance: the shoulders lean on each other, temple touches temple, the lamp behind draws one common edge round both. The same word, he with his lips a trace earlier, she with her eyes"""
     LAMP=(.0,-1.95,0.); SLIT=APART[1]
-    def build(s): super().build(); s.F.root.location=(.152,-.45,0); s.D.root.location=(-.150,-.40,0); s.pair(); s.edge.data.energy*=2.2; s.cold.data.energy*=.6
+    def build(s): super().build(); s.F.root.location=(.152,-.45,0); s.D.root.location=(-.150,-.40,0); s.pair(); s.edge.data.energy*=4.5; s.cold.data.energy*=.6
     def act(s,t):
         F,M=s.F,s.D; n=k(t,(0,0.),(.5,0.),(.67,1.,'io'),(.95,1.),(1.2,0.)); F.kneel(sit=.92); M.kneel(sit=.74); [P.pose(spine=(2,g*5,0),chest=(2,g*4,0)) for P,g in ((F,1),(M,-1))]; e=(0,.60,.92); F.look(F.here((0,.60,.92-.05*n)),roll=-9); M.look(M.here(e),roll=9); y=k(t,(0,0.),(.25,0.),(.38,1.,'out'),(1.8,1.))
         s.talk(F,'f6',t,lids=(k(t,(0,.05),(1.3,.05),(1.38,1.),(1.5,.05)),)*2,brow=(.1,.35)); s.talk(M,'m3',t,lids=(.22-.24*y,)*2,brow=(-.1+.35*y,.25),mood=k(t,(0,0.),(1.0,0.),(1.25,.55))); F.head.glasses(8,.35); s.cam.look((.0,.80,.93),(.0,-.40,.80),33,3.,(0,-.36,.9))
