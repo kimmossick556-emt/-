@@ -1,0 +1,179 @@
+"""shoot.py - the camera department. Every shot is a class that inherits from Shot:
+      class bear(Shot):                          # the name is the shot name in timeline.py
+          def build(s): ...                      # puts up set, puppets, lamps once (s.cam exists already)
+          def act(s,t): ...                      # moves everything to where it is at time t (seconds since the start of the shot)
+          grade=dict(exposure=0.,bloom=.12)      # development, see DEV
+   It is animated "on twos": act is called 12 times per second, the film runs with 24 pictures. Poses that do not change are photographed once.
+   python shoot.py SHOT quick [t t t ...]   all poses of the shot (or only these) in seconds, without the renderer: right camera, right lamps and shadows, no fur, no glass, no bounced light.
+                                            -> build/shots/SHOT_quick.jpg (every second pose, with the time); and post.py quick strip SHOT out.jpg shows it with writing and labels
+   python shoot.py SHOT sheet [t t t ...]   moments of the shot on one picture (build/shots/SHOT_sheet.jpg)
+   python shoot.py SHOT lo                  the whole shot, 234x416 (animatic); then look at it with post.py lo strip
+   python shoot.py SHOT hi [part/parts]     the film, 1080x1920. Uses the lo pictures to find out which part of the picture moves: only that part is photographed again
+   Shots live in the modules scenes_*.py."""
+import os,sys,json,hashlib,glob,importlib,time,functools
+from felt import *; import develop as D, timeline
+FPS=12; OUT=CACHE+'/shots'; START,END=timeline.starts(); DUR={n:d for n,d,_ in timeline.TL}; CUE={n:dict(c) for n,_,c in timeline.TL}; LINES=json.load(open(ROOT+'/audio/voice/lines.json'))
+DEV=dict(exposure=0.,bloom=.10,look='AgX - Medium High Contrast',warm=0.,sat=1.)
+# ---------------------------------------------------------------- time
+EASE=dict(lin=lambda x:x,io=lambda x:x*x*(3-2*x),out=lambda x:1-(1-x)**3,**{'in':lambda x:x**3,'hold':lambda x:0.*x,'over':lambda x:1+2.2*(x-1)**3+1.2*(x-1)**2,'snap':lambda x:min(1.,x*3)*(2-min(1.,x*3))})
+def k(t,*P,ease='io'):
+    """key frames: k(t,(0.,a),(.5,b),(1.2,c,'out')) -> value at t. a value may be a number or a tuple. The third entry is the way INTO that key: lin io in out over(shoots over) snap hold(jumps)"""
+    if t<=P[0][0]: return P[0][1]
+    for p,q in zip(P[:-1],P[1:]):
+        if t<q[0]:
+            x=EASE[q[2] if len(q)>2 else ease]((t-p[0])/max(1e-6,q[0]-p[0])); a,b=p[1],q[1]; return tuple(u+(v-u)*x for u,v in zip(a,b)) if isinstance(a,(tuple,list)) else a+(b-a)*x
+    return P[-1][1]
+def on(v,n=6.): return round(v*n)/n
+def pose_mix(A,B,x):
+    """between two poses (dicts of joint angles)"""
+    z=(0,0,0); return {j:tuple(a+(b-a)*x for a,b in zip(A.get(j,z),B.get(j,z))) for j in set(A)|set(B)}
+def poses(t,*P,ease='io'):
+    """key frames of whole poses: poses(t,(0.,A),(.4,B),(1.,C,'over')). a joint that is missing in a pose keeps the value of the pose before"""
+    full=[dict(P[0][1])]; 
+    for p in P[1:]: full.append({**full[-1],**p[1]})
+    J=set().union(*full); z=(0,0,0); return {j:k(t,*[(p[0],tuple(f.get(j,z)),*p[2:]) for p,f in zip(P,full)],ease=ease) for j in J}
+# ---------------------------------------------------------------- voices drive mouths
+@functools.lru_cache(None)
+def _env(i):
+    import soundfile as sf; x,sr=sf.read(f'{ROOT}/audio/voice/{i}.wav',dtype='float32'); h=int(sr/48); n=len(x)//h; e=np.sqrt((x[:n*h].reshape(n,h)**2).mean(1)); e=np.convolve(e,[.25,.5,.25],'same'); return np.clip(e/np.percentile(e,92),0,1.15)
+def loud(i,u):
+    """loudness 0..1 of line i, u seconds after its start"""
+    e=_env(i); q=int(u*48); return float(e[q]) if 0<=q<len(e) else 0.
+VOW={0:(1.,.1),1:(.7,.5),2:(1.,.1),3:(.7,.5),4:(.72,-.1),5:(.6,.5),6:(.72,0.),7:(.6,.5),8:(.55,-.8),9:(.9,-.2),10:(.7,.1),11:(.5,-.4),12:(.5,-.8),13:(.36,-1.),14:(.7,-.4),15:(.6,-.1),16:(.36,-.4),17:(.36,-1.),18:(.26,.5),19:(.26,.6),20:(.28,.9)}
+@functools.lru_cache(None)
+def _syl(i):
+    """[(start, end, open, wide, lips closed at the start, lips closed at the end)] of every syllable of line i"""
+    import letters,re; txt=[ord(c)-0xAC00 for c in re.sub('[^가-힣]','',letters.plain('f6' if i=='m3' else i))]; W=LINES[i]['words']; cnt=[max(1,len(re.sub('[^가-힣]','',w[0])) or 1) for w in W]; tot=sum(cnt); o=[]; p=0
+    for w,c in zip(W,cnt):
+        q=round(sum(cnt[:W.index(w)+1])/tot*len(txt)); S=txt[p:q]; p=q; n=max(1,len(S)); 
+        for j,x in enumerate(S): a=w[1]+(w[2]-w[1])*j/n; b=w[1]+(w[2]-w[1])*(j+1)/n; op,wi=VOW[x%588//28]; o.append((a,b,op,wi,x//588 in(6,7,8,17),x%28 in(16,17,18,26)))
+    return o
+def lips(i,u):
+    """mouth of the speaker of line i at u seconds after its start: (open 0..1, wide -1 round .. 1 broad)"""
+    for a,b,op,wi,c0,c1 in _syl(i):
+        if a-.03<=u<b:
+            x=(u-a)/(b-a); 
+            if (c0 and x<.30) or (c1 and x>.72): return 0.,wi*.4
+            return op*(.55+.45*min(1.,loud(i,u)*1.2)),wi
+    return 0.,0.
+def saying(shot,i): 
+    """start of line i inside the shot"""
+    return CUE[shot][i]
+def word(shot,i,n): 
+    """start of word n of line i inside the shot"""
+    return CUE[shot][i]+LINES[i]['words'][n][1]
+# ---------------------------------------------------------------- a shot
+class Shot:
+    grade={}; half=6; fast=3; bounces=3
+    cut={}      # for the cutting room, see post.py: zoom=(z0,z1,cx,cy) shake=[(t,pixels,seconds)] dust=.5 label=dict(...) fade=(in,out) vignette=.3
+    def __init__(s): s.name=type(s).__name__; s.T=DUR[s.name]; s.M=timeline.MARK.get(s.name,{}); s.cue=CUE[s.name]; s.note={}
+    def build(s): ...
+    def act(s,t): ...
+    def at(s,p):
+        """where a point of the stage is in the picture: (x, y from the top) in 0..1"""
+        from bpy_extras.object_utils import world_to_camera_view as f; q=f(bpy.context.scene,bpy.context.scene.camera,Vector(p)); return round(q.x,4),round(1-q.y,4)
+    def mark(s,**kw):
+        """remember points or numbers for the cutting room (post.py), e.g. s.mark(lamp=s.at((0,0,1)))"""
+        s.note.update(kw)
+def sign():
+    """fingerprint of the whole stage"""
+    bpy.context.view_layer.update(); h=hashlib.sha1()
+    for o in sorted(bpy.context.scene.objects,key=lambda o:o.name):
+        if o.hide_render: h.update(b'-'); continue
+        h.update(np.round(np.array(o.matrix_world,np.float32).ravel(),5).tobytes())
+        if o.type=='LIGHT': L=o.data; h.update(repr((round(L.energy,3),tuple(round(c,3) for c in L.color),round(getattr(L,'spot_size',0),4),round(getattr(L,'shadow_soft_size',0),4))).encode())
+        elif o.type=='CAMERA': d=o.data; h.update(repr((round(d.angle,4),d.dof.use_dof,round(d.dof.aperture_fstop,3),round(d.dof.focus_distance,4))).encode())
+        elif o.type=='MESH' and o.data.get('alive'): n=len(o.data.vertices); a=np.empty(n*3,np.float32); o.data.vertices.foreach_get('co',a); h.update(np.round(a,5).tobytes())
+        elif o.type in('CURVES',) and o.data.get('alive'): h.update(repr(o.data.get('alive')).encode())
+    for m in bpy.data.materials:
+        if m.get('alive') is not None: h.update(repr(m['alive']).encode())
+    w=bpy.context.scene.world.node_tree.nodes['Background']; h.update(repr((round(w.inputs[1].default_value,3),)).encode()); return h.hexdigest()[:14]
+def alive(o,v=1):
+    """tell the camera that the vertices of this object (or this material, with a changing value) are moved by act()"""
+    (o if isinstance(o,bpy.types.Material) else o.data)['alive']=v; return o
+def develop_(p,g):
+    a,b=D.load(p[0]),D.load(p[1]); x=D.clean(a,b); return tone(x,g)
+def tone(x,g):
+    g={**DEV,**g}
+    if g['bloom']:
+        h,w=x.shape[:2]; q=max(1,w//270); lo=cv2.resize(np.minimum(x,40.),(w//q,h//q),interpolation=cv2.INTER_AREA); hi=np.maximum(lo-.8,0); b=.5*cv2.GaussianBlur(hi,(0,0),3.)+.3*cv2.GaussianBlur(hi,(0,0),10.)+.2*cv2.GaussianBlur(hi,(0,0),30.); x=x+g['bloom']*cv2.resize(b,(w,h),interpolation=cv2.INTER_LINEAR)
+    if g['warm']: x=x*np.array([1+g['warm'],1,1-g['warm']],np.float32)
+    y=D.film(x.astype(np.float32),look=g['look'],exposure=g['exposure'])
+    if g['sat']!=1: l=y@np.array([.2126,.7152,.0722],np.float32); y=np.clip(l[...,None]+(y-l[...,None])*g['sat'],0,1)
+    return (y[...,::-1]*255+.5).astype(np.uint8)
+def find(name):
+    for f in sorted(glob.glob(HERE+'/scenes_*.py')):
+        src=open(f).read()
+        if f'class {name}(' in src: return getattr(importlib.import_module(os.path.basename(f)[:-3]),name)
+    raise SystemExit('no shot '+name)
+def setup(name,w,h,half,threads):
+    C=find(name); s=C(); half=half or s.half; scene(w,h,half,bounces=s.bounces,threads=threads); raw_setup(half); s.cam=Cam(); t0=time.time(); s.build(); print(f'{name}: stage up in {time.time()-t0:.1f} s',flush=True); return s
+def photo(tmp,seed=7,box=None):
+    from look import slot
+    with slot(): return raw(tmp,seed,box)
+def save(p,im,q=96): t=p[:-4]+f'.{os.getpid()}.jpg'; cv2.imwrite(t,im,[cv2.IMWRITE_JPEG_QUALITY,q]); os.replace(t,p)
+def sheet(name,ts=None,w=360,h=640,half=3,cols=6,out=None):
+    s=setup(name,w,h,half,2); ts=ts or [s.T*(i+.5)/6 for i in range(6)]; P=[]; tmp=f'{CACHE}/sh{os.getpid()}'; t0=time.time()
+    for t in ts:
+        t=round(t*FPS)/FPS; s.act(t); im=develop_(photo(tmp),s.grade).copy(); cv2.putText(im,f'{name} {t:.2f}',(6,18),cv2.FONT_HERSHEY_SIMPLEX,.5,(255,255,255),1,cv2.LINE_AA)
+        for y in (.80,): cv2.line(im,(0,int(h*y)),(8,int(h*y)),(255,255,255),1)
+        P.append(im)
+    while len(P)%cols and len(P)>cols: P.append(P[-1]*0)
+    c=min(cols,len(P)); out=out or f'{OUT}/{name}_sheet.jpg'; save(out,np.vstack([np.hstack(P[i:i+c]) for i in range(0,len(P),c)]),92); [os.remove(q) for q in glob.glob(tmp+'_*.exr')]; print(f'{out}: {(time.time()-t0)/len(ts):.1f} s per picture',flush=True)
+def quick(name,ts=None,w=270,h=480,every=2,cols=10):
+    import quick as K_; s=setup(name,w,h,1,1); d=f'{OUT}/quick/{name}'; os.makedirs(d,exist_ok=True); n=int(math.ceil(s.T*FPS-1e-6)); K=[];N=[]; seen={}; t0=time.time(); P=[]; pick=[int(round(t*FPS)) for t in ts] if ts else range(n)
+    if not ts: [os.remove(f) for f in glob.glob(d+'/*')]
+    for i in pick:
+        s.note={}; s.act(i/FPS); q=sign(); K.append(q); N.append(dict(s.note))
+        if q not in seen: seen[q]=tone(K_.picture(w,h),s.grade); ts or save(f'{d}/{q}.jpg',seen[q],92)
+        if ts or i%every==0: im=cv2.resize(seen[q],(w,h) if ts else (w*2//3,h*2//3),interpolation=cv2.INTER_AREA).copy(); cv2.putText(im,f'{i/FPS:.2f}',(5,15),cv2.FONT_HERSHEY_SIMPLEX,.45,(0,255,255),1,cv2.LINE_AA); y=int(im.shape[0]*.72); cv2.line(im,(0,y),(6,y),(0,255,255),1); P.append(im)
+    if not ts: json.dump(dict(keys=K,note=N,T=s.T,cut=s.cut),open(f'{OUT}/quick/{name}.json','w'))
+    c=min(cols if not ts else 6,len(P))
+    while len(P)%c: P.append(P[-1]*0)
+    out=f'{OUT}/{name}_quick.jpg'; save(out,np.vstack([np.hstack(P[i:i+c]) for i in range(0,len(P),c)]),92); print(f'{out}: {len(K)} poses, {len(seen)} different, {(time.time()-t0)/max(1,len(seen)):.2f} s each',flush=True)
+def lo(name,w=234,h=416):
+    """the animatic: every pose, small. Writes build/shots/lo/SHOT.json = {keys: one per 1/12 s, note: points for the cutting room}"""
+    s=setup(name,w,h,s_fast(name),2); d=f'{OUT}/lo/{name}'; os.makedirs(d,exist_ok=True); n=int(math.ceil(s.T*FPS-1e-6)); K=[];N=[]; seen={}; tmp=f'{CACHE}/lo{os.getpid()}'; t0=time.time(); [os.remove(f) for f in glob.glob(d+'/*')]
+    for i in range(n):
+        s.note={}; s.act(i/FPS); q=sign(); K.append(q); N.append(dict(s.note))
+        if q not in seen: seen[q]=i; save(f'{d}/{q}.jpg',develop_(photo(tmp),s.grade),95)
+    json.dump(dict(keys=K,note=N,T=s.T,cut=s.cut),open(f'{OUT}/lo/{name}.json','w')); [os.remove(q) for q in glob.glob(tmp+'_*.exr')]; print(f'{name}: {n} steps, {len(seen)} pictures, {time.time()-t0:.0f} s',flush=True)
+def s_fast(name): return find(name).fast
+def moving(a,b,thr=5):
+    """box (x0,x1,y0,y1 from the bottom left, 0..1) of everything that differs between two small pictures, or None"""
+    h,w=a.shape[:2]; d=np.abs(a.astype(np.int16)-b).max(2).astype(np.float32); d=cv2.GaussianBlur(d,(0,0),1.6)>thr*.45; ys,xs=np.where(d)
+    if not len(ys): return None
+    m=8; x0,x1,y0,y1=max(0,xs.min()-m),min(w,xs.max()+1+m),max(0,ys.min()-m),min(h,ys.max()+1+m); return x0/w,x1/w,1-y1/h,1-y0/h
+def hi(name,part='0/1',W=1080,H=1920):
+    """the film. The pose that the others resemble most becomes the plate; of all others only the moving part is photographed"""
+    J=json.load(open(f'{OUT}/lo/{name}.json')); I,N=map(int,part.split('/')); s=setup(name,W,H,None,0 if N==1 else max(1,4//N)); d=f'{OUT}/hi/{name}'; os.makedirs(d,exist_ok=True); L={q:cv2.imread(f'{OUT}/lo/{name}/{q}.jpg') for q in set(J['keys'])}; order=[]; [order.append((i,q)) for i,q in enumerate(J['keys']) if q not in [x[1] for x in order]]; tmp=f'{CACHE}/hi{os.getpid()}'
+    Q=[q for _,q in order]; mid=Q[len(Q)//2]; cand=[Q[0],mid,Q[-1]]; area=lambda a,b:(lambda x:0 if x is None else (x[1]-x[0])*(x[3]-x[2]))(moving(L[a],L[b])); base=min(cand,key=lambda c:sum(area(c,q) for q in Q)); lin=f'{d}/plate_{base}.npy'; t0=time.time(); done=0
+    def linear(p): return D.clean(D.load(p[0]),D.load(p[1]))
+    i0=[i for i,q in order if q==base][0]
+    if not os.path.exists(lin):
+        s.act(i0/FPS); s_=sign(); assert s_==base,(s_,base,'the stage is not the same as in the animatic: run lo again'); x=linear(photo(f'{tmp}p')); np.save(f'{lin}.{os.getpid()}.npy',x.astype(np.float16)); os.replace(f'{lin}.{os.getpid()}.npy',lin)
+    P=np.load(lin).astype(np.float32)
+    for j,(i,q) in enumerate(order):
+        f=f'{d}/{q}.jpg'
+        if j%N!=I or os.path.exists(f): continue
+        b=moving(L[base],L[q]) if q!=base else None
+        if q==base or b is None: x=P
+        else:
+            s.act(i/FPS); assert sign()==q,'the stage is not the same as in the animatic: run lo again'; full=(b[1]-b[0])*(b[3]-b[2])>.80
+            if full: x=linear(photo(tmp))
+            else:
+                y=linear(photo(tmp,box=b)); hh,ww=y.shape[:2]; X=int(round(b[0]*W)); Y=int(round((1-b[3])*H)); X=min(X,W-ww); Y=min(Y,H-hh); m=np.ones((hh,ww),np.float32); e=26; r=np.minimum(1,(np.arange(e)+.5)/e)
+                if X>0: m[:,:e]*=r
+                if X+ww<W: m[:,-e:]*=r[::-1]
+                if Y>0: m[:e]*=r[:,None]
+                if Y+hh<H: m[-e:]*=r[::-1,None]
+                x=P.copy(); x[Y:Y+hh,X:X+ww]+=(y-x[Y:Y+hh,X:X+ww])*m[...,None]
+        save(f,tone(x,s.grade),97); done+=1
+        if done%10==0: print(f'{name} {part}: {done} pictures, {(time.time()-t0)/done:.1f} s each',flush=True)
+    [os.remove(q) for q in glob.glob(tmp+'*_*.exr')]; print(f'{name} {part}: ready, {done} new pictures of {len(order)}, {time.time()-t0:.0f} s',flush=True)
+if __name__=='__main__':
+    os.makedirs(OUT,exist_ok=True); n,m=sys.argv[1:3]
+    if m=='quick': quick(n,[float(x) for x in sys.argv[3:]] or None)
+    elif m=='sheet': sheet(n,[float(x) for x in sys.argv[3:]] or None)
+    elif m=='lo': lo(n)
+    elif m=='hi': hi(n,*(sys.argv[3:4]))

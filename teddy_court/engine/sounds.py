@@ -1,0 +1,53 @@
+"""sounds.py - the noises of the film (ElevenLabs sound effects, one request each, cached). python sounds.py [names]"""
+import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from eleven import *
+D=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/audio/sfx/'; os.makedirs(D,exist_ok=True)
+FX=dict(
+ gavel=('One single gigantic wooden gavel strike in an enormous stone cathedral, deep impact like thunder, long dark reverb tail, cinematic',4,.6),
+ gavel2=('One single huge heavy courtroom gavel hit, dry massive wood crack with sub bass, short',2,.6),
+ dust=('Fine dust and tiny grains of plaster trickling down a tall stone wall, close, quiet',4,.5),
+ drop=('Heavy camera drop: fast dark whoosh falling from very high down to the floor, ends abruptly with a soft thud',2.4,.5),
+ loom=('Low ominous orchestral rumble swelling up as a gigantic shadow grows on a wall, no melody',3,.4),
+ crowd=('Indignant whispering crowd in a large echoing courtroom, unintelligible murmur, no words, gasp at the beginning',5,.4),
+ thread=('A small plastic zip bag slowly lowered on a thread, soft plastic rustle, tiny creak of a pulley, close, quiet room',4,.5),
+ duck=('A small hollow wooden toy tips over on a wooden step, one wooden clack, a tiny wheel keeps spinning and ticks to a stop',3,.6),
+ flash=('Old press camera: flash bulb pops with a bright crack and a short electric whine recharging, close',2,.6),
+ plush=('Soft plush teddy bear moves and turns, fabric and stuffing rustle, very close foley, quiet',2,.5),
+ plushjump=('A plush toy jumps and lands with both feet on a thick quilt, soft thump, close foley',1.5,.5),
+ cordu=('Corduroy fabric toy turns slowly, dry ribbed cloth creak, very close foley',2,.5),
+ cloth=('Thin cotton cloth is lifted slowly, delicate dry rustle, extremely close',2,.5),
+ ears=('Sound from inside of covered ears: dull roaring of blood, slow muffled heartbeat, pressure, dark, no music',8,.4),
+ hum=('Quiet apartment kitchen at night, an old refrigerator hums steadily, nothing else',12,.4),
+ room=('Silent children room at night in an apartment, very faint air, distant city, no voices, no music',14,.3),
+ tock=('A small stuffed toy with a hard nose tips over stiffly and hits a wooden box, one short dull knock',1.2,.6),
+ squeak=('One single squeak of a small squeaky plastic toy hammer hitting a folding table, short, funny, dry, close',1,.7),
+ squeak2=('A soft sleepy squeak of a toy hammer, one short squeak, quiet, close',1,.7),
+ feet=('Child climbs down from a pile of thick blankets and lands barefoot on a quilt, fabric rustle, two soft steps',3,.5),
+ coat=('Heavy wool coat drags over a quilt while a child walks two steps, close foley',2.5,.5),
+ bagpack=('A child puts on a small backpack, strap slides over a coat, a buckle clicks, close foley',2,.5),
+ slipper=('Someone in felt slippers shifts the weight on wooden floorboards, one faint creak, night, close',2,.5),
+ blanket=('A heavy blanket is lifted slowly like a curtain, thick fabric rustle, close',2.2,.5),
+ knees=('Adult man crawls on his knees and hands over a quilt, dull soft thuds and cloth rustle, quiet indoor',3,.5),
+ footup=('A leg is slowly lifted, trousers rustle, tiny comic creak of a knee joint, very close, silent room',2.5,.5),
+ lie=('Three people settle down under a coat in a small blanket tent, fabric rustling, soft breathing, night',4,.4),
+ nudge=('A slippered foot nudges another foot twice, soft fabric taps, close',1.2,.5),
+ stamp=('A small bare child foot stamps once on a quilt, short soft thump',1,.6),
+ click=('A household torch is switched off, one small plastic click, close, silent room',.8,.7),
+ morning=('Quiet sunny morning through an open window of an apartment, a few sparrows, very distant children playing, calm',10,.4),
+ breath=('A child holds her breath and then breathes in shakily through a stuffy nose, once, very close, quiet',2.5,.5),
+ sniff=('A small child sniffs once with a stuffy nose, close, dry',1,.6),
+ torchhum=('A bright spotlight switches on with a heavy metallic clunk and a low electric hum in a huge empty hall',3,.6),
+ light=('Light slowly climbs up a tall wall: thin shimmering high tone rising slowly, glassy, tense, no melody',5,.4),
+ bell=('Distant grandfather clock strikes nine times quickly in another room, dull, muffled',7,.5))
+FX.update(
+ roll=('A plastic torch slips out of a hand, falls on thick blankets with a dull thump, then rolls over a small wooden table and stops, close, dry, quiet room',3.2,.5),
+ clack=('One small wooden toy falls over on a wooden board, a single hard clack, close, dry, no reverb',1,.6),
+ plate=('A child steps barefoot onto a small thin plastic toy plate, two soft plastic creaks, close, dry',2,.5),
+ turnsock=('A thick knitted wool sock is slowly turned right side out by hands, fabric slides and stretches, close, quiet',4,.5),
+ pop=('A soft small cloth pop, like the toe of a sock popping out, close, dry',.8,.6),
+ tip=('A stuffed toy with a hard plastic nose tips over stiffly and knocks once on a wooden floor, dry, close, quiet room',1.2,.6),
+ fridgeoff=('An old refrigerator compressor hums and then shuts off with a small shudder, then silence, night kitchen in the next room',6,.5),
+ sleeve=('A small hand slides out of a heavy coat sleeve, slow soft wool rustle, very close',1.6,.5),
+ zipbag=('A small plastic zip bag is taken off a clothes-peg and held out, crisp thin plastic rustle, close, quiet room',2,.5),
+ hop=('A small plush toy hops once on a quilt, very soft light thump, close',.8,.6))
+if __name__=='__main__':
+    J=[k for k in (sys.argv[1:] or FX)]; print(each([lambda k=k:sfx(FX[k][0],D+k+'.mp3',FX[k][1],FX[k][2]) for k in J],3))

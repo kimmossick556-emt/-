@@ -1,0 +1,4 @@
+build/
+audio/takes/
+engine/fonts/
+__pycache__/

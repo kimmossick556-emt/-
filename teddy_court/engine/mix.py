@@ -1,0 +1,174 @@
+"""mix.py - voices, the child's whisper underneath them, sounds, silence and music -> one stereo track.   python mix.py
+Up to the word "...jeoyo" (hand) everything stands in the cathedral of her imagination; from `open` on it is a dry little tent of blankets."""
+import os,sys,json,subprocess; import numpy as np, soundfile as sf
+from scipy.signal import butter,sosfilt,sosfiltfilt,oaconvolve,resample_poly
+import timeline
+HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); B=ROOT+'/build/sound'; os.makedirs(B,exist_ok=True); SR=48000; VO=ROOT+'/audio/voice/'; FXD=ROOT+'/audio/sfx/'
+S,END=timeline.starts(); MK=timeline.MARK; NT=int((END+.8)*SR); D={n:d for n,d,_ in timeline.TL}; L=json.load(open(VO+'lines.json')); AT={i:S[n]+o for n,_,c in timeline.TL for i,o in c}
+db=lambda v:10**(v/20)
+def T(shot,mark=0.): return S[shot]+(MK[shot][mark] if isinstance(mark,str) else mark)
+def bp(x,lo=None,hi=None,o=2):
+    if lo: x=sosfilt(butter(o,lo,'hp',fs=SR,output='sos'),x,axis=0)
+    if hi: x=sosfilt(butter(o,hi,'lp',fs=SR,output='sos'),x,axis=0)
+    return x
+def pan(x,p=0.):
+    a=(np.clip(p,-1,1)+1)*np.pi/4; x=x if x.ndim==1 else x.mean(1); return np.stack([x*np.cos(a),x*np.sin(a)],1)*1.414
+def put(t,x,at,g=1.):
+    i=int(round(at*SR)); a=max(0,i); b=min(len(t),i+len(x)); x=x if x.ndim==2 else np.stack([x,x],1)
+    if b>a: t[a:b]+=(x[a-i:b-i]*g).astype(np.float32)
+def fade(x,a=.01,b=.03):
+    x=x.copy(); n,m=int(a*SR),int(b*SR); k=(lambda v:v[:,None]) if x.ndim==2 else (lambda v:v)
+    if n: x[:n]*=k(np.linspace(0,1,n))
+    if m: x[-m:]*=k(np.linspace(1,0,m))
+    return x
+def ir(rt,pre,bright,er,seed,low=1.):
+    r=np.random.default_rng(seed); n=int(rt*1.25*SR); t=np.arange(n)/SR; o=np.zeros((n+int(pre*SR),2))
+    for c in range(2):
+        y=sum(sosfilt(butter(2,[lo,hi],'bp',fs=SR,output='sos'),r.standard_normal(n))*np.exp(-6.9*t/(rt*k))*w for lo,hi,k,w in ((70,500,1.1,.8*low),(500,2000,1.,1.),(2000,5000,.7,.8*bright),(5000,11000,.4,.4*bright))); o[int(pre*SR):,c]=y*np.minimum(1,t/.008)
+        for q in range(er): o[int((.004+.06*r.random())*SR),c]+=float(r.choice([-1,1]))*(4.5-.3*q)
+    return (o/np.sqrt((o**2).sum(0)).mean()).astype(np.float32)
+ROOMS=dict(hall=ir(3.4,.045,.7,5,1,1.2),tent=ir(.17,.002,.35,7,2,.7),night=ir(.55,.012,.5,5,3),day=ir(.30,.006,.9,7,4),head=ir(.5,.0,.1,3,5,2.))
+def wetten(bus):
+    o=np.zeros((NT,2),np.float32)
+    for k,x in bus.items():
+        if np.abs(x).max()>0: o+=np.stack([oaconvolve(x[:,c],ROOMS[k][:,c])[:NT] for c in range(2)],1).astype(np.float32)
+    return o
+def rb(x,st,formant=False):
+    """pitch shift in semitones; without `formant` the throat grows with it (kept on disk, the same shift is never computed twice)"""
+    import hashlib; x=np.ascontiguousarray(x,np.float32); k=hashlib.sha1(x.tobytes()+f'{st:.4f}{formant}'.encode()).hexdigest()[:16]; c=f'{B}/rb_{k}.wav'
+    if not os.path.exists(c):
+        a=f'{B}/_{k}_{os.getpid()}.wav'; sf.write(a,x,SR,subtype='FLOAT'); subprocess.run(['ffmpeg','-y','-loglevel','error','-i',a,'-af',f"rubberband=pitch={2**(st/12):.6f}:pitchq=quality"+(':formant=preserved' if formant else ''),'-c:a','pcm_f32le',a+'.wav'],check=True); os.replace(a+'.wav',c); os.remove(a)
+    y,_=sf.read(c,dtype='float32'); return np.pad(y,(0,max(0,len(x)-len(y))))[:len(x)]
+def sat(x,k): return np.tanh(k*x)/np.tanh(k)
+def clip(i): return sf.read(VO+i+'.wav',dtype='float32')[0]
+def vocode(i,curve):
+    """one voice turns into another: line i from the grown-up recording (0) to the child inside it (1) along curve [(seconds, 0..1)]. Pitch, throat and breath are blended frame by frame (WORLD vocoder); at 0 and at 1 the untouched recordings are heard"""
+    import pyworld as pw
+    a,b=clip(i).astype(np.float64),clip(i+'_sh').astype(np.float64); b=b*np.sqrt((a**2).mean()/(b**2).mean()); P=5.; F=[]
+    for x,lo,hi in ((a,60,320),(b,140,620)):
+        f,t=pw.harvest(x,SR,f0_floor=lo,f0_ceil=hi,frame_period=P); f=pw.stonemask(x,f,t,SR); F.append((f,pw.cheaptrick(x,f,t,SR,fft_size=4096),pw.d4c(x,f,t,SR,fft_size=4096)))
+    n=min(len(F[0][0]),len(F[1][0])); t=np.arange(n)*P/1000; m=np.interp(t,*zip(*curve)); (fa,ea,aa),(fb,eb,ab)=[[q[:n] for q in f] for f in F]; k=np.arange(ea.shape[1]); f=np.zeros(n); e=np.zeros_like(ea); ap=np.zeros_like(aa); la,lb=np.log(fa.clip(1)),np.log(fb.clip(1))
+    ga,gb=fa>0,fb>0; ia=np.exp(np.interp(t,t[ga],la[ga])); ib=np.exp(np.interp(t,t[gb],lb[gb])); R=1.42      # the child's throat is about 1.42 times shorter
+    for j in range(n):
+        q=m[j]; v=ga[j] if q<.5 else gb[j]; f[j]=ia[j]**(1-q)*ib[j]**q if v else 0; e[j]=np.exp((1-q)*np.interp(k/R**q,k,np.log(ea[j]))+q*np.interp(k*R**(1-q),k,np.log(eb[j]))); ap[j]=(1-q)*np.interp(k/R**q,k,aa[j])+q*np.interp(k*R**(1-q),k,ab[j])
+    y=pw.synthesize(f,e,np.clip(ap,0,1),SR,P); y=np.pad(y,(0,max(0,len(a)-len(y))))[:len(a)]; ts=np.arange(len(a))/SR; c=np.interp(ts,*zip(*curve)); u=np.clip(1-c/.06,0,1); w=np.clip((c-.94)/.06,0,1); return (a*np.sqrt(u)+b[:len(a)]*np.sqrt(w)+y*np.sqrt(np.clip(1-u-w,0,1))).astype(np.float32)
+COURT=[n for n,_,_ in timeline.TL][:22]      # the shots of the imagined court
+def voices():
+    dry=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}; key=np.zeros(NT,np.float32)
+    for n,_,c in timeline.TL:
+        for i,o in c:
+            x=clip(i); t=S[n]+o; r=i[0]; g,send,p=dict(j=(1.5,.55,0.),p=(.5,.20,-.10),b=(-1.,.11,.04),r=(-1.,.15,.12),g=(-.5,.10,0.),f=(0.,.10,-.10),m=(-.5,.10,.12))[r]; room='hall' if n in COURT else 'day' if n=='morning' else 'tent'
+            if r=='j':      # the giant: two semitones lower, an octave below as a floor, overtones so that a phone can play it
+                y=rb(x,-2.2); lo=rb(x,-12.); y=y+.42*bp(lo,38,420); y=y+.22*bp(sat(3.*bp(y,90,500),2.2),420,2600); x=y*.8
+                if i=='j3': s=clip('j3_sh'); u=np.arange(len(x))/SR; k=np.clip((u-.20)/.05,0,1); x=x*(1-k)+s*k*1.1; send=.40      # it breaks off: a small high voice is left over
+            elif i=='p7': x=vocode('p7',[(0,0),(1.42,0),(2.45,.35),(3.05,.80),(3.22,1.),(9,1.)]); send=.22
+            elif r in 'pbr': x=x+.10*bp(sat(3*bp(x,90,600),2.),300,2400)*(1. if r=='p' else .6)
+            x=bp(x,60 if r=='j' else 80)
+            if i=='f1': g,send,p=1.5,.0,0.      # dry, close, without any echo
+            if i in('g8',): g=-7.
+            y=pan(x,p)*db(g); put(dry,y,t); put(wet[room],y*send,t)
+            a=int(t*SR); q=np.abs(x[:max(0,min(len(x),NT-a))])*db(g); key[a:a+len(q)]=np.maximum(key[a:a+len(q)],q)
+            if r in 'jpbr' and i not in('p7','j3'):      # the secret: she speaks everything herself
+                s=bp(clip(i+'_sh'),220,3600); lv=dict(r5=-13.).get(i,-25.); y=pan(s,.0)*db(lv+g); put(dry,y,t); put(wet['hall'],y*.08,t)
+    return dry+wetten(wet),key
+# ---------------- sounds
+_fx={}
+def fx(n):
+    if n not in _fx: x,sr=sf.read(FXD+n+'.mp3',dtype='float32'); x=x if x.ndim==2 else np.stack([x,x],1); _fx[n]=resample_poly(x,SR,sr,axis=0).astype(np.float32) if sr!=SR else x
+    return _fx[n]
+SOFT={'cloth','footup','sleeve','coat','turnsock','thread','zipbag','plush','dust','feet'}      # quiet recordings: their noise is pushed down, the movements stay
+def quiet(x):
+    from scipy.ndimage import gaussian_filter1d as g
+    m=x.mean(1); e=np.sqrt(g(m*m,.012*SR)+1e-12); t=np.percentile(e,85); return x*(np.clip(e/t,0,1.)[:,None]**1.7).astype(np.float32)
+def cutout(n,a=0.,b=None,peak=-12.,lo=None,hi=None,fi=.004,fo=.05,st=0.):
+    """a piece of a recording, its loudest moment at `peak` dB"""
+    x=fx(n); x=x[int(a*SR):int(b*SR) if b else None]; x=bp(x,lo,hi)
+    if n in SOFT: x=quiet(x)
+    if st: x=np.stack([rb(x[:,0],st),rb(x[:,1],st)],1)
+    x=fade(x,fi,min(fo,len(x)/SR/2)); return x/(np.percentile(np.abs(x),99.9)+1e-9)*db(peak)
+def hit(n):
+    """time of the loudest moment of a recording"""
+    x=np.abs(fx(n)).max(1); return float(np.argmax(x))/SR
+def gavel(big=1.):
+    """the giant hammer: wood, stone, a falling sub tone, and under it a child who says 'tang'"""
+    n=int(1.6*SR); t=np.arange(n)/SR; f=78*np.exp(-t*5)+34; sub=np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t*4.2)*np.minimum(1,t/.002); r=np.random.default_rng(3); w=sum(a*np.sin(2*np.pi*q*t)*np.exp(-t*d) for q,a,d in ((212,.8,26),(377,.7,34),(655,.5,48),(1130,.35,70),(1910,.2,95)))+.7*bp(r.standard_normal(n),700,5200)*np.exp(-t*160); y=pan(sat(1.1*sub+.75*w,1.6))*.55; put(y,cutout('gavel2',0,1.5,-9.),0); put(y,cutout('gavel',0,1.6,-12.),0); return y*big
+def murmur():
+    """the crowd is she alone: her 'ungseong-ungseong' many times over"""
+    r=np.random.default_rng(8); o=np.zeros((int(4.2*SR),2),np.float32)
+    for k in range(16): x=clip(f'w{1+k%3}'); st=float(r.uniform(-7,4)); x=rb(x,st); put(o,bp(pan(x,r.uniform(-.8,.8)),180,4200),float(r.uniform(-.7,.35)),db(-11-6*r.random()))
+    put(o,cutout('crowd',0,4,-20.),0); return o
+def tone(f,d,a=.01,r=.1): t=np.arange(int(d*SR))/SR; return fade(np.sin(2*np.pi*f*t),a,r)
+def quarrel(d,seed=4):
+    """two voices through a wall and through a rabbit's ears: rhythm and pitch are left, no word"""
+    r=np.random.default_rng(seed); o=np.zeros((int(d*SR),2),np.float32)
+    for role,p,st in (('f',-.35,-1.),('m',.4,-2.)):
+        x=np.concatenate([clip(i)[::-1] for i in (('f3','f2','f4','f7') if role=='f' else ('m1','m5','m2'))]); q=0.
+        while q<d: a=int(r.uniform(0,len(x)-1.5*SR)); u=fade(x[a:a+int(r.uniform(.35,1.0)*SR)],.03,.08); put(o,bp(pan(u,p),110,430),q,1.7*r.uniform(.7,1.2)); q+=len(u)/SR*r.uniform(.6,1.15)
+    return o
+def effects():
+    dry=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}
+    def p(x,at,send=0.,room='hall',g=0.): put(dry,x,at,db(g)); put(wet[room],x,at,send*db(g))
+    G=gavel(); sh=lambda lv:pan(bp(clip('t1'),260,4200))*db(lv); v=.10      # the vowel of her 'tang' starts .10 s into the clip
+    for at,g in ((T('tower','tang'),0.),(T('tower','tang2'),-1.5),(T('order','tang'),0.)): p(G,at,.50,g=g); p(sh(-22.),at-v,.1)
+    p(cutout('dust',.3,3.6,-29.,lo=1500,fi=.3,fo=1.2),T('tower',.9),.15); h=hit('drop'); p(cutout('drop',0,2.2,-13.,hi=5000),T('tower','drop')+.42-h,.12); p(cutout('plushjump',.42,1.1,-19.),T('bear',.02),.15); p(cutout('dust',.5,1.3,-33.,lo=2500),T('bear',.15),.05)
+    h=hit('loom'); p(cutout('loom',0,3,-13.,fi=.2,fo=.5),T('dino',-.15)+.75-h,.12); p(cutout('plush',0,1.4,-27.),T('dino',1.62),.12); p(cutout('plush',.2,1.4,-29.),T('lawyer',.02),.1)
+    m=murmur(); n=int((MK['order']['tang']+.10)*SR); p(fade(m[:n]*db(-1.),.05,.03),T('order',-.10),.12); 
+    p(cutout('thread',0,3.2,-25.,fi=.2,fo=.4),T('bag',.05),.10); p(cutout('zipbag',.1,1.2,-27.),T('bag',.75),.1); h=hit('clack'); p(cutout('clack',0,.7,-15.),T('bag','faint')-h,.18); p(cutout('duck',.9,2.3,-31.,fo=.5),T('bag','faint')+.12,.08)
+    h=hit('flash'); p(cutout('flash',0,1.9,-8.,hi=8500,fo=.7),T('photo','flash')-h,.10,'night'); p(cutout('plush',0,1.,-28.),T('nose',.0),.1)
+    p(cutout('cloth',.1,1.9,-28.,fi=.2,fo=.4),T('ears',.25),.1); p(cutout('cloth',.1,1.9,-29.,fi=.2,fo=.4),T('ears',1.7),.1)
+    for k,o in enumerate((1.02,1.42,1.86)): p(cutout('plush',.35,.62,-31.+k),T('climb',o),.2)
+    d=D['gap']+D['press']; b=fx('ears'); b=bp(b,28,420); b=fade(b[int(1.3*SR):int((1.3+d)*SR)],.03,.03); b=b/np.percentile(np.abs(b),99.9)*db(-11.); p(b,T('gap'),.0); p(fade(quarrel(d)*db(-5.),.05,.03),T('gap'),.10,'head')
+    n=int(.5*SR); r=np.random.default_rng(2); w=bp(r.standard_normal(n),200,900)*np.sin(np.pi*np.arange(n)/n)**2; p(pan(w)*db(-27.),T('gap','throw'),0.); p(cutout('plushjump',.42,.9,-17.,hi=900),T('gap','plop'),.1,'head')
+    p(cutout('cloth',.1,1.9,-22.,fi=.1,fo=.5),T('cloth',2.25),.12); p(cutout('coat',.1,1.2,-27.,hi=2500,fo=.4),T('stop',.05),.35)
+    for k in range(9): p(cutout('plush',.3,.75,-31.+.5*k,st=float(-3+k*.7)),T('case',2.55+.12*k),.2)
+    p(cutout('plush',.2,.9,-22.),T('me',.06),.12); p(cutout('plushjump',.42,1.1,-16.),T('me','jump')+.22,.18); p(cutout('hop',.1,.45,-22.),T('whom',2.02),.15); p(cutout('coat',.2,1.8,-31.,hi=3000,fi=.2,fo=.5),T('whom','leave'),.25); p(cutout('sleeve',0,1.5,-25.,fi=.1,fo=.4),T('hand','hand')-.15,.10)
+    # the lamp opens: dry
+    q='tent'; h=.88; p(cutout('roll',.62,3.1,-13.,fo=.5),T('open','drop')+.18,.25,q); h=hit('tip'); p(cutout('tip',.5,1.2,-14.),T('open','tip')-(h-.5),.25,q); p(cutout('feet',0,3,-24.,fo=.4),T('free',-.55),.2,q); p(cutout('plush',0,1.2,-24.),T('free','lift'),.2,q); p(cutout('plush',.3,1.,-27.),T('free',2.25),.2,q)
+    for k,(a,b) in enumerate(((.15,.27),(1.60,1.78))): p(cutout('plate',a,b,-23.,fo=.04),T('plate','step1' if k==0 else 'step2'),.2,q)
+    h=hit('bagpack'); p(cutout('bagpack',0,1.6,-19.),T('leave','drag'),.2,q); p(cutout('slipper',1.15,1.95,-24.),T('leave',3.55),.25,'night'); p(cutout('sniff',0,.55,-30.),T('any',.12),.15,q)
+    p(cutout('plush',.1,1.,-25.),T('silence','stand'),.2,q); h=hit('tip'); p(cutout('tip',.5,1.2,-13.),T('silence','tip')-(h-.5),.25,q)
+    p(cutout('blanket',.2,2.,-17.,fi=.1,fo=.4),T('enter','flap'),.15,q); p(cutout('knees',0,2.7,-20.,fo=.3),T('enter',.55),.15,q); p(cutout('sniff',0,.55,-27.),T('proof',.10),.15,q); p(cutout('footup',.1,2.2,-30.,fi=.5,fo=.5),T('foot','rise'),.15,q); p(cutout('cloth',.3,1.5,-28.),T('mother',.05),.15,q)
+    p(cutout('zipbag',.05,1.9,-20.),T('order2',.25),.15,q); p(cutout('zipbag',.9,1.9,-22.),T('turn',.10),.15,q); p(cutout('turnsock',0,3.9,-23.,fi=.2,fo=.3),T('turn',1.0),.12,q); p(cutout('turnsock',.5,3.2,-22.,fi=.2,fo=.2),T('turn',4.2),.12,q); n=int(.16*SR); t=np.arange(n)/SR; y=np.sin(2*np.pi*np.cumsum(240+520*np.exp(-t*30))/SR)*np.exp(-t*34); p(pan(y)*db(-19.),T('turn','pop'),.4,q); p(cutout('plushjump',.42,.8,-21.),T('turn','pop'),.2,q)
+    h=hit('click'); p(cutout('click',max(0,h-.02),h+.12,-15.),T('tang','click'),.2,q)
+    h=hit('drop'); p(cutout('drop',0,2.2,-22.,hi=2500),T('morning','drop')+.42-h,.1,'day'); p(cutout('squeak',.02,.30,-11.),T('morning','squeak'),.25,'day'); p(cutout('plush',0,1.2,-28.),T('morning',3.3),.2,'day')
+    return dry+wetten(wet)
+def loop(n,d,lo=40,hi=None,x0=.1):
+    x=fx(n); x=x[int(x0*SR):len(x)-int(.1*SR)]; k=int(.5*SR); m=int(d*SR); y=np.zeros((m+len(x)+k,2),np.float32); q=0
+    while q<m: w=np.ones(len(x)); w[:k]=np.sqrt(np.linspace(0,1,k)); w[-k:]=np.sqrt(np.linspace(1,0,k)); y[q:q+len(x)]+=(x*w[:,None]).astype(np.float32); q+=len(x)-k
+    return bp(y[:m],lo,hi)
+def ambience():
+    t=np.zeros((NT,2),np.float32); lev=lambda x,l:x/np.sqrt((x**2).mean()+1e-12)*db(l)
+    def bed(n,a,b,l,fi,fo,hi=None,lo=40): put(t,fade(lev(loop(n,b-a,lo,hi),l),fi,fo),a)
+    r=np.random.default_rng(6)       # the cathedral itself: a dark breath of air
+    n=int((S['hand']+D['hand']+.5)*SR); x=np.stack([bp(r.standard_normal(n),45,260),bp(r.standard_normal(n),45,260)],1); g=np.interp(np.arange(n)/SR,[0,S['gap']-.02,S['gap'],S['cloth']-.02,S['cloth'],T('words','cut')-.02,T('words','cut'),S['case']-.02,S['case'],S['hand']+D['hand'],S['hand']+D['hand']+.45],[1,1,0,0,1,1,.0,.0,1,1,0]); put(t,lev(x,-50.)*g[:,None],0)
+    bed('room',S['photo'],S['photo']+D['photo'],-50.,.01,.05)
+    f0=T('open',.7); f1=T('silence',3.05)      # the fridge hums, then it switches itself off: now it is really quiet
+    bed('hum',f0,f1,-45.,1.2,.12,1800); bed('room',f0,S['tang']+D['tang'],-56.,.8,.4)
+    bed('room',S['leave']+MK['leave']['cut'],S['any'],-47.,.05,.05); bed('morning',S['morning']-.15,END+.6,-41.,.35,.6)
+    return t
+def limiter(x,ceil=-1.2,look=.004,rel=.12):
+    """look-ahead limiter on a 4x oversampled peak estimate"""
+    from scipy.ndimage import maximum_filter1d,uniform_filter1d
+    c=db(ceil); pk=np.zeros(len(x),np.float32)
+    for ch in range(2): u=np.abs(resample_poly(x[:,ch],4,1).astype(np.float32)); pk=np.maximum(pk,u[:len(x)*4].reshape(-1,4).max(1))
+    g=np.minimum(1,c/np.maximum(pk,1e-9)); n=int(look*SR); g=-maximum_filter1d(-g,2*n+1); h=48; gg=g[:len(g)//h*h].reshape(-1,h).min(1); o=np.empty_like(gg); v=1.; ah=np.exp(-h/(rel*SR))
+    for i,q in enumerate(gg): v=min(q,1-(1-v)*ah); o[i]=v
+    y=np.minimum(np.repeat(o,h),g[:len(o)*h]); y=np.concatenate([y,np.full(len(x)-len(y),y[-1])]); y=uniform_filter1d(y,n); return x*np.minimum(y,1)[:,None]
+def envf(key,at=.03,rl=.35):
+    h=SR//200; n=len(key)//h; e=key[:n*h].reshape(n,h).max(1); o=np.zeros(n); y=0.; a=np.exp(-1/(200*at)); b=np.exp(-1/(200*rl))
+    for i,v in enumerate(e): y=max(v,y*b) if v<y else v+(y-v)*a; o[i]=y
+    return np.interp(np.arange(len(key)),np.arange(n)*h,np.clip(o/.16,0,1)).astype(np.float32)
+MUSIC=-25.; TARGET=-15.
+def mix(path=None,music=True):
+    import pyloudnorm as pl; from concurrent.futures import ThreadPoolExecutor
+    M=pl.Meter(SR)
+    with ThreadPoolExecutor(3) as ex: a,b,c=ex.submit(voices),ex.submit(effects),ex.submit(ambience); (v,key),f,am=a.result(),b.result(),c.result()
+    m=np.zeros((NT,2),np.float32)
+    if music and os.path.exists(B+'/music.wav'): mu,_=sf.read(B+'/music.wav',dtype='float32'); k=min(NT,len(mu)); m[:k]=mu[:k]; m*=db(MUSIC-M.integrated_loudness(m)); m*=(db(-5.)**envf(key))[:,None]
+    y=v+f+am+m; r=lambda q:M.integrated_loudness(q) if np.abs(q).max()>0 else -99.; print('before master',round(r(y),1),'LUFS | voice',round(r(v),1),'sounds',round(r(f),1),'music',round(r(m),1),'air',round(r(am),1))
+    g=TARGET-r(y)
+    for _ in range(3): z=limiter(y*db(g)); g+=TARGET-r(z)
+    z=z[:int(round(END*SR))]; z[-int(.35*SR):]*=np.linspace(1,0,int(.35*SR))[:,None]; sf.write(path or B+'/mix.wav',z,SR,subtype='PCM_24'); print('master',round(r(z),2),'LUFS, peak',round(20*np.log10(np.abs(z).max()),2),'dB, gain',round(g,1))
+    for n,q in dict(voice=v,sounds=f,air=am,music=m).items(): sf.write(f'{B}/part_{n}.wav',q[:len(z)]*db(g),SR,subtype='PCM_16')
+    return z
+if __name__=='__main__': mix()
