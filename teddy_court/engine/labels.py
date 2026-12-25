@@ -43,7 +43,7 @@ def waves_(wave=.0016,seed=1): q=rng('tape',seed); a,b,c,d=q.uniform(0,6.28,4); 
 def tape(w,h,color='#e4d6b6',parent=None,wave=.0016,seed=1,hem='#8a6a4a',kind='cloth',scale=22.,thick=.0011):
     """a piece of cotton tape, w x h metres, edges folded and sewn, facing -Y"""
     n,m=int(w/.0025)+2,int(h/.0025)+2; x=np.linspace(-w/2,w/2,n); z=np.linspace(-h/2,h/2,m); X,Z=np.meshgrid(x,z,indexing='ij'); f=waves_(wave,seed); d=rng('tape',seed).uniform(0,6.28,4)[3]; Y=f(X,Z); e=.0016; X2=X+e*np.sin(Z*160+d)*(np.abs(X)>w/2-.004)*.35
-    o=mesh('tape',np.stack([X2,Y,Z],-1).reshape(-1,3),grid(n,m),mat(kind,color,scale=scale,bump=.5,tone=.18),parent); s=o.modifiers.new('s','SOLIDIFY'); s.thickness=thick; s.offset=-1.
+    o=mesh('tape',np.stack([X2,Y,Z],-1).reshape(-1,3),grid(n,m),mat(kind,color,scale=scale,bump=.5,tone=.18),parent); s=o.modifiers.new('s','SOLIDIFY'); s.thickness=thick; s.offset=1.
     k_=.0055; P=[(-w/2+k_,-h/2+k_),(w/2-k_,-h/2+k_),(w/2-k_,h/2-k_),(-w/2+k_,h/2-k_),(-w/2+k_,-h/2+k_)]; T=[]
     for (x0,z0),(x1,z1) in zip(P[:-1],P[1:]): t=np.linspace(0,1,60); xx=x0+(x1-x0)*t; zz=z0+(z1-z0)*t; T.append(dashes(np.stack([xx,f(xx,zz)-.0004,zz],1),np.tile([0,-1.,0],(60,1)),.0062,.0039,.0006,seed=len(T)+seed))
     strands('hem',np.concatenate(T),.00034,silk(hem),parent); return o,f

@@ -7,6 +7,7 @@ import felt
 from scipy import sparse
 from scipy.sparse.csgraph import connected_components
 
+KEEP=CACHE+'/girl'; os.makedirs(KEEP,exist_ok=True); SOURCE=b''.join(open(HERE+f,'rb').read() for f in ('/girl_body.py','/girl_body.cpp'))
 SKIN,CREAM,SPRIG,COAT,LINING,RED='#e9bd9c','#efe6d2','#7f9481','#151517','#3a3134','#b3262e'
 unit=lambda v:v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-12)
 def step(a,b,x): t=np.clip((np.asarray(x,float)-a)/(b-a),0,1); return t*t*(3-2*t)
@@ -22,7 +23,7 @@ _L=None
 def lib():
     global _L
     if _L is None:
-        src=HERE+'/girl_body.cpp'; so=CACHE+'/libgirlbody.so'; tmp=f'{so}.{os.getpid()}'
+        src=HERE+'/girl_body.cpp'; so=KEEP+'/libgirlbody.so'; tmp=f'{so}.{os.getpid()}'
         if not os.path.exists(so) or os.path.getmtime(so)<os.path.getmtime(src): os.system(f'g++ -O3 -march=native -ffast-math -shared -fPIC {src} -o {tmp} && mv {tmp} {so}')
         _L=ctypes.CDLL(so)
     return _L
@@ -168,17 +169,19 @@ class Surface:
         """all stitches of one kind become one mesh"""
         for (color,r,seg),L in s.sewn.items():
             for k in sorted({a[0].shape[1] for a in L}):
-                M=[a for a in L if a[0].shape[1]==k]; ids,w,h,sd=[np.concatenate([a[i] for a in M]) for i in range(4)]; q,t=tube_faces(len(ids),k,seg); o=mesh('stitches',np.zeros(((k*seg+2)*len(ids),3)),(q,t),mat('wool',color,scale=30.,bump=.3,tone=.3),s.root) if False else s._raw('stitches',(k*seg+2)*len(ids),q,t,mat('wool',color,scale=30.,bump=.3,tone=.3)); s.things.append(('thread',o,ids,w,h,r,seg,sd))
+                M=[a for a in L if a[0].shape[1]==k]; ids,w,h,sd=[np.concatenate([a[i] for a in M]) for i in range(4)]; q,t=tube_faces(len(ids),k,seg); o=s._raw('stitches',(k*seg+2)*len(ids),q,t,mat('wool',color,scale=30.,bump=.3,tone=.3)); s.things.append(('thread',o,ids,w,h,r,seg,sd))
         s.sewn={}; return s
     def _raw(s,name,n,q,t,material):
         me=bpy.data.meshes.new(name); me.vertices.add(n); L=np.r_[q.ravel(),t.ravel()]; me.loops.add(len(L)); me.loops.foreach_set('vertex_index',L.astype(np.int32)); me.polygons.add(len(q)+len(t)); me.polygons.foreach_set('loop_start',np.r_[np.arange(len(q))*4,len(q)*4+np.arange(len(t))*3].astype(np.int32)); me.polygons.foreach_set('use_smooth',np.ones(len(q)+len(t),bool)); me.materials.append(material); return link(bpy.data.objects.new(name,me),s.root)
-    def update(s,to_local):
-        """put everything where the cloth is now. to_local: matrix from the world to the root of the puppet"""
+    def all(s): return [s.o]+[t[1] for t in s.things]+[t[2] for t in s.things if t[0]=='fringe']+[f[0] for f in s.fuzzes]
+    def update(s,to_local,tag='1'):
+        """put everything where the cloth is now. to_local: matrix from the world to the root of the puppet, tag: name of this state (the camera compares it, see shoot.sign)"""
+        for o in s.all(): o.data['alive']=tag
         C=s.C; V=put(to_local,C.T@C.x); N=normals(V,C.fq); h=s.t*.5+s.h; out=unit(np.cross(V[s.b]-V[s.a],N[s.a])); O=np.stack([np.bincount(np.r_[s.ra,s.rb],np.r_[out[:,k],out[:,k]],len(s.rim)) for k in range(3)],1); O=unit(O); up,dn=V+N*h,V-N*h; s.V,s.N=V,N; set_points(s.o,np.vstack([up,dn,V[s.rim]+O*(s.t*.45+(0 if np.isscalar(s.h) else s.h[s.rim]*.9))]))
         for t in s.things:
             if t[0]=='thread': _,o,ids,w,hh,r,seg,sd=t; w_=w[...,None]; n=unit((N[ids]*w_).sum(2))*sd[:,None,None]; set_points(o,tubes((V[ids]*w_).sum(2)+n*(hh[...,None]+s.t*.5),n,r,seg))
             elif t[0]=='button':
-                _,o,V0,at,up_,tilt,side=t; a,b,c=[(V[i]*w[...,None]).sum(1)[0] for i,w in at]; n=unit((N[at[1][0]]*at[1][1][...,None]).sum(1)[0])*side; y=unit(c-a); y=unit(y-n*(y@n)); n=unit(n+y*tilt[0]+np.cross(y,n)*tilt[1]); y=unit(y-n*(y@n)); x=np.cross(y,n); M=np.eye(4); M[:3,:3]=np.stack([x,y,n],1); M[:3,3]=b+n*(s.t*.5+up_); o.matrix_basis=Matrix(M.tolist())
+                _,o,V0,at,up_,tilt,side=t; a,b,c=[(V[i]*w[...,None]).sum(1)[0] for i,w in at]; n=unit((N[at[1][0]]*at[1][1][...,None]).sum(1)[0])*side; y=unit(c-a); y=unit(y-n*(y@n)); n=unit(n+y*tilt[0]+np.cross(y,n)*tilt[1]); y=unit(y-n*(y@n)); x=np.cross(y,n); set_points(o,V0@np.stack([x,y,n],1).T+b+n*(s.t*.5+up_))
             elif t[0]=='patch': _,o,ids,w,hh,side=t; w=w[...,None]; n=unit((N[ids]*w).sum(1))*side; set_points(o,(V[ids]*w).sum(1)+n*(s.t*.5+hh))
             elif t[0]=='fringe':
                 _,o,kn,G,A,B,long,r=t; P=V[G]; T=unit(np.gradient(P,axis=1)); e=np.gradient(P[:,:1],axis=0); b=unit(e-T*(e*T).sum(-1,keepdims=True)); n=np.cross(T,b); P=P[:,None]+A[...,None]*b[:,None]+B[...,None]*n[:,None]; P[:,:,-1]+=(P[:,:,-1]-P[:,:,-2])*long[...,None]*4; P=P.reshape(-1,*P.shape[2:]); set_points(o,tubes(P,np.repeat(n,A.shape[1],0),r,6))
@@ -186,7 +189,7 @@ class Surface:
         for f,ids,w,g,D,side in s.fuzzes:
             P=V[ids]; n=unit((N[ids]*w[...,None]).sum(1))*side; hh=s.h[ids][...,0]*w if not np.isscalar(s.h) else 0; p=(P*w[...,None]).sum(1)+n*((hh.sum(1) if not np.isscalar(hh) else 0)+s.t*.5)[:,None] if not np.isscalar(hh) else (P*w[...,None]).sum(1)+n*s.t*.5; t=(P*g[...,None]).sum(1); t=unit(t-n*(t*n).sum(1)[:,None]); b=np.cross(n,t); f.data.position_data.foreach_set('vector',(p[:,None]+D[...,:1]*t[:,None]+D[...,1:2]*b[:,None]+D[...,2:]*n[:,None]).astype(np.float32).ravel()); f.data.update_tag()
     def show(s,on):
-        for o in [s.o]+[t[1] for t in s.things]+[t[2] for t in s.things if t[0]=='fringe']+[f[0] for f in s.fuzzes]: o.hide_render=not on
+        for o in s.all(): o.hide_render=not on
 def ball_vf(r,c,seg):
     n,m=seg,seg//2; V=[(0,0,r)]+[(r*math.sin(np.pi*j/m)*math.cos(2*np.pi*i/n),r*math.sin(np.pi*j/m)*math.sin(2*np.pi*i/n),r*math.cos(np.pi*j/m)) for j in range(1,m) for i in range(n)]+[(0,0,-r)]; F=[(0,1+i,1+(i+1)%n) for i in range(n)]
     for j in range(m-2): a=1+j*n; F+=[(a+i,a+n+i,a+n+(i+1)%n,a+(i+1)%n) for i in range(n)]
@@ -292,9 +295,9 @@ def picture(name,make):
         if not os.path.exists(p): c=make(); q=p+f'.{os.getpid()}.png'; cv2.imwrite(q,(np.stack(c[::-1],-1)*65535).clip(0,65535).astype(np.uint16)); os.replace(q,p)
         im=bpy.data.images.load(p); im.colorspace_settings.name='Non-Color'; felt._T[name]=im
     return felt._T[name]
-def fabric(kind,color,scale,bump=.4,tone=.3,mottle=.2,rough=.95,sheen=.5,tint=None,sheen_rough=.4,trans=0.,print_=None,worn=None,spec=.1,big=.21):
-    """like felt.mat, but the weave lies on the cloth (uv in metres) and moves with it. scale: tiles per metre, print_: (picture, tiles per metre, colour), worn: colour painted by the attribute 'worn'"""
-    k=('fabric',kind,color,scale,bump,tone,mottle,rough,sheen,tint,trans,print_ and (print_[0].name,)+tuple(print_[1:]),worn,spec)
+def fabric(kind,color,scale,bump=.4,tone=.3,mottle=.2,rough=.95,sheen=.5,tint=None,sheen_rough=.4,trans=0.,print_=None,nap=0.,spec=.1,big=.21):
+    """like felt.mat, but the weave lies on the cloth (uv in metres) and moves with it. scale: tiles per metre, print_: (picture, tiles per metre, colour), nap: 0..1 how much the weave is hidden under brushed fluff (flannel)"""
+    k=('fabric',kind,color,scale,bump,tone,mottle,rough,sheen,tint,trans,print_ and (print_[0].name,)+tuple(print_[1:]),nap,spec)
     if k in felt._M: return felt._M[k]
     m=bpy.data.materials.new('fabric'); m.use_nodes=True; T=m.node_tree; N_=T.nodes; b=felt._principled(m,Roughness=rough,Sheen_Weight=sheen,Sheen_Roughness=sheen_rough,Specular_IOR_Level=spec,Sheen_Tint=tint or mix(color,'#ffffff',.5)); j=lambda a,q:T.links.new(a,q); uv=N_.new('ShaderNodeTexCoord').outputs['UV']
     def pic(im,sc,turn=0.):
@@ -312,8 +315,9 @@ def fabric(kind,color,scale,bump=.4,tone=.3,mottle=.2,rough=.95,sheen=.5,tint=No
             if hasattr(v,'node'): j(v,q.inputs[i])
             else: q.inputs[i].default_value=(*lin(v),1)
         return q.outputs[2]
-    im=picture(kind,_knit) if kind=='girl_knit' else tex(kind); w=pic(im,scale); g=pic(im,scale*big,.7); f=op('MULTIPLY_ADD',w[0],tone,1-tone*.5); f=op('ADD',f,op('MULTIPLY_ADD',g[2],mottle,-mottle*.5)); h=op('MULTIPLY',w[1],bump*.010/scale*5); q=N_.new('ShaderNodeRGB'); q.outputs[0].default_value=(*lin(color),1); col=q.outputs[0]
-    if worn: at=N_.new('ShaderNodeAttribute'); at.attribute_name='worn'; col=blend(op('MULTIPLY',at.outputs['Fac'],op('ADD',w[0],.45)),col,worn)
+    im=picture(kind,_knit) if kind=='girl_knit' else tex(kind); w=pic(im,scale); g=pic(im,scale*big,.7); w=[w[0],w[1],w[2]]
+    if nap: fl=pic(tex('wool'),scale*.8,.4); w[0],w[1]=[op('ADD',op('MULTIPLY',w[i],1-nap),op('MULTIPLY',fl[i],nap)) for i in (0,1)]
+    f=op('MULTIPLY_ADD',w[0],tone,1-tone*.5); f=op('ADD',f,op('MULTIPLY_ADD',g[2],mottle,-mottle*.5)); h=op('MULTIPLY',w[1],bump*.010/scale*5); q=N_.new('ShaderNodeRGB'); q.outputs[0].default_value=(*lin(color),1); col=q.outputs[0]
     if print_: p=pic(print_[0],print_[1]); col=blend(p[0],col,print_[2]); f=op('MULTIPLY',f,op('ADD',op('MULTIPLY',p[0],op('MULTIPLY_ADD',p[2],.55,-.30)),1.)); h=op('ADD',op('MULTIPLY',h,op('MULTIPLY_ADD',p[0],-.8,1.)),op('MULTIPLY',p[1],.00055))
     v=N_.new('ShaderNodeVectorMath'); v.operation='SCALE'; j(col,v.inputs[0]); j(f,v.inputs['Scale']); j(v.outputs[0],b.inputs['Base Color']); q=N_.new('ShaderNodeBump'); q.inputs['Strength'].default_value=1.; q.inputs['Distance'].default_value=1.; j(h,q.inputs['Height']); j(q.outputs[0],b.inputs['Normal'])
     if trans: t=N_.new('ShaderNodeBsdfTranslucent'); j(v.outputs[0],t.inputs[0]); q=N_.new('ShaderNodeMixShader'); q.inputs[0].default_value=trans; j(b.outputs[0],q.inputs[1]); j(t.outputs[0],q.inputs[2]); j(q.outputs[0],N_['Material Output'].inputs[0])
@@ -334,10 +338,10 @@ def hand_shape(kind):
         fingers.append(sdf.spline_tube(P,np.linspace(r*1.06,r*.90,len(P)),14))
     palm=sdf.blend(sdf.rounded_box((.0212,.0088,.0195),.0082,(.0002,.0002,.0265)),sdf.round_cone((0,0,-.012),(0,0,.012),.0125,.0140),sdf.ellipsoid((.0085,.0068,.0135),(.0135,.0045,.0165)),sdf.ellipsoid((.0070,.0060,.0130),(-.0140,.0036,.0190)),k=.008)
     return sdf.blend(sdf.blend(sdf.blend(*fingers,k=.0006),palm,k=.0060),sdf.spline_tube(thumb,[.0082,.0078,.0070,.0062],14),k=.0050)
-HANDS=('flat','relaxed','hold','press')
+HANDS=('flat','relaxed','hold','press'); TOES=('','_half','_claw')
 def cast(name,cell,shape,*a):
     """the skin of a distance shape, shape(*a), as points and triangles; made once and kept on disk"""
-    h=hashlib.md5((inspect.getsource(shape)+repr((a,cell))).encode()).hexdigest()[:12]; p=f'{CACHE}/girl_{name}_{h}.npz'
+    h=hashlib.md5((inspect.getsource(shape)+repr((a,cell))).encode()).hexdigest()[:12]; p=f'{KEEP}/cast_{name}_{h}.npz'
     if not os.path.exists(p): d=felt.meshing.mesh_sdf(shape(*a),cell=cell); t=p+f'.{os.getpid()}.npz'; np.savez(t,V=d.vertices.astype(np.float32),T=d.tris.astype(np.int32)); os.replace(t,p)
     z=np.load(p); return z['V'].astype(float),z['T']
 def felt_part(name,shape,skin,cell,parent,R=np.eye(3),fuzz=(900,.0030),color=SKIN,seed=0,blush=None,keep=None):
@@ -345,11 +349,11 @@ def felt_part(name,shape,skin,cell,parent,R=np.eye(3),fuzz=(900,.0030),color=SKI
     P,T=cast(name,cell,*shape); V=P@np.asarray(R).T; T=T if np.linalg.det(R)>0 else T[:,::-1]; o=mesh(name,V,(T,),skin,parent,attrs={'blush':blush(P) if blush else np.zeros(len(V))})
     if fuzz[0]: fluff(o,fuzz[0],fuzz[1],.00012,color,seed,spread=.75,curl=1.2,lift=.55,keep=keep,vary=.25)
     return o
-def foot_shape():
-    """a bare left foot: ankle at 0, toes to -Y, sole at z=-.048, big toe on the -X side"""
+def foot_shape(curl=0.):
+    """a bare left foot: ankle at 0, toes to -Y, sole at z=-.048, big toe on the -X side. curl: 0..1 the toes claw the ground"""
     S=sdf; toes=[((-.0158,-.0760,-.0372),(-.0168,-.0905,-.0370),.0098,.0102),((-.0030,-.0770,-.0390),(-.0030,-.0925,-.0400),.0072,.0074),((.0072,-.0735,-.0393),(.0080,-.0885,-.0405),.0068,.0070),((.0160,-.0690,-.0396),(.0178,-.0825,-.0408),.0063,.0065),((.0232,-.0620,-.0400),(.0258,-.0735,-.0412),.0058,.0060)]
     foot=S.blend(S.ellipsoid((.0205,.0235,.0220),(.001,.0140,-.0262)),S.round_cone((0,.004,-.018),(.001,-.044,-.0290),.0205,.0165),S.ellipsoid((.0268,.0225,.0148),(.0030,-.0560,-.0330)),S.ellipsoid((.0135,.0300,.0120),(.0140,-.0250,-.0358)),S.round_cone((0,.002,.060),(0,.003,-.006),.0205,.0182),S.ellipsoid((.0060,.0070,.0075),(-.0165,.002,-.004)),S.ellipsoid((.0058,.0068,.0072),(.0165,.004,-.007)),k=.013)
-    flat=S.rounded_box((.09,.16,.05),.001,(0,0,-.0980)); toes=S.blend(*[S.round_cone(a,b,r,t) for a,b,r,t in toes],k=.0007); return S.subtract(S.blend(toes,foot,k=.0052),flat,k=.004)
+    flat=S.rounded_box((.09,.16,.05),.001,(0,0,-.0980)); toes=S.blend(*[S.round_cone(a,b,r,t) if not curl else S.spline_tube([a,(a[0]*.5+b[0]*.5,a[1]*.45+b[1]*.55,b[2]+.0082*curl),(b[0],b[1]+.0050*curl,b[2]+.0040*curl),(b[0],b[1]+.0085*curl,b[2]-.0012*curl)],[r,r*1.02,t,t*.92],14) for a,b,r,t in toes],k=.0007); return S.subtract(S.blend(toes,foot,k=.0052),flat,k=.004)
 def bone(a,b,ra,rb): return sdf.round_cone(a,b,ra,rb)
 def chest_shape(): return sdf.blend(sdf.ellipsoid((.074,.050,.088),(0,0,.055)),sdf.round_cone((-.066,.002,.139),(.066,.002,.139),.025,.025),k=.02)
 def belly_shape(): return sdf.blend(sdf.ellipsoid((.069,.056,.075),(0,-.006,.080)),sdf.ellipsoid((.074,.058,.066),(0,.006,-.002)),k=.03)
@@ -372,9 +376,22 @@ def world_of(o):
     while o.parent is not None: M=np.array(o.parent.matrix_basis)@np.array(o.matrix_parent_inverse)@M; o=o.parent
     return M
 def put(M,P): return np.asarray(P)@M[:3,:3].T+M[:3,3]
+def between(A,B,t):
+    """a pose between two poses (dicts as from Girl.state()), t: 0..1; every joint takes the shortest way"""
+    if t>=1: return dict(B)
+    q={}
+    for k,b in B.items():
+        a=A.get(k,b)
+        if k in ('slide','up'): q[k]=a+(b-a)*t
+        else: x=Euler(a[3:]).to_quaternion(); y=Euler(b[3:]).to_quaternion(); q[k]=np.r_[a[:3]+(b[:3]-a[:3])*t,tuple(x.slerp(y,t).to_euler('XYZ',Euler(a[3:])))]
+    return q
 _GIRLS=[]
-def _before_render(*_):
-    for g in _GIRLS: g.drape()
+def _follow(*_):
+    """Blender calls this whenever something has moved and before every picture: the clothes of every girl follow her"""
+    for g in _GIRLS[:]:
+        try: g.root.name
+        except ReferenceError: _GIRLS.remove(g); continue
+        if g.home is not None and g.away is None and not g.busy: g.drape()
 class Girl(Puppet):
     """see girl()"""
     def __init__(s,head=None,parent=None,loc=(0,0,0),rot=(0,0,0),coat=True,scarf=True):
@@ -383,35 +400,56 @@ class Girl(Puppet):
             if k in LIMBS:
                 for m,a in SIDES: s.joint(k+a,p+a if p in LIMBS else p,(l[0]*m,l[1],l[2]))
             else: s.joint(k,p,l)
-        s.solids=[('floor',0.)]; s.slide=[0.,0.]; s.g={}; s.last=s.base=s.away=None; s.kind={}
+        s.solids=[('floor',0.)]; s.slide=[0.,0.]; s.g={}; s.kind={}; s.book={}; s.ice={}; s.home=s.base=s.last=s.away=None; s.busy=s.frozen=False
         b=s.state(); 
         for m,a in SIDES: b['arm'+a][4]=-m*math.radians(LIFT); b['thigh'+a][4]=-m*math.radians(SPREAD)
         b['root'][:]=0; s.bind=b; s.MB=s.frames(b,home=True); s._skin(); s.head=(head or plain_head)(s.j['neck']); s._measure(); s._pyjamas()
         if coat: s._coat()
         if scarf: s._scarf()
-        s.hand('L','relaxed').hand('R','relaxed'); _GIRLS.append(s)
-        if _before_render not in bpy.app.handlers.render_pre: bpy.app.handlers.render_pre.append(_before_render)
+        s.hand('L','relaxed').hand('R','relaxed').toes('L',0).toes('R',0); _GIRLS.append(s)
+        for h in (bpy.app.handlers.depsgraph_update_post,bpy.app.handlers.render_pre):
+            if _follow not in h: h.append(_follow)
     def joint(s,k,parent='root',loc=(0,0,0),rot=(0,0,0)): s.up[k]=parent; return super().joint(k,parent,loc,rot)
     # ---- poses as numbers, so that the cloth can travel from one to the next
-    def state(s): q={k:np.r_[tuple(o.location),tuple(o.rotation_euler)].astype(float) for k,o in s.j.items() if k in s.rest or k=='root'}; q['slide']=np.array(s.slide,float); return q
+    def state(s):
+        """the present pose as numbers: joint -> place and turn; for tween() and set()"""
+        r=s.j['root']; q={k:np.r_[tuple(o.location),tuple(o.rotation_euler)].astype(float) for k,o in s.j.items() if k in s.rest or k=='root'}; q['slide']=np.array(s.slide,float); q['up']=(np.eye(4) if r.parent is None else world_of(r.parent)@np.array(r.matrix_parent_inverse)).ravel(); return q
+    def set(s,q):
+        """puts all joints (not the root) where state() found them"""
+        s.slide=[float(v) for v in q['slide']]
+        for k,v in q.items():
+            if k not in ('slide','up','root'): s.j[k].location=v[:3]; s.j[k].rotation_euler=v[3:]
+        return s
+    def tween(s,a,b,t):
+        """the pose between a and b, t: 0..1 (beyond: overshoot is cut off). a, b: names of poses for take() or what state() has returned. The root stays where it is; the hands change at the middle"""
+        A,B=(s._known(x) if isinstance(x,str) else (x,None) for x in (a,b)); s.set(between(A[0],B[0],float(max(0,min(1,t))))); K=(A if t<.5 else B)[1]
+        v=list(s.slide); [s.hand(sd,k) for sd,k in (K or {}).items()]; s.slide=v; return s
+    def _known(s,name):
+        """a pose from take() as numbers, without touching her"""
+        if name not in s.book:
+            q,k,h=s.state(),dict(s.kind),s.home; s.home=h or {}; s.take(name); s.book[name]=(s.state(),dict(s.kind)); s.home=h; s.set(q); [s.hand(a,v) for a,v in k.items()]
+        return s.book[name]
     def frames(s,q,home=False):
         """world matrix of every joint for the pose q (home: without the place of the root)"""
-        r=s.j['root']; M={None:np.eye(4) if home or r.parent is None else world_of(r.parent)@np.array(r.matrix_parent_inverse)}
+        M={None:np.eye(4) if home else np.asarray(q['up']).reshape(4,4)}; big=s.j['root'].scale[0]
         for k in q:
-            if k!='slide': M[k]=M[s.up[k]]@frame(q[k][:3],q[k][3:],r.scale[0] if k=='root' and not home else 1.)
+            if k not in ('slide','up'): M[k]=M[s.up[k]]@frame(q[k][:3],q[k][3:],big if k=='root' and not home else 1.)
         for m,a in SIDES:      # the padded shoulder of the coat follows the arm when it goes up
             d=M['chest'][:3,:3].T@M['arm'+a][:3,:3]@np.array([0,0,-1.]); up=math.acos(max(-1,min(1,-d[2]/np.linalg.norm(d)))); v=q['pad'+a]; M['pad'+a]=M['chest']@frame(v[:3],v[3:]+[0,-m*math.radians(46)*float(step(1.0,2.9,up)),0])
         return M
+    def _chain(s,o):
+        """the joint of hers on which an object hangs (or None) and the object's place from there"""
+        T=np.eye(4)
+        while o is not None:
+            for k,q in s.j.items():
+                if q is o: return k,T
+            T=np.array(o.matrix_parent_inverse if o.parent else Matrix())@np.array(o.matrix_basis)@T; o=o.parent
+        return None,T
     def _at(s,at,M):
         """matrix of a joint name, an object or None"""
         if at is None: return np.eye(4)
         if isinstance(at,str): return M[at]
-        o=at; T=np.eye(4)
-        while o is not None:
-            for k,q in s.j.items():
-                if q is o: return M[k]@T
-            T=np.array(o.matrix_parent_inverse if o.parent else Matrix())@np.array(o.matrix_basis)@T; o=o.parent
-        return T
+        k,T=s.ice[id(at)] if s.frozen else s._chain(at); return M[k]@T if k else T
     def shapes(s,M,gap=.003,head=False,t=1.,who=None):
         """the body and everything around it as a table of simple shapes for the solver. t: 0..1 how far the things around have arrived, who: the garment that asks"""
         T=[]; row=lambda k,mu,*d,to=0xffff:T.append(np.r_[k,mu,to,gap,d,np.zeros(20-len(d))]); big=who=='coat'; pad=.020 if big else 0.
@@ -420,12 +458,15 @@ class Girl(Puppet):
         egg(M['hips'],(0,.006,-.002),(.078,.062,.070)); egg(M['spine'],(0,-.006,.030),(.073,.060,.075)); egg(M['chest'],(0,0,.055),(.078,.054,.090)); cone('chest',(-.068,.002,.140),(.068,.002,.140),.028,.028); cone('chest',(0,0,.14),(0,-.004,.215),.030,.027)
         for m,a in SIDES:
             egg(M['hips'],(.036*m,.022,-.040),(.046,.046,.046)); cone('arm'+a,(0,0,0),(0,0,-.145),.026+pad*.8,.021+pad); cone('fore'+a,(0,0,0),(0,0,-.135),.021+pad,.0155+pad*.7); c,r=dict(hold=((-.016*m,0,-.042),(.034,.026,.032)),relaxed=((-.008*m,-.004,-.046),(.024,.028,.036))).get(s.kind.get(a),((-.002*m,-.004,-.048),(.013,.029,.044))); egg(M['hand'+a],c,r)
-            cone('thigh'+a,(0,0,0),(0,0,-.205),.043,.031); cone('shin'+a,(0,.002,-.020),(0,0,-.202),.031,.020); cone('foot'+a,(0,.018,-.024),(0,-.075,-.032),.024,.016)
+            cone('thigh'+a,(0,0,0),(0,0,-.205),.043,.031); cone('shin'+a,(0,.002,-.020),(0,0,-.202),.031,.020); cone('foot'+a,(0,.016,-.024),(-.014*m,-.084,-.034),.025,.0175); cone('foot'+a,(.004*m,.010,-.026),(.018*m,-.072,-.036),.022,.0150)
             if who=='top' and 'coat' in s.g and s.g['coat']['on']: row(4,.2,*put(M['arm'+a],(0,0,-.03)),*put(M['fore'+a],(0,0,0)),*put(M['hand'+a],(0,0,-.03)),.046,.036,.031,to=0x10000 if m>0 else 0x40000)
             if big: cone('pad'+a,(-.012*m,.004,-.032),(.176*m,.004,-.042),.037,.034)      # shoulder pads
         if big: egg(M['chest'],(0,.012,.050),(.140,.092,.125),.25); egg(M['spine'],(0,.010,.020),(.128,.096,.120),.25)      # heavy wool keeps the shape of the man who wore it
         if head: egg(M['neck'],s.skull[0],s.skull[1],.8)
-        low=(1-t)*.6
+        return np.array(T+s._things(M,gap,t))
+    def _things(s,M,gap=.003,t=1.):
+        """the rows for everything in around()"""
+        T=[]; row=lambda k,mu,*d,to=0xffff:T.append(np.r_[k,mu,to,gap,d,np.zeros(20-len(d))]); low=(1-t)*.6
         for k,*d in s.solids:
             if k=='floor': row(3,.7,0,0,d[0]-low,0,0,1)
             elif k=='box': lo,hi=np.array(d[0],float),np.array(d[1],float); row(2,.7,*((lo+hi)/2-[0,0,low]),1,0,0,0,1,0,0,0,1,*((hi-lo)/2),d[2] if len(d)>2 else .012)
@@ -434,10 +475,10 @@ class Girl(Puppet):
                 lo,hi=np.array(d[0],float),np.array(d[1],float); row(2,.6,*((lo+hi)/2),1,0,0,0,1,0,0,0,1,*((hi-lo)/2),d[2] if len(d)>2 else .008); row(5,.6,lo[0]-.006,lo[1]-.006,hi[2]-.16,hi[0]+.006,hi[1]+.006,hi[2],to=0x20000)
             else:
                 R=s._at(d[0],M)
-                if k=='ball': egg(R,d[1],np.broadcast_to(np.asarray(d[2],float),(3,))*max(t,.08),.6)
+                if k=='ball': row(1,.6,*put(R,d[1]),*R[:3,0],*R[:3,1],*R[:3,2],*(np.broadcast_to(np.asarray(d[2],float),(3,))*max(t,.08)))
                 elif k=='rod': row(0,.5,*put(R,d[1]),*put(R,d[2]),max(d[3]*t,.001),max(d[3]*t,.001))
                 elif k=='slab': row(2,.6,*put(R,d[1]),*R[:3,0],*R[:3,1],*R[:3,2],*(np.array(d[2],float)*max(t,.08)),(d[3] if len(d)>3 else .01)*max(t,.08))
-        return np.array(T)
+        return T
     def _pins(s,k,M,q):
         """where the stiffened parts of a garment want to be, and what holds the sleeves of the coat on the wrists"""
         g=s.g[k]; i,st,names,W,X=g['hold']; T=sum(W[:,[f]]*put(M[n]@np.linalg.inv(s.MB[n]),X) for f,n in enumerate(names)); I=[i]; D=[np.column_stack([st,T,np.zeros((len(i),3))])]
@@ -446,9 +487,9 @@ class Girl(Puppet):
         return np.concatenate(I),np.vstack(D)
     def _go(s,A,B,n,s1,s2,arrive=False,still=()):
         """move the body from pose A to pose B in n steps; the clothes come along, fall and rest"""
-        A={k:A.get(k,B[k]) for k in B}; MA=s.frames(A); on=[k for k,g in s.g.items() if g['on']]
+        MA=s.frames({k:A.get(k,B[k]) for k in B}); on=[k for k,g in s.g.items() if g['on']]
         for i in range(1,n+1):
-            t=min(1.,i/n/.72) if arrive else i/n; tt=max(0.,min(1.,(i/n-.30)/.66)) if arrive else 1.; q={k:A[k]*(1-t)+B[k]*t for k in B}; M=s.frames(q); last=i==n; S={}
+            t=min(1.,i/n/.72) if arrive else i/n; tt=max(0.,min(1.,(i/n-.30)/.66)) if arrive else 1.; q=between(A,B,t); M=s.frames(q); last=i==n
             for k in on:
                 if k in still: continue
                 g=s.g[k]; C=g['C']; D=np.stack([M[b]@np.linalg.inv(MA[b]) for b in C.bones]); C.x=np.einsum('pb,bij,pj->pi',C.W,D[:,:3,:3],C.x)+C.W@D[:,:3,3]; low=[s.g[z] for z in g['over'] if z in on]; sh=None
@@ -460,15 +501,23 @@ class Girl(Puppet):
     def around(s,*things):
         """everything the clothes must not go through, in world metres (at: joint name, object or None = the world):
         ('floor',z)  ('box',(x0,y0,z0),(x1,y1,z1),round)  ('table',(x0,y0,z0),(x1,y1,z1),round) = a board on which sleeves and scarf come to lie  ('ball',at,centre,radii)  ('rod',at,a,b,radius)  ('slab',at,centre,half sizes,round)"""
-        s.solids=list(things); s.last=None; return s
+        if list(things)!=s.solids: s.solids=list(things); s.home is None or s._mark(s.home)
+        return s
     def pair(s,**k):
         """like pose(), for both sides at once: pair(arm=(x,y,z)) sets armL to (x,y,z) and armR to its mirror image (x,-y,-z)"""
         return s.pose(**{a+'L':v for a,v in k.items()},**{a+'R':(v[0],-v[1],-v[2]) for a,v in k.items()})
-    def sleeve(s,side,v): """0: the hand is hidden deep in the hanging sleeve of the coat .. 1: the sleeve is pushed back, the hand sticks out"""; s.slide['LR'.index(side)]=float(v); return s
+    def sleeve(s,side,v):
+        """0: the hand is hidden deep in the hanging sleeve of the coat .. 1: the sleeve is pushed back, the hand sticks out"""
+        s.slide['LR'.index(side)]=float(v); return s
     def hand(s,side,kind):
-        """kind: flat (raised as in school), relaxed, hold (round a stick), press (flat against the head), or None"""
-        s.kind[side]=kind
+        """kind: flat (raised as in school), relaxed, hold (round a stick of radius .012 along Y of the joint gripL/R; pushes the sleeve back to .8), press (flat against the head), or None"""
+        s.kind[side]=kind; i='LR'.index(side)
+        if kind=='hold': s.slide[i]=max(s.slide[i],.8)
         for k in HANDS: s._see(s.p[f'hand{side}_{k}'],k==kind)
+        return s
+    def toes(s,side,v):
+        """the foot has three sets of toes: 0 = resting, .5 = tense, 1 = clawed into the ground"""
+        for k,w in zip(TOES,(0,.5,1)): s._see(s.p['foot'+side+k],abs(v-w)<=.25 or (w==1 and v>1))
         return s
     def _see(s,o,on):
         o.hide_render=not on
@@ -481,39 +530,84 @@ class Girl(Puppet):
         """bends the arm so that the wrist comes to the point `to` (or as near as the arm is long). at: None = points and directions are given in the axes of the world, or the name of a joint, e.g. 'root', 'neck'.
         elbow: where the elbow points, fingers, palm: where the fingers point and the palm looks; x of the three directions is always outwards (away from the middle of her body). Without fingers and palm the hand follows the forearm"""
         m,V,F,deg,E=s._limb(side,('arm','fore','hand'),to,elbow,at,-1); hz=-unit(V(fingers)) if fingers is not None else F[:,2]; p=V(palm) if palm is not None else -m*F[:,0]; hx=-m*unit(p-hz*(p@hz)); return s.pose(**{E:deg(F.T@np.stack([hx,np.cross(hz,hx),hz],1))})
+    def aim(s,side,target,thumb=False):
+        """turns the fist (after reach) so that what it holds points at a place in the world: with the side of the little finger (a torch held like a dagger, light falls down), thumb=True: with the side of the thumb (a torch under the chin, a hammer)"""
+        M=s.frames(s.state()); F=M['fore'+side][:3,:3]; k=np.linalg.norm(F[:3,0]); F=F/k; H=M['hand'+side]; m=1 if side=='L' else -1; Q=H[:3,:3]/k; t=np.asarray(target,float)
+        for _ in range(3): a=unit(t-(H[:3,3]+Q@np.array([-m*.022,0,-.0405])*k)); z=F[:,2]-a*(F[:,2]@a); z=unit(z) if np.linalg.norm(z)>.05 else unit(Q[:,2]-a*(Q[:,2]@a)); y=-a if thumb else a; Q=np.stack([np.cross(y,z),y,z],1)
+        return s.pose(**{'hand'+side:tuple(math.degrees(v) for v in Matrix((F.T@Q).tolist()).to_euler('XYZ'))})
     def tread(s,side,to,knee=(.15,-1,.2),toes=None,sole=None,at=None):
         """the same for a leg: the ankle comes to the point `to` (.048 above the ground when she stands), knee: where the knee points, toes, sole: where the toes point and the sole looks"""
         m,V,F,deg,E=s._limb(side,('thigh','shin','foot'),to,knee,at,1); z=-unit(V(sole)) if sole is not None else F[:,2]; y=-V(toes) if toes is not None else F[:,1]; y=unit(y-z*(y@z)); return s.pose(**{E:deg(F.T@np.stack([np.cross(y,z),y,z],1))})
     def take(s,name):
-        """sets all joints to one of the tested poses (call settle() afterwards, or drape() if it is a small change): stand, together (feet side by side), sit (cross-legged; the seat is .395 above the root),
-        judge (sit, both hands on a table .615 above the root), gavel (the same, right hand up with the hammer), lean (judge, bent far over the table), school (right hand up as in school, standing), ears (both hands on the ears, shoulders up),
-        hug (arms round a toy that sits at (0,-.165,-.10) from the joint chest), walk (a step, left foot in front), lie (on her back; turn the root by rot=(-90,0,0) and put it .075 above the floor)"""
+        """sets all joints, hands and sleeves to a tested pose; afterwards change single things with pose, shift, reach, tread, hand, sleeve, toes, clasp. The clothes follow by themselves. The first take() is the home of the shot (see settle).
+        root on the floor:  stand, together (feet side by side), school (standing, right hand up as in school), ears (both hands on the ears, shoulders up), hug (arms round a toy that sits at (0,-.165,-.10) from the joint chest),
+                            walk (a step, left foot in front), kneel (sitting on her heels, hands on the thighs), crouch (squatting, right hand to the ground in front), wipe (the nose with the hanging right sleeve), give (right arm straight out)
+        root .395 under the seat, a table .615 above the root:  sit (cross-legged), judge (both hands on the table, the right one holds the hammer), gavel (the same, hammer up), lean (far over the table), beam (lean, the left arm with the torch stretched out over the edge), tower, strike (on her knees, thighs upright, chest and shoulders wide, left arm with the torch out to the side, strike: hammer up. For cameras far below: in the other poses the table hides the shoulders),
+                            loom (shoulders and elbows up: the giant), shrink (the giant loses courage), chin (left fist with the torch under the chin), me (chin, right hand up as in school)
+        root .075 above the floor and turned by rot=(-90,0,0):  lie (on her back)"""
         for k in s.rest: s.pose(**{k:(0,0,0)}); s.shift(**{k:(0,0,0)})
-        big='coat' in s.g and s.g['coat']['on']; r=lambda sd,p,**k:s.reach(sd,p,at='root',**k); l=lambda sd,p,**k:s.tread(sd,p,at='root',**k)
+        big='coat' in s.g and s.g['coat']['on']; r=lambda sd,p,**k:s.reach(sd,p,at='root',**k); l=lambda sd,p,**k:s.tread(sd,p,at='root',**k); s.slide=[0.,0.]
         def sit(): l('L',(.012,-.118,.426),knee=(1,-.7,.05),toes=(-1,-.55,-.05),sole=(-.35,.55,-.75)); l('R',(-.004,-.206,.424),knee=(1,-.8,.05),toes=(-1,-.45,-.05),sole=(-.30,.50,-.80))
-        down=dict(arm=(-4,-46,0),fore=(-8,44,0)) if big else dict(arm=(-3,-9,0),fore=(-14,2,0)); s.hand('L','relaxed').hand('R','relaxed')
+        def table(y): r('L',(.125,y,.642),fingers=(-.5,-1,-.06),palm=(0,0,-1),elbow=(1,.3,-.4)); r('R',(-.145,y,.655),fingers=(-.25,-1,0),palm=(-1,0,-.15),elbow=(1,.3,-.4)); s.hand('R','hold')
+        def up(): s.shift(armR=(-.004,0,.026)); r('R',(-.226,-.028,1.005),elbow=(1,-.5,.1),fingers=(-.02,-.05,1),palm=(0,-1,0)); s.hand('R','flat').sleeve('R',.95)
+        down=dict(arm=(-4,-46,0),fore=(-8,44,0)) if big else dict(arm=(-3,-9,0),fore=(-14,2,0)); s.hand('L','relaxed').hand('R','relaxed').toes('L',0).toes('R',0)
         if name=='stand': s.pair(**down)
         elif name=='together': s.pair(thigh=(0,2.6,0),foot=(0,-2.6,0),**down)
         elif name=='sit': s.pair(arm=(-22,-26,0),fore=(-48,20,0)); sit()
-        elif name in ('judge','gavel','lean','loom'):
-            s.pose(spine=(6,0,0),chest=(4,0,0),neck=(3,0,0))
-            if name=='lean': s.pose(hips=(10,0,0),spine=(16,0,0),chest=(14,0,0),neck=(-24,0,0))
-            sit()
-            y=-.24 if name!='lean' else -.33; r('L',(.125,y,.642),fingers=(-.5,-1,-.06),palm=(0,0,-1),elbow=(1,.3,-.4)); r('R',(-.145,y,.655),fingers=(-.25,-1,0),palm=(-1,0,-.15),elbow=(1,.3,-.4)); s.hand('R','hold')
-            if name=='loom': s.pose(spine=(8,0,0),chest=(7,0,0),neck=(3,0,0)); s.pair(pad=(0,-5,0)); s.shift(armL=(.050,0,.040),armR=(-.050,0,.040),padL=(.012,0,.034),padR=(-.012,0,.034)); [r(a,(.235*m,-.150,.655),elbow=(1,-.05,.70),fingers=(-.2,-1,-.05),palm=((0,0,-1) if a=='L' else (-1,0,-.15))) for m,a in SIDES]
+        elif name in ('judge','gavel'):
+            s.pose(spine=(6,0,0),chest=(4,0,0),neck=(3,0,0)); sit(); table(-.24)
             if name=='gavel': r('R',(-.250,-.110,.935),elbow=(1,.1,-.5),fingers=(-.25,-.85,.45),palm=(-1,.25,-.10))
-        elif name=='school': s.pair(**down); s.shift(armR=(-.004,0,.026)); s.pose(chest=(0,3,0),neck=(0,-4,0)); r('R',(-.226,-.028,1.005),elbow=(1,-.5,.1),fingers=(-.02,-.05,1),palm=(0,-1,0)); s.hand('R','flat')
+        elif name in ('lean','beam'):
+            s.pose(hips=(10,0,0),spine=(16,0,0),chest=(14,0,0),neck=(-24,0,0)); sit(); table(-.33)
+            if name=='beam': s.shift(armL=(.004,-.016,.004)); r('L',(.175,-.62,.70),elbow=(1,.2,-.3),fingers=(.05,-.83,.55),palm=(-1,0,0)); s.hand('L','hold')
+        elif name in ('loom','shrink'):
+            sit(); q=dict(loom=((8,7,3),-5,(.050,0,.040),(.012,0,.034),(.235,-.150,.655),(1,-.05,.70)),shrink=((13,12,2),4,(-.004,-.006,.052),(-.030,-.004,.052),(.120,-.215,.650),(1,.35,-.35)))[name]
+            s.pose(spine=(q[0][0],0,0),chest=(q[0][1],0,0),neck=(q[0][2],0,0)); s.pair(pad=(0,q[1],0)); m_=np.array([-1,1,1]); s.shift(armL=q[2],armR=tuple(q[2]*m_),padL=q[3],padR=tuple(q[3]*m_))
+            for m,a in SIDES: r(a,(q[4][0]*m,*q[4][1:]),elbow=q[5],fingers=(-.2,-1,-.05),palm=((0,0,-1) if a=='L' or name=='shrink' else (-1,0,-.15)))
+            s.hand('R','hold')
+        elif name in ('tower','strike'):      # on her knees, thighs upright, chest out: the giant for cameras far below
+            s.shift(hips=(0,.012,.186)); s.pose(hips=(2,0,0),spine=(5,0,0),chest=(4,0,0),neck=(9,0,0)); [l(a,(.062*m,.205,.428),knee=(.1,-1,-.6),toes=(-.1,1,-.05),sole=(0,.05,1)) for m,a in SIDES]
+            s.pair(pad=(0,-7,0)); s.shift(armL=(.050,-.012,.030),armR=(-.050,-.006,.030),padL=(.052,-.012,.036),padR=(-.052,-.012,.036)); r('L',(.375,-.235,.985),elbow=(1,.3,-.5),fingers=(.55,-.60,.34),palm=(-.67,-.34,.48)); s.hand('L','hold')
+            if name=='tower': r('R',(-.300,-.170,.700),elbow=(1,-.05,.25),fingers=(-.15,-1,-.05),palm=(-1,0,-.1))
+            else: r('R',(-.375,-.090,1.135),elbow=(1,-.1,-.5),fingers=(.12,-.72,.62),palm=(-1,-.1,-.10))
+            s.hand('R','hold')
+        elif name in ('chin','me'):
+            s.pose(spine=(5,0,0),chest=(3,0,0),neck=(2,0,0)); sit(); r('L',(.052,-.205,.672),elbow=(1,-.1,-.5),fingers=(-1,-.12,.03),palm=(0,1,.05)); s.hand('L','hold')
+            if name=='chin': r('R',(-.140,-.215,.640),fingers=(-.6,-1,-.06),palm=(0,0,-1),elbow=(1,.3,-.4))
+            else: up()
+        elif name=='school': s.pair(**down); s.pose(chest=(0,3,0),neck=(0,-4,0)); up()
         elif name=='ears':
             s.pose(spine=(8,0,0),chest=(6,0,0),neck=(14,0,0)); s.shift(armL=(-.004,0,.034),armR=(.004,0,.034)); (_,y,z),(x,_,_)=s.skull
-            for a in 'LR': s.reach(a,((1 if a=='L' else -1)*(x+.012),y-.012,.066),elbow=(1,-.45,-.25),fingers=(-.10,.12,1),palm=(-1,0,.02),at='neck'); s.hand(a,'press')
+            for m,a in SIDES: s.reach(a,(m*(x+.012),y-.012,.066),elbow=(1,-.45,-.25),fingers=(-.10,.12,1),palm=(-1,0,.02),at='neck'); s.hand(a,'press')
         elif name=='hug':
             s.pose(spine=(-3,0,0),neck=(9,0,-7)); r('L',(.070,-.205,.598),fingers=(-1,-.42,.05),palm=(-.3,1,0),elbow=(1,.2,-.5)); r('R',(-.078,-.200,.560),fingers=(-1,-.42,.0),palm=(-.3,1,0),elbow=(1,.2,-.5))
         elif name=='walk':
             s.pose(thighL=(-27,0,0),shinL=(14,0,0),footL=(9,0,0),thighR=(14,0,0),shinR=(26,0,0),footR=(12,0,0),spine=(4,0,-3),chest=(1,0,-4),neck=(-3,0,6)); d=down; s.pose(armL=(16,d['arm'][1],0),foreL=(-10,d['fore'][1],0),armR=(-22,-d['arm'][1],0),foreR=(-22,-d['fore'][1],0))
+        elif name=='kneel':
+            s.shift(hips=(0,0,-.303)); s.pose(hips=(3,0,0),spine=(5,0,0),chest=(3,0,0),neck=(4,0,0)); [l(a,(.040*m,.036-.004*(m<0),.030),knee=(.24,-1,.15),toes=(-.18,1,-.02),sole=(0,.05,1)) for m,a in SIDES]
+            [r(a,(.082*m,-.118,.178),elbow=(1,.5,-.2),fingers=(-.35,-1,-.30),palm=(-.1,0,-1)) for m,a in SIDES]
+        elif name=='crouch':
+            s.shift(hips=(0,.062,-.272)); s.pose(hips=(20,0,0),spine=(16,0,0),chest=(12,0,0),neck=(-22,0,0)); [l(a,(.050*m,0,.048),knee=(.42,-1,.6),toes=(.22,-1,0),sole=(0,0,-1)) for m,a in SIDES]
+            r('L',(.100,-.150,.300),elbow=(1,.3,-.2),fingers=(-.6,-1,-.4),palm=(-.2,.1,-1)); r('R',(-.080,-.250,.130),elbow=(1,.2,.1),fingers=(.1,-.9,-.35),palm=(-1,0,-.1)); s.sleeve('R',.8)
+        elif name=='wipe': s.pair(**down); s.pose(chest=(3,0,4),neck=(9,0,-8)); s.shift(armR=(0,-.004,.014)); s.reach('R',(-.048,-.172,.078),elbow=(1,-.35,-.75),fingers=(-1,-.02,.22),palm=(0,1,.1),at='neck')
+        elif name=='give': s.pair(**down); s.pose(spine=(2,0,0),chest=(2,0,3),neck=(-2,0,-3)); s.shift(armR=(0,-.010,.004)); r('R',(-.070,-.33,.735),elbow=(.5,.2,-1),fingers=(-.05,-1,.06),palm=(-1,0,0)); s.hand('R','hold')
         elif name=='lie': s.pose(spine=(8,0,0),chest=(9,0,0),neck=(-14,0,0)); s.pair(arm=(6,-20,0),fore=(-10,16,0),thigh=(2,-4,0),foot=(28,0,10))
         else: raise ValueError(name)
+        if s.home is None: s._mark()
         return s
-    def straps(s,color='#7fc4ea',wide=.028,half=.070,over=.128,top=.085,low=-.080):
+    def clasp(s,toy,half=.080,high=.105,far=0.,sides='LR',sleeve=.75):
+        """her hands take a toy at both sides and stay there wherever it goes: move the toy, then call clasp(toy) again. toy: a puppet or an object. half: from the middle of the toy to the palms, high: height of the hands over its origin,
+        far: metres that the hands are already (or still) away from it, sides: which hands, sleeve: how far the sleeves are pushed back"""
+        bpy.context.view_layer.update(); o=getattr(toy,'root',toy); W=s.frames(s.state()); R=W['root']; I=np.linalg.inv(R); p=put(I,np.array(world_of(o))[:3,3]); c=put(I,W['chest'][:3,3]); u=unit((p-c)*[1,1,0]); v=np.array([-u[1],u[0],0])
+        for m,a in SIDES:
+            if a in sides: w=v*m; q=p+w*(half+.012+far)+np.array([0,0,high])-u*.040; f=(u*1.-w*.10+[0,0,-.10])*[m,1,1]; s.hand(a,'relaxed').sleeve(a,sleeve).reach(a,q,elbow=(1,.25,-.45),fingers=f,palm=(-w)*[m,1,1],at='root')
+        return s
+    def satchel(s,B,loc=(0,0,.075)):
+        """puts the backpack B = props.backpack('worn') on her back: it hangs at the joint pack; its own stiff straps are replaced by straps that are sewn on to the coat and follow every fold. Call it once, before settle()"""
+        r=B.root; r.parent=s.j['pack']; r.matrix_parent_inverse=Matrix(); r.location=loc; r.rotation_euler=(0,0,0)
+        for k in ('strapL','strapR'): s._see(B.p[k],False)
+        s.straps(); s.solids=[*s.solids,('slab',s.j['pack'],(loc[0],.058+loc[1],loc[2]-.030),(.098,.052,.128),.035)]; s.home is None or s._mark(s.home); s.p['satchel']=B; return s
+    def straps(s,color='#7fc4ea',wide=.032,half=.070,over=.128,top=.085,low=-.080):
         """two padded straps of a backpack, sewn on to the outermost garment so that they follow every fold; call it once, before settle(). half, over: distance of the straps from the middle at the backpack and on the shoulder,
         top, low: height of their ends on the back, measured from the joint pack. returns the two straps"""
         k='coat' if 'coat' in s.g and s.g['coat']['on'] else 'top'; g=s.g[k]; S,C=g['S'],g['C']; X=C.X; zp=put(s.MB['pack'],(0,0,0))[2]; out=[]; B=C.grid['back']; nB=B.shape[1]-1; q=np.linspace(-1,1,7); m_=fabric('cloth',color,7.,bump=.6,tone=.35,sheen=.35); row=lambda G,z,c:float(np.interp(z,X[G[:,int(c)],2],np.arange(len(G))));
@@ -523,49 +617,70 @@ class Girl(Puppet):
             sm=lambda r,c:bez(np.stack([r,c,0*r],1)[np.linspace(0,len(r)-1,6).astype(int)],len(r))[:,:2]; back=lambda L:np.stack([L[:,0],L[:,1] if m>0 else nB-L[:,1]],1); lines=[('back',back(sm(rb,cb))),('front'+a,sm(rf,cf)),('back',back(un))]
             for n,L in lines:
                 G=C.grid[n]; T=np.gradient(L,axis=0); ri=np.clip(L[:,0].astype(int),0,len(G)-2); ci=np.clip(L[:,1].astype(int),0,G.shape[1]-2); hr=np.linalg.norm(X[G[ri+1,ci]]-X[G[ri,ci]],axis=1); hc=np.linalg.norm(X[G[ri,ci+1]]-X[G[ri,ci]],axis=1)+1e-6; t=unit(np.stack([T[:,0]*hr,T[:,1]*hc],1)); sd=m if n=='back' else -1; w_=q[None]*wide/2; ids,w=S.spots(n,L[:,:1]-t[:,1:]*w_/hr[:,None]*sd,L[:,1:]+t[:,:1]*w_/hc[:,None]*sd); I.append(ids); W.append(w)
-            I,W=np.concatenate(I),np.concatenate(W); h=np.where(np.abs(q)==1,-.0008,.0062-.0016*q**2)[None]*np.ones((len(I),1)); out.append(S.cover('strap',I,W,m_,h,flip=m<0)); z=len(I)//3*3
-            for j_ in (1,5): S._sew((mix(color,'#ffffff',.35),.0008,5),I[:z,j_].reshape(-1,3,4),W[:z,j_].reshape(-1,3,4),np.tile(np.array([.0040,.0062,.0040]),(z//3,1)),1)
+            I,W=np.concatenate(I),np.concatenate(W); h=np.where(np.abs(q)==1,-.0008,.0078-.0018*q**2)[None]*np.ones((len(I),1)); out.append(S.cover('strap',I,W,m_,h,flip=m<0)); z=len(I)//3*3
+            for j_ in (1,5): S._sew((mix(color,'#ffffff',.35),.0008,5),I[:z,j_].reshape(-1,3,4),W[:z,j_].reshape(-1,3,4),np.tile(np.array([.0056,.0078,.0056]),(z//3,1)),1)
         S.finish(); s.last=None
-        if 'scarf' in s.g: s.g['scarf']['apart']=.0135
+        if 'scarf' in s.g: s.g['scarf']['apart']=.0135; s.home is None or s._mark(s.home)
         return out
     def wear(s,coat=None,scarf=None):
-        """take coat or scarf off (False) or put them on (True). afterwards call settle()"""
+        """take coat or scarf off (False) or put them on (True)"""
         for k,v in (('coat',coat),('scarf',scarf)):
-            if v is not None and k in s.g: s.g[k]['on']=bool(v); s.g[k]['S'].show(v)
-        s.last=None; return s
+            if v is not None and k in s.g and s.g[k]['on']!=bool(v): s.g[k]['on']=bool(v); s.g[k]['S'].show(v); s.book={}; s.home is None or s._mark(s.home)
+        return s
     def show(s,on=True):
         """hide the whole girl (False) or bring back exactly what was visible before (True)"""
         if not on and s.away is None: s.away=[o for o in [s.root,*s.root.children_recursive] if not o.hide_render]; [setattr(o,'hide_render',True) for o in s.away]
         elif on and s.away is not None: [setattr(o,'hide_render',False) for o in s.away]; s.away=None
         return s
-    def _key(s,q,*more):
-        M=s.frames(q); h=hashlib.md5(open(__file__,'rb').read()+open(HERE+'/girl_body.cpp','rb').read()); h.update(np.round(s.shapes(M,head=True),5).tobytes()+q['slide'].tobytes()+repr([(k,g['on']) for k,g in s.g.items()]+list(more)).encode()); return f'{CACHE}/girl_{h.hexdigest()[:16]}.npz'
-    def settle(s,steps=220,path=18,**pose):
-        """dress her again in the present pose (or in pose(...)): the clothes start from the sewing pattern, everything in around() comes from below.
-        Slow (2-4 s) the first time, then kept on disk. Every later pose starts from this state, so call it once per shot, in the main pose of the shot"""
-        if pose: s.pose(**pose)
-        q=s.state(); f=s._key(q,steps,path); on=[k for k,g in s.g.items() if g['on']]
-        if os.path.exists(f): z=np.load(f); [setattr(s.g[k]['C'],'x',z[k].astype(float)) for k in on]
-        else:
-            A={k:v.copy() for k,v in s.bind.items()}; A['root']=q['root'].copy(); A['slide']=np.zeros(2); M=s.frames(A); R=M['root']
+    def _mark(s,q=None):
+        """from now on all folds start from the pose q (default: the present one), at the present place, among the present things"""
+        n=s.state(); s.home={**(q or n),'root':n['root'],'up':n['up']}; s.ice={id(d[0]):s._chain(d[0]) for _,*d in s.solids if isinstance(d[0],bpy.types.Object)}; s.base=s.last=None; return s
+    def _file(s,kind,*a): h=hashlib.md5(SOURCE); [h.update(np.round(np.asarray(v,float),6).tobytes() if not isinstance(v,str) else v.encode()) for v in a]; h.update(repr([(k,g['on'],len(g['S'].things)) for k,g in s.g.items()]).encode()); return f'{KEEP}/{kind}_{h.hexdigest()[:20]}'
+    def _numbers(s,q): return np.r_[np.concatenate([np.ravel(q[k]) for k in q]),s.shapes(s.frames(q),head=True).ravel()]
+    def _load(s,f,on):
+        if not os.path.exists(f+'.npz'): return False
+        z=np.load(f+'.npz')
+        for k in on: s.g[k]['C'].x=z[k].astype(float)
+        return True
+    def _save(s,f,on): t=f'{f}.{os.getpid()}.npz'; np.savez(t,**{k:s.g[k]['C'].x.astype(np.float32) for k in on}); os.replace(t,f+'.npz')
+    def _dress(s,steps=220,path=18):
+        """the clothes fall from the sewing pattern on to the home pose"""
+        s.frozen=True; q=s.home; on=[k for k,g in s.g.items() if g['on']]; f=s._file('base',s._numbers(q),[steps,path])
+        if not s._load(f,on):
+            A={k:v.copy() for k,v in s.bind.items()}; A['root']=q['root'].copy(); A['up']=q['up'].copy(); A['slide']=np.zeros(2); R=s.frames(A)['root']
             for k in on: C=s.g[k]['C']; C.x=put(R,C.X); C.v=np.zeros_like(C.x)
-            s._go(A,q,path,16,steps,arrive=True); t=f+f'.{os.getpid()}.npz'; np.savez(t,**{k:s.g[k]['C'].x.astype(np.float32) for k in on}); os.replace(t,f)
-        s.base=(q,{k:s.g[k]['C'].x.copy() for k in on}); s.around_=list(s.solids); s._draw(); s.last=s._now(); return s
-    def _now(s): q=s.state(); return np.r_[np.concatenate([q[k] for k in q]),np.round(s.shapes(s.frames(q)),6).ravel()]
-    def drape(s,path=6,steps=90,force=False):
-        """let the clothes follow the present pose. Runs by itself before every render if something has moved; about 1 s"""
-        if s.base is None: return s.settle()
-        n=s._now()
-        if not force and s.last is not None and len(n)==len(s.last) and np.abs(n-s.last).max()<1e-6: return s
-        q0,X=s.base; q=s.state(); v=max(abs(a-b) for a,b in zip(q0['slide'],q['slide'])); path=max(path,int(math.ceil(v*12)))
-        still=[]; Ma,Mb=s.frames(q0),s.frames(q); same=lambda *n:all(np.abs(Ma[j]-Mb[j]).max()<1e-6 for j in n)
-        if s.around_==s.solids and same('hips','spine','thighL','thighR','shinL','shinR','footL','footR'): still.append('trousers'); still+=['top'] if same('chest','armL','armR','foreL','foreR','handL','handR') else []
-        for k,x in X.items(): s.g[k]['C'].x=x.copy(); s.g[k]['C'].v=np.zeros_like(x)
-        s._go(q0,q,path,14,steps,still=still); s._draw(); s.last=n; return s
-    def _draw(s):
+            s._go(A,q,path,16,steps,arrive=True); s._save(f,on)
+        s.base=(q,{k:s.g[k]['C'].x.copy() for k in on},f,np.array(s._things(s.frames(q)))); s.frozen=False
+    def settle(s,**pose):
+        """make the present pose (or pose(...)) the home of this shot: all folds of all later poses start from here. Put her in her place first, then around(), then the pose, then settle(): once per shot, in build().
+        Without settle() the first take() is the home. 7 s the first time, then kept on disk"""
+        if pose: s.pose(**pose)
+        s._mark(); return s.drape()
+    def drape(s,steps=90):
+        """let the clothes follow the present pose. It happens by itself as soon as something has moved and somebody looks (render, shoot.sign, quick.picture: every view_layer.update()). 2 s for a new pose, then kept on disk:
+        the folds depend only on home, pose and things, not on the pictures before"""
+        if s.busy: return s
+        s.busy=True
+        try:
+            if s.home is None: s._mark(s._known('stand')[0])
+            if s.base is None: s._dress()
+            q=s.state(); n=s._numbers(q)
+            if s.last is not None and np.array_equal(n,s.last): return s
+            q0,X,f0,T0=s.base; on=list(X); f=s._file('drape',n,f0,[steps]); same=np.array_equal(n,s._numbers(q0))
+            if same or not s._load(f,on):
+                for k,x in X.items(): s.g[k]['C'].x=x.copy(); s.g[k]['C'].v=np.zeros_like(x)
+                if not same:
+                    Ma,Mb=s.frames(q0),s.frames(q); d={j:Mb['root']@np.linalg.inv(Ma['root'])@Ma[j]-Mb[j] for j in Mb if j}; far=max(np.linalg.norm(v[:3,3]) for v in d.values()); go=np.linalg.norm(Mb['root'][:3,3]-Ma['root'][:3,3]); path=int(max(6,math.ceil(np.abs(q['slide']-q0['slide']).max()*12),min(24,math.ceil(far/.026+go/.10))))
+                    calm=lambda *n_:all(np.abs(Ma[j]-Mb[j]).max()<1e-6 for j in n_); T1=np.array(s._things(Mb)); still=[]
+                    if T0.shape==T1.shape and np.abs(T0-T1).max(initial=0)<1e-6 and calm('hips','spine','thighL','thighR','shinL','shinR','footL','footR'): still.append('trousers'); still+=['top'] if calm('chest','armL','armR','foreL','foreR','handL','handR') and np.array_equal(q0['slide'],q['slide']) else []
+                    s._go(q0,q,path,14,steps,still=still); s._save(f,on)
+            s._draw(os.path.basename(f)); s.last=n
+        finally: s.busy=False
+        return s
+    def _draw(s,tag):
         L=np.linalg.inv(world_of(s.j['root']))
         for g in s.g.values():
-            if g['on']: g['S'].update(L)
+            if g['on']: g['S'].update(L,tag)
     # ---- the felt body
     def _measure(s):
         """an ellipsoid round the head with its hair, for collar and scarf"""
@@ -580,7 +695,7 @@ class Girl(Puppet):
         for m,a in SIDES:
             q=np.array([m,1,1.]); s.add('arm'+a,felt_part('arm',(bone,(0,0,0),(0,0,-.145),.0225,.0175),w,.006,s.j['arm'+a],fuzz=no)); s.add('fore'+a,felt_part('fore',(bone,(0,0,0),(0,0,-.137),.0175,.0128),w,.0045,s.j['fore'+a],fuzz=(700,.0032),seed=51,keep=lambda P:P[:,2]<-.085)); s.add('thigh'+a,felt_part('thigh',(bone,(0,0,0),(0,0,-.205),.038,.028),w,.009,s.j['thigh'+a],fuzz=no))
             s.add('shin'+a,felt_part('shin',(calf_shape,),w,.0045,s.j['shin'+a],fuzz=(1200,.0034),seed=53,keep=lambda P:P[:,2]<-.09))
-            s.add('foot'+a,felt_part('foot',(foot_shape,),w,.0021,s.j['foot'+a],np.diag(q),fuzz=(3000,.0030),seed=55,blush=foot_blush))
+            for k,v in zip(TOES,(0.,.55,1.)): s.add('foot'+a+k,felt_part('foot',(foot_shape,v),w,.0021,s.j['foot'+a],np.diag(q),fuzz=(3000,.0030),seed=55,blush=foot_blush))
             for k in HANDS: R=np.array([[0,-m,0],[-1,0,0],[0,0,-1.]]); s.add(f'hand{a}_{k}',felt_part('hand',(hand_shape,k),w,.0015,s.j['hand'+a],R,fuzz=(1300,.0024),seed=57,blush=lambda P:.75*step(.058,.076,P[:,2])+.35*step(.024,.034,P[:,0])))
             s.joint('grip'+a,'hand'+a,(-m*.0220,0,-.0405))      # middle of the stick in the closed hand; the stick lies along Y, -Y is the side of the thumb
     # ---- the clothes
@@ -590,11 +705,11 @@ class Girl(Puppet):
         used=[n for n in B if any(n in p['bones'] for p in C.pn.values())]; return C.carry({n:B[n] for n in used},**k)
     def _wear(s,name,C,S,hold,gap=.002,apart=.004,reach=.018,d=.0075,over=(),head=False,mu=.4,sign=None,**k): s.g[name]=dict(C=C,S=S,hold=hold,gap=gap,apart=apart,reach=reach,d=d,over=over,head=head,mu=mu,sign=np.ones(C.m) if sign is None else sign,on=True,**k)
     def _pyjamas(s):
-        h=.010; k=dict(bump=.35,tone=.28,mottle=.18,sheen=.32,trans=.12); f=fabric('cloth',CREAM,9.,print_=(picture('girl_sprig2',_sprigs),1/.150,SPRIG),**k); plain=fabric('cloth',CREAM,9.,**k); fz=fibre(CREAM,.2,.3); yarn='#b3ab92'; fine=(.0042,.0034,.0005)
+        h=.010; k=dict(bump=.42,tone=.30,mottle=.20,sheen=.32,trans=.12,nap=.72); f=fabric('cloth',CREAM,9.,print_=(picture('girl_sprig2',_sprigs),1/.150,SPRIG),**k); plain=fabric('cloth',CREAM,9.,**k); fz=fibre(CREAM,.2,.3); yarn='#b3ab92'; fine=(.0042,.0034,.0005)
         T=Cloth('trousers'); g=trousers(T,h,waist=(.515,.092,.078,.078),crotch=(.425,.108,.088,.092),fork=.376,legs=[(.425,.066),(.36,.062),(.25,.055),(.105,.050)],spread=SPREAD); T.finish(bend=500,shear=40); s._hang(T)
         k=np.zeros(T.m); k[T.grid['hipL'][-1]]=k[T.grid['hipR'][-1]]=.3; i=np.nonzero(k)[0]; S=Surface(T,s.root,.0016,[f,plain],inside=[1,1]); R,M=[x-1 for x in T.pn['legL']['G'].shape]; q=np.argmin(np.abs(np.linspace(-.7*np.pi,0,g['mo']//2+1)+.5*np.pi))
         for a in 'LR': S.stitch('leg'+a,[(R-1.6,0),(R-1.6,M)],yarn,*fine,seed=3); S.cord('leg'+a,[(R-.02,0),(R-.02,M)],SPRIG,.0014,.1)
-        S.patch('mend','legR',20.2,14.6,q-3.4,q+4.2,fabric('cloth','#aab39b',11.,bump=.4,tone=.35,sheen=.4),slant=.7,yarn='#6e5a49',every=(.0060,.0042,.0008)); S.fuzz(3500,.0030,.00010,fz,1); S.finish(); s._wear('trousers',T,S,(i,k[i],('hips',),np.ones((len(i),1)),T.X[i]),mu=.15)
+        S.patch('mend','legR',20.2,14.6,q-3.4,q+4.2,fabric('cloth','#aab39b',11.,bump=.4,tone=.35,sheen=.4),slant=1.5,yarn='#5d4636',every=(.0068,.0040,.0009)); S.fuzz(3500,.0030,.00010,fz,1); S.finish(); s._wear('trousers',T,S,(i,k[i],('hips',),np.ones((len(i),1)),T.X[i]),mu=.15)
         J=Cloth('top'); g=jacket(J,h,neck=(.050,.800,(-.047,.766),(.040,.803)),S=(.124,.777),U=(.126,.640),bf=.092,bb=.082,armh=.044,hem=(.405,.136,.118,.108),waist=(.53,.124,.102,.092),sleeve=(math.radians(LIFT),.236,.047,.037),fold=lambda a,t:.009*(1-t)*np.sin(a*9+1.)); a,b=g['FL'],g['FR']; J.sew(a[:,-1],b[:,-1],a[:,-2],b[:,-2]); J.finish(bend=500,shear=40); s._hang(J)
         X=J.X; k=.05*step(.035,.0,np.abs(X[:,2]-.790))*step(.115,.085,np.abs(X[:,0])); i=np.nonzero(k>.002)[0]; S=Surface(J,s.root,.0016,[f,plain],inside=[1,1]); R,F=[x-1 for x in g['FL'].shape]; Bc=g['B'].shape[1]-1; n=J.pn['sleeveL']['G'].shape; ns,nl=g['ns'],g['nl']
         for a in 'LR': S.stitch('sleeve'+a,[(n[0]-2.7,0),(n[0]-2.7,n[1]-1)],yarn,*fine,seed=5); S.cord('sleeve'+a,[(n[0]-1.02,0),(n[0]-1.02,n[1]-1)],SPRIG,.0013,.1); S.stitch('front'+a,[(1.4,0),(1.4,F)],yarn,*fine,seed=6)
@@ -610,7 +725,7 @@ class Girl(Puppet):
         h=.012; th=math.radians(LIFT); w=fabric('wool',COAT,5.5,bump=.75,tone=.5,mottle=.35,sheen=.6,tint='#949aa8',rough=.9); li=fabric('cloth',LINING,8.,bump=.2,tone=.25,sheen=.3,rough=.7)
         fold=lambda a,t:.048*(1-t)**1.1*(np.sin(a*8+.6)+.45*np.sin(a*13+2.))*step(.25,.7,np.abs(a))
         C=Cloth('coat'); g=jacket(C,h,neck=(.092,.802,(-.074,.752),(.074,.808)),S=(.278,.786),U=(.258,.535),bf=.128,bb=.122,armh=.076,hem=(-.015,.290,.170,.240),waist=(.42,.248,.140,.145),sleeve=(th,.43,.076,.072),edge=lambda z:.060-.014*float(step(.78,.62,z))+.062*float(step(.45,.0,z)),fold=fold)
-        foot=int(np.argmin(np.abs(g['P']['FL'][:,-1,2]-.45))); turned_up(C,g,h,foot,8,lapel=.082,stand=.098,lean=.62); C.pn['collar']['part']=1; C.finish(bend=700,shear=30); s._hang(C)
+        foot=int(np.argmin(np.abs(g['P']['FL'][:,-1,2]-.45))); turned_up(C,g,h,foot,8,lapel=.082,stand=.098,lean=.62); C.pn['collar']['part']=1; C.finish(bend=110,shear=30); s._hang(C)
         X=C.X; d=np.abs(X[:,2]-.793)+np.maximum(0,np.abs(X[:,1])-.03)*.6; k=.25*step(.10,.02,d)*step(.322,.278,np.abs(X[:,0])); c=C.grid['collar']; k[c.ravel()]=np.maximum(k[c.ravel()],.02*step(.60,.76,X[c.ravel(),2])); k[c[0]]=np.maximum(k[c[0]],.12*step(.60,.76,X[c[0],2])); i=np.nonzero(k>.002)[0]; u=step(.05,.13,np.abs(X[i,0])); W=np.stack([1-u,u*(X[i,0]>0),u*(X[i,0]<=0)],1)
         N=normals(X,C.Q); o=unit(X*[1,1,0]-[0,.02,0]); sg=np.ones(C.m); cc=np.setdiff1d(c.ravel(),c[0]); sg[cc]=np.where((N[cc]*o[cc]).sum(1)<0,-1,1); worn=np.zeros(C.fn); S=Surface(C,s.root,.0042,[w,w,li],inside=[2,1])
         S.fuzz(26000,.0052,.00013,fibre('#202026',.6,.3),11,lay=-.9,spread=.45); n=C.pn['sleeveL']['G'].shape; R=g['FL'].shape[0]-1; F=g['FL'].shape[1]-1; Bc=g['B'].shape[1]-1; K=C.pn['collar']['G'].shape

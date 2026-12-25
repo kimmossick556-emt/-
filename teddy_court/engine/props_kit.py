@@ -1,6 +1,6 @@
 """props_kit.py - the machines of the prop box: textures computed from real structures (the path of the yarn, flakes of paint,
 crumpled foil), a few more materials, a cloth press (props_cloth.cpp) and small helpers for seams, turned shapes and floor contact."""
-import ctypes, hashlib
+import ctypes, hashlib, shapely, shapely.ops
 import felt
 from felt import *
 from toys import Puppet, bead, seam, cross
@@ -201,6 +201,85 @@ def ends(name,at,dirs,L,r,material,parent,seed=0,curl=.5,ply=2,floor=None):
         parts.append(thread(None,bez(C,26),r,None,ply=ply,seg=5))
     V,F=join(parts); return mesh(name,V,F,material,parent)
 
+# ================= points, lines that carry something: straps, arms =================
+def unit(v): return v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-12)
+def points_of(o):
+    """points (n,3) of a mesh or of a set of fibres, in its own coordinates"""
+    a,k=(o.data.vertices,'co') if o.type=='MESH' else (o.data.position_data,'vector'); P=np.empty(len(a)*3,np.float32); a.foreach_get(k,P); return P.reshape(-1,3)
+def set_points(o,P):
+    a,k=(o.data.vertices,'co') if o.type=='MESH' else (o.data.position_data,'vector'); a.foreach_set(k,np.asarray(P,np.float32).ravel()); o.data.update() if o.type=='MESH' else o.data.update_tag(); return o
+def along(P,n,*more):
+    """n points at equal distances along a line of points; more: other things given per point, taken at the same places"""
+    P=np.asarray(P,float); L=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]); s=np.linspace(0,L[-1],n); f=lambda A:np.stack([np.interp(s,L,np.asarray(A,float)[:,k]) for k in range(3)],1); return (f(P),*map(f,more)) if more else f(P)
+def length(P): return float(np.linalg.norm(np.diff(np.asarray(P,float),axis=0),axis=1).sum())
+def ways(C,up):
+    """directions along the line C: T along it, S to its side, U up. up: one vector at the start (from there it does not twist) or one for every point"""
+    T=unit(np.gradient(C,axis=0)); u=np.asarray(up,float)
+    if u.ndim==1:
+        U=[]
+        for t in T: u=u-t*(u@t); u=u/(np.linalg.norm(u)+1e-12); U.append(u)
+        U=np.array(U)
+    else: U=unit(u-T*(u*T).sum(1,keepdims=True))
+    return T,np.cross(T,U),U
+class Rail:
+    """meshes and fibres bound to a line: they bend with it. base: the object in whose coordinates the lines are given, objs: what is bound (below base, in rest pose), C, up: the line at rest, see ways()"""
+    def __init__(s,base,objs,C,up,n=400):
+        from scipy.spatial import cKDTree
+        bpy.context.view_layer.update(); inv=np.array(base.matrix_world.inverted()); s.n=n; s.C,s.up=s._line(C,up); T,S,U=ways(s.C,s.up); near=cKDTree(s.C); s.parts=[]
+        for o in objs:
+            M=inv@np.array(o.matrix_world); V=points_of(o)@M[:3,:3].T+M[:3,3]
+            if o.type=='MESH': k=near.query(V)[1]
+            else: m=o.data.curves[0].points_length; k=np.repeat(near.query(V[::m])[1],m)      # a hair stays stiff
+            d=V-s.C[k]; s.parts.append((o,np.linalg.inv(M),k,*((d*x[k]).sum(1)[:,None] for x in (T,S,U))))
+    def _line(s,C,up): return along(C,s.n,up) if np.ndim(up)==2 else (along(C,s.n),np.asarray(up,float))
+    def bend(s,C,up=None):
+        """lay everything along the new line C"""
+        C,up=s._line(C,s.up if up is None else up); T,S,U=ways(C,up)
+        for o,I,k,a,b,c in s.parts: set_points(o,(C[k]+T[k]*a+S[k]*b+U[k]*c)@I[:3,:3].T+I[:3,3])
+        return s
+def dot(p,n,r,h,seg=10):
+    """(points, faces) of a small round knob with radius r and height h that sits at p on a surface with normal n"""
+    a=np.arange(seg)*2*np.pi/seg; u=unit(np.cross(n,[0,0,1.] if abs(n[2])<.9 else [1.,0,0])); v=np.cross(n,u); V=[p+(u*math.cos(t)+v*math.sin(t))*r*x+n*h*y for x,y in ((1,-.3),(.94,.4),(.58,.86)) for t in a]+[p+n*h]; return np.array(V),[(k*seg+i,k*seg+(i+1)%seg,(k+1)*seg+(i+1)%seg,(k+1)*seg+i) for k in (0,1) for i in range(seg)]+[(2*seg+i,2*seg+(i+1)%seg,3*seg) for i in range(seg)]
+def hang(P,L=None,pin=None,floor=None,near=None,lift=.005,stiff=.95,g=.0008,steps=170,rounds=10):
+    """a strap or string of the length L between two fixed ends finds its place: P: start line (n,3), pin: (index, point) where a hand holds it, floor: height it lies on, near: as in tight(), a body it may not enter, lift: half its thickness, stiff: 0 string .. 1 bends hardly"""
+    Q=along(P,len(P)); n=len(Q); l=(L or length(P))/(n-1); w=np.ones(n); w[[0,-1]]=0; old=Q.copy(); at=lambda k,j:(slice(k,n-j,2*j),slice(k+j,n,2*j))
+    links=[(at(k,1),l,0) for k in (0,1)]+[(at(k,3),3*l*stiff,1) for k in range(6)]
+    for i in range(steps):
+        if pin is not None: w[pin[0]]=0; Q[pin[0]]+=(np.asarray(pin[1])-Q[pin[0]])*min(1.,(i+1)/(steps*.4)); old[pin[0]]=Q[pin[0]]
+        v=(Q-old)*.93; old=Q.copy(); Q=Q+v*w[:,None]; Q[:,2]-=g*w
+        for _ in range(rounds):
+            for (a,b),d0,more in links:
+                d=Q[b]-Q[a]; r=np.linalg.norm(d,axis=1)+1e-9; c=(r-d0)/r; c=np.minimum(c,0) if more else c; ws=w[a]+w[b]+1e-9; Q[a]+=d*(c*w[a]/ws)[:,None]; Q[b]-=d*(c*w[b]/ws)[:,None]
+            if floor is not None: low=(Q[:,2]<floor+lift)&(w>0); Q[low,2]=floor+lift; old[low,:2]=Q[low,:2]
+        if near is not None: d,m=near(Q); Q+=m*(np.maximum(lift-d,0)*(w>0))[:,None]
+    return Q
+def tight(C,near,lift,steps=160,hold=.05):
+    """pulls the line C tight round a body. near(P)->(distance to the body, normal), lift: distance that is kept, hold: how much it stays where it was"""
+    G=C.copy()
+    for _ in range(steps):
+        C=C.copy(); C[1:-1]+=.5*((C[2:]+C[:-2])/2-C[1:-1])+hold*(G[1:-1]-C[1:-1]); d,n=near(C); k=np.maximum(lift-d,0); k[[0,-1]]=0; C+=n*k[:,None]
+    return C
+def nearest_on(objs,base):
+    """near() for tight(): distance and normal to the meshes objs, in the coordinates of base"""
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update(); inv=base.matrix_world.inverted(); trees=[]
+    for o in objs: M=np.array(inv@o.matrix_world); V=points_of(o)@M[:3,:3].T+M[:3,3]; trees.append(BVHTree.FromPolygons(V.tolist(),[tuple(f.vertices) for f in o.data.polygons]))
+    def near(P):
+        D,N_=[],[]
+        for p in P: h=min((t.find_nearest(Vector(p)) for t in trees),key=lambda h:h[3]); D.append((Vector(p)-h[0]).dot(h[1])); N_.append(h[1])
+        return np.array(D),np.array(N_)
+    return near
+def topple(P,c,R):
+    """a stiff body with the corner points P and the centre of weight c lies on the floor in the attitude R (3x3): it tips over its lowest corners until it lies still. returns the new R"""
+    high=lambda R:(R@c)[2]-(P@R.T)[:,2].min(); step=2.; h=high(R)
+    while step>.02:
+        Q=P@R.T; m=(R@c)[:2]; foot=shapely.MultiPoint(Q[Q[:,2]<Q[:,2].min()+.08*math.radians(step)+1e-5][:,:2]).convex_hull; p=shapely.ops.nearest_points(foot,shapely.Point(m))[0]; t=m-[p.x,p.y]; d=np.linalg.norm(t)
+        if d<1e-4: step/=2; continue
+        R2=np.array(Matrix.Rotation(math.radians(step),3,Vector((-t[1]/d,t[0]/d,0))))@R; h2=high(R2)
+        if h2<h-1e-9: R,h=R2,h2
+        else: step/=2
+    return R
+
 # ================= puppets that stand on a floor =================
 class Prop(Puppet):
     """a Puppet with extra functions; attributes and functions are added by its maker"""
@@ -208,7 +287,7 @@ class Prop(Puppet):
         """all vertices of the meshes, in the coordinates of the root in rest pose"""
         bpy.context.view_layer.update(); inv=s.root.matrix_world.inverted(); out=[]
         def go(o):
-            if o.type=='MESH' and len(o.data.vertices): V=np.empty(len(o.data.vertices)*3,np.float32); o.data.vertices.foreach_get('co',V); M=np.array(inv@o.matrix_world); out.append(V.reshape(-1,3)@M[:3,:3].T+M[:3,3])
+            if o.type=='MESH' and len(o.data.vertices): M=np.array(inv@o.matrix_world); out.append(points_of(o)@M[:3,:3].T+M[:3,3])
             for c in o.children: go(c)
         go(s.root); return np.vstack(out)
 def hull(P,k=400):
@@ -216,10 +295,11 @@ def hull(P,k=400):
     from scipy.spatial import ConvexHull
     P=np.asarray(P,float); return P[ConvexHull(P,qhull_options='QJ').vertices]
 @once
-def film(gain=.12,base=.006,rough=.19,haze=.05,scale=5.,crease=.0007,tint='#f3f7f4',shade=.88):
-    """clear plastic film that has been folded and used: transparent, with broken highlights and a little dust. gain, base: how much it mirrors at a flat angle and from the front (low values: fewer speckles from mirrored floors), haze: how milky it is, shade: how much light passes to the floor"""
+def film(gain=.12,base=.006,rough=.19,haze=.05,scale=5.,crease=.0007,tint='#f3f7f4',shade=.88,bend=1.):
+    """clear plastic film that has been folded and used: transparent, with broken highlights and a little dust. gain, base: how much it mirrors at a flat angle and from the front (low values: fewer speckles from mirrored floors), haze: how milky it is, shade: how much light passes to the floor, bend: above 1 (1.02 .. 1.10) things behind it are seen distorted"""
     q=Nodes('film'); t,h,m=q.tex('p_crumple',scale,uv=True); a,f,s=q.tex('p_paint',3.,uv=True); n=q.bump(h,crease*5/scale); put=lambda x,i:q.t.links.new(x.outputs[0],i)
-    g=q.node('BsdfGlossy'); g.inputs['Color'].default_value=(1,1,1,1); g.inputs['Roughness'].default_value=rough; q.put(n,g.inputs['Normal']); p=q.node('BsdfTransparent'); p.inputs[0].default_value=(*lin(tint),1)
+    g=q.node('BsdfGlossy'); g.inputs['Color'].default_value=(1,1,1,1); g.inputs['Roughness'].default_value=rough; q.put(n,g.inputs['Normal']); p=q.node('BsdfRefraction' if bend>1 else 'BsdfTransparent'); p.inputs[0].default_value=(*lin(tint),1)
+    if bend>1: p.inputs['Roughness'].default_value=0.; p.inputs['IOR'].default_value=bend; q.put(n,p.inputs['Normal'])
     d=q.node('BsdfDiffuse'); d.inputs[0].default_value=(.9,.92,.9,1); u=q.node('BsdfTranslucent'); u.inputs[0].default_value=(.9,.92,.9,1); w=q.node('MixShader'); w.inputs[0].default_value=.5; put(d,w.inputs[1]); put(u,w.inputs[2])
     r=q.node('LayerWeight'); r.inputs['Blend'].default_value=.18; q.put(n,r.inputs['Normal']); x=q.node('MixShader'); q.put(q.math('MULTIPLY',q.math('MULTIPLY_ADD',s,1.6,q.math('MULTIPLY_ADD',a,.5,.7)),haze),x.inputs[0]); put(p,x.inputs[1]); put(w,x.inputs[2])
     y=q.node('MixShader'); q.put(q.math('MULTIPLY_ADD',r.outputs['Fresnel'],gain,base,clamp=True),y.inputs[0]); put(x,y.inputs[1]); put(g,y.inputs[2])
@@ -237,7 +317,7 @@ def on(shape,p,out=0.):
 def lay(n,up='Y',axis='Z'): e=Vector(n).to_track_quat(axis,up).to_euler(); return tuple(math.degrees(a) for a in e)      # angles that turn the local axis to n
 def ripple(o,amp,size,seed=0,normal=True):
     """uneven surface of handmade things: moves the points of a mesh by a smooth random field. amp and size in metres"""
-    V,T,Nn=surface(o); q=np.random.default_rng(seed); K=q.normal(size=(9,3))/size*2.2; ph=q.uniform(0,6.28,(9,3)); f=np.stack([np.sin(V@K[3*k:3*k+3].T+ph[3*k:3*k+3,0]).sum(1)/2 for k in range(3)],1); V=V+(Nn*f[:,:1] if normal else f)*amp; o.data.vertices.foreach_set('co',V.astype(np.float32).ravel()); o.data.update(); return o
+    V,T,Nn=surface(o); q=np.random.default_rng(seed); K=q.normal(size=(9,3))/size*2.2; ph=q.uniform(0,6.28,(9,3)); f=np.stack([np.sin(V@K[3*k:3*k+3].T+ph[3*k:3*k+3,0]).sum(1)/2 for k in range(3)],1); return set_points(o,V+(Nn*f[:,:1] if normal else f)*amp)
 def rolling(P):
     """a stiff body that tips over on the floor z=0. P: points (sideways h, height z) of its outline at rest. -> f(angle in degrees): (dh, dz) to add to the turned body so that it rolls on its corners without slipping or sinking; angle > 0: the top goes toward +h"""
     H=hull(P); c=H.mean(0); a=np.arctan2(H[:,1]-c[1],H[:,0]-c[0]); H=H[np.argsort(a)]
@@ -253,6 +333,16 @@ class Toy(Prop):
     """a spectator of the gallery. look(turn,up,tilt) in degrees: turn>0 to its left hand side (+X), up>0 looks up, tilt>0 the head leans to its left. look_at(point): the same toward a point of the world"""
     eyes=(0,0,.15); limits=(75,45)
     def look(s,turn=0.,up=0.,tilt=0.): raise NotImplementedError
+    def fallen(s,x=0.,y=0.,z=0.,floor=0.):
+        """a dead thing on the floor: thrown down, turned by the angles x,y,z (degrees), it tips over until it lies still. Changes rotation and height of the root; pose it before (limp arms ...). floor: height of the ground in the coordinates of its parent"""
+        from scipy.spatial import ConvexHull
+        P=s.points(); h=ConvexHull(P,qhull_options='QJ'); a,b,c=(P[h.simplices[:,k]] for k in range(3)); o=P[h.vertices].mean(0); v=np.abs(np.einsum('ij,ij->i',a-o,np.cross(b-o,c-o))); com=((a+b+c+o)/4*v[:,None]).sum(0)/v.sum(); P=P[h.vertices]
+        R=topple(P,com,np.array(Euler([math.radians(v) for v in (x,y,z)],'XYZ').to_matrix())); s.root.rotation_euler=Matrix(R.tolist()).to_euler(); s.root.location.z=floor-(P@R.T)[:,2].min()*s.root.scale[0]; return s
     def look_at(s,point,k=1.,tilt=0.):
         """k: 0..1 how far it turns toward the point"""
         bpy.context.view_layer.update(); q=s.root.matrix_world.inverted()@Vector(point)-Vector(s.eyes); a,b=s.limits; t=max(-a,min(a,math.degrees(math.atan2(q.x,-q.y)))); u=max(-b,min(b,math.degrees(math.atan2(q.z,math.hypot(q.x,q.y))))); return s.look(t*k,u*k,tilt)
+def board(name,w,h,t,material,parent=None,loc=(0,0,0),rot=(0,0,0),corner=.003,edge=.0007):
+    """a thin flat board or cover, w x h in x,y, thickness t in z, with rounded corners and softened edges; the middle of its volume is at loc"""
+    a=np.linspace(0,np.pi/2,6); Q=lambda r,d:np.concatenate([np.stack([sx*(w/2-corner)+(r-d)*np.cos(b),sy*(h/2-corner)+(r-d)*np.sin(b)],1) for sx,sy,b in ((1,1,a),(-1,1,a+np.pi/2),(-1,-1,a+np.pi),(1,-1,a+1.5*np.pi))]); L=[(edge,-t/2),(edge*.3,-t/2+edge*.3),(0,-t/2+edge),(0,t/2-edge),(edge*.3,t/2-edge*.3),(edge,t/2)]; V=[];n=24
+    for d,z in L: p=Q(corner,d); V.append(np.c_[p,np.full(n,z)])
+    F=[(k*n+i,k*n+(i+1)%n,(k+1)*n+(i+1)%n,(k+1)*n+i) for k in range(len(L)-1) for i in range(n)]; V+=[V[0],V[-1]]; m=len(L); F+=[tuple(m*n+i for i in range(n))[::-1],tuple((m+1)*n+i for i in range(n))]; return mesh(name,np.concatenate(V),F,material,parent,loc=loc,rot=rot)

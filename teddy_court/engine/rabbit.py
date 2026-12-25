@@ -73,11 +73,11 @@ def _paint_ear(side):
         g=np.array([gx[a,b],gy[a,b]]); th=math.atan2(g[1],g[0])+np.cumsum(r.normal(0,.13,8))+r.normal(0,.45); L=r.gamma(2.,.0010)/px; draw(np.array([b,a])+np.vstack([[0,0],np.cumsum(np.stack([np.cos(th),np.sin(th)],1)*L/8,0)]),r.uniform(.45,1.),r.integers(1,3))
     for i in range(20):               # long loose threads caught between the two layers
         s0=r.uniform(.02,.28) if i<8 else r.uniform(.12,.265); k=1 if r.random()<.5 else -1; m=int(r.integers(35,120)); th=(np.pi if k>0 else 0)+r.normal(0,.7)+np.cumsum(cv2.GaussianBlur(r.normal(0,1.,(1,m)),(0,0),4.).ravel()*.62); draw(np.array([(k*float(edge(s0,side,int(k>0)))*.82/EW+.5)*W,(1-s0/EH)*H])+np.cumsum(np.stack([np.cos(th),np.sin(th)*1.3],1)*r.uniform(5,8),0),r.uniform(.8,1.5),r.integers(2,5))
-    D=np.maximum(D+.80*Tm+.10*n(60,90)+.07*n(20,30),.03); c=np.exp(-D[...,None]*np.array([.52,.95,1.42],np.float32))*np.array([1.,.83,.66],np.float32); c=np.where(c<=.0031308,c*12.92,1.055*c**(1/2.4)-.055)
+    D=np.maximum(D+.80*Tm+.10*n(60,90)+.07*n(20,30),.03); c=np.exp(-D[...,None]*np.array([.50,1.02,1.30],np.float32))*np.array([1.,.82,.70],np.float32); c=np.where(c<=.0031308,c*12.92,1.055*c**(1/2.4)-.055)
     h=np.maximum(A1*(.62+.38*(2*over-1)),C1*(.62-.38*(2*over-1))); q=lambda s,k:np.exp(-(n(s,s*1.5)/k)**2); cr=.5*q(46,.12)*np.clip(n(60,60)*.6+.4,0,1)+.35*q(22,.15)*np.clip(n(50,50)*.6+.3,0,1)+.25*n(24,40)+.30*np.exp(-((d-.0062)/.0011)**2)*-1+.35*np.clip(1-d/.0040,0,1); cr=np.clip((B(cr,2,2)+1.1)/2.6,0,1)
     t=np.clip(.55+.13*(A1*over+C1*(1-over)-.6)+.16*(m2:=n(1.5,120)*.35+n(120,1.5)*.35)+.10*n(70,90)+.20*thin,0,1); u8=lambda a:(np.clip(a,0,1)*255+.5).astype(np.uint8); return u8(c)[...,::-1],np.stack([u8(cr),u8(h/1.3),u8(t)],-1)
-def ear_cloth(side,through=1.):
-    """material of an ear: dusty pink cotton in front, grey cotton behind, and the light that comes through both. through: strength of the light"""
+def ear_cloth(side,through=1.,core=.045):
+    """material of an ear: dusty pink cotton in front, grey cotton behind, and the light that comes through both. through: strength of the soft glow, core: strength of the blurred lamp behind the cloth"""
     k=('ear',side,through)
     if k in felt._M: return felt._M[k]
     a,b=f'rabbit_ear{"RL"[side>0]}_through',f'rabbit_ear{"RL"[side>0]}_cloth'
@@ -85,7 +85,10 @@ def ear_cloth(side,through=1.):
     m=bpy.data.materials.new('ear'); m.use_nodes=True; T=m.node_tree; n=T.nodes; l=T.links; bs=n['Principled BSDF']; felt._principled(m,Roughness=.92,Sheen_Weight=.25,Sheen_Roughness=.45,Specular_IOR_Level=.12); im=lambda name,kind:(lambda t:(setattr(t,'image',picture(name,None,kind)),t)[1])(n.new('ShaderNodeTexImage')); A,C=im(a,'sRGB'),im(b,'Non-Color'); sp=n.new('ShaderNodeSeparateColor'); l.new(C.outputs[0],sp.inputs[0]); ge=n.new('ShaderNodeNewGeometry')
     mx=n.new('ShaderNodeMix'); mx.data_type='RGBA'; l.new(ge.outputs['Backfacing'],mx.inputs['Factor']); mx.inputs[6].default_value=(*lin(PINK),1); mx.inputs[7].default_value=(*lin(GREY),1); to=n.new('ShaderNodeMath'); to.operation='MULTIPLY_ADD'; l.new(sp.outputs[0],to.inputs[0]); to.inputs[1].default_value=.55; to.inputs[2].default_value=.70; v=n.new('ShaderNodeVectorMath'); v.operation='SCALE'; l.new(mx.outputs[2],v.inputs[0]); l.new(to.outputs[0],v.inputs['Scale']); l.new(v.outputs[0],bs.inputs['Base Color'])
     b1=n.new('ShaderNodeBump'); b1.inputs['Strength'].default_value=1; b1.inputs['Distance'].default_value=.0022; l.new(sp.outputs[2],b1.inputs['Height']); b2=n.new('ShaderNodeBump'); b2.inputs['Strength'].default_value=.55; b2.inputs['Distance'].default_value=.00016; l.new(sp.outputs[1],b2.inputs['Height']); l.new(b1.outputs[0],b2.inputs['Normal']); l.new(b2.outputs[0],bs.inputs['Normal'])
-    g=n.new('ShaderNodeVectorMath'); g.operation='SCALE'; g.name='through'; l.new(A.outputs[0],g.inputs[0]); g.inputs['Scale'].default_value=through; t=n.new('ShaderNodeBsdfTranslucent'); l.new(g.outputs[0],t.inputs[0]); q=n.new('ShaderNodeAddShader'); l.new(bs.outputs[0],q.inputs[0]); l.new(t.outputs[0],q.inputs[1]); l.new(q.outputs[0],n['Material Output'].inputs[0]); felt._M[k]=m; return m
+    g=n.new('ShaderNodeVectorMath'); g.operation='SCALE'; g.name='through'; l.new(A.outputs[0],g.inputs[0]); g.inputs['Scale'].default_value=through; t=n.new('ShaderNodeBsdfTranslucent'); l.new(g.outputs[0],t.inputs[0]); f=n.new('ShaderNodeVectorMath'); f.operation='MULTIPLY'; f.name='core'; f.inputs[1].default_value=(core,core*.94,core*.82); l.new(A.outputs[0],f.inputs[0]); w=n.new('ShaderNodeBsdfRefraction'); w.inputs['Roughness'].default_value=.62; w.inputs['IOR'].default_value=1.25; l.new(f.outputs[0],w.inputs[0])      # core: the blurred lamp itself, seen through the threads
+    o=bs.outputs[0]
+    for z in (t,w): q=n.new('ShaderNodeAddShader'); l.new(o,q.inputs[0]); l.new(z.outputs[0],q.inputs[1]); o=q.outputs[0]
+    l.new(o,n['Material Output'].inputs[0]); felt._M[k]=m; return m
 
 class Side(sdf.SDF):
     """the half of the world on his left (q=1) or right (q=-1), at least d away from his middle: keeps the two ears apart"""
@@ -289,6 +292,11 @@ class Rabbit(Puppet):
     def lift(s,k=1.,c='L',hold=.125,to=(.086,-.060,.247),turn=0.,**q):
         """he takes one ear in his paw and lifts it into the light. k 0..1: from the hanging ear to the raised paw, hold: where he grips it (metres from the root), to: raised place of the paw (space of the hips, x = outward), turn: as in hang(), for the lifted ear"""
         z=1 if c=='L' else -1; e=s.ear[c]; P=(1-k)**2*np.array([.064,-.020,.142])+2*k*(1-k)*np.array([.088,-.070,.170])+k*k*np.asarray(to,float); s.reach(c,P*[z,1,1],palm=(-.25*z,-1,0),elbow=(.9,.15,-1.)); s.pose(**{'thumb'+c:(0,-55*z,0)}); s.shift(**{'thumb'+c:(-z*.004,-.0145,.004)}); s.hang(sides='R' if c=='L' else 'L',**q); g=s.at('fore'+c,(0,-.003,-.0620),'hips')+np.array([z*.003*k,-.0200,.004+.006*k]); g=np.array(_wm(s.j['head']).inverted()@_wm(s.j['hips'])@Vector(g)); return s.hang(sides=c,pins=[(hold,g,60.)],free=('arm'+c,'fore'+c),pinch=(hold,.42,.026),turn=turn,**q)
+    def backlight(s,eye,c='L',power=2.7,color='#ffd9a8',dist=.17,up=.05,glow=.13):
+        """the light of the key picture: a small hot spot straight behind the lifted ear as seen from the camera position `eye` (world), and a little of its warmth on his cheek. Call it once while he is in the pose lift(1.); the lamps then stay where they are. power, glow: watts, dist: distance behind the ear, up: how much higher -> [lamp, lamp]"""
+        k=s.root.scale[0]; C,_=s.ear[c].frames(); E=s.at('head',C[66],'world'); v=_unit(E-np.asarray(eye,float)); F=s.at('head',(.02 if c=='L' else -.02,-.05,.06),'world'); L=[lamp('SPOT',E+v*dist*k+[0,0,up*k],E,power*k*k,color,.012*k,84,.6),lamp('AREA',E+(F-E)*.12+[0,0,.045*k],F,glow*k*k,'#ffb888',.05*k)]
+        for o in L: o.visible_camera=False
+        return L
     def gaze(s,side=0.,up=0.,lids=None,brow=None):
         """eyes only: the beads slide in their hollows. side, up: -1..1 (side + = his left, up + = up; 1 = 3.4 mm). The lids follow unless lids (0 closed .. 1 wide, .72 = calm) is given; brow -1 (stern) .. 1 (anxious)"""
         s.eyes=(side,up); o=(.72+.20*up if up>0 else .72+.34*up) if lids is None else lids; w=(.35+.25*max(up,0)) if brow is None else brow
@@ -346,12 +354,20 @@ class Rabbit(Puppet):
             l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(Q,axis=0),axis=1))]; z=(np.arange(EM)+.5)*EL/EM*stretch; D=np.stack([np.interp(np.minimum(z+.004,l[-1]),l,Q[:,i])-np.interp(np.minimum(z,l[-1])-.004,l,Q[:,i]) for i in range(3)],1); D=_unit(D); D[z>l[-1]-.004]=_unit(D[np.flatnonzero(z<=l[-1]-.004)[-1]]*.6+g*.8); s.span=l[-1]; e.pinch=None; e.stretch=stretch; e.touch=[child,mine[0]]; y,z_=ear_at[1]-.010,ear_at[2]-.90*(EL*stretch*k-l[-1]); b=r+gap*k; v=Y@np.array([(-1 if c=='L' else 1)*b[0]*math.sqrt(max(.02,1-(y/b[1])**2-(z_/b[2])**2)),y,z_])+c0; v=Hi[:3,:3]@v+Hi[:3,3]; s.fall(c,D[0],g*.7,1.5,pins=[(min(l[-1]/stretch,.285),t,14.),(EL,v,3.*press)],coll=[child,mine[0]],start=D,lie=3.,gap=.0022); e.refresh()
         return s
     def _mouth(s,lip,head):
-        """upper lip = the two arms of the Y; below it a small opening whose lower lip and chin sink"""
-        n=33; t=np.linspace(-1,1,n); x=t*.0118; z=.0342-.0050*np.sin(np.abs(t)*np.pi/2)**1.3+.0012*np.abs(t)**6; P,N=s.front(x,z); s.lipP,s.lipN=P,N; s.add('lip_up',thread('lip',P+N*.0004,.00062,lip,head)); s.lipx=t; m=6; s.gum=s.add('mouth',mesh('mouth',np.zeros((n*m,3)),np.array([(j*n+i,(j+1)*n+i,(j+1)*n+i+1,j*n+i+1) for j in range(m-1) for i in range(n-1)]),mat('wool','#4a2224',scale=30.),head))
-        s.liplow=s.add('lip_low',mesh('lip_low',*yarns(P[None],.00062,(0,1,.2),seg=6),lip,head)); h=s.p['head'].data; V=np.empty(len(h.vertices)*3,np.float32); h.vertices.foreach_get('co',V); s.hv=V.reshape(-1,3).copy(); q=s.hv; a=np.exp(-((q[:,0]/.0125)**2)); s.hw=np.stack([a*0,.0040*np.exp(-((q[:,0]/.0095)**2+((q[:,2]-.0270)/.0050)**2)),-.0050*a*np.clip((.0310-q[:,2])/.006,0,1)*np.clip((q[:,2]-.004)/.014,0,1)],1)*(q[:,1]<-.020)[:,None]; s.mouth(0)
+        """upper lip = the two arms of the Y; below it a small opening whose lower lip and chin sink. The skin around it is made finer, so that it can really open"""
+        import bmesh; o=s.p['head']; b=bmesh.new(); b.from_mesh(o.data); E=[e for e in b.edges if all(abs(v.co.x)<.0115 and .0215<v.co.z<.0375 and v.co.y<-.04 for v in e.verts)]; bmesh.ops.subdivide_edges(b,edges=E,cuts=3,use_grid_fill=True); n0=len(o.data.vertices); b.to_mesh(o.data); b.free(); V=np.empty(len(o.data.vertices)*3,np.float32); o.data.vertices.foreach_get('co',V); s.hv=V.reshape(-1,3).copy(); s.hv[n0:]=s.nh.project(s.hv[n0:].astype(float),4,max_step=.002)
+        n=41; s.lipx=t=np.linspace(-1,1,n); s.lipP,N=s.front(t*.0118,s.lipz(t*.0118)); s.add('lip_up',thread('lip',s.lipP+N*.0004,.00062,lip,head)); m=9; s.gum=s.add('mouth',mesh('mouth',np.zeros((n*m,3)),np.array([(j*n+i,(j+1)*n+i,(j+1)*n+i+1,j*n+i+1) for j in range(m-1) for i in range(n-1)]),mat('wool','#54282a',scale=30.),head)); s.liplow=s.add('lip_low',mesh('lip_low',*yarns(s.lipP[None],.00062,(0,1,.2),seg=6),lip,head))
+        X,Z=np.linspace(-.014,.014,15),np.linspace(.0165,.0365,21); s.lipy=np.array([s.front(X,np.full(15,k))[0][:,1] for k in Z],np.float32); s.mouth(0)
+    lipz=staticmethod(lambda x:.0342-.0050*np.sin(np.minimum(np.abs(x)/.0118,1)*np.pi/2)**1.3+.0012*np.abs(x/.0118)**6)
     def mouth(s,k=0.,wide=0.):
         """speak: k 0..1 opens the little mouth under the Y (up to 7 mm), wide -1..1 makes it narrow (o, u) or broad (i, e)"""
-        k=float(np.clip(k,0,1)); t=s.lipx; w=.56+.14*wide-.05*k; P=s.lipP.copy(); a=np.sqrt(np.clip(1-(t/w)**2,0,1)); low=P+np.stack([t*0,.0012*k*a,-(.0072-.0010*wide)*k*a],1); m=6; u=np.linspace(0,1,m)[:,None,None]; G=P*(1-u)+low*u+np.array([0,.0030*k,0])*np.sin(u*np.pi)*a[None,:,None]-s.lipN*.0001; f=lambda o,V:(o.data.vertices.foreach_set('co',V.astype(np.float32).ravel()),o.data.update()); f(s.gum,G.reshape(-1,3)); f(s.liplow,yarns((low+s.lipN*.0003)[None],.00062,(0,1,.2),seg=6)[0]); f(s.p['head'],s.hv+s.hw*k); s.open=k; return s
+        k=float(np.clip(k,0,1)); g=lambda q:np.clip(q,0,1)**2*(3-2*np.clip(q,0,1)); sink=lambda x,z:.0050*np.exp(-(x/.0120)**2)*g((s.lipz(x)-z)/.0040)*g((z-.004)/.014); w=.0118*(.56+.14*wide-.05*k); drop=lambda x:(g(k*1.8)*np.maximum(s.lipz(x)-s.lipz(w),0)+(.0048-.0008*wide)*k*np.sqrt(np.clip(1-(x/w)**2,0,1)))*(np.abs(x)<w); m=9
+        def skin(x,z):      # y of the skin after the chin has sunk
+            q=z
+            for _ in range(5): q=z+k*sink(x,q)
+            return cv2.remap(s.lipy,((x+.014)/.002).astype(np.float32),((q-.0165)/.001).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+        x=s.lipP[:,0]; u=np.linspace(0,1,m)[:,None]; X=np.broadcast_to(x,(m,len(x))); Z=s.lipz(x)-u*drop(x); Y=skin(X,Z); G=np.stack([X,Y+.0034*np.sqrt(np.sin(u*np.pi).clip(0))*drop(x)/.0074+(.0010 if k<.02 else 0),Z],-1); f=lambda o,V:(o.data.vertices.foreach_set('co',V.astype(np.float32).ravel()),o.data.update())
+        f(s.gum,G.reshape(-1,3)); f(s.liplow,yarns(np.stack([x,Y[-1]-.0004,Z[-1]],1)[None],.00062,(0,1,.2),seg=6)[0]); V=s.hv.copy(); q=np.flatnonzero((V[:,1]<-.020)&(V[:,2]<.036)); x,z=V[q,0],V[q,2]-k*sink(V[q,0],V[q,2]); V[q,2]=z; V[q,1]+=.0060*g((np.minimum(s.lipz(x)-z,z-s.lipz(x)+drop(x))+.0003)/.0009)*(drop(x)>.0004); f(s.p['head'],V); s.open=k; return s
 
 def rabbit(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fuzz=1.):
     """the witness. fuzz: amount of the short fluff (1 = as filmed)"""

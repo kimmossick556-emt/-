@@ -10,10 +10,10 @@
    python shoot.py SHOT lo                  the whole shot, 234x416 (animatic); then look at it with post.py lo strip
    python shoot.py SHOT hi [part/parts]     the film, 1080x1920. Uses the lo pictures to find out which part of the picture moves: only that part is photographed again
    Shots live in the modules scenes_*.py."""
-import os,sys,json,hashlib,glob,importlib,time,functools
+import os,sys,json,hashlib,glob,importlib,time,functools,zlib
 from felt import *; import develop as D, timeline
 FPS=12; OUT=CACHE+'/shots'; START,END=timeline.starts(); DUR={n:d for n,d,_ in timeline.TL}; CUE={n:dict(c) for n,_,c in timeline.TL}; LINES=json.load(open(ROOT+'/audio/voice/lines.json'))
-DEV=dict(exposure=0.,bloom=.10,look='AgX - Medium High Contrast',warm=0.,sat=1.)
+DEV=dict(exposure=0.,bloom=.10,look='AgX - Medium High Contrast',warm=0.,sat=1.,only=None)
 # ---------------------------------------------------------------- time
 EASE=dict(lin=lambda x:x,io=lambda x:x*x*(3-2*x),out=lambda x:1-(1-x)**3,**{'in':lambda x:x**3,'hold':lambda x:0.*x,'over':lambda x:1+2.2*(x-1)**3+1.2*(x-1)**2,'snap':lambda x:min(1.,x*3)*(2-min(1.,x*3))})
 def k(t,*P,ease='io'):
@@ -75,21 +75,31 @@ class Shot:
     def mark(s,**kw):
         """remember points or numbers for the cutting room (post.py), e.g. s.mark(lamp=s.at((0,0,1)))"""
         s.note.update(kw)
+def ready():
+    """let clothes, ears and all that follows the pose come to rest (the models do that before every picture)"""
+    for h in list(bpy.app.handlers.render_pre): h(bpy.context.scene,None)
+    bpy.context.view_layer.update()
 def sign():
-    """fingerprint of the whole stage"""
-    bpy.context.view_layer.update(); h=hashlib.sha1()
+    """fingerprint of the whole stage: places, points, threads, lamps, camera, values of the materials"""
+    ready(); h=hashlib.sha1(); done=set(); r=lambda v:repr(round(v,4)).encode()
+    def points(d,n,get):
+        if d.name in done: return
+        done.add(d.name); a=np.empty(n*3,np.float32); get(a); h.update(zlib.crc32(np.round(a*2e4).astype(np.int32)).to_bytes(4,'little'))
     for o in sorted(bpy.context.scene.objects,key=lambda o:o.name):
         if o.hide_render: h.update(b'-'); continue
-        h.update(np.round(np.array(o.matrix_world,np.float32).ravel(),5).tobytes())
+        h.update(np.round(np.array(o.matrix_world,np.float32).ravel(),5).tobytes()); h.update(b'01'[o.visible_camera:o.visible_camera+1])
         if o.type=='LIGHT': L=o.data; h.update(repr((round(L.energy,3),tuple(round(c,3) for c in L.color),round(getattr(L,'spot_size',0),4),round(getattr(L,'shadow_soft_size',0),4))).encode())
         elif o.type=='CAMERA': d=o.data; h.update(repr((round(d.angle,4),d.dof.use_dof,round(d.dof.aperture_fstop,3),round(d.dof.focus_distance,4))).encode())
-        elif o.type=='MESH' and o.data.get('alive'): n=len(o.data.vertices); a=np.empty(n*3,np.float32); o.data.vertices.foreach_get('co',a); h.update(np.round(a,5).tobytes())
-        elif o.type in('CURVES',) and o.data.get('alive'): h.update(repr(o.data.get('alive')).encode())
-    for m in bpy.data.materials:
+        elif o.type=='MESH': points(o.data,len(o.data.vertices),lambda a:o.data.vertices.foreach_get('co',a))
+        elif o.type=='CURVES': points(o.data,len(o.data.points),lambda a:o.data.position_data.foreach_get('vector',a))
+    for m in sorted(bpy.data.materials,key=lambda m:m.name):
         if m.get('alive') is not None: h.update(repr(m['alive']).encode())
+        for n in (m.node_tree.nodes if m.node_tree else ()):
+            if n.type=='VALUE': h.update(r(n.outputs[0].default_value))
+            elif n.type in('EMISSION','MIX_SHADER','MATH','MIX'): [h.update(r(i.default_value)) for i in n.inputs if i.type=='VALUE' and not i.is_linked]
     w=bpy.context.scene.world.node_tree.nodes['Background']; h.update(repr((round(w.inputs[1].default_value,3),)).encode()); return h.hexdigest()[:14]
 def alive(o,v=1):
-    """tell the camera that the vertices of this object (or this material, with a changing value) are moved by act()"""
+    """only needed for materials with something unusual that changes: alive(material, value). Moved points, lamps, places are noticed without it"""
     (o if isinstance(o,bpy.types.Material) else o.data)['alive']=v; return o
 def develop_(p,g):
     a,b=D.load(p[0]),D.load(p[1]); x=D.clean(a,b); return tone(x,g)
@@ -99,7 +109,11 @@ def tone(x,g):
         h,w=x.shape[:2]; q=max(1,w//270); lo=cv2.resize(np.minimum(x,40.),(w//q,h//q),interpolation=cv2.INTER_AREA); hi=np.maximum(lo-.8,0); b=.5*cv2.GaussianBlur(hi,(0,0),3.)+.3*cv2.GaussianBlur(hi,(0,0),10.)+.2*cv2.GaussianBlur(hi,(0,0),30.); x=x+g['bloom']*cv2.resize(b,(w,h),interpolation=cv2.INTER_LINEAR)
     if g['warm']: x=x*np.array([1+g['warm'],1,1-g['warm']],np.float32)
     y=D.film(x.astype(np.float32),look=g['look'],exposure=g['exposure'])
-    if g['sat']!=1: l=y@np.array([.2126,.7152,.0722],np.float32); y=np.clip(l[...,None]+(y-l[...,None])*g['sat'],0,1)
+    if g['sat']!=1 or g['only']:
+        l=y@np.array([.2126,.7152,.0722],np.float32); q=np.float32(g['sat'])
+        if g['only']:      # one colour stays, everything else loses its own: only=(hue in degrees, half width, what the others keep 0..1)
+            h_=cv2.cvtColor(np.clip(y,0,1).astype(np.float32),cv2.COLOR_RGB2HSV); c,w_,rest=g['only']; d_=np.abs((h_[...,0]-c+180)%360-180); m=np.clip((w_*1.45-d_)/(w_*.45),0,1)*np.clip((h_[...,1]-.32)/.2,0,1); q=(q*(rest+(1-rest)*cv2.GaussianBlur(m.astype(np.float32),(0,0),max(.6,y.shape[1]/700))))[...,None]
+        y=np.clip(l[...,None]+(y-l[...,None])*q,0,1)
     return (y[...,::-1]*255+.5).astype(np.uint8)
 def find(name):
     for f in sorted(glob.glob(HERE+'/scenes_*.py')):

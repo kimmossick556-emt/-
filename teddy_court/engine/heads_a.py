@@ -5,7 +5,7 @@ from toys import *
 import felt
 from scipy.interpolate import RectBivariateSpline
 
-SKIN,BLUSH,LIP,DARK,HAIR='#eccdb7','#d96f62','#b4655f','#2a1110','#141317'
+SKIN,BLUSH,LIP,DARK,HAIR='#e8c3a8','#d4685a','#b05f58','#2a1110','#141317'
 EX,EZ,ER,EF=.0505,.1240,.0116,.76      # eyes: distance from the middle, height, radius and flatness of the bead
 MZ,MR=.0680,.0320               # mouth: height, radius of the skin that moves with it
 NB,NL=128,33                    # points around every ring of the skin, across a lid
@@ -25,19 +25,20 @@ def swing(a,b,v):
     c=np.cross(a,b); d=(a*b).sum(1); c=c[:,None]; return v*d[:,None,None]+np.cross(np.broadcast_to(c,v.shape),v)+c*(c*v).sum(2,keepdims=True)/(1+np.maximum(d,-.95))[:,None,None]
 
 # ================= materials with painted colours =================
-def painted(kind='wool',scale=7.,bump_=.17,tone=.24,mottle=.16,sheen=.35):
+def painted(kind='wool',scale=10.,bump_=.15,tone=.42,mottle=.20,sheen=.35):
     """wool whose colour is painted on the points (attribute 'col', linear rgb)"""
     k=('painted',kind,scale,bump_,tone,mottle,sheen)
     if k not in felt._M:
         m=mat(kind,'#010203',scale=scale,bump=bump_,tone=tone,mottle=mottle,sheen=sheen,key=k).copy(); n=m.node_tree.nodes; l=m.node_tree.links; a=n.new('ShaderNodeAttribute'); a.attribute_name='col'; q=next(x for x in n if x.type=='VECT_MATH'); l.new(a.outputs['Color'],q.inputs[0]); n['Principled BSDF'].inputs['Sheen Tint'].default_value=(1,.86,.74,1); felt._M[k]=m
     return felt._M[k]
-def painted_fibre(vary=.3,trans=.08,own=.10):
-    """fibres with a painted colour ('col') that are lit like the skin they grow from (its normal is stored in 'nrm'); own: how much each fibre keeps of its own shading"""
-    k=('painted fibre',vary,trans,own)
+def painted_fibre(vary=.3,trans=.08,own=.10,least=1.,clear=.5):
+    """fibres with a painted colour ('col') that are lit like the skin they grow from (its normal is stored in 'nrm'); own: how much each fibre keeps of its own shading; brightness: least .. least+vary times the colour; clear: how much one sees through a fibre, so that down stays soft in every light"""
+    k=('painted fibre',vary,trans,own,least,clear)
     if k not in felt._M:
-        m=fibre('#030201',vary,trans).copy(); n=m.node_tree.nodes; l=m.node_tree.links; a=n.new('ShaderNodeAttribute'); a.attribute_name='col'; q=next(x for x in n if x.type=='VECT_MATH'); l.new(a.outputs['Color'],q.inputs[0]); a=n.new('ShaderNodeAttribute'); a.attribute_name='nrm'; w=n.new('ShaderNodeVectorTransform'); w.vector_type='NORMAL'; w.convert_from='OBJECT'; w.convert_to='WORLD'; l.new(a.outputs['Vector'],w.inputs[0]); g=n.new('ShaderNodeNewGeometry'); x=n.new('ShaderNodeMix'); x.data_type='VECTOR'; x.inputs['Factor'].default_value=own; l.new(w.outputs[0],x.inputs[4]); l.new(g.outputs['Normal'],x.inputs[5]); z=n.new('ShaderNodeVectorMath'); z.operation='NORMALIZE'; l.new(x.outputs[1],z.inputs[0])
+        m=fibre('#030201',vary,trans).copy(); n=m.node_tree.nodes; l=m.node_tree.links; next(x for x in n if x.type=='MATH').inputs[2].default_value=least; a=n.new('ShaderNodeAttribute'); a.attribute_name='col'; q=next(x for x in n if x.type=='VECT_MATH'); l.new(a.outputs['Color'],q.inputs[0]); a=n.new('ShaderNodeAttribute'); a.attribute_name='nrm'; w=n.new('ShaderNodeVectorTransform'); w.vector_type='NORMAL'; w.convert_from='OBJECT'; w.convert_to='WORLD'; l.new(a.outputs['Vector'],w.inputs[0]); g=n.new('ShaderNodeNewGeometry'); x=n.new('ShaderNodeMix'); x.data_type='VECTOR'; x.inputs['Factor'].default_value=own; l.new(w.outputs[0],x.inputs[4]); l.new(g.outputs['Normal'],x.inputs[5]); z=n.new('ShaderNodeVectorMath'); z.operation='NORMALIZE'; l.new(x.outputs[1],z.inputs[0])
         for d in n:
             if d.type in('BSDF_DIFFUSE','BSDF_TRANSLUCENT'): l.new(z.outputs[0],d.inputs['Normal'])
+        if clear: o=next(d for d in n if d.type=='OUTPUT_MATERIAL'); y=n.new('ShaderNodeMixShader'); y.inputs[0].default_value=clear; e=o.inputs[0].links[0].from_socket; l.new(e,y.inputs[1]); l.new(n.new('ShaderNodeBsdfTransparent').outputs[0],y.inputs[2]); l.new(y.outputs[0],o.inputs[0])
         felt._M[k]=m
     return felt._M[k]
 def comb(o,nrm): a=o.data.attributes.get('nrm') or o.data.attributes.new('nrm','FLOAT_VECTOR','CURVE'); a.data.foreach_set('vector',np.asarray(nrm,np.float32).ravel())
@@ -59,7 +60,7 @@ class Fuzz:
             from scipy.spatial import cKDTree; c=q.choice(n,max(1,n//12),replace=False); j=c[cKDTree(P[c]).query(P)[1]]
             for k in range(1,pts): t=(k/(pts-1))**1.3*clump; D[:,k]=D[:,k]*(1-t)+(D[j,k]+(P[j]-P)*.6)*t
         s.D=D; c=bpy.data.hair_curves.new(name); c.add_curves([pts]*n); c.position_data.foreach_set('vector',(P[:,None]+D).astype(np.float32).ravel()); a=c.attributes.new('radius','FLOAT','POINT'); a.data.foreach_set('value',np.tile(np.linspace(r,r*.35,pts),n).astype(np.float32)); c.materials.append(painted_fibre(vary,trans)); s.o=airy(link(bpy.data.objects.new(name,c),parent)); s.paint(col); comb(s.o,s.n); s.count=n; s.root0=P
-    def paint(s,col): c=(col[s.t]*s.w).sum(1); paint(s.o,c+(1-c)*.10*np.clip(c.mean(1,keepdims=True)*3,0,1),'CURVE')      # down is a little lighter than its skin
+    def paint(s,col): c=(col[s.t]*s.w).sum(1); paint(s.o,c+(1-c)*.20*np.clip(c.mean(1,keepdims=True)*3,0,1),'CURVE')      # down is a little lighter than its skin
     def move(s,V,N,wet=None): n=unit((N[s.t]*s.w).sum(1)); D=swing(s.n,n,s.D); D=D if wet is None else D*(1-.93*wet)[:,None,None]; C=(V[s.t]*s.w).sum(1)[:,None]+D; s.o.data.position_data.foreach_set('vector',C.astype(np.float32).ravel()); comb(s.o,n); s.o.data.update_tag()
 
 # ================= yarn =================
@@ -93,10 +94,13 @@ def yarns(name,P,r,col,parent=None,seg=7,plies=3,pitch=.0105,material=None,build
     if not build: return V.reshape(-1,3)
     b=(np.arange(S)[:,None,None]*K+np.arange(K-1)[None,:,None])*seg; k=np.arange(seg); k1=(k+1)%seg; F=np.stack([b+k,b+k1,b+seg+k1,b+seg+k],-1).reshape(-1,4); o=mesh(name,V.reshape(-1,3),(F,),material or yarn_wool(),parent); u0=np.broadcast_to(plies*k/seg,(S,K-1,seg)); u1=u0+plies/seg; q=np.random.default_rng(S).uniform(0,1,(S,1,1)); a0,a1=L[:,:-1,None],L[:,1:,None]; UV=np.stack([np.stack([u0+a0/pitch+q,np.broadcast_to(a0/.020+q*7,u0.shape)],-1),np.stack([u1+a0/pitch+q,np.broadcast_to(a0/.020+q*7,u0.shape)],-1),np.stack([u1+a1/pitch+q,np.broadcast_to(a1/.020+q*7,u0.shape)],-1),np.stack([u0+a1/pitch+q,np.broadcast_to(a1/.020+q*7,u0.shape)],-1)],3)
     w=o.data.uv_layers.new(name='UVMap'); w.data.foreach_set('uv',UV.astype(np.float32).ravel()); paint(o,np.repeat(col,K*seg,0)); return o
-def strays(name,P,r,col,n,L,rr,parent,seed,ends=9,weight=None):
-    """loose fibres of yarns: n along the strands, some at every cut end"""
-    q=np.random.default_rng(seed); S,K=P.shape[:2]; T,X,Y=frames(P); r=np.broadcast_to(np.asarray(r,float),(S,)); i=q.choice(S,n,p=None if weight is None else weight/weight.sum()); k=(q.random(n)**.8*(K-1)).astype(int); i=np.concatenate([i,np.repeat(np.arange(S),ends)]); k=np.concatenate([k,np.full(S*ends,K-1)]); N=len(i); e=np.arange(N)>=n; a=q.uniform(0,6.283,N); u=X[i,k]*np.cos(a)[:,None]+Y[i,k]*np.sin(a)[:,None]; t=T[i,k]; root=P[i,k]+u*(r[i]*np.where(e,q.uniform(0,.9,N),.85))[:,None]
-    d=unit(np.where(e[:,None],t*1.+u*.35+q.normal(size=(N,3))*.22,u*q.uniform(.1,.9,(N,1))+t*q.choice([-1,1],(N,1),p=[.3,.7])*q.uniform(.3,1.,(N,1))+q.normal(size=(N,3))*.25)); l=np.where(e,q.uniform(.5,1.1,N)*.0062,L*q.uniform(.35,1.3,N))[:,None]; b=q.normal(size=(N,3))*.8; pts=4; C=np.stack([root+d*l*s+b*l*s*s*.5 for s in np.linspace(0,1,pts)],1); c=bpy.data.hair_curves.new(name); c.add_curves([pts]*N); c.position_data.foreach_set('vector',C.astype(np.float32).ravel()); a=c.attributes.new('radius','FLOAT','POINT'); a.data.foreach_set('value',np.tile(np.linspace(rr,rr*.4,pts),N).astype(np.float32)); c.materials.append(painted_fibre(.5,.25,.5)); o=airy(link(bpy.data.objects.new(name,c),parent)); paint(o,np.asarray(col)[i],'CURVE'); comb(o,u); return o
+class Strays:
+    """loose fibres of yarns: n along the strands, some at every cut end. move(P) takes them along when the strands have moved"""
+    def __init__(s,name,P,r,col,n,L,rr,parent,seed,ends=9,weight=None):
+        q=np.random.default_rng(seed); S,K=P.shape[:2]; T,X,Y=frames(P); r=np.broadcast_to(np.asarray(r,float),(S,)); i=q.choice(S,n,p=None if weight is None else weight/weight.sum()); k=(q.random(n)**.8*(K-1)).astype(int); i=np.concatenate([i,np.repeat(np.arange(S),ends)]); k=np.concatenate([k,np.full(S*ends,K-1)]); N=len(i); e=np.arange(N)>=n; a=q.uniform(0,6.283,N); u=X[i,k]*np.cos(a)[:,None]+Y[i,k]*np.sin(a)[:,None]; t=T[i,k]; root=u*(r[i]*np.where(e,q.uniform(0,.9,N),.85))[:,None]
+        d=unit(np.where(e[:,None],t*1.+u*.35+q.normal(size=(N,3))*.22,u*q.uniform(.1,.9,(N,1))+t*q.choice([-1,1],(N,1),p=[.3,.7])*q.uniform(.3,1.,(N,1))+q.normal(size=(N,3))*.25)); l=np.where(e,q.uniform(.5,1.1,N)*.0062,L*q.uniform(.35,1.3,N))[:,None]; b=q.normal(size=(N,3))*.8; pts=4; s.D=np.stack([root+d*l*x+b*l*x*x*.5 for x in np.linspace(0,1,pts)],1); s.i,s.k,s.t=i,k,t; s.count=N
+        c=bpy.data.hair_curves.new(name); c.add_curves([pts]*N); a=c.attributes.new('radius','FLOAT','POINT'); a.data.foreach_set('value',np.tile(np.linspace(rr,rr*.4,pts),N).astype(np.float32)); c.materials.append(painted_fibre(.5,.25,.5,.75,0)); s.o=airy(link(bpy.data.objects.new(name,c),parent)); s.u=u; paint(s.o,np.asarray(col)[i],'CURVE'); s.move(P)
+    def move(s,P): t=unit(np.gradient(P,axis=1))[s.i,s.k]; s.o.data.position_data.foreach_set('vector',(P[s.i,s.k][:,None]+swing(s.t,t,s.D)).astype(np.float32).ravel()); comb(s.o,swing(s.t,t,s.u[:,None])[:,0]); s.o.data.update_tag()
 
 # ================= the shape of the head =================
 class Head(sdf.SDF):
@@ -129,6 +133,11 @@ class Girl(Puppet):
     def on(s,x,z,h=0.):
         """points on the face at x,z, h above the skin"""
         x,z=np.broadcast_arrays(np.asarray(x,float),np.asarray(z,float)); return np.stack([x,s.Y(x,z),z],-1)+s.N(x,z)*np.asarray(h)[...,None]
+    def beside(s,a,z,h=0.):
+        """a point h above the skin at the angle a (0 = front, 90 = her left side) and the height z"""
+        d=np.array([math.sin(math.radians(a)),-math.cos(math.radians(a)),0]); o=np.array([0,.006,z]); lo,hi=.03,.20
+        for _ in range(18): m=(lo+hi)/2; lo,hi=(m,hi) if s.f.distance((o+d*m)[None])[0]<h else (lo,m)
+        return o+d*lo
     # ---- the skin
     def _skin(s,fuzz):
         a=np.arange(NB)*2*np.pi/NB; s.C=MR*np.stack([np.cos(a),np.sin(a)],1); s.S=(np.arange(25)/24.)**1.55; O=np.array([0,-.004,.120]); p=np.stack([s.C[:,0],s.Y(s.C[:,0],MZ+s.C[:,1]),MZ+s.C[:,1]],1); m=unit(np.array([0,s.Y(0,MZ),MZ])-O); d=unit(p-O); a0=np.arccos(np.clip(d@m,-1,1)); e=unit(d-m*(d@m)[:,None])
@@ -157,7 +166,7 @@ class Girl(Puppet):
         return V,s._colour(V,L,d,blush,mood)
     def scalp(s,P):
         """0 = skin, 1 = under the hair"""
-        a=np.degrees(np.arctan2(P[:,0],-P[:,1]+.006)); return step(-.004,.005,P[:,2]-np.interp(a,[-180,-130,-102,-90,-78,-66,-54,-44,-28,-24,-4,0,30,44,54,66,78,90,102,130,180],[.048,.064,.118,.157,.173,.187,.199,.202,.203,.214,.214,.205,.205,.202,.199,.187,.173,.157,.118,.064,.048])+.004*waves(P,.013,33))
+        a=np.degrees(np.arctan2(P[:,0],-P[:,1]+.006)); return step(-.004,.005,P[:,2]-np.interp(a,[-180,-130,-102,-90,-78,-66,-54,-44,-27,-23,-6,-1,30,44,54,66,78,90,102,130,180],[.048,.064,.118,.157,.173,.187,.198,.198,.200,.210,.208,.200,.200,.199,.198,.187,.173,.157,.118,.064,.048])+.004*waves(P,.013,33))
     def tone(s,P,blush=.5):
         """colour of the wool at the points P: warm skin, uneven, with blush worked into cheeks, nose and chin"""
         l=lambda c:np.array(lin(c)); C=np.tile(l(SKIN),(len(P),1)); C*=(1+.05*waves(P,.030,21))[:,None]; b=sum(bump(P,(k*.066,-.078,.0935),(.027,.05,.0215)) for k in (-1,1)); b=np.clip(b*(1+.35*waves(P,.012,22)),0,1)*blush*1.05; b=b+.45*(.4+blush)*bump(P,(0,-.1195,.0985),.0105)+.18*blush*bump(P,(0,-.100,.036),.016); C=blendc(C,l(BLUSH),np.clip(b,0,.8))
@@ -173,7 +182,7 @@ class Girl(Puppet):
     def _eyes(s,fuzz):
         s.eye={}
         for k,sx in (('L',1),('R',-1)):
-            n=s.N(sx*EX,EZ); yaw=math.degrees(math.atan2(n[0],-n[1]))*.85; pit=math.degrees(math.asin(n[2]))*.4; c=np.array([sx*EX,s.Y(sx*EX,EZ),EZ])-n*.0030; j=s.joint('eye'+k,'root',c,(-pit,0,yaw)); M=sdf.euler_matrix((-pit,0,yaw)); g=s.joint('bead'+k,'eye'+k); s.add('bead'+k,ball('bead',(ER,ER*EF,ER),plastic('#0b0807',.05,.6),g,seg=36))
+            n=s.N(sx*EX,EZ); yaw=math.degrees(math.atan2(n[0],-n[1]))*.85; pit=math.degrees(math.asin(n[2]))*.4; c=np.array([sx*EX,s.Y(sx*EX,EZ),EZ])-n*.0043; j=s.joint('eye'+k,'root',c,(-pit,0,yaw)); M=sdf.euler_matrix((-pit,0,yaw)); g=s.joint('bead'+k,'eye'+k); s.add('bead'+k,ball('bead',(ER,ER*EF,ER),plastic('#0b0807',.05,.6),g,seg=36))
             x=np.linspace(-.026,.026,27); zz=np.linspace(-.085,.026,56); X,Z=[a.ravel() for a in np.meshgrid(x,zz,indexing='ij')]; lo=np.full(len(X),-.045); hi=np.full(len(X),.045)      # the skin around the eye, seen from the eye: how far it stands out
             for _ in range(14): m=(lo+hi)/2; i=s.f.distance(c+np.stack([X,-m,Z],1)@M.T)<0; lo=np.where(i,m,lo); hi=np.where(i,hi,m)
             e=s.eye[k]=dict(sx=sx,j=j,c=c,M=M,skin=RectBivariateSpline(x,zz,lo.reshape(27,56))); T=None
@@ -183,10 +192,10 @@ class Girl(Puppet):
     @staticmethod
     def _edge(mu,close,slant,sx,low):
         """where a lid ends, as an angle on the bead (90 = top, 0 = straight ahead) for the angles mu from corner to corner"""
-        R=ER+.0025; x=R*np.sin(mu); q=np.clip(1-np.abs(x/.0126)**2.3,0,1)**.62; top=-56+17*np.clip(close,0,1) if low else 41-79*close; z=-.0008+(R*math.sin(math.radians(top))+.0008)*q-(0 if low else slant*sx*.0034*x/.0126*q**.5); return np.degrees(np.arcsin(np.clip(z/(R*np.cos(mu)),-1,1)))
+        R=ER+.0025; x=R*np.sin(mu); q=np.clip(1-np.abs(x/.0126)**2.3,0,1)**.62; top=-56+17*np.clip(close,0,1) if low else 35-73*close; z=-.0008+(R*math.sin(math.radians(top))+.0008)*q-(0 if low else slant*sx*.0034*x/.0126*q**.5); return np.degrees(np.arcsin(np.clip(z/(R*np.cos(mu)),-1,1)))
     def _lid(s,e,close,slant=0.,flat=EF,off=(0.,0.),low=False):
         """a lid of felt. It flows out of the skin, runs over the bead and ends in a soft round edge. rows: skin -> edge -> inside"""
-        th=.0021 if not low else .0017; r=ER+.0006; rm=r+th/2; ro=r+th; mu=np.radians(np.linspace(-88,88,NL)); sm,cm=np.sin(mu),np.cos(mu); g=-1 if low else 1; E=np.radians(s._edge(mu,close,slant,e['sx'],low)); ox,oz=off
+        th=.0019 if not low else .0014; r=ER+.0006; rm=r+th/2; ro=r+th; mu=np.radians(np.linspace(-88,88,NL)); sm,cm=np.sin(mu),np.cos(mu); g=-1 if low else 1; E=np.radians(s._edge(mu,close,slant,e['sx'],low)); ox,oz=off
         dome=lambda x,z,R:flat*R*np.where(x*x+z*z<R*R,np.sqrt(np.clip(1-(x*x+z*z)/R**2,0,1)),-2*(np.sqrt(x*x+z*z)/R-1)); skin=lambda x,z:e['skin'].ev(np.clip(x+ox,-.026,.026),np.clip(z+oz,-.026,.026)); k=.0055+.0045*float(np.clip(close,0,1)) if not low else .0042
         out=lambda x,z:sdf.smax_mix(dome(x,z,ro),skin(x,z)-.00022,k)[0]; X=[]; bx,bz=.0225*np.sin(mu*1.02),g*.0225*np.cos(mu*1.02); ex,ez=ro*sm,ro*cm*np.sin(E); H0=out(ex,ez); D0=flat*ro*cm*np.cos(E)
         for t in np.linspace(0,1,17)**.8: x,z=bx+(ex-bx)*t,bz+(ez-bz)*t; X.append((x,out(x,z),z))
@@ -197,11 +206,11 @@ class Girl(Puppet):
     def _lash(s,e,close,slant=0.,flat=EF,off=(0.,0.)):
         mu=np.radians(np.linspace(-72,72,24)); E=np.radians(s._edge(mu,close,slant,e['sx'],False))-.055; r=ER+.0024; return thread(None,np.stack([r*np.sin(mu)+off[0],-r*np.cos(mu)*np.cos(E)*(flat+.02),r*np.cos(mu)*np.sin(E)+off[1]],1),.00074,None,ply=2,seg=5,n=40)
     def _brow(s,sx,up,ang):
-        t=np.linspace(-1,1,15); x=t*.0135; z=.0026*(1-t*t)*(1+.35*up)-.0004*t; a=math.radians(-20*ang-3); X,Z=x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a); h=.0012-.0026*np.abs(t)**8; return thread(None,s.on(sx*(EX+.0015+X),EZ+.0290+.0070*up+Z,h),.00135,None,ply=2,seg=6,n=48)
+        t=np.linspace(-1,1,15); x=t*.0135; z=.0026*(1-t*t)*(1+.35*up)-.0004*t; a=math.radians(-20*ang-3); X,Z=x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a); h=.0010-.0024*np.abs(t)**8; return thread(None,s.on(sx*(EX+.0015+X),EZ+.0285+.0070*up+Z,h),.00108,None,ply=2,seg=6,n=56)
     # ---- tears
     def _ground(s,e,X,Z,lo,flat,off):
         """what a tear lies on, seen from the eye: the bead above the edge of the lower lid, felt below it"""
-        ro=ER+.0023; x,z=X-off[0],Z-off[1]; c=np.sqrt(np.clip(1-(x/ro)**2,1e-4,1)); sk=e['skin'].ev(np.clip(X,-.026,.026),np.clip(Z,-.085,.026)); q=(x*x+z*z)/ro**2; dome=flat*ro*np.where(q<1,np.sqrt(np.clip(1-q,0,1)),-2*(np.sqrt(q)-1)); felt_=np.maximum(sk,sdf.smax_mix(dome,sk-.0004,.0042)[0]); bead_=flat*ER*np.sqrt(np.clip(1-(x*x+z*z)/ER**2,0,1)); k=1/(1+np.exp(-(np.degrees(np.arcsin(np.clip(z/(ro*c),-1,1)))-(-56+17*np.clip(lo,0,1)))/2.2)); return felt_*(1-k)+bead_*k
+        ro=ER+.0020; x,z=X-off[0],Z-off[1]; c=np.sqrt(np.clip(1-(x/ro)**2,1e-4,1)); sk=e['skin'].ev(np.clip(X,-.026,.026),np.clip(Z,-.085,.026)); q=(x*x+z*z)/ro**2; dome=flat*ro*np.where(q<1,np.sqrt(np.clip(1-q,0,1)),-2*(np.sqrt(q)-1)); felt_=np.maximum(sk,sdf.smax_mix(dome,sk-.0004,.0042)[0]); bead_=flat*ER*np.sqrt(np.clip(1-(x*x+z*z)/ER**2,0,1)); k=1/(1+np.exp(-(np.degrees(np.arcsin(np.clip(z/(ro*c),-1,1)))-(-56+17*np.clip(lo,0,1)))/2.2)); return felt_*(1-k)+bead_*k
     def _run(s,e,u,off): u=np.asarray(u,float); return off[0]*(1-np.clip(u*4,0,1))+e['sx']*(.0010+.0052*np.sin(np.clip(u,0,1)*2.6)-.0035*u)+.0007*np.sin(u*9),-.0118+off[1]*(1-np.clip(u*4,0,1))-.056*u      # the way down the cheek
     def _tear(s,e,t,lo,flat,off):
         """rim, drop and trail for t in 0..1"""
@@ -249,12 +258,36 @@ class Girl(Puppet):
         P=np.array(out); need=np.minimum(np.linspace(0,8,M),1)[None]*(r[:,None]+.0004)
         for _ in range(2): d=s.f.distance(P.reshape(-1,3)).reshape(n,M); P=P+unit(P-[0,.004,.13])*np.maximum(0,need-d)[...,None]
         loose=(((.004,.034,.286),(.009,.042,.299),(.022,.051,.307),(.037,.057,.304)),((-.002,.037,.286),(.001,.048,.299),(.010,.060,.306),(.023,.071,.303)),((.008,.041,.285),(.016,.052,.294),(.028,.062,.295)),      # the cowlick
-            ((.082,-.055,.232),(.110,-.060,.186),(.121,-.063,.135),(.119,-.069,.088)),((.088,-.047,.228),(.114,-.054,.184),(.125,-.057,.140),(.124,-.062,.104)),((.094,-.040,.224),(.119,-.047,.180),(.130,-.047,.146)),      # in front of the ear
+            *[[s.beside(a0+d,z0,.005),s.beside(a0+9+d*1.05,.192,.0065+e),s.beside(a0+12+d,.158,.0035+e),s.beside(a0+7+d*.8,.128,.0028+e),s.beside(a0-3+d*.35,z1,.0040+e)] for a0,z0,d,e,z1 in ((62,.230,-3.6,0,.106),(62,.232,-1.8,.0006,.097),(62,.230,0,0,.101),(62,.228,1.8,.0004,.112),(62,.226,3.5,0,.124))],      # a lock in front of the ear, bent along the cheek
             ((-.110,.010,.210),(-.137,.004,.130),(-.143,.002,.075),(-.156,.000,.046)),((-.112,.017,.208),(-.137,.012,.130),(-.144,.010,.078),(-.161,.009,.051)),((-.108,.026,.208),(-.134,.024,.130),(-.139,.023,.072),(-.148,.026,.040)),      # a lock that flips out
-            ((.034,.116,.210),(.040,.142,.130),(.043,.147,.075),(.049,.160,.043)),((.042,.114,.208),(.048,.140,.130),(.052,.144,.078),(.060,.159,.049)),((-.114,.003,.210),(-.138,-.004,.130),(-.142,-.006,.078),(-.150,-.008,.049)),((-.106,.033,.206),(-.133,.033,.130),(-.139,.033,.076),(-.151,.036,.045)))
+            ((.034,.116,.210),(.040,.141,.130),(.043,.144,.075),(.050,.153,.041)),((.042,.114,.208),(.048,.139,.130),(.052,.141,.078),(.061,.151,.047)),((-.114,.003,.210),(-.138,-.004,.130),(-.142,-.006,.078),(-.150,-.008,.049)),((-.106,.033,.206),(-.133,.033,.130),(-.139,.033,.076),(-.151,.036,.045)))
         def even(c): c=bez(c,60); l=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(c,axis=0),axis=1))]); return np.stack([np.interp(np.linspace(0,l[-1],M),l,c[:,k]) for k in range(3)],1)
         W=np.array([even(c) for c in loose]); m=len(W); d=s.f.distance(W.reshape(-1,3)).reshape(m,M); W=W+unit(W-[0,.004,.13])*np.maximum(0,.0030*np.minimum(np.linspace(0,8,M),1)-d)[...,None]; P=np.concatenate([P,W]); r=np.concatenate([r,np.full(m,.0018)]); th0=np.concatenate([th0,np.zeros(m)]); n+=m
-        s.strand=P; s.strand_r=r; k=q.random((n,1)); col=np.array(lin(HAIR))*(1-k)+np.array(lin('#211e23'))*k; s.add('hair',yarns('girl_hair',P,r,col,s.root)); top=np.exp(-th0/np.radians(40)); s.add('strays',strays('girl_strays',P,r,col*1.1,int(6500*fuzz),.0070,.00010,s.root,78,weight=.25+top))
+        s.strand=P; s.strand_r=r; s.loose=n-m; s._bed(ci); k=q.random((n,1)); col=np.array(lin(HAIR))*(1-k)+np.array(lin('#211e23'))*k; s.add('hair',yarns('girl_hair',P,r,col,s.root)); top=np.exp(-th0/np.radians(40)); s.strays=Strays('girl_strays',P,r,col*1.1,int(6500*fuzz),.0070,.00010,s.root,78,weight=.25+top); s.add('strays',s.strays.o); s._h=dict(dx=0.,dy=0.,wild=0.,flat=False)
+    def _bed(s,ci):
+        """hair after a night in a tent: a few tufts stand up, the rest is only ruffled. tuft: direction and polar angle of its middle on the skull (0 = front, 90 = her left; 0 = crown), size in degrees, where it points, how it bends over, its length (1 = as combed)"""
+        P=s.strand; n=len(P); R=unit(P[:,0]-[0,.006,.150]); q=np.random.default_rng(5); w=np.zeros(n); D,A,C=np.zeros((3,n,3)); S=np.ones(n)
+        for az,po,size,d,arch,short,k in ((165,17,17,(.20,.30,1.),(.75,.35,-.80),.37,1.),(97,57,15,(1.,.05,.50),(.10,.15,-1.1),.50,1.),(-128,60,15,(-.85,.45,.05),(-.15,.05,1.),.80,1.),(16,40,7.5,(.25,-.70,.90),(.9,-.2,-.5),.52,1.),(-75,27,9,(-.75,-.10,1.),(-.8,0,-.7),.38,1.)):
+            az,po=math.radians(az),math.radians(po); c=np.array([math.sin(po)*math.sin(az),-math.sin(po)*math.cos(az),math.cos(po)]); g=k*np.exp(-(np.degrees(np.arccos(np.clip(R@c,-1,1)))/size)**10); i=g>w; i[s.loose:]=False; w[i]=g[i]; D[i]=unit(np.array(d)); A[i]=arch; C[i]=-(R-c*(R@c)[:,None])[i]*2.1; S[i]=short*q.uniform(.86,1.1,i.sum())
+        r=q.normal(size=(ci.max()+1,3))[ci]*.006; s._tuft=w[:,None,None],D[:,None],A[:,None],C[:,None],S[:,None,None],np.concatenate([r,np.zeros((n-len(r),3))])[:,None]
+    def _hang(s):
+        """strands for the present state of the hair"""
+        h=s._h; P=s.strand; M=P.shape[1]; n=s.loose; k=h['wild']
+        if k>0:
+            w,D,A,C,S,r=s._tuft; w=w*k; T=np.diff(P,axis=1); l=np.linalg.norm(T,axis=2,keepdims=True); u=np.linspace(0,1,M-1)[None,:,None]; g=w*step(-.02,.20,u); T=unit(unit(T)*(1-g)+g*(D+A*u*u*1.3+C*(1-u)*1.1))*l*(1-w*(1-S)); P=np.concatenate([P[:,:1],P[:,:1]+np.cumsum(T,1)],1)+r*k*np.linspace(0,1,M)[None,:,None]**1.5
+        if h['dx'] or h['dy']: w=step(.185,.020,P[...,2])**1.2; dx,dy=h['dx'],h['dy']; P=P+np.stack([w*dx,w*dy,w*w*(dx*dx+dy*dy)/.16],-1)
+        if P is not s.strand:
+            need=np.minimum(np.linspace(0,8,M),1)[None]*(s.strand_r[:,None]+.0004)
+            for _ in range(2): d=s.f.distance(P.reshape(-1,3)).reshape(P.shape[:2]); P=P+unit(P-[0,.004,.13])*np.maximum(0,need-d)[...,None]
+        if h['flat']: P=P.copy(); P[n:]=np.array([0,.02,.20])+np.linspace(0,.004,M)[None,:,None]*[1,0,0]      # cowlick and wisps are pressed down: they hide inside the head
+        return P
+    def _comb(s): P=s._hang(); move(s.p['hair'],yarns(None,P,s.strand_r,None,build=False)); s.strays.move(P); return s
+    def sway(s,dx=0.,dy=0.):
+        """the hanging hair swings or lags behind: dx, dy = how far the tips move (metres, useful up to .025) along the axes of the head"""
+        s._h.update(dx=dx,dy=dy); return s._comb()
+    def hair(s,wild=0.,flat=None):
+        """wild 0..1: combed .. hair on end, as in the morning; flat True: cowlick and loose wisps are gone, for the scarf"""
+        s._h.update(wild=wild,**({} if flat is None else dict(flat=flat))); return s._comb()
     # ---- acting
     def face(s,mouth='M',open=1.,mood=0.,lids=(0.,0.),brow=(0.,0.),gaze=(0.,0.),tear=0.,blush=.5):
         V,col=s._shape(mouth,open,mood,blush); L=lips(mouth,open,mood)[0]; hi,lo_=L[NB//4,1],L[3*NB//4,1]; gap=hi-lo_; N=normals(V,s.T)

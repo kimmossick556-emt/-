@@ -2,6 +2,7 @@
 from toys import *
 import felt
 from scipy.interpolate import CubicSpline
+import numba
 
 GREEN='#2a6850'; WORN='#a6b79c'; SPIKE='#23543f'; CREAM='#ead9b4'; WHITE='#f3eee0'; DARK='#22110f'; YARN='#10261b'; NAVY='#22336b'; PALE='#d3dbea'; PITCH=.0038
 
@@ -100,7 +101,7 @@ HINGE=np.array([0,-.002,.042]); BACK=-.013      # the hinge of the jaw; the corn
 two=lambda r,c:[E_(r,(s*c[0],*c[1:])) for s in (-1,1)]
 SKULL=sdf.blend(E_((.062,.060,.062),(0,.010,.069)),taper(sdf.rounded_box((.0375,.064,.036),.025,(0,-.078,.055)),.9,-.035),E_((.019,.050,.013),(0,-.080,.088)),E_((.021,.015,.011),(0,-.127,.086)),*two((.0245,.034,.0135),(.0365,-.020,.1215)),k=.024)
 HEAD=sdf.blend(sdf.subtract(SKULL,Fn(lambda p:np.maximum(p[:,2]-lip(p[:,1]),p[:,1]-BACK),(-.2,-.2,-.2),(.2,BACK,.06)),k=.004),*two((.0150,.031,.031),(.0465,-.001,.0365)),k=.016)      # the jowls hang over the hinge: the jaw turns behind them, so nothing gapes
-JAW_=sdf.blend(E_((.030,.036,.021),(0,-.092,-.018)),E_((.0395,.056,.024),(0,-.046,-.016)),E_((.0420,.030,.028),(0,0,-.007)),k=.02)
+JAW_=sdf.blend(sdf.rounded_box((.0292,.0470,.0225),.0208,(0,-.0860,-.0125)),E_((.0338,.060,.0235),(0,-.050,-.016)),E_((.0420,.030,.028),(0,0,-.007)),k=.02)
 JAW=sdf.intersect(JAW_,Fn(lambda p:p[:,2]-np.where(p[:,1]+HINGE[1]<BACK+.004,lip(p[:,1]+HINGE[1])-HINGE[2]-.0008,.02),*BIG),k=.004)
 TRUNK=sdf.blend(E_((.080,.078,.070),(0,-.016,.004)),E_((.060,.054,.058),(0,-.012,.094)),k=.05)
 PELVIS=E_((.070,.062,.058),(0,.002,-.004)); NECK=R_((0,0,-.02),(0,-.006,.044),.049,.044)
@@ -114,6 +115,67 @@ def stripes(color=NAVY,pale=PALE,period=.0185,width=.0022,flip=1.):
     m=bpy.data.materials.new('stripes'); m.use_nodes=True; b=felt._principled(m,Roughness=.62,Sheen_Weight=.35,Sheen_Roughness=.35,Specular_IOR_Level=.22); g=_G(m); u=g.n.new('ShaderNodeUVMap'); u.uv_map='UVMap'; x=g.n.new('ShaderNodeSeparateXYZ'); g.l.new(u.outputs[0],x.inputs[0]); d=g.m('DIVIDE',g.m('MULTIPLY',g.m('MULTIPLY_ADD',x.outputs[0],flip,x.outputs[1]),.7071),period); d=g.m('MULTIPLY',g.m('PINGPONG',d,.5),period)      # metres from the middle of the next stripe
     f=g.m('MULTIPLY_ADD',g.m('SUBTRACT',d,width*.5),-1/.0004,.5,clamp=True); q=g.n.new('ShaderNodeMapping'); q.inputs['Scale'].default_value=(24,24,24); g.l.new(u.outputs[0],q.inputs[0]); t=g.n.new('ShaderNodeTexImage'); t.image=felt.tex('cloth'); g.l.new(q.outputs[0],t.inputs[0]); e=g.n.new('ShaderNodeSeparateColor'); g.l.new(t.outputs[0],e.inputs[0]); c=g.times(g.mix(f,color,pale),g.m('MULTIPLY_ADD',e.outputs[0],.5,.75)); g.l.new(c,b.inputs['Base Color']); p=g.n.new('ShaderNodeBump'); p.inputs['Strength'].default_value=.5; p.inputs['Distance'].default_value=.0003; g.l.new(e.outputs[1],p.inputs['Height']); g.l.new(p.outputs[0],b.inputs['Normal']); m.diffuse_color=(*lin(color),1); felt._M[k]=m; return m
 TIE=dict(L=.50,rows=72,cols=11,t=.0026,w0=.030,w1=.072)      # length below the knot, mesh, thickness, width at the knot and at the end
+_F=[]
+def _fields():
+    """what the tie can touch: trunk, left foot, right foot with claws (the feet go on below the floor, so that nothing is pushed under the sole)"""
+    if not _F:
+        claws=sdf.blend(*[R_((x,-.084+abs(x)*.25,-.088),(x*1.16,-.106+abs(x)*.34,-.0955),.0068,.0034) for x in (-.021,0,.021)],k=.001); high=lambda p,z:np.c_[p[:,:2],np.maximum(p[:,2],z)]
+        f=field(lambda p:np.minimum(LEG.distance(high(p,-.084)),claws.distance(high(p,np.interp(-p[:,1],(.084,.106),(-.088,-.0955))))),(-.052,-.125,-.125),(.052,.066,.066)); _F.extend([field(TRUNK.distance,(-.095,-.108,-.080),(.095,.076,.166)),f,f])
+    return tuple(_F)
+def field(f,lo,hi,h=.003):
+    """a distance function sampled on a grid, for the cloth: (values, corner, 1/step)"""
+    A=[np.arange(l,u+h,h) for l,u in zip(lo,hi)]; G=np.stack(np.meshgrid(*A,indexing='ij'),-1); return f(G.reshape(-1,3)).reshape(G.shape[:3]).astype(np.float64),np.array(lo,float),1/h
+@numba.njit(cache=True,fastmath=True)
+def _push(p,F,M,clear):
+    """moves the point p out of three bodies; True where it touched one"""
+    hit=False
+    for b in range(3):
+        G,lo,k=F[b]; m=M[b]; x=(m[0,0]*p[0]+m[0,1]*p[1]+m[0,2]*p[2]+m[0,3]-lo[0])*k; y=(m[1,0]*p[0]+m[1,1]*p[1]+m[1,2]*p[2]+m[1,3]-lo[1])*k; z=(m[2,0]*p[0]+m[2,1]*p[1]+m[2,2]*p[2]+m[2,3]-lo[2])*k
+        if x<0 or y<0 or z<0 or x>=G.shape[0]-1 or y>=G.shape[1]-1 or z>=G.shape[2]-1: continue
+        i,j,l=int(x),int(y),int(z); x-=i; y-=j; z-=l; a,b0,c,d0,e,f,g,h=G[i,j,l],G[i+1,j,l],G[i,j+1,l],G[i+1,j+1,l],G[i,j,l+1],G[i+1,j,l+1],G[i,j+1,l+1],G[i+1,j+1,l+1]
+        p0,p1,q0,q1=a+(b0-a)*x,c+(d0-c)*x,e+(f-e)*x,g+(h-g)*x; r0,r1=p0+(p1-p0)*y,q0+(q1-q0)*y; d=r0+(r1-r0)*z-clear[b]
+        if d>=0: continue
+        nx=((b0-a)*(1-y)+(d0-c)*y)*(1-z)+((f-e)*(1-y)+(h-g)*y)*z; ny=(p1-p0)*(1-z)+(q1-q0)*z; nz=r1-r0; w=math.sqrt(nx*nx+ny*ny+nz*nz)
+        if w>1e-9:
+            for v in range(3): p[v]-=(m[0,v]*nx+m[1,v]*ny+m[2,v]*nz)*d/w
+            hit=True
+    return hit
+@numba.njit(cache=True,fastmath=True)
+def _walk(p,d,N,n,ds,F,M,clear,up,h0,half,Rb,sw,lay,side,yaw,meander):
+    """the middle line of the tie: from the knot down, over the body, along the floor"""
+    C=np.empty((n,3)); D=np.empty((n,3)); Q=np.empty((n,3)); p=p.copy(); _push(p,F,M,clear+.0006); C[0]=p; N=N-d*(N*d).sum(); D[0]=d; Q[0]=N; land=-1.
+    for i in range(1,n):
+        a=i*ds; k=min(max((a-.03)/.06,0.),2.); j=min(int(k),1); G=(1-(k-j))*sw[j]+(k-j)*sw[j+1]; g=np.array([-(G[v,0]*up[0]+G[v,1]*up[1]+G[v,2]*up[2]) for v in range(3)]); x=np.cross(N,d); g=g-x*(x*g).sum()*.62; w=1-math.exp(-ds/.018); d=d*(1-w)+g*w; d/=math.sqrt((d*d).sum()); h=(p*up).sum()+h0-half      # a band bends easily over its face, hardly over its edge
+        if h<Rb and (d*up).sum()<.2:
+            if land<0: land=a
+            b=math.acos(max(-1.,min(1.,1-max(h,0.)/Rb))); f=yaw+meander*math.sin((a-land)*2*math.pi/.30+.4); d=math.cos(b)*(lay*math.cos(f)+side*math.sin(f))-math.sin(b)*up
+        for _ in range(2): q=p+d*ds; _push(q,F,M,clear); d=q-p; d/=math.sqrt((d*d).sum())+1e-12
+        p=p+d*ds; e=(p*up).sum()+h0-half
+        if e<0: p=p-up*e
+        o=D[i-1]; N=N-(o+d)*((N*d).sum()/(1.02+(o*d).sum())); l=max(0.,1-h/.02)*.25; N=N*(1-l)+up*l; N-=d*(N*d).sum(); N/=math.sqrt((N*N).sum())+1e-12      # the front side is carried along without twist, on the floor it turns up
+        C[i]=p; D[i]=d; Q[i]=N
+    return C,D,Q
+@numba.njit(cache=True,fastmath=True)
+def _cloth(X,I,J,L,K,pin,F,M,clear,up,h0,half,steps,sweeps,g,mu):
+    """lets the grid of points X settle: springs I-J of length L and stiffness K, weight g per step, bodies and floor with friction mu; the first pin points stay"""
+    n=len(X); Y=X.copy()
+    for s in range(steps):
+        Y[:]=X; w=g*max(0.,1-s/(steps*.7))
+        for i in range(pin,n):
+            for v in range(3): X[i,v]-=up[v]*w
+        for r in range(sweeps):
+            for e in range(len(I)):
+                i,j=I[e],J[e]; x,y,z=X[j,0]-X[i,0],X[j,1]-X[i,1],X[j,2]-X[i,2]; l=math.sqrt(x*x+y*y+z*z)+1e-12; a=0. if i<pin else 1.; b=0. if j<pin else 1.
+                if a+b==0 or (K[e]<.9 and l>=L[e]): continue      # weak springs only keep apart: they give the cloth its stiffness
+                f=K[e]*(l-L[e])/l/(a+b); X[i,0]+=a*f*x; X[i,1]+=a*f*y; X[i,2]+=a*f*z; X[j,0]-=b*f*x; X[j,1]-=b*f*y; X[j,2]-=b*f*z
+            for i in range(pin,n):
+                p=X[i]; q=_push(p,F,M,clear); e=p[0]*up[0]+p[1]*up[1]+p[2]*up[2]+h0-half
+                if e<0:
+                    q=True
+                    for v in range(3): p[v]-=up[v]*e
+                if q and r==sweeps-1:
+                    for v in range(3): p[v]-=(p[v]-Y[i,v])*mu
+    return X
 def _mat(o): return Matrix.LocRotScale(o.location,o.rotation_euler,o.scale)
 class Dino(Puppet):
     """the puppet of dino(): a Puppet plus gaze(), drape() ..."""
@@ -122,11 +184,11 @@ class Dino(Puppet):
         """joint k -> space of the root"""
         o=s.j[k]; M=Matrix.Identity(4)
         while o is not None and o!=s.root: M=_mat(o)@M; o=o.parent
-        return np.array(M)
+        return np.array(M,float)
     def _world(s):
         o=s.root; M=Matrix.Identity(4)
         while o is not None: M=_mat(o)@M; o=o.parent
-        return np.array(M)
+        return np.array(M,float)
     def pose(s,**k):
         super().pose(**k); return s.drape() if s.ready else s
     def shift(s,**k):
@@ -171,31 +233,14 @@ class Dino(Puppet):
         w=math.radians(turn); sc=s.root.scale[0]; s.root.rotation_mode='XYZ'; s.root.location=(loc[0]+to*ox*sc*math.cos(w),loc[1]+to*ox*sc*math.sin(w),loc[2]+oz*sc); s.root.rotation_euler=(0,math.radians(to*f),w); return s.drape()
     def drape(s):
         """lets the tie fall: from the knot over the belly down to the floor, where the rest of it lies. Called by pose() and shift(); call it yourself after moving the root by hand"""
-        W=s._world(); sc=np.linalg.norm(W[:3,0]); up=W[:3,:3].T@(0,0,1.)/sc; h0=(W[2,3]-s.floor)/sc; hgt=lambda p:p@up+h0; ds=.005; n=int(TIE['L']/ds)+1; t=TIE['t']; K=s._rel('neck'); body=[(TRUNK,s._rel('spine'),.0032)]+[(LEG,s._rel('leg'+k)@np.array(Matrix.Translation((x*.008,0,0))),.0012) for k,x in (('L',1),('R',-1))]; body=[(f,np.linalg.inv(M),c) for f,M,c in body]
-        def far(P,parts=body):      # distance to the body, less than 0: inside
-            d=np.full(len(P),1.); 
-            for f,M,c in parts: d=np.minimum(d,f.distance(P@M[:3,:3].T+M[:3,3])-c-t*.5)
-            return d
-        def out(P,parts=body):
-            d=far(P,parts); i=np.flatnonzero(d<0)
-            if len(i): G=np.stack([far(P[i]+e,parts)-d[i] for e in np.eye(3)*2e-4],1); P=P.copy(); P[i]-=G/(np.linalg.norm(G,axis=1)[:,None]+1e-12)*d[i][:,None]
-            return P
-        rot=[Euler([math.radians(a) for a in s.deg(f'tie{i}')]).to_matrix() for i in (1,2,3)]; sw=[np.array(rot[0]),np.array(rot[0]@rot[1]),np.array(rot[0]@rot[1]@rot[2])]; yaw=sum(s.deg(f'tie{i}')[2] for i in (1,2,3))
-        flatw=lambda v:v-up*(v@up); lay=flatw(np.array([0,-.35,-1.])) if up[2]<.6 else flatw(np.array([0,-1.,0])); lay/=np.linalg.norm(lay); side=np.cross(up,lay)
-        p=K[:3,:3]@TIE['at']+K[:3,3]; d=K[:3,:3]@np.array([0,-.12,-1.]); d/=np.linalg.norm(d); N=K[:3,:3]@np.array([0,-1.,.12]); Rb=.017; C=[p]; D_=[d]; Ns=[N]; land=None
-        for i in range(1,n):
-            a=i*ds; k=np.interp(a,(.03,.09,.15,.21),(0,1,1.6,2)); g=-(sw[int(k)]*(1-k%1)+sw[min(2,int(k)+1)]*(k%1))@up; w=1-math.exp(-ds/.018); d=d*(1-w)+g*w; d/=np.linalg.norm(d); h=hgt(p)-t*.5
-            if h<Rb and d@up<.2:
-                land=a if land is None else land; b=math.acos(max(-1,min(1,1-h/Rb))); f=math.radians(yaw+s.meander*math.sin((a-land)*2*math.pi/.30+.4)); d=math.cos(b)*(lay*math.cos(f)+side*math.sin(f))-math.sin(b)*up
-            for _ in range(2):
-                q=out((p+d*ds)[None],body[:1] if h>.115 else body)[0]; d=q-p; d/=np.linalg.norm(d)
-            p=p+d*ds; e=hgt(p)-t*.5
-            if e<0: p=p-up*e
-            N=N-d*(N@d); N/=np.linalg.norm(N); l=max(0.,1-h/.012)
-            if l>0: N=N*(1-l*.5)+up*l*.5; N-=d*(N@d); N/=np.linalg.norm(N)
-            C.append(p); D_.append(d); Ns.append(N)
-        C,D_,Ns=(np.array(x) for x in (C,D_,Ns)); m,c=TIE['rows'],TIE['cols']; u=np.linspace(-1,1,c); A=np.arange(n)*ds; v=np.linspace(0,1,m)**.92; wd=lambda a:TIE['w0']+(TIE['w1']-TIE['w0'])*(a/TIE['L'])**.9; S=v[:,None]*(TIE['L']-np.abs(u)*TIE['w1']*.5); I=lambda X:np.stack([np.interp(S,A,X[:,k]) for k in range(3)],-1); Pc,Nn,Td=I(C),I(Ns),I(D_); X=np.cross(Nn,Td); X/=np.linalg.norm(X,axis=-1)[...,None]; w=wd(S)
-        near=np.exp(-S/.035); bow=-.05*u**2*w*(1+3*near)-.0055*near*np.exp(-(u/.30)**2)+.0012*np.sin(S*62+u*1.4)*(S>.05); G=Pc+X*(u*w*.5)[...,None]+Nn*bow[...,None]; G=G.reshape(-1,3); G=out(out(G)); e=hgt(G)-t*.5; G-=np.minimum(e,0)[:,None]*up; Nn=Nn.reshape(-1,3); r=(t*.5*np.sqrt(np.clip(1-np.abs(np.tile(u,m))**6,0,1)))[:,None]; V=np.vstack([G+Nn*r,G-Nn*r])
+        W=s._world(); sc=np.linalg.norm(W[:3,0]); up=W[:3,:3].T@(0,0,1.)/sc; h0=(W[2,3]-s.floor)/sc; t=TIE['t']; half=t*.5; K=s._rel('neck'); ds=.005; n=int(TIE['L']/ds)+1; m,c=TIE['rows'],TIE['cols']; F=s.fields; clear=np.array([.0046,.0014,.0014])+half
+        M=np.stack([np.linalg.inv(x)[:3] for x in (s._rel('spine'),s._rel('legL')@np.array(Matrix.Translation((.008,0,0))),s._rel('legR')@np.array(Matrix.Translation((-.008,0,0))))])
+        rot=[Euler([math.radians(a) for a in s.deg(f'tie{i}')]).to_matrix() for i in (1,2,3)]; sw=np.array([rot[0],rot[0]@rot[1],rot[0]@rot[1]@rot[2]],float); yaw=sum(s.deg(f'tie{i}')[2] for i in (1,2,3))
+        flatw=lambda v:(v-up*(v@up))/np.linalg.norm(v-up*(v@up)+1e-9); k=min(max((.92-up[2])/.55,0),1); k=k*k*(3-2*k); lay=flatw(np.array([0,-1.,-.6*k])); unit=lambda v:v/np.linalg.norm(v)
+        C,D_,Ns=_walk(K[:3,:3]@TIE['at']+K[:3,3],unit(K[:3,:3]@np.array([0,-.12,-1.])),K[:3,:3]@np.array([0,-1.,.12]),n,ds,F,M,clear,up,h0,half,.017,sw,lay,np.cross(up,lay),math.radians(yaw),math.radians(s.meander))
+        S=TIE['S']; u=TIE['u']; A=np.arange(n)*ds; I=lambda X:np.stack([np.interp(S,A,X[:,k]) for k in range(3)],-1); Pc,Nn,Td=I(C),I(Ns),I(D_); X=np.cross(Nn,Td); X/=np.linalg.norm(X,axis=-1)[...,None]; G=(Pc+X*(u*TIE['w']*.5)[...,None]).reshape(-1,3)
+        G=_cloth(G,*TIE['springs'],2*c,F,M,clear,up,h0,half,70,3,.0004,.5).reshape(m,c,3)
+        a,b=np.gradient(G,axis=0),np.gradient(G,axis=1); Nn=np.cross(a,b); Nn/=np.linalg.norm(Nn,axis=-1)[...,None]+1e-12; near=np.exp(-S/.035); G=G+Nn*(-.05*u**2*TIE['w']*(1+3*near)-.0055*near*np.exp(-(u/.30)**2)+.0010*np.sin(S*62+u*1.4)*(S>.05))[...,None]; G=G.reshape(-1,3); e=G@up+h0-half; G-=np.minimum(e,0)[:,None]*up; Nn=Nn.reshape(-1,3); r=(half*np.sqrt(np.clip(1-np.abs(np.tile(u,m))**6,0,1)))[:,None]; V=np.vstack([G+Nn*r,G-Nn*r])
         me=s.p['tie'].data; me.vertices.foreach_set('co',V.astype(np.float32).ravel()); me.update(); s.path=C; return s
 
 def dino(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fur=1.):
@@ -233,8 +278,9 @@ def dino(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fur=1.):
         for k,x in enumerate(pos):
             p=np.array([np.interp(x,s,C[:,i]) for i in range(3)]); t=np.array([np.interp(x,s,T[:,i]) for i in range(3)]); t[2]=0; t/=np.linalg.norm(t); n=np.cross(t,(0,0,1.)); n*=np.sign(n@(p-(0,-.05,p[2])))
             f=1-.38*(abs(x)/abs(pos).max())**1.5; hh=h*f*q.uniform(.92,1.08); ww=w*(.55+.45*f)*q.uniform(.94,1.06); d=(0,0,-1. if down else 1.)+n*out; ins=.0030+max(0.,max(node.distance(np.array([p-n*.0030+t*(a*ww/2)-d*b for a in (-1,0,1) for b in (.0020,.0042)])))+.0025); parts.append(put(flat(corner([(-ww/2,-.0042),(ww/2,-.0042),(ww/2,0),(q.normal(0,.0007)+.0006,hh),(q.normal(0,.0007)-.0006,hh),(-ww/2,0)],60,.8),.0024,.1),p-n*ins,t,d))
-        return mesh('teeth',*join(parts),white,joint)
-    k=np.arange(6)+.5; B.add('teethU',teeth(SKULL,U,True,np.r_[-k[::-1],k]*.0186,.0212,.0140,.20,head)); k=np.arange(-5,6); B.add('teethD',teeth(JAW_,W,False,k*.0172,.0190,.0128,.06,jaw))
+        V,Fc=join(parts); a=lip(V[:,1]+(0 if down else H[1]))-(0 if down else H[2]); i=np.flatnonzero((V[:,2]>a+.0004) if down else (V[:,2]<a-.0012)); e=np.maximum(node.distance(V[i])+.0010,0); V[i]-=node.normal(V[i])*e[:,None]      # no root looks out of the lip
+        return mesh('teeth',V,Fc,white,joint)
+    k=np.arange(5)+.5; B.add('teethU',teeth(SKULL,U,True,np.r_[-k[::-1],k]*.0186,.0212,.0140,.20,head)); k=np.arange(-5,6); B.add('teethD',teeth(JAW_,W,False,k*.0172,.0190,.0128,.06,jaw))
     for s in (-1,1):
         p=hit(SKULL,(s*.0130,-.3,.0860),(0,1,0))[0]; m=SKULL.normal(p[None])[0]; o=ball('nostril',(.0046,.0016,.0030),ink,head,p+m*.0003,seg=16); o.rotation_euler=Vector(m).to_track_quat('-Y','Z').to_euler()
     # ---- eyes, lids, brows
@@ -268,6 +314,6 @@ def dino(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fur=1.):
     for h in hh: e=o+(0,0,h*.026); p=NECK.raycast(e,dr)[0]; m=NECK.normal(p); V.append(p+m*(.0008+.0030*(1-abs(2*h)**5))); U.append(np.c_[np.full(n,h*.026),L])
     i=np.arange(n); j=(i+1)%n; mesh('band',np.vstack(V),np.vstack([np.stack([k*n+i,k*n+j,(k+1)*n+j,(k+1)*n+i],1) for k in range(6)]),tie,neck,uv=np.vstack(U)); c=np.array([0,-.0585,.0085])
     kn=lambda p:np.c_[p[:,0]*(1+(.019-p[:,2])*17.)+.0016*np.sin(p[:,2]*90),p[:,1]-7.*np.clip(p[:,0],-.03,.03)**2+.0022*np.exp(-((p[:,0]+.0085+p[:,2]*.42)/.0016)**2)*(p[:,1]<0),p[:,2]+5.*np.clip(p[:,0],-.03,.03)**2]; box=sdf.rounded_box((.0250,.0115,.0195),.0088); d=meshing.mesh_sdf(Fn(lambda p:box.distance(kn(p))*.8,(-.03,-.02,-.024),(.03,.022,.022)),cell=.0015); V=d.vertices; B.add('knot',mesh('knot',V,d.tris,tie,neck,uv=np.c_[V[:,0]*.95,V[:,2]+.004],loc=c,rot=(6,0,2)))
-    TIE['at']=c+(0,.0005,-.0165); m,c=TIE['rows'],TIE['cols']; u=np.linspace(-1,1,c); v=np.linspace(0,1,m)**.92; S=v[:,None]*(TIE['L']-np.abs(u)*TIE['w1']*.5); w=TIE['w0']+(TIE['w1']-TIE['w0'])*(S/TIE['L'])**.9; uv=np.stack([u*w*.5,S],-1).reshape(-1,2); ix=np.arange(m*c).reshape(m,c); q0=np.stack([ix[:-1,:-1],ix[1:,:-1],ix[1:,1:],ix[:-1,1:]],-1).reshape(-1,4); N_=m*c; ring=np.r_[ix[:,0],ix[-1,1:],ix[::-1,-1][1:],ix[0,::-1][1:-1]]; r2=np.roll(ring,-1); F_=np.vstack([q0,q0[:,::-1]+N_,np.stack([ring,ring+N_,r2+N_,r2],1)]); B.add('tie',mesh('tie',np.zeros((2*N_,3))+np.arange(2*N_)[:,None]*1e-6,F_,tie,B.root,uv=np.vstack([uv,uv])))
+    TIE['at']=c+(0,.0005,-.0165); m,c=TIE['rows'],TIE['cols']; u=np.linspace(-1,1,c); v=np.linspace(0,1,m)**.92; S=v[:,None]*(TIE['L']-np.abs(u)*TIE['w1']*.5); w=TIE['w0']+(TIE['w1']-TIE['w0'])*(S/TIE['L'])**.9; uv=np.stack([u*w*.5,S],-1).reshape(-1,2); ix=np.arange(m*c).reshape(m,c); pr=lambda a,b,k:(ix[a].ravel(),ix[b].ravel(),k); _=slice(None); a,z=slice(None,-1),slice(1,None); aa,zz=slice(None,-2),slice(2,None); sp=[pr((a,_),(z,_),1.),pr((_,a),(_,z),1.),pr((a,a),(z,z),.95),pr((a,z),(z,a),.95),pr((aa,_),(zz,_),.35),pr((_,aa),(_,zz),.6)]; I_,J_=(np.concatenate([x[k] for x in sp]) for k in (0,1)); TIE.update(S=S,u=u,w=w,springs=(I_,J_,np.linalg.norm(uv[I_]-uv[J_],axis=1),np.concatenate([np.full(len(x[0]),x[2]) for x in sp]))); B.fields=_fields(); q0=np.stack([ix[:-1,:-1],ix[1:,:-1],ix[1:,1:],ix[:-1,1:]],-1).reshape(-1,4); N_=m*c; ring=np.r_[ix[:,0],ix[-1,1:],ix[::-1,-1][1:],ix[0,::-1][1:-1]]; r2=np.roll(ring,-1); F_=np.vstack([q0,q0[:,::-1]+N_,np.stack([ring,ring+N_,r2+N_,r2],1)]); B.add('tie',mesh('tie',np.zeros((2*N_,3))+np.arange(2*N_)[:,None]*1e-6,F_,tie,B.root,uv=np.vstack([uv,uv])))
     B.joint('tie1','neck',TIE['at']); B.joint('tie2','tie1',(0,0,-.075)); B.joint('tie3','tie2',(0,0,-.075)); B.meander=7.; B.ready=True; B.drape()
     return B

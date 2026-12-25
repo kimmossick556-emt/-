@@ -27,12 +27,12 @@ def _tint(m,memo={}):
 class Quick:
     def __init__(s): s.memo={}; s.maps={}; s.view={}
     def _mesh(s,o,dg):
-        me=o.data; live=bool(me.get('alive')) or len(o.modifiers)>0; k=me.name+('*'+o.name if o.modifiers else '')
-        if k in s.memo and not live: return s.memo[k]
-        old=s.memo.get(k); ev=o.evaluated_get(dg).data if o.modifiers else me; n=len(ev.vertices); V=np.empty(n*3,np.float32); ev.vertices.foreach_get('co',V); V=V.reshape(-1,3)
+        me=o.data; k=me.name+('*'+o.name if o.modifiers else '')
+        if k in s.now: return s.memo[k]
+        s.now.add(k); old=s.memo.get(k); ev=o.evaluated_get(dg).data if o.modifiers else me; n=len(ev.vertices); V=np.empty(n*3,np.float32); ev.vertices.foreach_get('co',V); V=V.reshape(-1,3); live=False
         if old is not None and old['n']==n:
             if np.array_equal(old['V'],V): return old
-            T,G=old['T'],old['G']
+            T,G=old['T'],old['G']; live=True
         else:
             ev.calc_loop_triangles(); m=len(ev.loop_triangles); T=np.empty(m*3,np.int32); ev.loop_triangles.foreach_get('vertices',T); T=T.reshape(-1,3); G=np.empty(m,np.int32); ev.loop_triangles.foreach_get('material_index',G); G=np.clip(G,0,max(0,len(me.materials)-1))
         d=dict(n=n,V=V,T=T,G=G,t=(old['t']+1 if old else 0)); X,Tq,Gq=V,T,G
@@ -41,8 +41,9 @@ class Quick:
         f=np.cross(X[Tq[:,1]]-X[Tq[:,0]],X[Tq[:,2]]-X[Tq[:,0]]); N=np.stack([np.bincount(Tq.ravel(),np.repeat(f[:,a],3),len(X)) for a in range(3)],1); N/=np.linalg.norm(N,axis=1)[:,None]+1e-20
         d.update(X=X,Tq=Tq.astype(np.int32),Gq=Gq.astype(np.int32),N=N.astype(np.float32)); s.memo[k]=d; return d
     def _hair(s,o):
-        c=o.data; k='~'+c.name; live=bool(c.get('alive'))
-        if k in s.memo and (not live or s.memo[k] is None): return s.memo[k]
+        c=o.data; k='~'+c.name
+        if k in s.memo and (k in s.now or s.memo[k] is None): return s.memo[k]
+        s.now.add(k)
         n=len(c.curves); 
         if not n: return None
         P=np.empty(len(c.points)*3,np.float32); c.position_data.foreach_get('vector',P); m=len(c.points)//n; 
@@ -53,7 +54,7 @@ class Quick:
     def picture(s,W=270,H=480,reading=.010,size=640):
         """linear picture (H,W,3)"""
         global _l
-        _l=_l or _lib(); sc=bpy.context.scene; bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); A=lambda o:np.array(o.matrix_world,float); lay={0:[],1:[],2:[]}; block=[]; C=[]; Hs=[]; Ls=[]
+        _l=_l or _lib(); s.now=set(); [h(bpy.context.scene,None) for h in list(bpy.app.handlers.render_pre)]; sc=bpy.context.scene; bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); A=lambda o:np.array(o.matrix_world,float); lay={0:[],1:[],2:[]}; block=[]; C=[]; Hs=[]; Ls=[]
         for o in sc.objects:
             if o.hide_render: continue
             if o.type=='MESH' and len(o.data.polygons):

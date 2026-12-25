@@ -1,4 +1,5 @@
-"""parents_body.py - the bodies of father and mother: felt dolls in real cloth.
+"""parents_body.py - the bodies of father and mother: felt dolls in real cloth, and feet() for pictures in which only feet are seen.
+    F=father(head); F.root.location=(0,.2,0); F.crawl(0.,look=(0,-.9,1.)); F.foot_up(1.)      M=mother(head); M.kneel(raise_='R')      S=feet('child'); S.wiggle(.3)
 The clothes are sewn from flat pattern pieces and fall by gravity: a small model of threads and weight (numba) lays them on the
 body again for every pose, so the folds at elbows, knees and waist are true folds. All that belongs to a cloth (fuzz, yarn,
 seams, buttons) rides on it. This happens by itself before every picture; P.settle() does it at once."""
@@ -10,14 +11,14 @@ from numba import njit
 
 # ================= the model of threads and weight =================
 @njit(cache=True,error_model='numpy')
-def _fall(x,x0,pin,I,L,kt,kc,sh,msk,off,mu,g,floor,steps,damp,lc,ln,lg,s0,total):
+def _fall(x,x0,pin,I,L,kt,kc,sh,msk,off,mu,g,floor,steps,damp,lc,ln,lg,s0,total,amp):
     """x: points (n,3), moved in place. x0: where the skeleton alone would carry them, pin: how strongly each point is tied to that.
     I,L,kt,kc: threads (pairs of points), their length, resistance to pulling and to pushing. sh: body shapes in this pose
     (ax ay az bx by bz ra rb bit), msk: which of them a point feels, off: distance it keeps. mu: friction, g: weight per step, floor: plane.
-    lc,ln,lg: point, normal and distance of another cloth under this one (lg<=0: none). s0,total: steps already done and planned"""
+    lc,ln,lg: point, normal and distance of another cloth under this one (lg<=0: none). s0,total: steps already done and planned, amp: 1 = heavy at first, so that it falls quickly, 0 = light all the time, so that it only gives way"""
     n=len(x); p=x.copy(); m=len(I)
     for s in range(steps):
-        w=(1-(s+s0)/total)**2; w=w+(1-w)*.05      # heavy at first, so that it falls quickly; then light, so that the threads get their length back
+        w=max(0.,1-(s+s0)/total)**2*amp; w=w+(1-w)*.05      # at the end it is always light, so that the threads get their length back
         for i in range(n):
             for c in range(3): v=(x[i,c]-p[i,c])*damp; p[i,c]=x[i,c]; x[i,c]+=v+g[c]*w
         for q in range(2*m):      # there and back: this keeps the model calm
@@ -45,6 +46,15 @@ def _fall(x,x0,pin,I,L,kt,kc,sh,msk,off,mu,g,floor,steps,damp,lc,ln,lg,s0,total)
     for i in range(n):
         for c in range(3): r+=(x[i,c]-p[i,c])**2
     return (r/max(1,n))**.5
+
+@njit(cache=True,error_model='numpy')
+def _out(x,sh,msk,off):
+    """points that lie inside the body shapes come out to the distance off (the visible surface is finer than the threads: between two threads a knee could look through)"""
+    for i in range(len(x)):
+        for j in range(len(sh)):
+            if not (msk[i]>>int(sh[j,8]))&1: continue
+            bx,by,bz=sh[j,3]-sh[j,0],sh[j,4]-sh[j,1],sh[j,5]-sh[j,2]; qx,qy,qz=x[i,0]-sh[j,0],x[i,1]-sh[j,1],x[i,2]-sh[j,2]; t=min(1.,max(0.,(qx*bx+qy*by+qz*bz)/(bx*bx+by*by+bz*bz+1e-12))); qx-=t*bx; qy-=t*by; qz-=t*bz; d=(qx*qx+qy*qy+qz*qz)**.5+1e-9; r=sh[j,6]+(sh[j,7]-sh[j,6])*t+off[i]
+            if d<r: r=(r-d)/d; x[i,0]+=qx*r; x[i,1]+=qy*r; x[i,2]+=qz*r
 
 # ================= little helpers =================
 def _unit(v): return v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-12)
@@ -136,7 +146,7 @@ class Soft:
         v=s.rim
         if not len(v): return s.V
         o=s.V[v]-(s.rin@s.V[s.f].mean(1))/s.rs; n=s.N[v]; o=_unit(o-n*(o*n).sum(1)[:,None]); t=s.th; return np.vstack([s.V,s.V[v]+o*t*.45-n*t*.35,s.V[v]+o*t*.25-n*t*.95,s.V[v]-o*t*3.-n*t*1.05])
-    def redraw(s,c): s.o.data.vertices.foreach_set('co',s.points().astype(np.float32).ravel()); s.o.data.update()
+    def redraw(s,c): s.o.data.vertices.foreach_set('co',s.points().astype(np.float32).ravel()); s.o.data['alive']=1; s.o.data.update()
     # ---- finding places
     def near(s,P):
         """the places that are closest to points P: fine face and position inside it"""
@@ -176,6 +186,7 @@ class Soft:
     def hairs(s,R,rad,pts,material,name):
         """curves that follow the ride R. pts: points per curve (one number, or one per curve)"""
         P=R.at(s).reshape(-1,3); k=[pts]*(len(P)//pts) if np.isscalar(pts) else [int(q) for q in pts]; h=bpy.data.hair_curves.new(s.name+'_'+name); h.add_curves(k); h.position_data.foreach_set('vector',P.astype(np.float32).ravel()); a=h.attributes.get('radius') or h.attributes.new('radius','FLOAT','POINT'); a.data.foreach_set('value',np.broadcast_to(np.asarray(rad,np.float32),(len(P),)).copy()); h.materials.append(material); o=link(bpy.data.objects.new(s.name+'_'+name,h),s.P.root)
+        h['alive']=1
         def go(c): h.position_data.foreach_set('vector',R.at(c).astype(np.float32).ravel()); h.update_tag()
         s.rider.append(go); return o
     def yarn(s,runs,r,material,ply=3,turn=6.5,name='yarn',piece=None):
@@ -224,6 +235,7 @@ class Soft:
         q=np.random.default_rng(seed); t=np.linspace(-1,1,n); x,y=np.meshgrid(t,t); f=(np.abs(x)**sq+np.abs(y)**sq)**(1/sq); g=np.maximum(np.abs(x),np.abs(y))/np.maximum(f,1e-9); x,y=x*g,y*g; r=np.maximum(np.abs(t)[None],np.abs(t)[:,None]); w=math.radians(turn_); ci=s.across(piece,i,j)[0]; cj=s.across(piece,i,j,1)[1]; rough=1+.05*np.sin(np.arctan2(y,x)*3+seed)+.03*np.sin(np.arctan2(y,x)*7+2*seed)
         def at(x,y): X,Y=x*a,y*b; return i+(X*math.sin(w)+Y*math.cos(w))*ci,j+(X*math.cos(w)-Y*math.sin(w))*cj
         I,J=at(x*rough,y*rough); H=h*np.clip((1-r)*7,0,1)**.4-.0006; F_,S_=s.on_grid(piece,I.ravel(),J.ravel()); R=Ride(s,F_,S_,h=H.ravel()); k=np.arange(n*n).reshape(n,n); V=R.at(s); c=n//2*n+n//2; k=k if np.cross(V[c+1]-V[c-1],V[c+n]-V[c-n])@R.frame(s)[3][c]>0 else k[::-1]; o=mesh(s.name+'_mend',V,np.stack([k[:-1,:-1],k[:-1,1:],k[1:,1:],k[1:,:-1]],-1).reshape(-1,4),material,s.P.root,uv=np.c_[x.ravel()*a,y.ravel()*b])
+        o.data['alive']=1
         def go(c): o.data.vertices.foreach_set('co',R.at(c).astype(np.float32).ravel()); o.data.update()
         s.rider.append(go); m=int(4*(a+b)/.0098); th=(np.arange(m)+q.uniform(-.18,.18,m))/m*2*np.pi; Y=[]
         for v in th:
@@ -239,14 +251,14 @@ class Soft:
         V=np.asarray(V,float)
         if stiff: f,st=s.near(V.mean(0)[None]); R=Ride(s,f,st,V[None])
         else: f,st=s.near(V); R=Ride(s,f,st,V[:,None])
-        o=mesh(s.name+'_'+name,V,F,material,s.P.root)
+        o=mesh(s.name+'_'+name,V,F,material,s.P.root); o.data['alive']=1
         def go(c): o.data.vertices.foreach_set('co',R.at(c).reshape(-1,3).astype(np.float32).ravel()); o.data.update()
         s.rider.append(go); return o
 class Felt(Soft):
     """stuffed felt that bends at the joints: keeps its thickness because it lies on the body shapes. msk: bits of these shapes"""
     def __init__(s,P,name,X,F,U,W,msk,bind={},fine=False): s.msk=msk; Soft.__init__(s,P,name,X,F,U,W,bind,fine)
     def follow(s,M,B,down,fl):
-        x=s.carried(M); n=len(x); z=np.zeros(n); _fall(x,x.copy(),z,np.zeros((0,2),np.int32),z[:0],z[:0],z[:0],B,np.full(n,s.msk,np.int64),z,0.,np.zeros(3),np.array([0,0,1.,-1e3]),3,0.,x,x,z,0,3); s.x=x; s.fine(); s.redress()
+        x=s.carried(M); n=len(x); z=np.zeros(n); _fall(x,x.copy(),z,np.zeros((0,2),np.int32),z[:0],z[:0],z[:0],B,np.full(n,s.msk,np.int64),z,0.,np.zeros(3),np.array([0,0,1.,-1e3]),3,0.,x,x,z,0,3,1.); s.x=x; s.fine(); s.redress()
 class Cloth(Soft):
     """a garment. sew: the pieces, msk: bits of the body shapes under it, off: distance to them, pin: 0..1 tied to the skeleton; kt,kc: threads pulled and pushed, kd: diagonals, kb: stiffness against folding; uneven: how irregular the cloth has become with wear; over: cloths that lie under this one, gap: distance to them"""
     def __init__(s,P,name,sew,W,msk,off,pin,bind,kt=1.,kc=.6,kd=.25,kb=.12,mu=.35,damp=.88,g=.0004,fit=700,uneven=.03,over=(),gap=.006):
@@ -259,23 +271,47 @@ class Cloth(Soft):
         def fit_():      # first fitting: it hangs on the body for a long time, the result is kept
             x=X+np.random.default_rng(3).normal(0,.0008,X.shape); r=s.fall(x,X.copy(),B,mu*.5,np.array([0,0,-g]),up,fit); print(f'fitted {P.name} {name}: {n} points, still moving {r*1000:.3f} mm',flush=True); return dict(x=x)
         x=_keep(f'{P.name}_{name}',(X,s.I,s.L,s.kt,s.kc,s.msk,s.off,s.pin,B,np.array(s.par),fit,gap,*[o.V for o in over]),fit_)['x']; Soft.__init__(s,P,name,x,F,U,W,bind); s.patch=sew.patch
-    def fall(s,x,x0,B,mu,g,fl,steps,s0=0,total=None):
+    def fall(s,x,x0,B,mu,g,fl,steps,s0=0,total=None,amp=1.):
         n=len(x); lc,ln,lg=np.zeros((n,3)),np.zeros((n,3)),np.zeros(n); k=min(max(1,steps//12),60) if s.over else 1; q=steps//k; r=0
         for i in range(k):
             if s.over: d,j=s.under.query(x); lc[:]=s.uV[j]; ln[:]=s.uN[j]; h=((x-lc)*ln).sum(1); lg[:]=np.where((d<.04)&(d*d-h*h<1e-4),s.gap,0)      # only where the lower cloth really is
-            r=_fall(x,x0,s.pin,s.I,s.L,s.kt,s.kc,B,s.msk,s.off,mu,g,fl,q,s.par[2],lc,ln,lg,s0+i*q,total or k*q)
+            r=_fall(x,x0,s.pin,s.I,s.L,s.kt,s.kc,B,s.msk,s.off,mu,g,fl,q,s.par[2],lc,ln,lg,s0+i*q,total or k*q,amp)
         return r
     def look_under(s):
         """the points of the cloths below"""
         if s.over: s.uV=np.vstack([o.V for o in s.over]); s.uN=np.vstack([o.N for o in s.over]); s.under=cKDTree(s.uV)
+    def reach_(s,A):
+        """the joints that matter for this cloth"""
+        if not hasattr(s,'own'):
+            s.own=set(s.J)
+            for q in s.J:
+                while s.P.up[q]: q=s.P.up[q]; s.own.add(q)
+        return s.own
+    def lay(s,A,down,fl,old=None):
+        """into the base pose A: long and thorough, until it hangs still. It comes from the sewing pattern, or from another base pose old=(state, points), whose folds it then keeps as far as possible"""
+        P=s.P; way=P.path(old[0] if old else P.pattern(s.bind),A); mu,g,_=s.par; x=(old[1] if old else s.X).copy(); m=way(0.); inv=np.stack([np.linalg.inv(m[q]) for q in s.J]); s.look_under(); n,b,a=10,4,40; air=fl if old else np.array([0,0,1.,-1e3]); amp=float(_step(P.turn(old[0],A,s.reach_(A)),12,60)) if old else 1.
+        for i in range(n):      # the ground only counts at the end, because on the way there the legs may pass through it
+            m=way((i+1)/n); last=i==n-1; x=s.carried(m,x,inv); inv=np.stack([np.linalg.inv(m[q]) for q in s.J])
+            if last and not old: x=x+fl[:3]*np.clip(fl[3]+s.off*.6-x@fl[:3],0,None)[:,None]      # lift it gently above the ground before it starts to move, or it would be thrown up
+            s.fall(x,s.carried(m),P.body(m),mu,down*g,fl if last else air,a+b if last else b,i*b,n*b+a,amp)
+        s.moving=s.fall(x,s.carried(m),P.body(m),mu,down*g,fl,170,1,1,0.); s.x=x; s.fine(P.body(m)); return x
     def follow(s,M,B,down,fl):
-        way,turn_=s.P.way(s.bind); mu,g,_=s.par; k=int(np.clip(np.ceil(turn_/14),1,10)); a=s.P.steps//2; b=max(4,a//k); x=s.X.copy(); inv=s.inv; s.look_under(); total=k*b+a
-        for i in range(k):      # the body moves from the pattern pose to the present one, the cloth comes along
-            m=way((i+1)/k); last=i==k-1; x=s.carried(m,x,inv); inv=np.stack([np.linalg.inv(m[q]) for q in s.J]); s.moving=s.fall(x,s.carried(m),s.P.body(m),mu,down*g,fl,a+b if last else b,i*b,total)
-        s.x=x; s.fine(); s.redress()
+        """from the nearest base poses (P.mix) into the present one: a little change of the pose is a little change of the folds"""
+        P=s.P; mu,g,_=s.par; s.look_under(); end=P.state(); k=10; a=P.steps//2; b=max(2,a//k); out=0.
+        for name,share in P.mix:
+            A=P.bases[name]; way=P.path(A,end); amp=float(_step(P.turn(A,end,s.reach_(A)),12,60)); x=P.laid[name][s.name].copy(); m=way(0.); inv=np.stack([np.linalg.inv(m[q]) for q in s.J])
+            for i in range(k): m=way((i+1)/k); x=s.carried(m,x,inv); inv=np.stack([np.linalg.inv(m[q]) for q in s.J]); s.fall(x,s.carried(m),P.body(m),mu,down*g,fl,a+b if i==k-1 else b,i*b,k*b+a,amp)
+            out=out+share*x
+        if len(P.mix)>1: s.fall(out,s.carried(M),B,mu,down*g,fl,16,1,1,0.)
+        s.x=out; s.fine(B); s.redress()
+    def fine(s,B=None):
+        Soft.fine(s)
+        if B is None: return
+        if not hasattr(s,'fm'): s.fm=np.zeros(len(s.V),np.int64); q=abs(s.S); [np.bitwise_or.at(s.fm,np.flatnonzero(q@((s.msk>>k)&1).astype(float)>1e-6),1<<k) for k in range(14)]; s.fo=(s.S@s.off)*.8
+        _out(s.V,B,s.fm,s.fo); a,b,c,d=(s.V[s.f[:,k]] for k in range(4)); s.Nf=np.cross(c-a,d-b); s.N=_unit(s.inc@s.Nf)
 def fabric(kind,color,**k):
     """a material of felt.mat whose pattern sticks to the cloth (flat coordinates in metres) instead of to space"""
-    m=mat(kind,color,**k); q=('fabric',m.name)
+    m=mat(kind,color,**k); q=('fabric',m.name,lin(color))
     if q not in felt._M:
         m=m.copy(); T=m.node_tree; T.links.new([n for n in T.nodes if n.type=='TEX_COORD'][0].outputs['UV'],[n for n in T.nodes if n.type=='MAPPING'][0].inputs[0])
         for n in T.nodes:
@@ -284,18 +320,23 @@ def fabric(kind,color,**k):
     return felt._M[q]
 
 # ================= a person: joints + soft things that follow them =================
-_LIVE=[]
+_LIVE=[]; _BUSY=[]; LAID=3      # change the number if Cloth.lay changes: everything is laid out again
 def _pre(*_):
-    for p in list(_LIVE):
-        try: p.settle()
-        except ReferenceError: _LIVE.remove(p)
+    """runs before every picture and whenever the scene is brought up to date: whoever has moved is dressed again"""
+    if _BUSY: return
+    _BUSY.append(1)
+    try:
+        for p in list(_LIVE):
+            try: p.settle()
+            except ReferenceError: _LIVE.remove(p)
+    finally: _BUSY.clear()
 class Person(Puppet):
     """a Puppet that wears cloth.
     floor: height of the ground (world z) that cloth cannot pass, None = no ground. steps: how long the cloth falls for each picture"""
     def __init__(s,name,spec,parent=None,loc=(0,0,0),rot=(0,0,0)):
-        Puppet.__init__(s,name,parent,loc,rot); s.spec=spec; s.up={'root':None}; s.soft=[]; s.shapes=[]; s.floor=0.; s.kinds={}; s._key=None; s.steps=80; s.fibres=0; s.sole={'L':0.,'R':0.}; _LIVE.append(s)
-        h=bpy.app.handlers.render_pre
-        if _pre not in h: h.append(_pre)
+        Puppet.__init__(s,name,parent,loc,rot); s.spec=spec; s.up={'root':None}; s.soft=[]; s.shapes=[]; s.floor=0.; s.kinds={}; s._key=None; s.steps=80; s.fibres=0; s.sole={'L':0.,'R':0.}; s.bases={}; s.laid={}; s.kin=dict(up='crawl'); _LIVE.append(s)
+        for h in (bpy.app.handlers.render_pre,bpy.app.handlers.depsgraph_update_post):
+            if _pre not in h: h.append(_pre)
     def joint(s,k,parent='root',loc=(0,0,0),rot=(0,0,0)): s.up[k]=parent; return Puppet.joint(s,k,parent,loc,rot)
     def fk(s,bind=None):
         """matrices of all joints seen from the root. bind: dict of angles instead of the present pose"""
@@ -306,17 +347,41 @@ class Person(Puppet):
             else: L=np.eye(4); L[:3,:3]=sdf.euler_matrix(bind.get(k,(0,0,0))); L[:3,3]=s.rest[k][0]
             M[k]=M[p]@L
         return M
-    def way(s,bind):
-        """a function t -> matrices of the joints on the way from the pose 'bind' (t=0) to the present one (t=1), and the largest angle on that way in degrees"""
-        A={}; most=0
-        for k,p in s.up.items():
-            if p is None: continue
-            o=s.j[k]; a=Euler([math.radians(v) for v in bind.get(k,(0,0,0))]).to_quaternion(); b=o.rotation_euler.to_quaternion(); w=math.degrees(a.rotation_difference(b).angle); most=max(most,min(w,360-w)); A[k]=(p,a,b,Vector(s.rest[k][0]),Vector(o.location))
+    # ---- where the clothes start from: a few base poses in which they have been laid out once and for all
+    def state(s): return {k:(o.rotation_euler.to_quaternion(),Vector(o.location)) for k,o in s.j.items() if k!='root'}
+    def pattern(s,bind): return {k:(Euler([math.radians(v) for v in bind.get(k,(0,0,0))]).to_quaternion(),Vector(s.rest[k][0])) for k in s.up if k!='root'}
+    def path(s,A,B):
+        """a function t -> matrices of all joints on the way from the state A (t=0) to the state B (t=1)"""
         def at(t):
             M={'root':np.eye(4)}
-            for k,(p,a,b,u,v) in A.items(): M[k]=M[p]@np.array(Matrix.LocRotScale(u.lerp(v,t),a.slerp(b,t),None))
+            for k,p in s.up.items():
+                if p is not None: (a,u),(b,v)=A[k],B[k]; M[k]=M[p]@np.array(Matrix.LocRotScale(u.lerp(v,t),a.slerp(b,t),None))
             return M
-        return at,most
+        return at
+    def angle(s,k,A,B):
+        """how much joint k differs in two states, in degrees; for a joint on the root only its slope counts, not where it looks"""
+        a,b=A[k][0],B[k][0]
+        if s.up[k]=='root': d=Vector((0,0,-1)); return math.degrees((a.inverted()@d).angle(b.inverted()@d))
+        w=math.degrees(a.rotation_difference(b).angle); return min(w,360-w)
+    def turn(s,A,B,joints): return max([s.angle(k,A,B) for k in joints if k!='root'],default=0.)
+    def nearest(s,B):
+        """the base poses from which the clothes come into the state B, with their shares: one if it is near, two or three on the way between them"""
+        still=lambda k:k.startswith(('neck','hand','toe')); f=lambda k:.3 if k.startswith('foot') else 1.; D={n:math.sqrt(sum((f(k)*s.angle(k,A,B))**2 for k in s.up if k!='root' and not still(k)))+1. for n,A in s.bases.items()}; m=min(D.values()); W={n:float(_step(m/d,.40,1.))**2 for n,d in D.items()}; t=sum(W.values()); W={n:max(0.,w/t-.10) for n,w in W.items()}; t=sum(W.values()); return [(n,w/t) for n,w in sorted(W.items()) if w>0]
+    def lay(s,name):
+        """the clothes in one base pose; made once, kept in the build folder"""
+        if name not in s.laid:
+            A=s.bases[name]; M=s.path(A,A)(0.); C=[o for o in s.soft if isinstance(o,Cloth)]; q=s.kin.get(name); old=(s.bases[q],s.lay(q)) if q else None; key=[np.array([LAID]),s.body(M)]+([old[1][o.name] for o in C] if q else [])+[a for o in C for a in (o.X,o.I,o.L,o.kt,o.kc,o.msk,o.off,o.pin,np.array([*o.par,o.gap]),o.W)]
+            def make():
+                print(f'{s.name}: the clothes are laid out for the pose {name} (only once)',flush=True); return {o.name:o.lay(A,np.array([0,0,-1.]),np.array([0,0,1.,0.]),old and (old[0],old[1][o.name])) for o in C}
+            s.laid[name]=_keep(f'{s.name}_in_{name}',key,make)
+        return s.laid[name]
+    def keep(s,name):
+        """call it in build() if a shot stays for a while in a pose that is far from the known ones: the present pose becomes one more starting point of the clothes, and everything near it is a calm variation of the same folds.
+        Known from the beginning: stand, crawl, up (crawl with the foot raised), kneel, heels (sitting on the heels), lie, mother also school (kneeling, right hand raised). Takes about 3 s the first time, then it is on disk"""
+        s.bases.pop(name,None); B=s.state(); D=s.nearest(B); s.kin[name]=max(D,key=lambda q:q[1])[0]; s.bases[name]=B; s.laid.pop(name,None); s._key=None; return s
+    def _basis(s,**poses):
+        for n,f in poses.items(): s.rest_pose(); f(); s.bases[n]=s.state()
+        return s.rest_pose()
     def world(s):
         o=s.root; M=np.eye(4)
         while o is not None: M=np.array(o.matrix_parent_inverse@o.matrix_basis if o.parent else o.matrix_basis)@M; o=o.parent
@@ -325,15 +390,28 @@ class Person(Puppet):
     def body(s,M): return np.array([[*(M[j][:3,:3]@a+M[j][:3,3]),*(M[j][:3,:3]@b+M[j][:3,3]),ra,rb,bit] for j,a,b,ra,rb,bit in s.shapes])
     def settle(s,force=False):
         """let skin, clothes and all that rides on them follow the present pose (done by itself before every picture)"""
-        M=s.fk(); G=s.world(); key=(b''.join(M[k].tobytes() for k in M)+G.tobytes(),s.floor)
+        if s.root.hide_render and not force: return s
+        M=s.fk(); G=s.world(); k=np.linalg.norm(G[:3,0]); R=G[:3,:3]/k; down=R.T@np.array([0,0,-1.]); fl=np.array([*-down,((s.floor if s.floor is not None else -1e3)-G[2,3])/k]); key=np.round(np.concatenate([np.ravel(m) for m in M.values()]+[fl]),6).tobytes()      # walking over the floor changes nothing in the cloth
         if key==s._key and not force: return s
-        s._key=key; k=np.linalg.norm(G[:3,0]); R=G[:3,:3]/k; down=R.T@np.array([0,0,-1.]); fl=np.array([*-down,((s.floor if s.floor is not None else -1e3)-G[2,3])/k]); B=s.body(M)
+        s._key=key; B=s.body(M); s.mix=s.nearest(s.state()); [s.lay(n) for n,_ in s.mix]
         for o in s.soft: o.down=down; o.ground=fl; o.follow(M,B,down,fl)
         return s
     # ---- acting: all points are given as seen from the root (metres), angles in degrees
     def aim(s,k,R):
         """turn joint k so that its axes stand as the matrix R (seen from the root)"""
         p=s.fk()[s.up[k]]; s.j[k].rotation_euler=Matrix(p[:3,:3].T@np.asarray(R)).to_euler('XYZ'); return s
+    def pose(s,at=None,**k):
+        """angles of the joints in degrees; at: place of the hips joint in metres, seen from the root (standing: (0,0,.80), mother .763)"""
+        if at is not None: s.j['hips'].location=at
+        return Puppet.pose(s,**k)
+    def now(s):
+        """the whole present pose as a dict for pose(**...), also for poses() and pose_mix() of shoot.py: A=F.crawl().now(); B=F.kneel(y=.2).now(); F.pose(**poses(t,(0,A),(.5,B,'over'))). Kinds of hands are not in it"""
+        o={}
+        for k,j in s.j.items():
+            if k=='root': continue
+            a=[math.degrees(v) for v in j.rotation_euler]; w=lambda v:(v+180)%360-180; a,b=[w(v) for v in a],[w(a[0]+180),w(180-a[1]),w(a[2]+180)]; o[k]=tuple(min(a,b,key=lambda q:sum(abs(v) for v in q)))
+        if 'hips' in s.j: o['at']=tuple(s.j['hips'].location)
+        return o
     def angles(s): return {k:tuple(round(math.degrees(a),1) for a in o.rotation_euler) for k,o in s.j.items() if k!='root' and any(abs(a)>1e-4 for a in o.rotation_euler)}
     def _limb(s,a,b,to,la,lb,bow,sign):
         """two bones a,b of length la,lb so that the end of b comes to the point to. bow: direction in which the elbow or knee points"""
@@ -350,14 +428,23 @@ class Person(Puppet):
     def step(s,side,to,bow=None,yaw=0.,pitch=0.):
         """put the ankle of leg 'L' or 'R' on the point to; (x,y) = the foot stands on the ground. bow: where the knee points, yaw: toes outward, pitch: heel up"""
         g=1 if side=='L' else -1; d=s.spec; to=(*to,.0695*d['foot']+s.sole[side]) if len(to)==2 else to; s._limb('thigh'+side,'shin'+side,to,d['th'],d['sh'],bow or (g*.15,-1.,0),-1); s.aim('foot'+side,sdf.euler_matrix((pitch,0,g*yaw))); return s
+    def sidestep(s,t,d=.10,up=.028,wide=None,yaw=4.):
+        """standing: one small step to the side. t: 0..1, first the foot that is nearer, then the other one; d: how far (metres, + = to its own left), up: how high the feet are lifted, wide: distance of the feet from the middle. The root stays where it is"""
+        q=s.spec; w=wide or q['tx']+.004; z=.0695*q['foot']; h=s.rest['hips'][0][2]+max(s.sole.values())-(.0105 if 'slipperL' in s.p else 0.); s.j['hips'].location=(d*(.45*_step(t,.10,.50)+.55*_step(t,.50,.95)),0,h-.008-.004*math.sin(math.pi*np.clip(t,0,1)))
+        for k,a,b in (('L',0.,.46),('R',.52,1.)) if d>0 else (('R',0.,.46),('L',.52,1.)): g=1 if k=='L' else -1; u=np.clip((t-a)/(b-a),0,1); s.step(k,(g*w+d*_step(u,.1,.9),0.,z+s.sole[k]+up*math.sin(math.pi*u)),yaw=yaw,pitch=14*math.sin(math.pi*u)*(1-u))
+        return s
     def knee(s,side,x,y,foot=80.,out=0.,lift=0.):
         """kneel: the knee of leg 'L' or 'R' goes to (x,y) under or before the hip, the shin lies behind it on the ground. foot: how far the foot is stretched, out: shin turned outward, lift: height of the knee above the ground"""
         g=1 if side=='L' else -1; d=s.spec; H=s.fk()['thigh'+side][:3,3]; k=np.array([x,y,0.])-H; k[2]=0; l=np.linalg.norm(k); l2=min(l,d['th']*.98); k=k/(l+1e-9)*l2; k[2]=-math.sqrt(d['th']**2-l2**2); K=H+k; z=-_unit(k); w=math.radians(-g*out); back=np.array([math.sin(-w),math.cos(w),0.]); drop=np.clip((K[2]-(.062*d['foot']+lift*.6))/d['sh'],-.5,.9); f=back*math.sqrt(1-drop**2)-np.array([0,0,drop]); y_=_unit(f-z*(f@z)); s.aim('thigh'+side,np.stack([np.cross(y_,z),y_,z],1)); c=np.clip(-(f@z),-1,1); s.j['shin'+side].rotation_euler=(math.acos(c),0,0); s.pose(**{'foot'+side:(foot,0,0)}); return s
-    def look(s,to,amount=1.,roll=0.,most=(-108,45,78)):
-        """turn the head toward a point (seen from the root). amount: 0..1, roll: head tilted to its left side (+), most: limits of the neck (up, down, sideways)"""
-        z=s.spec['head'][0]; M=s.fk(); C=M[s.up['neck']]; n=M['neck'][:3,3]; f=np.asarray(to,float)-n; c=n
-        for _ in range(4): f=_unit(np.asarray(to,float)-c); y=-f; x=_unit(np.cross(y,[0,0,1.])); R=np.stack([x,y,np.cross(x,y)],1); c=n+R@np.array([0,0,z])
-        e=[math.degrees(a) for a in Matrix(C[:3,:3].T@R).to_euler('XYZ')]; e=[np.clip(e[0],most[0],most[1])*amount,(np.clip(e[1],-40,40))*amount,np.clip(e[2],-most[2],most[2])*amount]; s.pose(neck=(e[0],e[1]+roll,e[2])); return s
+    def look(s,to,amount=1.,roll=0.,most=(62,50,86)):
+        """turn the head toward a point (seen from the root). amount: 0..1, roll: head tilted (+ = toward its left shoulder), most: how far the neck lets it go up, down and sideways from where the body faces.
+        Upright and on all fours the head stays upright, on the back it rolls on the pillow"""
+        z=s.spec['head'][0]; M=s.fk(); C=M[s.up['neck']][:3,:3]; n=M['neck'][:3,3]; flat=C[2,1]<-.55; to=np.asarray(to,float)
+        if flat: base=C      # on the back
+        else: f=C[:,2]-C[:,1]; f=_unit(np.array([f[0],f[1],0.])); base=np.stack([[-f[1],f[0],0.],-f,[0,0,1.]],1)
+        c=n+base[:,2]*z; ya=pi_=0.
+        for _ in range(4): d=base.T@(to-c); ya=float(np.clip(math.degrees(math.atan2(d[0],-d[1])),-most[2],most[2])); pi_=float(np.clip(math.degrees(math.atan2(d[2],math.hypot(d[0],d[1]))),-most[1],most[0])); R=base@sdf.euler_matrix((0,0,ya))@sdf.euler_matrix((-pi_,roll,0)); c=n+R@np.array([0,0,z])
+        o=s.j['neck']; q=Matrix(C.T@R).to_quaternion(); o.rotation_euler=(Euler((0,0,0)).to_quaternion().slerp(q,amount) if amount<1 else q).to_euler('XYZ'); return s
     def rest_pose(s):
         """all joints back to standing, toes too"""
         for k,o in s.j.items():
@@ -373,20 +460,27 @@ class Person(Puppet):
             y,l=way(a); H=M['arm'+k][:3,3]; s.reach(k,(g*(q['sx']+.012+wide),H[1]-.030+y,.040*q['hand']+l),kind='floor',yaw=6); y,l=way(b); H=M['thigh'+k][:3,3]; s.knee(k,g*(q['tx']+.010+wide),H[1]-.02+y,lift=l,out=4)
         if look is not None: s.look(look)
         return s
-    def kneel(s,sit=0.,lean=4.,raise_=None,up=1.,look=None,turn_=0.):
-        """on the knees, facing -Y; the root is on the ground under the hips. sit: 0 = upright on the knees, 1 = sitting on the heels, lean: trunk bent forward, raise_: 'L' or 'R' = this hand is raised as in school, up: how far (0..1), turn_: trunk twisted"""
-        q=s.spec; s.rest_pose(); kr=.066*q['thick']; a=math.radians(4+66*sit); s.j['hips'].location=(0,.02,kr+q['th']*math.cos(a)-q['tz']); s.pose(hips=(lean*.4,0,turn_*.3),spine=(lean*.3,0,turn_*.3),chest=(lean*.3,0,turn_*.4))
-        for g,k in ((1,'L'),(-1,'R')): s.knee(k,g*(q['tx']+.022+.03*sit),.02-q['th']*math.sin(a),foot=80-8*sit,out=3); s.pose(**{'arm'+k:(-14-22*sit,-g*9,0),'fore'+k:(-24-34*sit,0,g*14)})
+    def kneel(s,sit=0.,lean=4.,raise_=None,up=1.,look=None,turn_=0.,y=0.,hands=1.):
+        """on the knees, facing -Y; the root is on the ground under the hips. sit: 0 = upright on the knees, 1 = sitting on the heels like scolded pupils, the hands on the thighs (hands=0: they hang), lean: trunk bent forward, raise_: 'L' or 'R' = this hand is raised as in school, up: how far (0..1), turn_: trunk twisted, y: hips and knees so far behind the root (.20: the knees are where they are in crawl(), to rise from all fours)"""
+        q=s.spec; s.rest_pose(); kr=.066*q['thick']; a=math.radians(4+66*sit); s.j['hips'].location=(0,.02+y,kr+q['th']*math.cos(a)-q['tz']); s.pose(hips=(lean*.4,0,turn_*.3),spine=(lean*.3,0,turn_*.3),chest=(lean*.3,0,turn_*.4))
+        for g,k in ((1,'L'),(-1,'R')): s.knee(k,g*(q['tx']+.022+.03*sit),.02+y-q['th']*math.sin(a),foot=80-8*sit,out=3); s.pose(**{'arm'+k:(-14,-g*9,0),'fore'+k:(-24,0,g*14)})
+        u=float(_step(sit,.25,.9))*hands
+        if u>0:      # the hands come to lie on the thighs
+            M=s.fk()
+            for g,k in ((1,'L'),(-1,'R')):
+                H,K,W=M['thigh'+k][:3,3],M['shin'+k][:3,3],M['hand'+k][:3,3]; f=_unit(K-H); n=_unit(np.array([0,0,1.])-f*f[2]); on=H+(K-H)*.50+n*(.072*q['thick']+.012+.034*q['hand']); s.hand(k,'floor' if u>.5 else 'relaxed'); A=M['hand'+k][:3,:3]; s.reach(k,tuple(W+(on-W)*u+np.array([g*.05*math.sin(math.pi*u),0,0])),bow=(g*.8,.7,-.1),flat=False)
+                if u>.5: y_=-f; x_=_unit(np.cross(y_,n)); s.aim('hand'+k,np.stack([x_,y_,n],1)@sdf.euler_matrix((0,0,-g*10)))
+                else: s.pose(**{'hand'+k:(0,0,0)})
         if raise_: s.school(raise_,up)
         if look is not None: s.look(look)
         return s
     def school(s,side='R',up=1.,bend=16.):
         """raise a hand as in school: arm beside the ear, flat hand, palm forward. up: 0 = hanging, 1 = high; bend: elbow"""
-        g=1 if side=='L' else -1; u=_step(up,0,1); s.hand(side,'flat' if up>.45 else 'relaxed'); s.pose(**{'arm'+side:(-168*u*.0-4*u,-g*(8+157*u),0),'fore'+side:(-bend*math.sin(math.pi*min(1,up*.72)),0,0),'hand'+side:(0,0,g*(88*_step(up,.2,.9)))}); return s
+        g=1 if side=='L' else -1; u=_step(up,0,1); s.hand(side,'flat' if up>.45 else 'relaxed'); s.pose(**{'arm'+side:(-4*u,-g*(8+157*u),0),'fore'+side:(-bend*math.sin(math.pi*min(1,up*.72)),0,0),'hand'+side:(0,0,g*(88*_step(up,.2,.9)))}); return s
     def lie(s,head=10.,arms=14.,apart=6.,turn_=(8.,8.),hands='relaxed'):
         """on the back, feet toward -Y, face up; the root is on the ground under the hips. head: how far it is raised as by a pillow, arms: distance of the arms from the body, apart: legs, turn_: toes outward (left, right)"""
         q=s.spec; s.rest_pose(); z=.112*q['belly']**.5*q['sx']/.140*.94+.012; s.j['hips'].location=(0,0,z); f=.058*q['foot']; a=math.degrees(math.asin((z-f-.006)/(q['th']+q['sh']))); s.pose(hips=(-90,0,0),neck=(head,0,0))
-        for g,k,t in ((1,'L',turn_[0]),(-1,'R',turn_[1])): s.pose(**{'thigh'+k:(a+2,-g*apart*.5,-g*0),'shin'+k:(-2 if False else 1.,0,0),'foot'+k:(12,0,0),'arm'+k:(5,-g*arms,0),'fore'+k:(-6,0,g*30)}); s.j['thigh'+k].rotation_euler.z=math.radians(-g*-t); s.hand(k,hands)
+        for g,k,t in ((1,'L',turn_[0]),(-1,'R',turn_[1])): s.pose(**{'thigh'+k:(a+2,-g*apart*.5,0),'shin'+k:(1.,0,0),'foot'+k:(12,0,0),'arm'+k:(5,-g*arms,0),'fore'+k:(-6,0,g*30)}); s.j['thigh'+k].rotation_euler.z=math.radians(-g*-t); s.hand(k,hands)
         return s
     def feet_pose(s,lying=None,roll=(12.,12.),spread=0.,nod=(0.,0.)):
         """for feet(): lying on the back or standing. roll: how far the feet (left, right) fall outward, spread: legs apart (degrees), nod: + = toes away from the shin"""
@@ -395,15 +489,15 @@ class Person(Puppet):
             x=s.rest['shin'+k][0][0]; s.j['shin'+k].location=(x,L,s.back+.004) if s.lying else (x,0,s.home); s.pose(**{'shin'+k:(-90+.8,g*roll[i],g*spread) if s.lying else (0,0,0),'foot'+k:(nod[i],0,0 if s.lying else g*roll[i]*.6)})
         return s
     def wiggle(s,t,amount=16.,side='LR',seed=0):
-        """toes play. t: time in seconds, amount: degrees; the big toe leads, the others follow; in the sock the whole tip nods"""
+        """toes play. t: time in seconds, amount: degrees; the big toe leads, the others follow; in the sock the big toe moves and the tip nods a little"""
         for q in side:
             f=1. if q=='L' else 1.13; ph=(0. if q=='L' else 1.7)+seed
-            if f'toe1{q}' in s.j: [s.pose(**{f'toe{i}{q}':(amount*(1.15 if i==1 else .85)*math.sin(2*math.pi*1.1*f*t-.55*i+ph),0,(3-i)*amount*.10*math.sin(2*math.pi*.55*f*t+ph))}) for i in range(1,6)]
-            else: s.pose(**{'toes'+q:(amount*.9*math.sin(2*math.pi*1.1*f*t+ph),0,amount*.35*math.sin(2*math.pi*.6*f*t+ph))})
+            if f'toe2{q}' in s.j: [s.pose(**{f'toe{i}{q}':(amount*(1.15 if i==1 else .85)*math.sin(2*math.pi*1.1*f*t-.55*i+ph),0,(3-i)*amount*.10*math.sin(2*math.pi*.55*f*t+ph))}) for i in range(1,6)]
+            else: s.pose(**{'toes'+q:(amount*.35*math.sin(2*math.pi*1.1*f*t+ph),0,amount*.2*math.sin(2*math.pi*.6*f*t+ph)),'toe1'+q:(amount*1.5*math.sin(2*math.pi*1.1*f*t+ph+.5)-amount*.4,0,0)})
         return s
-    def foot_up(s,t,side='L',high=1.,wave=0.):
-        """on all fours (after crawl): the foot rises slowly behind. t: 0 = on the ground, 1 = up in the light, wave: toes nod (degrees)"""
-        u=_step(t,0,1); s.j['thigh'+side].rotation_euler.x+=0; a=s.angles(); th=a.get('thigh'+side,(0,0,0)); sh=a.get('shin'+side,(0,0,0)); s.pose(**{'thigh'+side:(th[0]+34*u*high,th[1],th[2]),'shin'+side:(sh[0]+(118-sh[0])*u,sh[1],sh[2]),'foot'+side:(80-88*u,0,0),'toes'+side:(-wave,0,0)}); return s
+    def foot_up(s,t,side='L',turn_=48.,high=1.,nod=0.,toe=0.,out=0.,point=-24.):
+        """call it after crawl(): the foot rises slowly behind him. t: 0 = on the ground, 1 = up. turn_: 0 = heel first, sole and toes toward a camera behind him, 48 = half profile (sole, darned spot and loose ends to be seen), 75 = profile like a periscope; high: .6 ... 1.4, nod: the tip of the sock nods (degrees), toe: the big toe alone lifts (-) or curls (+), out: leg away from the body, so that a camera in front sees the foot beside him, point: angle of the ankle, -24 = sole up, 70 = toes to the ceiling, sole toward a camera in front"""
+        u=_step(t,0,1); g=1 if side=='L' else -1; a=s.angles(); th=a.get('thigh'+side,(0,0,0)); sh=a.get('shin'+side,(0,0,0)); f=a.get('foot'+side,(0,0,0)); v=_step(t,.35,1); s.pose(**{'thigh'+side:(th[0]+32*u*high,th[1]-g*out*u,th[2]),'shin'+side:(sh[0]+(122-sh[0])*u,sh[1],sh[2]),'foot'+side:(f[0]+(point-f[0])*_step(t,.1,.9),0,g*turn_*v),'toes'+side:(nod,0,0),'toe1'+side:(toe,0,0)}); return s
     def show(s,on=True):
         Puppet.show(s,on)
         if on:
@@ -429,14 +523,14 @@ class Person(Puppet):
 
 # ================= measures =================
 KINDS=('flat','relaxed','floor','hold')
-TRUNK,ARML,ARMR,FOREL,FORER,THIL,THIR,SHIL,SHIR,FOOL,FOOR,SEAT=range(12)      # bits of the body shapes
+TRUNK,ARML,ARMR,FOREL,FORER,THIL,THIR,SHIL,SHIR,FOOL,FOOR,SEAT,CUFL,CUFR=range(14)      # bits of the body shapes
 DAD=dict(sock='L',skin='#dcaa85',blush='#c9775c',hip=.800,spine=.085,chest=.150,neck=.300,sx=.140,sz=.222,up=.245,fo=.225,tx=.074,tz=-.030,th=.355,sh=.345,wr=.0275,thick=1.,belly=1.06,hand=1.,foot=1.,head=(.160,(.125,.125,.155)),hair='#17120f')
 MOM=dict(skin='#e8bd9d',blush='#d4836a',hip=.763,spine=.080,chest=.140,neck=.283,sx=.121,sz=.206,up=.230,fo=.212,tx=.072,tz=-.028,th=.337,sh=.324,wr=.0245,thick=.92,belly=.94,hand=.90,foot=.87,head=(.150,(.122,.120,.148)),hair='#33211a')
 def _bones(P):
     d=P.spec; P.joint('hips','root',(0,0,d['hip'])); P.joint('spine','hips',(0,0,d['spine'])); P.joint('chest','spine',(0,0,d['chest'])); P.joint('neck','chest',(0,0,d['neck']))
     for s,q in ((1,'L'),(-1,'R')):
         P.joint('arm'+q,'chest',(s*d['sx'],.004,d['sz'])); P.joint('fore'+q,'arm'+q,(0,0,-d['up'])); P.joint('hand'+q,'fore'+q,(0,0,-d['fo'])); P.joint('thigh'+q,'hips',(s*d['tx'],0,d['tz'])); _leg(P,s,q,'thigh'+q,(0,0,-d['th']))
-def _leg(P,s,q,parent,loc): d=P.spec; k=d['foot']; P.joint('shin'+q,parent,loc); P.joint('foot'+q,'shin'+q,(0,0,-d['sh'])); P.joint('toes'+q,'foot'+q,(0,-.108*k,-.052*k))
+def _leg(P,s,q,parent,loc): d=P.spec; k=d['foot']; P.joint('shin'+q,parent,loc); P.joint('foot'+q,'shin'+q,(0,0,-d['sh'])); P.joint('toes'+q,'foot'+q,(0,-.108*k,-.052*k)); d.get('sock')==q and P.joint('toe1'+q,'toes'+q,(-s*.0262*k,-.012*k,.001*k))
 def _legshapes(P,s,q,thigh=True):
     """shapes of one leg; the foot in a sock is a little slimmer, so that the sock stands on the ground"""
     d=P.spec; so=.0032 if d.get('sock')==q else 0.; k=d['thick']; L=s>0; S=P.shape; a,b,c=(THIL,SHIL,FOOL) if L else (THIR,SHIR,FOOR); f=d['foot']
@@ -444,7 +538,7 @@ def _legshapes(P,s,q,thigh=True):
     S('shin'+q,(0,0,0),(0,0,-d['sh']),.057*k,.036*f,b); S('shin'+q,(0,.014,-.09),(0,.010,-.16),.050*k,.044*k,b)
     for u,v,r0,r1 in _INSOCK if so else _FOOT: S('foot'+q,(-s*u[0]*f,u[1]*f,u[2]*f+so),(-s*v[0]*f,v[1]*f,v[2]*f+so),r0*f-so,r1*f-so,c)
     if so:
-        for u,v,r0,r1 in _TOES: S('toes'+q,(-s*u[0]*f,(u[1]+.108)*f,(u[2]+.052)*f+so),(-s*v[0]*f,(v[1]+.108)*f,(v[2]+.052)*f+so),r0*f-so*.5,r1*f-so*.5,c)
+        for i,(u,v,r0,r1) in enumerate(_TOES): o=(0,-.108,-.052) if i else (.0262,-.120,-.051); S('toes'+q if i else 'toe1'+q,*[(-s*(p[0]-o[0])*f,(p[1]-o[1])*f,(p[2]-o[2])*f+so) for p in (u,v)],r0*f-so*.5,r1*f-so*.5,c)
 def _flesh(P):
     """the shapes of the stuffed body on which the clothes lie"""
     d=P.spec; S=P.shape; n=d['neck']; b=d['belly']; w=d['sx']/.140
@@ -512,7 +606,7 @@ def _barefoot(P,s,q,toes=True,nap=2600,shin=.20):
     o=P.add(f,_solid('foot',core,m,.0036*k,P.j[f],mirror=s<0)); fl=lambda V:np.c_[V[:,0]*0,-.35+0*V[:,0],-.15+0*V[:,0]]; _nap(P,o,nap,.0036*k**.5,d['skin'],51+s,flow=fl,keep=lambda V:u.random(len(V))>.75*sole(V)); _nap(P,o,int(nap*.9),.0034*k**.5,pink,53+s,keep=lambda V:u.random(len(V))<.75*sole(V))
     if toes:
         for i,(a,b,r0,r1) in enumerate(_TOES):
-            a,b=np.array(A(a)),np.array(A(b)); t=f'toe{i+1}{q}'; o=np.array([0,-.108*k,-.052*k]); M=np.array([-s if False else 1,1,1.]); w=np.array([1 if s>0 else -1,1,1.]); P.joint(t,'toes'+q,tuple((a-o)*w)); D=b-a; n=sdf.blend(sdf.round_cone((0,0,0),tuple(D*.55),r0*k,(r0*.35+r1*.60)*k),sdf.round_cone(tuple(D*.55),tuple(D),(r0*.35+r1*.60)*k,r1*k),k=.004*k)
+            a,b=np.array(A(a)),np.array(A(b)); t=f'toe{i+1}{q}'; o=np.array([0,-.108*k,-.052*k]); w=np.array([1 if s>0 else -1,1,1.]); P.joint(t,'toes'+q,tuple((a-o)*w)); D=b-a; n=sdf.blend(sdf.round_cone((0,0,0),tuple(D*.55),r0*k,(r0*.35+r1*.60)*k),sdf.round_cone(tuple(D*.55),tuple(D),(r0*.35+r1*.60)*k,r1*k),k=.004*k)
             z=_solid(f'toe{i+1}',n,m,.0022*k,P.j[t],mirror=s<0); nail=lambda V,D=D,r=r1*k:~((V[:,2]>D[2]+r*.62)&(V[:,1]<D[1]+r*.30)&(np.abs(V[:,0]-D[0]*(1 if s>0 else -1))<r*.55)); low=lambda V,D=D,r=r1*k:np.clip((D[2]-V[:,2])/r*1.4-.35,0,1)*(V[:,1]<D[1]+r*.8); N=int(nap*(.20 if i==0 else .10)); _nap(P,z,N,.0032*k**.5,d['skin'],55+s+i*3,flow=(0,-.3,0),keep=lambda V,nail=nail,low=low:nail(V)&(u.random(len(V))>.6*low(V))); _nap(P,z,N//2,.0030*k**.5,pink,56+s+i*3,keep=lambda V,low=low:u.random(len(V))<.8*low(V))
             r=r1*k; ball('nail',(r*.52,r*.44,r*.17),mat('wool',mix(d['skin'],'#fff0e2',.34),scale=20.,bump=.25,mottle=.1),P.j[t],((D[0])*(1 if s>0 else -1),D[1]-r*.30,D[2]+r*.87),(27,0,0),seg=18)
     _shin(P,s,q,shin,nap)
@@ -532,6 +626,10 @@ def _standin(P):
 def _oval(a,b,n):
     """n points at equal distances on an ellipse, from the front (0,-b) over the left side (+x) round"""
     t=np.linspace(0,2*np.pi,2001); q=np.stack([a*np.sin(t),-b*np.cos(t)],1); l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; return np.stack([np.interp(np.arange(n)/n*l[-1],l,q[:,k]) for k in (0,1)],1)
+def _cuffring(P,s,q,end,cuffs,high,msk,off,rows):
+    """the cuff as a solid ring for the cloth above it: the leg can fall over the cuff but not into it"""
+    if high<.04: return
+    i=0 if s>0 else 1; z=P.spec['sh']-end[i]; bit=CUFL if s>0 else CUFR; P.shape('shin'+q,(0,0,-z+.004),(0,0,-z+high),cuffs[i]/2/np.pi+.0015,cuffs[i]/2/np.pi+.0015,bit); msk[rows.ravel()]|=1<<bit; off[rows[:-8].ravel()]+=.0050      # the outer layer of the fold a little further out
 def _trousers(P,waist=.068,girth=.94,wgirth=.82,M=80,c=8,crotch=-.140,ab=6.,thigh=.565,knee=.47,ankle=.35,cuff=.25,slack=1.02,drow=.0112,band=4,cuffrows=5,off=.006,bag=.10,end=(.022,.022),cuffs=None,grip=.10):
     """loose trousers: rings round the pelvis, then two tubes. waist, crotch: heights above the hips joint; girth, wgirth, thigh, knee, ankle, cuff: lengths round; ab: how far the legs are apart in the pattern (degrees);
     slack: length of the legs compared with the way they cover, bag: extra cloth over the knees, end: distance of the lower edge from the ankle joint, left and right (a leg that is pushed up falls in folds), cuffs: length round the cuffs if they differ, grip: how firmly the cuffs hold on to the leg"""
@@ -545,10 +643,10 @@ def _trousers(P,waist=.068,girth=.94,wgirth=.82,M=80,c=8,crotch=-.140,ab=6.,thig
             l=s0+(s1-s0)*r/n; gi=np.interp(l,[s0,d['th']-.03,max(d['th'],s1-.06),s1],[thigh,knee,ankle_,ankle_]); g.append(gi+(N*du-gi)*(1-_step(r,0,7))); R=(gi+(cuff-gi)*_step(r,n-cuffrows-3,n-cuffrows+1))/2/np.pi; b=_step(r,0,7); P_.append((W+ax*(l-s0))*(1-b)+(o+ax*l+np.outer(np.cos(a),ex)*R+np.outer(np.sin(a),ey)*R)*b)
         ids=np.vstack([top[None],S.points(P_)]); g=np.array(g); u=np.outer(g/N,np.arange(N+1)); row=long/n; v=-np.arange(n+1)[:,None]*row; full=np.c_[ids,ids[:,:1]]; k=n-cuffrows; front=np.clip(-np.sin(np.r_[a,a[0]])*s,0,1); l=s0+(s1-s0)*np.arange(n+1)/n; more=np.cumsum(np.exp(-((l-d['th'])/.055)**2))[:,None]*row*front*bag*2.2; p=np.ones((n+1,1)); p[k:]=cuff/ankle_
         S.grid('leg'+q,full[:k+1],u[:k+1],v[:k+1],flip=True,pv=(v-more)[:k+1]); S.grid('cuff'+q,full[k:],u[k:],v[k:],flip=True,p=p[k:]); S.stays(ids[6:k+2],5,row*5*.62); legs[q]=ids
-    X=np.vstack(S.X); n=len(X); W={k:np.zeros(n) for k in ('hips','thighL','thighR','shinL','shinR')}; msk=np.full(n,_bits(TRUNK,SEAT,THIL,THIR)); pin=np.zeros(n)
+    X=np.vstack(S.X); n=len(X); W={k:np.zeros(n) for k in ('hips','thighL','thighR','shinL','shinR')}; msk=np.full(n,_bits(TRUNK,SEAT,THIL,THIR)); pin=np.zeros(n); off=np.full(n,off)
     for s,q in ((1,'L'),(-1,'R')):
         J=K['thigh'+q]; l=(X-J[:3,3])@-J[:3,2]; side=_step(s*X[:,0],-.03,.05); own=legs[q][1:]; oth=legs['R' if s>0 else 'L'][1:]; r=_step(np.arange(1,len(own)+1),0,5)[:,None]; side[own]=np.maximum(side[own],r); side[oth]=np.minimum(side[oth],1-r)
-        t=_step(l,-.055,.050)*side; k=_step(l,d['th']-.06,d['th']+.06); W['thigh'+q]=t*(1-k); W['shin'+q]=t*k; L=s>0; msk[legs[q][2:].ravel()]=_bits(THIL,SHIL) if L else _bits(THIR,SHIR); msk[legs[q][1:14].ravel()]|=_bits(TRUNK,SEAT); pin[legs[q][-cuffrows:].ravel()]=grip; pin[legs[q][-cuffrows-4:-cuffrows].ravel()]=grip*.7
+        t=_step(l,-.055,.050)*side; k=_step(l,d['th']-.06,d['th']+.06); W['thigh'+q]=t*(1-k); W['shin'+q]=t*k; L=s>0; msk[legs[q][2:].ravel()]=_bits(THIL,SHIL) if L else _bits(THIR,SHIR); msk[legs[q][1:14].ravel()]|=_bits(TRUNK,SEAT); pin[legs[q][-cuffrows:].ravel()]=grip; _cuffring(P,s,q,end,(cuffs or (cuff,cuff)),cuffrows*drow,msk,off,legs[q][-cuffrows-21:-cuffrows-2])
     W['hips']=np.clip(1-sum(W.values()),0,1); pin[T[:band+1].ravel()]=.25; return S,W,msk,off,pin,bind
 def _top(P,C=.96,M=88,hem=-.050,arm=.115,nx=.078,fd=.080,bd=.018,slope=.034,p=4,sleeve=.135,send=.36,wrist=None,ab=48.,drow=.0108,collar=3,crow=.0072,off=.006,neckfit=.95,cols=.92,cuffrows=0,hemrows=0,hemg=1.,vneck=False):
     """shirt or cardigan: a tube round the body, above the armpits a front and a back piece sewn together on the shoulders, two sleeves.
@@ -598,8 +696,8 @@ def _sock(P,s,q,color=MUSTARD,N=40,Nst=48,H=.0042,yr=.00125):
     d=P.spec; k=d['foot']; O=P.fk({})['foot'+q][:3,3]; R,nl,nt=_sockrings(k); a=np.arange(N)/N*2*np.pi; S=Sew(); X=[]; rnd=np.random.default_rng(77+s)
     for y0,z0,y1,z1,w,cx in R: c=np.array([(y0+y1)/2,(z0+z1)/2]); v=np.array([y0,z0])-c; X.append(np.c_[np.sin(a)*w+s*cx,c[0]+v[0]*np.cos(a),c[1]+v[1]*np.cos(a)])
     ids=S.points(np.array(X)+O); j=np.arange(1-N//4,N//4); ids[-1,N//2-j]=ids[-1,j%N]; n=len(R); S.grid('sock',np.c_[ids,ids[:,:1]],np.arange(N+1)*.0082,-np.arange(n)[:,None]*.0085,flip=True,shaped=1.035); S.stays(ids[3:nl+2],4,.0085*4*.60)      # the toe is closed flat: top and sole are sewn together
-    V=np.vstack(S.X)-O; f=_step(-V[:,2]-.35*V[:,1],-.025*k,.030*k); f[ids[:nl-2]]=0; t=_step(-V[:,1],.090*k,.125*k)*f; pin=.05*f; pin[ids[:5]]=.25; pin[ids[5:8]]=.05
-    c=Cloth(P,'sock'+q,S,{'shin'+q:1-f,'foot'+q:f-t,'toes'+q:t},_bits(SHIL,FOOL) if s>0 else _bits(SHIR,FOOR),.0032,pin,{},kb=.30,kd=.3,mu=.3,uneven=.06,g=.0001,fit=260); dark=mix(color,'#6b3f06',.46); c.skin(fabric('wool',mix(color,'#4a2c05',.62),scale=12.),.003)
+    V=np.vstack(S.X)-O; f=_step(-V[:,2]-.35*V[:,1],-.025*k,.030*k); f[ids[:nl-2]]=0; t=_step(-V[:,1],.090*k,.125*k)*f; big=_step(-s*V[:,0],.004*k,.022*k)*_step(-V[:,1],.112*k,.142*k)*t; pin=.05*f; pin[ids[:5]]=.25; pin[ids[5:8]]=.05
+    c=Cloth(P,'sock'+q,S,{'shin'+q:1-f,'foot'+q:f-t,'toes'+q:t-big,'toe1'+q:big},_bits(SHIL,FOOL) if s>0 else _bits(SHIR,FOOR),.0032,pin,{},kb=.30,kd=.3,mu=.3,uneven=.06,g=.0001,fit=260); dark=mix(color,'#6b3f06',.46); c.skin(fabric('wool',mix(color,'#4a2c05',.62),scale=12.),.003)
     # the knitting: rows round the leg and the foot; on the heel they meet along a slanting line, as in a sock with a turned heel
     L=np.linalg.norm(np.diff(c.X[np.c_[ids,ids[:,:1]]],axis=0),axis=2); m=9; T=np.arange(Nst*m+1)/m; col=T/Nst*N; J=np.arange(N+1); u=np.arange(len(T)); base=.0014; A,B=[],[]; ia,ib=nl-1,nl+nt; cuff=.030*k
     def row(i,w=slice(None),sp_=None,rib=0.):      # one length of yarn at row position i (rows of the cloth) over the stitches T[w]
@@ -646,7 +744,7 @@ def _grey_legs(c,sides='LR',n=9000):
     c.fuzz(n,.0046,.00021,'#a6a7ab',71,spread=.8,curl=1.,lift=.55,vary=.35,clump=.25); return c
 def _sweatpants(P):
     """grey sweatpants: ribbed cuffs (the left one pushed up, so that the sock shows), drawstring, side seams, a patch on the seat"""
-    c=_grey_legs(Cloth(P,'trousers',*_trousers(P,end=(.150,.026),cuffs=(.335,.25),cuffrows=6,slack=.985,bag=.07,grip=.16)),n=15000); c.applique('seat',8.6,48.5,.034,.030,-9,fabric('wool','#6b6660',scale=9.,bump=.5),'#7d776f','#d9cdb4',seed=4)
+    c=_grey_legs(Cloth(P,'trousers',*_trousers(P,end=(.150,.026),cuffs=(.335,.25),cuffrows=6,slack=.975,bag=.07,grip=.20)),n=15000); c.applique('seat',8.0,46.6,.034,.030,-9,fabric('wool','#6b6660',scale=9.,bump=.5),'#7d776f','#d9cdb4',seed=4)
     f,st=c.on_grid('band',[2.4,2.4],[1.3,78.7]); c.hang(f,st,[[.25,0,.9],[-.2,0,.9]],[.205,.178],.0021,fibre('#d8d3c6',.15,.12),stiff=.30,seed=3,over=c,knot=.0048,name='string'); return c
 def _tshirt(P,under):
     """a white T-shirt, washed many times: ribbed collar, double hems, a tear on the shoulder closed by hand"""
@@ -752,8 +850,8 @@ def _legging(P,sides,top,girth,ankle,cuff,end,slack=1.,cuffrows=3,off=.006,grip=
         J=K['shin'+q][:3,3]; e_=end[0 if s>0 else 1]; cu=cuff[0 if s>0 else 1]; l0=d['sh']-top; l1=d['sh']-e_; long=(top-min(end))*slack; n=int(round(long/drow)); a=(np.arange(N)-m/2)/N*2*np.pi; an=max(ankle,cu+.03); X=[]; g=[]
         for r in range(n+1): l=l0+(l1-l0)*r/n; gi=np.interp(r/n,[0,.8,1],[girth,an,an]); g.append(gi); R=(gi+(cu-gi)*_step(r,n-cuffrows-3,n-cuffrows+1))/2/np.pi; X.append(J+[0,0,-l]+np.c_[s*np.cos(a)*R,s*np.sin(a)*R,0*a])
         ids=S.points(np.array(X)); full=np.c_[ids,ids[:,:1]]; u=np.outer(np.array(g)/N,np.arange(N+1)); v=-np.arange(n+1)[:,None]*long/n; k=n-cuffrows; S.grid('leg'+q,full[:k+1],u[:k+1],v[:k+1],flip=True); S.grid('cuff'+q,full[k:],u[k:],v[k:],flip=True,p=cu/an); S.stays(ids[2:k+2],5,long/n*5*.62); own[q]=ids
-    X=np.vstack(S.X); n=len(X); W={}; msk=np.zeros(n,np.int64); pin=np.zeros(n)
-    for s,q in sides: w=np.zeros(n); i=own[q]; w[i]=1.; W['shin'+q]=w; msk[i]=_bits(THIL,SHIL) if s>0 else _bits(THIR,SHIR); pin[i[:3]]=[[.6],[.3],[.1]]; pin[i[-cuffrows:]]=grip
+    X=np.vstack(S.X); n=len(X); W={}; msk=np.zeros(n,np.int64); pin=np.zeros(n); off=np.full(n,off)
+    for s,q in sides: w=np.zeros(n); i=own[q]; w[i]=1.; W['shin'+q]=w; msk[i]=_bits(THIL,SHIL) if s>0 else _bits(THIR,SHIR); pin[i[:3]]=[[.6],[.3],[.1]]; pin[i[-cuffrows:]]=grip; _cuffring(P,s,q,end,cuff,cuffrows*drow,msk,off,i[-cuffrows-19:-cuffrows-2])
     return S,W,msk,off,pin,{}
 def _pyjama_legs(c,sides='LR',n=2600):
     """hems of cream pyjamas with little embroidered sprigs"""
@@ -780,12 +878,21 @@ def feet(who='father',lying=True,slippers=False,parent=None,loc=(0,0,0),rot=(0,0
     elif who=='mother': _green_legs(Cloth(P,'trousers',*_legging(P,sides,.280,.42,.37,(.365,.365),(.030,.030),cuffrows=2,grip=0.),kb=.16))
     else: _pyjama_legs(Cloth(P,'pyjamas',*_legging(P,sides,.185,.30,.27,(.262,.262),(.022,.016),slack=1.03,cuffrows=2,grip=0.,off=.005,drow=.0085)))
     if so: P.slippers(True)
-    P.feet_pose(); return P
+    P.feet_pose(not lying); P.bases['standing' if lying else 'lying']=P.state(); P.feet_pose(lying); P.bases['lying' if lying else 'standing']=P.state(); return P
 def _doll(name,spec,head,parent,loc,rot):
     P=Person(name,spec,parent,loc,rot); _bones(P); _flesh(P); P.head=(head or (lambda h:_standin(P)))(P.j['neck']); return P
 def father(head=None,parent=None,loc=(0,0,0),rot=(0,0,0)):
-    P=_doll('father',DAD,head,parent,loc,rot); _bust(P); _arm(P,1,'L'); _arm(P,-1,'R'); _hands(P); _barefoot(P,-1,'R'); _shin(P,1,'L'); _sock(P,1,'L'); u=_sweatpants(P); _tshirt(P,u); return P
+    """the father, 1.66 m standing, facing -Y, soles on z=0: white T-shirt, grey sweatpants, right foot bare, mustard sock inside out on the left foot. returns a Person (a Puppet).
+    head: function head(parent) that builds the head at the neck joint; without it a plain stand-in is made. What it returns is kept in P.head.
+    Joints (angles in degrees, all 0 = standing straight, limbs hang along -Z; limbs: x- = forward, x+ = backward, z = turn about their own length):
+      hips (also moves the whole body: shift(hips=(dx,dy,dz))), spine, chest: x+ = bent forward, z+ = turned to his left; neck: x- = up, x+ = down, z+ = to his left
+      armL/R: x -90 = forward, left y- and right y+ = to the side; foreL/R: x 0 ... -140 = elbow bends; handL/R: x- = fingers up, z = turn
+      thighL/R: x- = forward; shinL/R: x 0 ... 150 = knee bends; footL/R: x+ = toes down; toesL/R: x- = toes up; toe1R ... toe5R (1 = big toe): x+ = curls
+    Hands: hand(side,kind) with 'flat', 'relaxed', 'floor' (the wrist .040 above the ground), 'hold'.
+    Ready acting: rest_pose, crawl, foot_up, kneel, school, lie, look, reach, step, knee, wiggle (see there). floor: world height of the ground for the cloth (None = none). The clothes fall into place by themselves before each picture; P.settle() does it at once"""
+    P=_doll('father',DAD,head,parent,loc,rot); _bust(P); _arm(P,1,'L'); _arm(P,-1,'R'); _hands(P); _barefoot(P,-1,'R'); _shin(P,1,'L'); _sock(P,1,'L'); u=_sweatpants(P); _tshirt(P,u); return P._basis(stand=P.rest_pose,crawl=P.crawl,up=lambda:P.crawl().foot_up(1.),kneel=P.kneel,heels=lambda:P.kneel(sit=1.),lie=P.lie)
 def mother(head=None,parent=None,loc=(0,0,0),rot=(0,0,0)):
+    """the mother, 1.56 m standing: hand-knitted oatmeal cardigan over a cream shirt, dark green trousers, open felt slippers (P.slippers(False) takes them off, her feet are bare). Joints, hands and acting as in father(); both feet have toes toe1L ... toe5R"""
     P=_doll('mother',MOM,head,parent,loc,rot); _bust(P); up=P.spec['up']+.10
     for s,q in ((1,'L'),(-1,'R')): _arm(P,s,q,start=up,nap=1100); _barefoot(P,s,q); _slipper(P,s,q)
-    _hands(P); u=_slacks(P); c=_cardigan(P,u); _blouse(P,[c]); return P.slippers(True)
+    _hands(P); u=_slacks(P); c=_cardigan(P,u); _blouse(P,[c]); P.slippers(True); return P._basis(stand=P.rest_pose,crawl=P.crawl,kneel=P.kneel,school=lambda:P.kneel(raise_='R'),heels=lambda:P.kneel(sit=1.),lie=P.lie)
