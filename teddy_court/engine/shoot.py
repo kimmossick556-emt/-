@@ -169,6 +169,17 @@ def moving(a,b,thr=5):
     h,w=a.shape[:2]; d=np.abs(a.astype(np.int16)-b).max(2).astype(np.float32); d=cv2.GaussianBlur(d,(0,0),1.6)>thr*.45; ys,xs=np.where(d)
     if not len(ys): return None
     m=8; x0,x1,y0,y1=max(0,xs.min()-m),min(w,xs.max()+1+m),max(0,ys.min()-m),min(h,ys.max()+1+m); return x0/w,x1/w,1-y1/h,1-y0/h
+def stow(p,x):
+    """keep the calm linear picture (half floats, about 2 MB), so that brightness and mood can still be changed without taking the photograph again"""
+    import OpenEXR; t=f'{p}.{os.getpid()}'
+    with OpenEXR.File(dict(compression=OpenEXR.DWAB_COMPRESSION,type=OpenEXR.scanlineimage),dict(RGB=np.ascontiguousarray(np.clip(x,0,6e4).astype(np.float16)))) as f: f.write(t)
+    os.replace(t,p)
+def unstow(p):
+    import OpenEXR
+    with OpenEXR.File(p) as f: return np.maximum(f.channels()['RGB'].pixels.astype(np.float32),0)
+def regrade(name):
+    """develop the photographs of a shot once more with the present grade of the shot"""
+    g=find(name).grade; F=sorted(glob.glob(f'{OUT}/hi/{name}/*.exr')); t0=time.time(); [save(f[:-4]+'.jpg',tone(unstow(f),g),97) for f in F]; print(f'{name}: {len(F)} pictures developed again, {time.time()-t0:.0f} s',flush=True)
 def hi(name,part='0/1',W=1080,H=1920):
     """the film. The pose that the others resemble most becomes the plate; of all others only the moving part is photographed"""
     J=json.load(open(f'{OUT}/lo/{name}.json')); I,N=map(int,part.split('/')); s=setup(name,W,H,None,0 if N==1 else max(1,4//N)); d=f'{OUT}/hi/{name}'; os.makedirs(d,exist_ok=True); L={q:cv2.imread(f'{OUT}/lo/{name}/{q}.jpg') for q in set(J['keys'])}; order=[]; [order.append((i,q)) for i,q in enumerate(J['keys']) if q not in [x[1] for x in order]]; tmp=f'{CACHE}/hi{os.getpid()}'
@@ -193,7 +204,7 @@ def hi(name,part='0/1',W=1080,H=1920):
                 if Y>0: m[:e]*=r[:,None]
                 if Y+hh<H: m[-e:]*=r[::-1,None]
                 x=P.copy(); x[Y:Y+hh,X:X+ww]+=(y-x[Y:Y+hh,X:X+ww])*m[...,None]
-        save(f,tone(x,s.grade),97); done+=1
+        stow(f[:-4]+'.exr',x); save(f,tone(x,s.grade),97); done+=1
         if done%10==0: print(f'{name} {part}: {done} pictures, {(time.time()-t0)/done:.1f} s each',flush=True)
     [os.remove(q) for q in glob.glob(tmp+'*_*.exr')]; print(f'{name} {part}: ready, {done} new pictures of {len(order)}, {time.time()-t0:.0f} s',flush=True)
 if __name__=='__main__':
@@ -202,3 +213,4 @@ if __name__=='__main__':
     elif m=='sheet': sheet(n,[float(x) for x in sys.argv[3:]] or None)
     elif m=='lo': lo(n)
     elif m=='hi': hi(n,*(sys.argv[3:4]))
+    elif m=='regrade': regrade(n)

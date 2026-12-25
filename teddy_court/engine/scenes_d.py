@@ -71,7 +71,7 @@ class case(Shot):
         Q['duck'].look(turn=f(1.62,(0,0.),(.0,0.),(.17,60.),(.66,60.),(.84,-55.),(1.5,-55.)),up=5,tilt=0); Q['octopus'].look(turn=f(1.80,(0,0.),(.0,0.),(.2,-42.),(.75,-42.),(.95,46.)),up=0,tilt=f(1.80,(0,0.),(.0,0.),(.2,-8.),(.75,-8.),(.95,8.))); Q['robot'].look(turn=f(1.70,(0,0.),(.0,0.),(.25,-70.),(.6,-70.),(.85,75.),(1.35,75.),(1.6,0.)),up=0,tilt=0); Q['whale'].look(turn=f(1.92,(0,0.),(.0,0.),(.25,24.),(.8,24.),(1.05,-24.)),up=0,tilt=0)
 def child(pose='chin',**k):
     """the judge as she really is: a girl of seven with her father's coat, her mother's scarf over her head and a torch under her chin. The origin is .395 under her seat"""
-    from girl_body import girl; G=girl(lambda p:girl_head(p,flat=True),**k); G.take(pose); hold_torch(G,down=False); j=joint(name='bench'); solid('bench',sdf.rounded_box((.34,.19,.013),.006,(0,-.215,.6)),mat('wood','#4a3626',scale=2.,tone=.4),.006,j); solid('bench',sdf.rounded_box((.325,.010,.05),.005,(0,-.385,.54)),mat('wood','#4a3626',scale=2.,tone=.4),.005,j); G.around(('table',(-.34,-.405,.587),(.34,-.025,.613),.012)); return G
+    from girl_body import girl; G=girl(lambda p:girl_head(p,flat=True),**k); G.take(pose); hold_torch(G,down=False); j=joint(name='bench'); solid('bench',sdf.rounded_box((.34,.19,.013),.006,(0,-.215,.6)),mat('wood','#4a3626',scale=2.,tone=.4),.006,j); solid('bench',sdf.rounded_box((.325,.010,.16),.005,(0,-.385,.43)),mat('wood','#4a3626',scale=2.,tone=.4),.005,j); G.around(('table',(-.34,-.405,.587),(.34,-.025,.613),.012)); return G
 class whom(Shot):
     """for whom do you take the blame? (a) the long look (b) the light leaves the bear and climbs the tower (c) a small mouth"""
     grade=dict(exposure=.45,bloom=.18); cut=dict(vignette=.35,dust=.5)

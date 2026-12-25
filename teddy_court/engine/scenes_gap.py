@@ -7,7 +7,8 @@ class gap(Shot):
 class photo(Shot):
     """two pictures of pure white, then a photograph: nothing moves"""
     cut=dict(flash=[(0.,.085,.32)],zoom=(1.03,1.03,.5,.45),vignette=.5)
-    def build(s): from living import living,GRADE; s.grade=GRADE; s.V=living(); s.V.camera(s.cam)
+    from living import GRADE as grade
+    def build(s): from living import living; s.V=living(); s.V.camera(s.cam)
 class press(Shot):
     """in the dark next to the gap: a child, seen from behind, presses the ears of the rabbit over her own"""
     grade=dict(exposure=.55,bloom=.16); cut=dict(zoom=(1.,1.05,.5,.42),dust=.25,vignette=.3)

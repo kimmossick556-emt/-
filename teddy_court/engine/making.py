@@ -4,23 +4,26 @@
 import os,sys,re,numpy as np,cv2
 from PIL import Image,ImageDraw,ImageFont
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); OUT=ROOT+'/build/making'; os.makedirs(OUT,exist_ok=True); FT=lambda n,s:ImageFont.truetype(f'{HERE}/fonts/{n}.ttf',s); MONO='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'; PW,PH=560,996
-def wire(s,W,H,near=None):
-    """every edge of every sewn piece, seen through the camera of the shot; what is farther away is drawn fainter"""
-    import bpy; from bpy_extras.object_utils import world_to_camera_view as see
-    c=s.cam.o if hasattr(s.cam,'o') else bpy.context.scene.camera; im=np.zeros((H*2,W*2),np.float32); dg=bpy.context.evaluated_depsgraph_get(); M=np.array(c.matrix_world.inverted()); f=1/np.tan(c.data.angle/2); far=[]
+def wire(s,W,H):
+    """every edge of every sewn piece, seen through the camera of the shot: what lies in front is bright, what is hidden only shimmers through"""
+    import bpy,ctypes,quick; q=quick.Quick(); q.now=set(); quick._l=quick._l or quick._lib(); k=2; w,h=W*k,H*k; dg=bpy.context.evaluated_depsgraph_get(); cam=bpy.context.scene.camera; M=np.array(cam.matrix_world); eye=M[:3,3]; r,u,d=(M[:3,0],M[:3,1],-M[:3,2]); r,u,d=[v/np.linalg.norm(v) for v in (r,u,d)]; fo=w/2/np.tan(cam.data.angle_x/2) if cam.data.sensor_fit=='HORIZONTAL' else h/2/np.tan(cam.data.angle_y/2)
+    P=quick.f32([[*(r*fo+d*w/2),-(r*fo+d*w/2)@eye],[*(-u*fo+d*h/2),-(-u*fo+d*h/2)@eye],[*d,-d@eye]]); Z=np.zeros((h,w),np.float32); I=np.full((h,w),-1,np.int32); parts=[]; n=0
     for o in bpy.context.scene.objects:
-        if o.type!='MESH' or o.hide_render or not o.visible_camera or not o.visible_get(): continue
-        me=o.evaluated_get(dg).data; n=len(me.vertices); e=np.empty(len(me.edges)*2,np.int32)
-        if not n or not len(e): continue
-        V=np.empty(n*3,np.float32); me.vertices.foreach_get('co',V); me.edges.foreach_get('vertices',e); A=M@np.array(o.matrix_world); P=V.reshape(-1,3)@A[:3,:3].T+A[:3,3]; z=-P[:,2]; ok=z>.02; X=np.stack([(P[:,0]/np.maximum(z,.02)*f+1)*W,(1-P[:,1]/np.maximum(z,.02)*f*W/H)*H],1); e=e.reshape(-1,2); e=e[ok[e].all(1)]
+        if o.type!='MESH' or o.hide_render or not o.visible_camera or not len(o.data.polygons) or o.name.startswith('beam') or quick._tint((list(o.data.materials) or [None])[0])[2]!=0: continue
+        m=q._mesh(o,dg); A=np.array(o.matrix_world); X=quick.f32(m['X']@A[:3,:3].T+A[:3,3]); T=m['Tq']; quick._l.raster(quick._p(X),len(X),quick._p(T),len(T),quick._p(P),1,w,h,ctypes.c_float(.02),quick._p(Z),quick._p(I),n); n+=len(T); e=np.sort(np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]),1); parts.append((X,np.unique(e,axis=0)))
+    near=cv2.erode(Z,np.ones((5,5),np.uint8)); im=np.zeros((h,w),np.float32); ref=float(np.percentile(1/Z[Z>0],22)) if (Z>0).any() else 1.
+    for X,e in parts:
+        x=np.c_[X,np.ones(len(X))]@P.T; z=x[:,2]; ok=z>.03; p=x[:,:2]/np.maximum(z,.03)[:,None]; e=e[ok[e].all(1)]
         if not len(e): continue
-        q=X[e]; L=np.linalg.norm(q[:,0]-q[:,1],axis=1); inside=((q>-200)&(q<[W*2+200,H*2+200])).all((1,2)); q,L,d=q[inside],L[inside],z[e][inside].mean(1); keep=(L>1.2)&(L<W); q,L,d=q[keep],L[keep],d[keep]
-        if len(q)>26000: r=np.random.default_rng(3).permutation(len(q))[:26000]; q,L,d=q[r],L[r],d[r]
-        far.append((float(np.median(d)) if len(d) else 9.,q))
-    ref=near or min(d for d,q in far if len(q)>800)
-    for d,q in sorted(far,key=lambda x:-x[0]):
-        layer=np.zeros_like(im); cv2.polylines(layer,list((q*8).astype(np.int32)),False,1.,1,cv2.LINE_AA,3); im=np.maximum(im*.86 if d<ref*1.3 else im,layer*float(np.clip((ref/d)**1.5,.10,1.)))
-    im=cv2.resize(im,(W,H),interpolation=cv2.INTER_AREA); g=np.clip(im*1.7,0,1)[...,None]; return (np.float32([30,20,14])[None,None]*(1-g)+np.float32([188,238,255])[None,None]*g).astype(np.uint8)
+        L=np.linalg.norm(p[e[:,0]]-p[e[:,1]],axis=1); c=p[e].mean(1); i=(c[:,0]>=0)&(c[:,0]<w)&(c[:,1]>=0)&(c[:,1]<h)&(L>1.5)&(L<w*.6); e,c,L=e[i],c[i].astype(int),L[i]
+        if not len(e): continue
+        zz=z[e].mean(1); vis=1/zz>near[c[:,1],c[:,0]]*.985; g=np.clip((ref/zz)**2.2,.05,1.); dense=np.clip(L/9.,.30,1.)      # tight weave is drawn finer, otherwise it becomes a white patch
+        for on,f in ((~vis,.05),(vis,1.)):
+            E,G=e[on],g[on]*dense[on]*f; b=np.clip((G*8).astype(int),0,7)
+            for j in range(8):
+                m=b==j
+                if m.any() and (j or f==1.): layer=np.zeros_like(im); cv2.polylines(layer,list((p[E[m]]*8).astype(np.int32)),False,(j+.7)/8,1,cv2.LINE_AA,3); im=np.maximum(im,layer)
+    im=cv2.resize(im,(W,H),interpolation=cv2.INTER_AREA); g=np.clip(im*1.75,0,1)[...,None]; return (np.float32([32,20,13])[None,None]*(1-g)+np.float32([190,238,255])[None,None]*g).astype(np.uint8)
 def views(name,t):
     import shoot,quick
     s=shoot.setup(name,PW,PH,1,2); s.act(round(t*12)/12); shoot.ready(); cv2.imwrite(OUT+'/light.png',shoot.tone(quick.picture(PW,PH),s.grade)); cv2.imwrite(OUT+'/wire.png',wire(s,PW,PH)); print('views ready')

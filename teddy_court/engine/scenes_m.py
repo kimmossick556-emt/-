@@ -20,11 +20,11 @@ class morning(Shot):
         s.B=B=bear(loc=(0,d.y-.03,d.z),**FUR); B.pose(**SIT)
         s.G=G=girl(girl_head,loc=(0,s.seat.y,z-.395),coat=False,scarf=False); G.around(('floor',0.),('box',(-.40,.70,z-.30),(.40,1.33,z-.004),.05),('table',(d.x-.30,d.y-.19,d.z-.02),(d.x+.30,d.y+.19,d.z),.012)); G.head.hair(wild=1.); s.H=props.hammer(); s.girl(0.); G.settle()
         s.F=F=father(father_head,loc=(0,-.24,0)); s.K=props.sock('hat',parent=F.head.root); s.hat(); s.lie()
-        s.tag=care_label(SENTENCE,parent=s.K.root,h=15.,color='#120d0a'); s.tag.scale=(.185,)*3; s.tag.location=(.002,-.0755,.1155); s.tag.rotation_euler=(math.radians(-34),0,math.radians(3))
+        s.tag=care_label(SENTENCE,parent=s.K.root,h=15.,color='#120d0a'); s.tag.scale=(.185,)*3; b=next(o for o in s.tag.children_recursive if o.name.startswith('letters')).data.materials[0].node_tree.nodes['Principled BSDF'].inputs; b['Sheen Weight'].default_value=0.; b['Specular IOR Level'].default_value=.12; s.tag.location=(.002,-.0755,.1155); s.tag.rotation_euler=(math.radians(-34),0,math.radians(3))
         s.M_=M=mother(mother_head,loc=(.0,-1.34,0),rot=(0,0,180)); s.cup=mug(); s.mum()
         s.lamps=[(n,hidden(lamp(*a)),a[3]) for n,*a in ((('top',),'SPOT',(-.25,-.25,1.40),(.02,.32,.10),110.,'#fff0d6',.010,25,.05),(('wide',),'SPOT',(-.42,-.50,1.40),(.02,.92,1.27),46.,'#fff0d6',.02,21,.4),(('label',),'AREA',(-.35,.05,.75),(0,.44,.28),2.6,'#fff4e4',.12),
             (('mother',),'AREA',(.35,.10,.55),(0,-1.3,1.2),9.,'#ffe9cf',.5),(('mother',),'AREA',(-.75,-2.2,2.0),(0,-1.3,1.35),46.,'#fff0d6',.3),(('mother',),'AREA',(.9,-3.0,.5),(.1,-5.,1.4),130.,'#ffe6bd',.8),
-            (('girl',),'SPOT',(-.75,-.75,1.95),(.02,.92,1.36),75.,'#fff0d6',.02,16,.25),(('girl',),'AREA',(.45,-.1,1.15),(0,.95,1.36),2.2,'#d5e0fa',.4))]
+            (('girl',),'SPOT',(-.75,-.75,1.95),(.02,.92,1.36),120.,'#fff0d6',.02,16,.25),(('girl',),'AREA',(.45,-.1,1.15),(0,.95,1.36),2.2,'#d5e0fa',.4))]
         S.keep('tent'); S.use('tent')
     # ---- the people
     def lie(s,up=0.,head=12.,roll=0.):
@@ -50,13 +50,16 @@ class morning(Shot):
         bpy.context.view_layer.update(); s.cup.matrix_world=M.j['gripR'].matrix_world@Matrix.Rotation(math.radians(90),4,'X')@Matrix.Translation((.045,0,0))
     def light(s,now):
         """the sun is one lamp for the whole room; for the near pictures a gaffer helps with a warm patch, as on every film set"""
-        L=s.C.L; L['sun'][0].data.energy=L['sun'][1]*dict(squeak=.62,label=.60).get(now,1.)
+        L=s.C.L; L['sun'][0].data.energy=L['sun'][1]*dict(squeak=.70,label=.72).get(now,1.)
         for n,o,e in s.lamps: o.data.energy=e; o.hide_render=now not in n
     def act(s,t):
-        C=s.C; D=s.M['drop']; now=[n for n in ('wide','top','mother','girl','squeak','label') if t>=CUT.get(n,0)-.01][-1]; F,G,M=s.F,s.G,s.M_; look=s.cam.look; s.light(now)
+        C=s.C; D=s.M['drop']; now=[n for n in ('wide','top','mother','girl','squeak','label') if t>=CUT.get(n,0)-.01][-1]; F,G,M=s.F,s.G,s.M_; look=s.cam.look
         M.show(now=='mother'); [setattr(q,'hide_render',now!='mother') for q in [s.cup,*s.cup.children_recursive]]
-        (C.hide if now=='top' else C.show)('roof','rack'); C.tent.j.scale=C.rack.scale=(1.1,1,1.26) if now=='girl' else (1,1,1); s.H.squash(-1,0.)
+        (C.hide if now=='top' else C.show)('roof','rack'); C.tent.j.scale=C.rack.scale=(1.1,1,1.26) if now=='girl' else (1,1,1); s.H.squash(-1,0.); s.light(now)      # after C.show, which sets all lamps of the court again
         if now in('wide','top','mother','girl'): s.hat()
+        if now in('mother','girl'): s.lie(); F.head.face('M',lids=(.3,.3))      # whoever is not in the picture has a fixed pose too: the same time must always give the same stage
+        if now=='mother': s.girl(0.)
+        if now!='girl': G.head.face('M')
         if now=='wide':      # the bear speaks because she nods him. The feet in the foreground hear their name; the head tries, and falls back
             n=k(t,(0,-.2),(.75,-.2),(.92,-.9),(1.08,1.),(1.25,.2),(1.33,-.4),(1.50,1.1),(1.75,.1),(2.0,-.8),(2.25,1.2),(2.5,.1)); s.girl(0.,nod=on(n,6)); G.head.face('M',lids=(.05,.05) if not 1.9<=t<2.05 else (1,1),gaze=(0,-.7),brow=(.2,-.5))
             s.lie(head=k(t,(0,12.),(2.92,12.),(3.17,40.,'out'),(3.25,38.),(3.34,11.,'in'))); c=k(t,(0,0.),(1.58,0.),(1.75,1.,'over'),(1.92,1.),(2.08,0.)); F.pose(**{f'toe{i}R':(on(34*c,.2),0,0) for i in range(1,6)}); F.head.face('M',lids=(.45,.45) if t<2.9 else (.1,.25),brow=(.5,.5),gaze=(0,.8))
@@ -71,5 +74,5 @@ class morning(Shot):
             a=k(t,(8.83,52.),(8.92,60.),(9.0,46.),(9.085,14.),(9.16,0.),(9.26,0.),(9.34,9.),(9.42,14.)); v=k(t,(9.08,0.),(9.16,1.),(9.25,.8),(9.34,.1),(9.42,0.)); s.lie(); s.hat(flat=v); s.strike(a); s.H.squash(-1,v); sh=v>.3
             F.head.face('M',lids=(1,1) if sh else (-.15,-.15),gaze=(-.2,1.),brow=(-.6,-.3) if sh else (.6,.3),mood=-.2*v); look((-.02,-.20,.58),(-.02,.56,.22),25,4.,(0,.45,.22))
         else:      # the sentence. Nothing moves any more
-            s.hat(); s.lie(); s.strike(75.); F.head.face('M',lids=(.35,.35),gaze=(0,1.)); bpy.context.view_layer.update(); m=s.tag.matrix_world; c=m@Vector((0,0,0)); R=m.to_3x3().normalized(); n,u=R@Vector((0,-1,0)),R@Vector((0,0,1)); d=s.tag['w']*m.to_scale().x/.93/2/math.tan(math.radians(9)); s.cam.look(tuple(c+n*d-u*.0012),tuple(c-u*.0012),18,8.,tuple(c))
+            s.hat(); s.lie(); s.strike(75.); F.head.face('M',lids=(.35,.35),gaze=(0,1.)); bpy.context.view_layer.update(); m=s.tag.matrix_world; c=m@Vector((0,0,0)); R=m.to_3x3().normalized(); n,u=R@Vector((0,-1,0)),R@Vector((0,0,1)); d=s.tag['w']*m.to_scale().x/.93/2/math.tan(math.radians(9)); s.cam.look(tuple(c+n*d-u*.0012),tuple(c-u*.0012),18,22.,tuple(c))
             o=s.cam.o; Q=Matrix((R@Vector((1,0,0)),u,n)).transposed(); o.rotation_quaternion=Q.to_quaternion()@Quaternion((0,0,1),math.radians(1.5))      # square to the label, a breath of a tilt
