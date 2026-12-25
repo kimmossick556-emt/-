@@ -79,7 +79,7 @@ class whom(Shot):
         s.S=S=Sets(); world('#0a1022',.02); s.D=saur(loc=(-.45,.15,0),rot=(0,0,66)); s.b0=bear(rot=(0,0,180),**FUR); s.b0.pose(**{**STAND,**s.UP}); s.b0.root.location=(0,0,STANDZ+SAUCER); h=Vector((-.42,.13,.38))
         s.l0=hidden(lamp('AREA',(-.13,.02,.10),tuple(h),1.5,'#fff4e6',.14),lamp('SPOT',(.16,.30,1.0),tuple(h+Vector((0,0,.03))),46.,WHITE,.03,30,.6),lamp('AREA',(-.95,.30,.72),tuple(h),7.,'#a9bdff',.14),lamp('SPOT',(-.25,.80,1.2),(.03,0,.30),34.,WHITE,.03,20,.4)); S.keep('look')
         s.N=N=Night(.76,small=.52,slim=.84); N.C.hide('front'); bpy.context.view_layer.update(); N.bear.pose(**s.UP); s.B=N.bear; s.p=tuple(N.bear.root.location); s.top=N.C.seat.matrix_world.translation.z; s.J=J=judge(N,'stand',up=-.10,head=girl_head); J.pose(hips=(6,0,0),spine=(12,0,0),chest=(12,0,0),neck=(-2,0,0)); J.reach('L',(.36,-.40,.80),fingers=(.2,-1,-.05),palm=(-1,-.4,-.1),elbow=(1,.2,-.5),at='root'); J.sleeve('L',.55); J.reach('R',(-.30,-.30,.52),fingers=(-.3,-1,.0),palm=(-1,.2,-.1),elbow=(1,.2,-.4),at='root'); J.settle(); J.head.face('M',lids=(1,1)); N.behind(.82); S.keep('tower')
-        world('#0a1022',.02); s.G=G=child(); G.settle(); [setattr(o,'hide_render',True) for o in G.torch.root.children_recursive]; s.sc=G.g['scarf']['S'].all(); bpy.context.view_layer.update(); m=s.m=G.head.root.matrix_world@Vector((0,-.10,MOUTH)); s.disc=hidden(lamp('SPOT',tuple(m+Vector((.16,-.96,-.20))),tuple(m+Vector((0,0,s.DOWN))),13.,WHITE,.003,2*math.degrees(math.atan(s.DISC/1.0)),.05)); S.keep('mouth'); S.use('look')
+        world('#0a1022',.02); s.G=G=child(); G.settle(); [setattr(o,'hide_render',True) for o in G.torch.root.children_recursive]; s.sc=G.g['scarf']['S'].all(); bpy.context.view_layer.update(); m=s.m=G.head.root.matrix_world@Vector((0,-.10,MOUTH)); s.disc=hidden(lamp('SPOT',tuple(m+Vector((.03,-1.0,-.05))),tuple(m+Vector((0,0,s.DOWN))),13.,WHITE,.003,2*math.degrees(math.atan(s.DISC/1.0)),.05)); S.keep('mouth'); S.use('look')
     DISC,DOWN,SX,SY=.078,-.008,.68,-.055      # the disc of light on the mouth; the scarf is drawn closer round the face for this one picture
     UP=dict(armL=(-168,34,0),armR=(-168,-34,0),foreL=(-4,-14,0),foreR=(-4,14,0))
     def act(s,t):
@@ -89,7 +89,7 @@ class whom(Shot):
             if r>0: D.point('L',(-.10,.60,1.25),amount=r,curl=0.)
             s.b0.pose(head=(-16,0,18)); s.cam.look((.235,-.325,.315),(-.45,.15,.352),20,2.8,(-.36,.12,.40))
         elif t<s.M['mouth']-.01:
-            S.use('tower'); N=s.N; u=t-1.30; y=s.top; q=k(t,(1.30,0.),(1.42,0.),(1.95,1.,'io')); c=k(t,(1.95,0.),(2.25,.10,'in'),(2.83,.93,'lin'),(3.0,1.,'out')); p=(0,.015*.52+.50*q,.17*.52*(1-q)) if c<=0 else (0,.60+.10*c,(y+.235)*c)
+            S.use('tower'); N=s.N; u=t-1.30; y=s.top; q=k(t,(1.30,0.),(1.42,0.),(1.95,1.,'io')); c=k(t,(1.95,0.),(2.25,.10,'in'),(2.83,.93,'lin'),(3.0,1.,'out')); p=(0,.015*.52+.50*q,.17*.52*(1-q)) if c<=0 else (0,.60+.10*c,(y+.10)*c)
             H=N.hand; f=k(t,(1.42,0.),(2.2,1.)); hand=(H[0]*(1-f)-.18*f,H[1]*(1-f)-.95*f,H[2]*(1-f)+(p[2]+1.45-1.05*c)*f); N.beam(at=p,r=.205*.52*(1+.9*q),hand=hand,k=1.7,air=4.*max(0.,1-3*(t-1.38)) if t>1.38 else 4.)
             j=k(t,(2.02,0.),(2.10,.4),(2.18,1.,'out'),(2.30,0.,'in')); a=k(t,(2.02,0.),(2.10,0.),(2.30,1.,'lin')); s.B.root.location=(s.p[0],s.p[1]+.10*a,s.p[2]+.035*j-.0165*a); s.B.pose(head=(-10-12*q,0,0),**s.UP)
             s.cam.look((-.05*(1-c),-1.12-.25*c,.17+.75*y*c),(0,.10+.5*c,.33+(y+.10)*c),36-4*c,5.,(0,.6*q,.2+y*c))

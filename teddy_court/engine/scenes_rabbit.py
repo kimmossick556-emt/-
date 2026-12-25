@@ -41,7 +41,7 @@ class ears(Witness):
         s.do(b,up=on(up,2),eye=(0,k(t,(0,-.6),(3.3,-.3),(4.3,.25),(5.1,.1),(5.45,-.7))),lids=lids,brow=.8,say=('r1',v),sway=(0,on(sw,30)),shiver=sh,i=i//2)
         s.cam.look(s.p(-.01,.62,-.06+.19*u),s.p(0,.06,-.02+.205*u),20,5.6,s.p(0,.08,-.03+.2*u)); f=k(t,(0,.0),(1.5,.0),(2.7,1.)); s.back[0].data.energy,s.back[1].data.energy=1.7-1.35*f,1.2-.95*f; s.main.data.energy=26*f; s.fillo.data.energy=.55*f; s.r1.data.energy=3.2*f; s.r2.data.energy=2.2*f
 class climb(Witness):
-    """no ... the judge's ears. He looks higher and higher, step by step"""
+    """no ... the judge's ears. Before he says her name he looks higher and higher, step by step"""
     def build(s): super().build(); s.key()
     def act(s,t):
         i=int(round(t*12)); v=t-s.cue['r2']; side=k(t,(0,0.),(.5,0.),(.67,-15.),(.92,13.),(1.08,0.,'out')); up=k(t,(0,-24.),(1.0,-24.),(1.42,-22.),(1.58,-6.,'over'),(1.84,-6.),(2.0,15.,'over'),(3.2,15.),(3.4,20.),(3.9,19.)); eu=k(t,(0,-.6),(.45,-.6),(.6,-.1),(1.0,-.1),(1.1,.95,'snap'),(4.25,.95)); lids=k(t,(0,.55),(.45,.55),(.55,.72),(1.0,.72),(1.12,.95),(3.3,.95),(4.25,.95))

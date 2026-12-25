@@ -118,7 +118,7 @@ def gap(at=(0,0,0),fluffy=1.):
     G.leaf=box('leaf',-GAPW-.80,-GAPW,-.80,-.76,.006,2.35,dark); G.post=box('post',GAPW,GAPW+.085,-.83,-.70,0,2.5,dark); box('wall_dark',GAPW+.085,GAPW+1.2,-.80,-.74,0,2.6,mat('cloth','#39404f',scale=4.,bump=.1)); box('wall_dark2',-GAPW-1.8,-GAPW-.79,-.80,-.74,0,2.6,mat('cloth','#39404f',scale=4.,bump=.1)); mesh('sill',[(-GAPW,-.83,.001),(GAPW,-.83,.001),(GAPW,-.72,.001),(-GAPW,-.72,.001)],[(0,1,2,3)],dark)
     black=mat('cloth','#000000',bump=0.,sheen=0.,key='shade'); G.he=Shade('he',2.42,.62,black); G.she=Shade('she',2.26,.74,black); G.shine=Shine()
     G.lamp=lamp('SPOT',LAMP,(.10,WALL,1.15),205,'#e9eef2',.019,92,.55); G.key=lamp('SPOT',(-.66,-.60,.92),(0,.0,.30),58,'#eef2f6',.05,56,.5); G.floor=lamp('SPOT',(.22,1.45,2.35),(0,-1.0,0),190,'#e9eef2',.05,46,.4); G.night=lamp('AREA',(.5,-2.4,1.9),(0,-.8,.6),2.2,'#6f8ad8',1.2); [setattr(l,'visible_camera',False) for l in(G.lamp,G.key,G.floor,G.night)]
-    G.B=B=bear(rot=(0,0,0),color='#b3977f',light='#e2dccf'); B.pose(armL=(0,-12,0),armR=(0,12,0)); G.hat=sock('hat',parent=B.j['head']); G.fly=sock('flat'); G.fly.root.rotation_mode='XYZ'; G.on=None
+    G.B=B=bear(rot=(0,0,0),color='#a99684',light='#e0dbd1'); B.pose(armL=(0,-12,0),armR=(0,12,0)); G.hat=sock('hat',parent=B.j['head']); G.fly=sock('flat'); G.fly.root.rotation_mode='XYZ'; G.on=None
     sit=dict(legL=(-84,10,0),legR=(-84,-10,0),armL=(-14,-8,0),armR=(-14,8,0)); B.pose(**{k_:v for k_,v in sit.items() if k_ in B.j}); bpy.context.view_layer.update()
     def cap(on):
         if G.on!=on: G.hat.show(on); G.hat.tuck(B,on); G.on=on
@@ -151,7 +151,7 @@ def gap(at=(0,0,0),fluffy=1.):
         t=round(t*12)/12; a,b=key(HEP,t),key(SHP,t); shades(a,b,kinds=('open','open','down')); cap(True); G.shine.put(None); G.fly.show(False); B.pose(head=(7,0,2)); bpy.context.view_layer.update(); return G
     def apart():
         """back to back, far apart"""
-        A=dict(x=-.40,lean=4,spine=8,neck=14,head=18,jaw=0,R0=10,R1=18,R2=0,L0=6,L1=12,L2=0); C=dict(x=.42,lean=3,spine=6,neck=12,head=16,jaw=0,R0=52,R1=108,R2=0,L0=44,L1=100,L2=0); shades(A,C,face=(-1,1),kinds=('down','down','down')); cap(True); G.shine.put(None); G.fly.show(False); B.pose(head=(7,0,2)); bpy.context.view_layer.update(); return G
+        A=dict(x=-.35,lean=4,spine=8,neck=14,head=18,jaw=0,R0=10,R1=18,R2=0,L0=6,L1=12,L2=0); C=dict(x=.40,lean=3,spine=6,neck=12,head=16,jaw=0,R0=52,R1=108,R2=0,L0=44,L1=100,L2=0); shades(A,C,face=(-1,1),kinds=('down','down','down')); cap(True); G.shine.put(None); G.fly.show(False); B.pose(head=(7,0,2)); bpy.context.view_layer.update(); return G
     G.quarrel,G.apart,G.again=quarrel,apart,again
     def camera(cam,push=0.): cam.look((0,-1.80+.12*push,.40),(0,WALL,.512),35.5,4.5,(0,-.03,.2)); return cam
     def beside(cam,push=0.): x,y,z=CHILD; cam.look((x-.10,y-.95+.1*push,z+.02),(x-.080,y,z-.040),28,2.8,(x,y-.14,z)); return cam

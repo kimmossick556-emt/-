@@ -40,7 +40,7 @@ def cues():
     return o
 MIX=dict(p7=(2.45,3.35),j3=(.16,.17))      # here the mask falls: letter after letter turns into her handwriting (seconds inside the line)
 # ---- the shot `turn`: the sentence that hurt stands there once more, dull, with loose ends, like the wrong side of a seam. Piece by piece it is turned over together with the sock
-TURNED=('m2','f4'); FROM=1.30; ROWS=[[('“애만 아니었으면,','네가 있어서,',2.62)],[('벌써','아직,',4.62),(' 헤어졌어.”',' 같이 있는 거야.',5.46)]]; DULL=(176,166,150); GOLD=(255,221,138); YT=.775
+TURNED=('m2','f4'); FROM=1.30; ROWS=[[('“애만 아니었으면,','네가 있어서,',2.62)],[('벌써','아직,',4.62),(' 헤어졌어.”',' 같이 있는 거야.',5.46)]]; DULL=(176,166,150); GOLD=(255,221,138); YT=.7604
 @functools.lru_cache(64)
 def strip_(text,st,loose):
     """a piece of a row as a mask; the middle of the letters lies in the middle of the strip. loose: threads hang out of the letters"""
@@ -60,7 +60,7 @@ def strip_(text,st,loose):
     return m
 def turned(u):
     """the two rows of the shot `turn` at u seconds after its beginning -> [(mask, colour, x, y)] in pixels"""
-    out=[]; q=np.floor(u*12+1e-6)/12; lead=108
+    out=[]; q=np.floor(u*12+1e-6)/12; lead=104
     for r,row in enumerate(ROWS):
         P=[]
         for old,new,t0 in row:

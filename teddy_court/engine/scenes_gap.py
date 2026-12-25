@@ -1,7 +1,7 @@
 """scenes_gap.py - two pictures from the evening before: the shadows in the gap of the door, and the crime-scene photograph"""
 from shoot import *; from felt import *
 class gap(Shot):
-    grade=dict(exposure=.25,bloom=.14,only=(43,12,.45)); cut=dict(zoom=(1.,1.035,.5,.56),dust=.35)
+    grade=dict(exposure=.25,bloom=.14,only=(43,12,.75)); cut=dict(zoom=(1.,1.035,.5,.56),dust=.35)
     def build(s): from gap import gap as room; s.G=G=room(); G.camera(s.cam)
     def act(s,t): s.G.quarrel(t)
 class photo(Shot):
