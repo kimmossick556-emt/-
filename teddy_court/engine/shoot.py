@@ -180,6 +180,11 @@ def unstow(p):
 def regrade(name):
     """develop the photographs of a shot once more with the present grade of the shot"""
     g=find(name).grade; F=sorted(glob.glob(f'{OUT}/hi/{name}/*.exr')); t0=time.time(); [save(f[:-4]+'.jpg',tone(unstow(f),g),97) for f in F]; print(f'{name}: {len(F)} pictures developed again, {time.time()-t0:.0f} s',flush=True)
+def recut(name):
+    """the present cutting data of the shot (labels, zoom, shake ...) into the lists of pictures that exist already"""
+    for q in ('quick','lo'):
+        p=f'{OUT}/{q}/{name}.json'
+        if os.path.exists(p): J=json.load(open(p)); J['cut']=find(name).cut; json.dump(J,open(p,'w')); print(q,name,J['cut'])
 def hi(name,part='0/1',W=1080,H=1920):
     """the film. The pose that the others resemble most becomes the plate; of all others only the moving part is photographed"""
     J=json.load(open(f'{OUT}/lo/{name}.json')); I,N=map(int,part.split('/')); s=setup(name,W,H,None,0 if N==1 else max(1,4//N)); d=f'{OUT}/hi/{name}'; os.makedirs(d,exist_ok=True); L={q:cv2.imread(f'{OUT}/lo/{name}/{q}.jpg') for q in set(J['keys'])}; order=[]; [order.append((i,q)) for i,q in enumerate(J['keys']) if q not in [x[1] for x in order]]; tmp=f'{CACHE}/hi{os.getpid()}'
@@ -214,3 +219,4 @@ if __name__=='__main__':
     elif m=='lo': lo(n)
     elif m=='hi': hi(n,*(sys.argv[3:4]))
     elif m=='regrade': regrade(n)
+    elif m=='recut': [recut(q) for q in ([x for x,_,_ in timeline.TL] if n=='all' else [n])]

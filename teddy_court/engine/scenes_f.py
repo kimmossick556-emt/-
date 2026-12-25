@@ -28,7 +28,7 @@ class Home(Shot):
 class enter(Home):
     """seen from the floor, over the bear's shoulder, as in the first picture of the film. The blankets part like a curtain, a giant stands black in the light. He crawls in, is asked who he is, finds the empty place and takes it: a lawyer.
     She stands behind the camera: he looks up to her. (The block stands .1 nearer to the opening than usual, so that he has room before the lens)"""
-    grade=dict(exposure=.45,bloom=.2); HEAD=-8.; A=(.0,-.92); STOP=.40; k_room=1.8; LAMP=(-.02,-1.80,0.); cut=dict(vignette=.3,dust=.55); HER=(.0,1.05,.86); PLACE=(.17,-.13)
+    grade=dict(exposure=.45,bloom=.2); HEAD=-8.; A=(.0,-.92); STOP=.40; k_room=1.8; LAMP=(-.02,-1.80,0.); cut=dict(vignette=.3,dust=.55,labels=[dict(name='e4',t0=.15,t1=1.45,x=.20,y=.12,w=.22,rot=-4)]); HER=(.0,1.05,.86); PLACE=(.17,-.13)
     def build(s):
         super().build(); T=s.W; T.stool.scale=(1,1,1); T.saucer.location=(0,0,-9); T.C.hide('crate',solid=True)
         s.B=b=bear(loc=(-.185,.10,0),rot=(0,0,-10),**FUR); b.pose(**SUNK); s.D.root.location=(-.30,-1.10,0); s.D.root.rotation_euler=(0,0,math.pi-.2); s.block=Vector((*s.PLACE,0))
@@ -70,7 +70,7 @@ class order2(Home):
     CUT=2.17; SIDE=(-.415,-.01,-.02,100)      # where she stands for (b): beside the picture, only the arm reaches in
     def build(s):
         import props; from girl_body import girl; super().build(); s.F.root.location=(.21,-.42,0); s.D.root.location=(-.205,-.40,0); s.pair(); s.kg=hidden(lamp('AREA',(-.75,-.95,1.2),(0,0,.85),2.5,'#ffd2a0',.4))
-        s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,0,SAUCER)); G.around(('floor',0.)); G.take('give'); s.out(1.); G.settle(); s.p1=G.state(); G.reach('R',(-.05,-.51,.88),elbow=(.6,.1,-1),fingers=(0,-1,.4),palm=(0,-.3,-1),at='root'); s.p2=G.state(); s.out(0.); s.p0=G.state(); s.b=props.bag(drop=.035,with_peg=False)
+        s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,0,SAUCER)); G.satchel(props.backpack('worn')); G.around(('floor',0.)); G.take('give'); s.out(1.); G.settle(); s.p1=G.state(); G.reach('R',(-.05,-.51,.88),elbow=(.6,.1,-1),fingers=(0,-1,.4),palm=(0,-.3,-1),at='root'); s.p2=G.state(); s.out(0.); s.p0=G.state(); s.b=props.bag(drop=.035,with_peg=False)
     def out(s,h): G=s.G; G.reach('R',k(h,(0,(-.09,-.27,.62)),(1,(-.07,-.40,.86))),elbow=(1,.3,-.4),fingers=(0,-1,.05),palm=(0,0,-1),at='root'); G.hand('R','hold'); G.sleeve('R',.75)
     def act(s,t):
         G,F,M,T=s.G,s.F,s.D,s.W; a=t<s.CUT-.01; F.show(not a); M.show(not a); [setattr(l,'hide_render',a) for l in(s.key,s.edge,s.cold)]; s.kg.hide_render=not a; (T.C.hide if a else T.C.show)('front'); (T.C.show if a else T.C.hide)('tower','table','back','rack')
