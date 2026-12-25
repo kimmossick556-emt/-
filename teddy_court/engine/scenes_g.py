@@ -27,11 +27,11 @@ class turn(Home):
         T.C.hide('front'); (T.C.show if part in 'ac' else T.C.hide)('tower','table'); T.warm({'a':.20,'b':.12,'c':.40,'d':.12,'e':.30}[part]); T.fill({'a':.60,'b':.15,'c':.25,'d':.15,'e':.25}[part])
         getattr(s,'part_'+part)(t)
     def part_a(s,t):
-        G,F,M=s.G,s.F,s.D; w=on(k(t,(0,0.),(1.33,0.),(1.92,1.,'io')),6); F.root.location=(.325+.050*w,-.58,0); M.root.location=(-.315-.030*w,-.56,0); F.root.rotation_euler=(0,0,math.pi+.22); M.root.rotation_euler=(0,0,math.pi-.22); F.kneel(sit=.85,lean=8); M.kneel(sit=.70,lean=8)
+        G,F,M=s.G,s.F,s.D; back=on(k(t,(0,0.),(1.33,0.),(1.92,1.,'io')),6); F.root.location=(.325+.050*back,-.58,0); M.root.location=(-.315-.030*back,-.56,0); F.root.rotation_euler=(0,0,math.pi+.22); M.root.rotation_euler=(0,0,math.pi-.22); F.kneel(sit=.85,lean=8); M.kneel(sit=.70,lean=8)
         G.tween(s.p1,s.p2,on(k(t,(0,0.),(1.05,0.),(1.25,1.,'io')),6)) if t<1.6 else G.tween(s.p2,s.p3,on(k(t,(1.6,0.),(2.2,1.,'io')),6))
         bpy.context.view_layer.update(); b0=s.grip; d=k(t,(0,0.),(1.05,0.),(1.17,.022,'io'),(1.42,.026),(2.0,.34,'io')); b=b0+Vector((0,-.04*min(1,d/.03)-.13*max(0,d-.03)/.31,-d)); s.b.root.location=b; s.b.pose(swing=(on(k(t,(0,0.),(.42,0.),(.5,5.),(.67,-3.),(.83,0.)),1),0,0),hang=(0,0,0),spin=(0,0,180))
         h=k(t,(0,0.),(.17,0.),(.42,1.,'out')); w=(1-h); q=lambda g:F.here if g>0 else M.here
-        for P,sd,g in ((F,'R',1),(M,'L',-1)): P.grasp(sd,P.here(b+Vector((g*(.098+.09*w),-.012-.03*w,-.100-.12*w))),fingers=(g*.88,-.42,.20),thumb=(0,.1,1),kind='pinch' if h>.9 else 'relaxed',bow=(-g*.7,.1,-.7))      # the outer hands: they come out of the dark from left and right and take the bag at its edges
+        for P,sd,g in ((F,'R',1),(M,'L',-1)): P.grasp(sd,P.here(b+Vector((g*(.098+.09*w-.018*back),-.012-.03*w,-.100-.12*w))),fingers=(g*.88,-.42,.20),thumb=(0,.1,1),kind='pinch' if h>.9 else 'relaxed',bow=(-g*.7,.1,-.7))      # the outer hands: they come out of the dark from left and right and take the bag at its edges
         to=(b.x,b.y+.1,max(b.z-.15,.50)); F.look(F.here(to)); M.look(M.here(to)); F.head.face('M'); M.head.face('M'); F.head.glasses(6,.35)
         g=k(t,(0,(0.,-.35,0.)),(1.10,(0.,-.35,0.)),(1.25,(0.,-.75,0.)),(1.58,(0.,-.85,0.)),(1.67,(-.7,-.35,-9.)),(1.92,(-.7,-.35,-9.)),(2.0,(.7,-.35,9.)),(2.25,(.7,-.35,9.)),(2.34,(0.,-.9,0.)))      # after the bag; to her mother, to her father; down to their hands
         G.pose(neck=(-2.+4*(t>1.2),0,-3+on(g[2],1))); G.head.face('M',gaze=(on(g[0],8),on(g[1],8)),lids=(.12-.1*min(0,g[1]+.4),)*2,brow=(-.05,.30*(t>1.2)-.35*(t<=1.2)))

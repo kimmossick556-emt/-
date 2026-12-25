@@ -42,7 +42,7 @@ class lawyer(Shot):
         e={14:22.,15:14.}.get(i,0.); s.B.root.location=(0,0,STANDZ+SAUCER+{14:.012}.get(i,0.)); s.B.pose(head=q['h'],hips=q['b'],earL=(0,-e,0),earR=(0,e,0))
 class order(Shot):
     """the gallery whispers. TANG: from the judge's seat steeply down into the depth. The hammer is a toy: its bellows are flat, then they breathe in again"""
-    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=2.80,x=.5,y=.27,w=.80),dict(name='e1',t0=1.80,t1=2.80,x=.79,y=.463,w=.17,rot=-5)]); ROLL=62.
+    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=2.80,x=.5,y=.27,w=.80),dict(name='e1',t0=1.80,t1=2.80,x=.79,y=.463,w=.17,rot=-5)]); ROLL=80.
     def build(s):
         s.S=S=Sets(); s.N=N=Night(1); s.G=G=judge(N,'gavel',head=girl_head); G.settle(); s.p0=G.state(); d=N.C.desk.matrix_world.translation; s.d=d.copy(); s.hit(0.); bpy.context.view_layer.update(); N.hold(G,k=1.5,air=2.4); s.B=N.bear; s.B.pose(head=(-30,0,0)); H=[o for o in G.hammer.root.children_recursive if o.type!='EMPTY']; c=bpy.data.collections.new('hammer'); [c.objects.link(o) for o in H]
         s.hl=[lamp('AREA',(d.x+.10,d.y-.26,d.z+.10),(d.x-.12,d.y-.13,d.z+.05),.6,'#a9bdff',.10),lamp('AREA',(d.x-.05,d.y+.30,d.z+.62),(d.x-.12,d.y-.10,d.z+.05),.6,'#dfe6ff',.20)]

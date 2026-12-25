@@ -2,13 +2,14 @@
 from stage import *
 from scenes_d import child,under,hidden
 SUNK=dict(legL=(4,0,6),legR=(-2,0,-9),armL=(-6,-10,0),armR=(-14,16,0),foreL=(-24,14,0),foreR=(-14,-10,0),head=(26,9,5),lidL=(-38,14,0),lidR=(-38,-14,0))      # only a toy: he sits where he was put, the head has sunk
+RABBIT=(.495,.196,.18)      # so near to the front edge of his crate that both shins hang before the boards
 BESIDE=(-.285,.135,.0,-8)      # where she puts him after the verdict: next to the saucer, looking the same way as she (x,y,z,turn)
 def dolls(T,gallery_=True):
     """the court as it is: toys that somebody has leaned here and there. returns dict(dino,rabbit,duck,octopus,whale,robot,bear)"""
     from dino import dino; from rabbit import rabbit; import props; Q={}
     Q['bear']=b=bear(rot=(0,0,176),**FUR); b.pose(**SUNK); b.root.location=(0,0,SAUCER)
     Q['dino']=d=dino(loc=(-.49,.12,0),rot=(0,0,75)); d.pose(jaw=(9,0,0),spine=(3,0,0)); d.face(lids=.35,frown=.2)
-    Q['rabbit']=r=rabbit(loc=(.52,.235,.18),rot=(0,0,-34)); r.limp('sit',edge=True)
+    Q['rabbit']=r=rabbit(loc=RABBIT,rot=(0,0,-34)); r.limp('sit',edge=True)
     if gallery_:
         Q['duck']=q=props.duck(loc=(-.60,-.20,.039),rot=(0,0,60)); q.dead(1)
         Q['octopus']=q=props.octopus(loc=(-.845,-.245,.112),rot=(0,0,72)); q.dead(-1)
@@ -25,12 +26,12 @@ def her(pose='together',loc=(0,0,0),pack=False,**k):
     if pack: G.satchel(props.backpack('worn'))
     G.take(pose); return G
 class open(Shot):
-    """she lets go of the torch. It rolls and shows what the court is made of"""
-    grade=dict(exposure=.55,bloom=.16); cut=dict(vignette=.3,labels=[dict(name='e3',t0=.60,t1=1.62,x=.50,y=.155,w=.22,rot=-3)])
+    """she lets go of the torch. It lands on the quilts before her and points up: on the blankets behind her stands the giant judge of the first picture. It rolls toward us, and in seven poses the giant shrinks to a child, the court to a tent of blankets.
+    Where it comes to rest its light finds the dinosaur; at 3.35 he tips over in it, stiff"""
+    grade=dict(exposure=.75,bloom=.16); cut=dict(vignette=.3,shake=[(1.05,5,.16)],labels=[dict(name='e3',t0=.50,t1=1.08,x=.50,y=.155,w=.22,rot=-3)])
     def build(s):
         s.S=S=Sets(); world('#0a1022',.02); s.G=G=child(); G.settle(); s.p0=G.state(); G.take('me'); G.reach('R',(-.196,-.075,.985),elbow=(1,-.5,.1),fingers=(-.06,-.05,1),palm=(0,-1,0),at='root'); G.hand('L','hold'); s.p1=G.state(); G.set(s.p0); G.hand('R','relaxed'); s.lm=under(G); G.set(s.p1); G.hand('R','flat'); s.e0=[l.data.energy for l in s.lm]; bpy.context.view_layer.update(); s.m0=G.torch.root.matrix_world.copy(); s.a0=[l.matrix_world.copy() for l in s.lm[:2]]; S.keep('hand')
-        s.t=T=Tent(); T.C.hide('front'); s.Q=dolls(T); s.K=K=small(T); s.up=K.state(); K.reach('R',(-.115,-.235,.646),fingers=(-.5,-1,-.06),palm=(0,0,-1),elbow=(1,.3,-.4),at='root'); K.hand('R','relaxed'); s.dn=K.state(); K.set(s.up); K.head.face('M',lids=(.05,.05)); bpy.context.view_layer.update(); h=K.head.root.matrix_world.translation+Vector((0,0,.06)); s.kl=hidden(lamp('SPOT',(-.55,-.85,1.10),tuple(h),36.,'#dfe8ff',.12,22,.9),lamp('AREA',(.55,.55,1.45),tuple(h),5.,'#8fa8ff',.25)); S.keep('tent'); S.use('hand')
-    STOPS=((13,.95),(17,1.),(21,1.),(25,1.))      # first pose of every glimpse
+        s.t=T=Tent(); T.C.hide('front'); T.C.L['moon'][1]=6.; s.Q=dolls(T); s.K=K=small(T); s.up=K.state(); K.reach('R',(-.115,-.235,.646),fingers=(-.5,-1,-.06),palm=(0,0,-1),elbow=(1,.3,-.4),at='root'); K.hand('R','relaxed'); s.dn=K.state(); K.set(s.up); K.head.face('M',lids=(.05,.05)); bpy.context.view_layer.update(); h=K.head.root.matrix_world.translation+Vector((0,0,.06)); s.kl=hidden(lamp('SPOT',(-.35,-.70,.80),tuple(h),30.,'#e6edff',.12,18,.9),lamp('AREA',(.55,.55,1.45),tuple(h),5.,'#8fa8ff',.25)); s.ke=[l.data.energy for l in s.kl]; s.solid=[q for n in ('bear','duck','octopus','whale','robot','dino','rabbit') for q in s.Q[n].root.children_recursive if q.type in ('MESH','CURVES')]; S.keep('tent'); S.use('hand')
     def act(s,t):
         i=int(round(t*12)); S=s.S; G=s.G
         if i<13:
@@ -40,18 +41,18 @@ class open(Shot):
             on_=[1,1,1,1,1,1,.8,.35][i] if i<8 else 0.
             for l,e in zip(s.lm,s.e0): l.data.energy=e*on_*(1 if i<7 else .5); l.hide_render=on_<=0
             S_=on_>0; G.root.hide_render=False; world('#0a1022',.02 if S_ else 0.); G.torch.on(S_); return
-        S.use('tent'); T=s.t; K=s.K
-        for l in s.kl: l.hide_render=i<31
-        if i<31: s.glimpse(i); return
-        u=t-31/12; q=k(u,(0,1.),(.25,-.62,'io'),(.5,.34,'io'),(.67,-.12),(.83,0.)); T.fill(1.5); p,to=T.REST; T.lay((p[0]+.05*q,p[1]+.02*q,p[2]),(to[0]+.30*q,to[1],to[2]+.03*q),roll=40*q)
-        d=k(t,(3.08,0.),(3.75,1.,'io')); K.tween(s.up,s.dn,round(d*6)/6); K.hand('R','flat' if d<.4 else 'relaxed'); z=on(k(t,(4.08,0.),(4.25,1.,'over')),2); K.pose(neck=(8*d+6*z,0,-26*z)); K.head.face('M',lids=(.05+.1*z,.05+.1*z),gaze=(-.5*z,-.5*d))
-        f=k(t,(3.40,0.),(3.92,1.,'in'),(4.0,.985),(4.08,1.)); s.Q['dino'].fall(f,to=1,loc=(-.49,.12,0),turn=75); s.cam.look((.10,-2.35,.50),(0,.3,.60),35,8.,(0,.4,.6))
-    def glimpse(s,i):
-        T=s.t; T.fill(.10); n=max(j for j,(a,_) in enumerate(s.STOPS) if a<=i); u=(i-s.STOPS[n][0])/3.; r=lambda a,b:tuple(x+(y-x)*u for x,y in zip(a,b)); k_=(.7,1.,1.,.5)[min(3,int(u*3+.1))] if n<3 else 1.
-        if n==0: T.lay(r((-.28,.30,.78),(-.22,.26,.60)),r((-.05,.68,.62),(.16,.68,.40)),k_*.6); s.cam.look((.0,-.15,.56),(.0,.68,.50),27,4.,(0,.67,.5))
-        elif n==1: T.lay(r((.30,.02,.03),(.36,-.04,.03)),r((.60,.62,.16),(.80,.62,.40)),k_); s.cam.look((.36,-.42,.17),(.70,.62,.36),32,4.,(.72,.5,.3))
-        elif n==2: T.lay(r((-.10,.0,.03),(-.12,-.05,.03)),r((-.95,.75,.85),(-.95,.25,1.0)),k_*1.4); s.cam.look((-.20,-.35,.42),(-.95,.45,.93),30,5.,(-.95,.45,.93))
-        else: u=(i-25)/5; T.lay(r((.10,-.42,.03),(.0,-.44,.03)),r((.75,-.10,.18),(.45,.25,.22)),1.); s.cam.look((.12,-.75,.20),(.62,.05,.22),32,4.,(.62,.0,.2))
+        S.use('tent'); T=s.t; K=s.K; C=T.C
+        # u: 0 the torch lies before her .. 1 it lies where it stays; big: how much bigger than life the tent still is
+        u=k(i,(15,0.),(17,.16,'lin'),(21,.80,'lin'),(23,1.,'out')); big=1+.62*k(i,(15,1.),(17,.80,'lin'),(21,.10,'lin'),(22,0.,'lin')); C.tent.j.scale=C.rack.scale=(big,)*3
+        p=Vector(k(u,(0,(.02,.24,.05)),(.35,(-.07,.10,.03)),(1,s.LIES[0]),ease='lin')); back=k(i,(22,0.),(24,.030,'out'),(26,0.)); p.y-=back; T.lay(p,s.LIES[1],1.15*(.6 if i==13 else 1.),roll=-620*u)      # where one sees it
+        lit=u>=.98; o=C.L['torch'][0]
+        if not lit: o.location=Vector((0,.36,.70)).lerp(p,u); aim(o,tuple(Vector((0,1.12,1.52)).lerp(Vector((-.25,.8,.55)),max(0.,(u-.45)/.55)))); o.data.spot_size=math.radians(100-38*u); C.L['torch'][1]=(24-6*u)*(.55 if i==13 else 1.)      # what it does: from low before her
+        for n in ('tower','table','crate'): [setattr(q,'visible_shadow',lit) for o_ in C.part[n] for q in (o_,*o_.children_recursive)]
+        [setattr(q,'visible_shadow',lit) for q in s.solid]; C._update(); T.fill(.12+.95*k(i,(17,0.),(24,1.)))
+        for l,e in zip(s.kl,s.ke): l.data.energy=e*k(i,(18,0.),(24,1.)); l.hide_render=i<=18
+        d=k(t,(2.50,0.),(3.00,1.,'io')); K.tween(s.up,s.dn,round(d*6)/6); K.hand('R','flat' if d<.4 else 'relaxed'); z=on(k(t,(4.08,0.),(4.25,1.,'over')),2); K.pose(neck=(8*d+6*z,0,-26*z)); K.head.face('M',lids=(.05+.1*z,.05+.1*z),gaze=(-.5*z,-.5*d))
+        f=k(t,(3.33,0.),(3.92,1.,'in'),(4.0,.985),(4.08,1.)); s.Q['dino'].fall(f,to=1,loc=(-.49,.12,0),turn=62); s.cam.look((.0,-2.35,.50),(0,.3,.64),34,8.,(0,.4,.6))
+    LIES=((-.12,-.44,.0278),(-.47,.16,.21))      # where the torch comes to rest: the dinosaur stands in its light
 class free(Shot):
     """not guilty. She sits the accused beside the empty plate, lifts his chin so that he hears it; when she lets go, the head sinks: he nods"""
     grade=dict(exposure=.60,bloom=.14); cut=dict(vignette=.3)
