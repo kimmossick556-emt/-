@@ -191,22 +191,25 @@ def simulate(steps=150,parts='ab',settle=1800,say=print):
     return {k:v.reshape(M,N,3).astype(np.float32) for k,v in sorted(out.items())}
 
 # ================= what one sees =================
-RIGHT=mix(MUSTARD,'#ffc832',.42); WRONG=mix(MUSTARD,'#76532a',.50); DYE=.46      # the right side has kept its colour, the wrong side is dull and felted; heel and toe are knitted from a darker yarn
+from scipy.spatial import cKDTree
+RIGHT=mix(MUSTARD,'#ffc832',.42); WRONG=mix(MUSTARD,'#72552f',.60); DYE=.46      # the right side has kept its colour, the wrong side is dull and felted; heel and toe are knitted from a darker yarn
+DOT='#fff0cc'      # the pattern: cream dots, knitted in, that only the right side shows; the loose pale threads of the wrong side are the back of it
 class Rig:
     """the least that parents_body.Soft needs to know of a body: one joint"""
     def __init__(s,parent=None,name='turn'): s.root=joint(parent,name=name); s.soft=[]; s.fibres=0; s.name=name
     def fk(s,_): return dict(a=np.eye(4))
-def two_tone(right,wrong,vary=.24,trans=.14):
-    """yarn that is seen from both sides: the point attribute 'side' tells which (0 the wrong side, 1 the right side)"""
-    k=('twotone',lin(right),lin(wrong),vary,trans)
+def two_tone(right,wrong,vary=.24,trans=.14,dot=None):
+    """yarn that is seen from both sides: the point attribute 'side' tells which (0 the wrong side, 1 the right side). dot: colour of the stitches whose attribute 'dot' is 1, on the right side only"""
+    k=('twotone',lin(right),lin(wrong),vary,trans,lin(dot) if dot else 0)
     if k not in felt._M:
         m=bpy.data.materials.new('twotone'); m.use_nodes=True; n=m.node_tree.nodes; l=m.node_tree.links; n.clear(); a=n.new('ShaderNodeAttribute'); a.attribute_name='side'; x=n.new('ShaderNodeMix'); x.data_type='RGBA'; l.new(a.outputs['Fac'],x.inputs['Factor']); x.inputs[6].default_value=(*lin(wrong),1); x.inputs[7].default_value=(*lin(right),1)
+        if dot: b=n.new('ShaderNodeAttribute'); b.attribute_name='dot'; z=n.new('ShaderNodeMix'); z.data_type='RGBA'; l.new(b.outputs['Fac'],z.inputs['Factor']); z.inputs[6].default_value=(*lin(right),1); z.inputs[7].default_value=(*lin(dot),1); l.new(z.outputs[2],x.inputs[7])
         h=n.new('ShaderNodeHairInfo'); q=n.new('ShaderNodeMath'); q.operation='MULTIPLY_ADD'; l.new(h.outputs['Random'],q.inputs[0]); q.inputs[1].default_value=vary; q.inputs[2].default_value=1-vary*.5; v=n.new('ShaderNodeVectorMath'); v.operation='SCALE'; l.new(x.outputs[2],v.inputs[0]); l.new(q.outputs[0],v.inputs['Scale'])
         d=n.new('ShaderNodeBsdfDiffuse'); t=n.new('ShaderNodeBsdfTranslucent'); s=n.new('ShaderNodeMixShader'); s.inputs[0].default_value=trans; o=n.new('ShaderNodeOutputMaterial'); l.new(v.outputs[0],d.inputs[0]); l.new(v.outputs[0],t.inputs[0]); l.new(d.outputs[0],s.inputs[1]); l.new(t.outputs[0],s.inputs[2]); l.new(s.outputs[0],o.inputs[0]); felt._M[k]=m
     return felt._M[k]
 class Knit:
     """the sock itself: every stitch is a loop of real yarn, so the V of the right side and the ripples of the wrong side are the two sides of the same thread. lay(X): the poses of simulate()"""
-    H=.0041; YR=.00128; NST=52; CUFF=.034
+    H=.0041; YR=.00128; NST=52; CUFF=.034; PHASE=.25; LEG=((0,12),(1,18)); FOOT=((0,4),(1,10),(2,16),(3,22))      # the rows of dots: (shifted or not, between which rows of stitches their middle lies)
     def __init__(s,parent=None,fuzz=1.):
         s.P=P=Rig(parent,'sock'); R,h0,h1=pattern(); M,N=R.shape[:2]; s.MN=M,N; S=Sew(); ids=S.points(R); gu=np.linalg.norm(R[0]-np.roll(R[0],-1,0),axis=1).mean(); gv=np.r_[0,np.cumsum(np.linalg.norm(np.diff(R,axis=0),axis=2).mean(1))]; S.grid('sock',np.c_[ids,ids[:,:1]],np.arange(N+1)*gu,-gv[:,None],flip=False); X,F,U,_=S.done()
         c=s.c=Soft(P,'sock',X,F,U,{'a':1.}); c.patch=S.patch
@@ -214,14 +217,26 @@ class Knit:
         c.skin(fabric('wool',mix(MUSTARD,'#4a2c05',.66),scale=12.),.0026); s.knit(R,h0,h1); s.extras(R,h0,h1,fuzz)
     def yarn(s,runs,right,wrong,r,name,ply=3):
         """like Soft.yarn, but the yarn knows on which side of the cloth it runs"""
-        c=s.c; o=c.yarn(runs,r,two_tone(right,wrong),ply=ply,turn=6.2,name=name,piece='sock'); h=np.concatenate([np.broadcast_to(np.asarray(q[2],float),(len(q[0]),)) for q in runs]); a=o.data.attributes.new('side','FLOAT','POINT'); a.data.foreach_set('value',np.tile(np.clip(.5+h/.0012,0,1),ply).astype(np.float32)); return o
+        c=s.c; dot=len(runs[0])>3; o=c.yarn([q[:3] for q in runs],r,two_tone(right,wrong,dot=DOT if dot else None),ply=ply,turn=6.2,name=name,piece='sock')
+        if dot: a=o.data.attributes.new('dot','FLOAT','POINT'); a.data.foreach_set('value',np.tile(np.concatenate([q[3] for q in runs]),ply).astype(np.float32))
+        h=np.concatenate([np.broadcast_to(np.asarray(q[2],float),(len(q[0]),)) for q in runs]); a=o.data.attributes.new('side','FLOAT','POINT'); a.data.foreach_set('value',np.tile(np.clip(.5+h/.0012,0,1),ply).astype(np.float32)); return o
     def knit(s,R,h0,h1):
         c=s.c; M,N=s.MN; H,yr,Nst=s.H,s.YR,s.NST; n=M; L=np.linalg.norm(np.diff(R[:,np.r_[0:N,0]],axis=0),axis=2); m=10; T=np.arange(Nst*m+1)/m; col=T/Nst*N; J=np.arange(N+1); u=np.arange(len(T)); A,B=[],[]
         def row(i,w=None,sp_=None,rib=0.):
             t=T if w is None else w; x,y,z=_loops(t,.21,.84); i=np.broadcast_to(i,t.shape); co=t/Nst*N; sp_=np.interp(co,J,L[min(int(i.mean()),n-2)]) if sp_ is None else sp_; g=np.where(np.floor(t)%4<2,1,-1)*rib; return np.clip(i+y*H/np.maximum(sp_,.0008)*(1+.10*np.sin(t*2.3+i)),0,n-1.001),(co+x*N/Nst)%N,-yr*.92*z*(1-rib+rib*g)+g*yr*.80      # g: two stitches right, two stitches wrong
+        mid=lambda p:[round((a+.5*p+s.PHASE)*Nst/7)%Nst for a in range(7)]
+        def dots(q,w):
+            """which stitches of row w (counted from the ribs, or from the heel) are cream. Dots of 4 x 4 stitches without their corners, seven round the sock, every other row of dots shifted by half; none in the ribs, the heel, the toe"""
+            g=np.floor(T+1e-6)%Nst; y=np.zeros(len(T))
+            for p,v in q:
+                if abs(w-v)<2:
+                    for z in mid(p): y=np.maximum(y,np.abs((g+.5-z+Nst/2)%Nst-Nst/2)<(2 if abs(w-v)<1 else 1))
+            return y
         way=np.r_[0,np.cumsum(L.mean(1))]; at=lambda l:np.interp(l,way,np.arange(n)); l0,l1,l2,l3=.0022,way[h0]-H*.5,way[h1]+H*.5,way[-1]-.0024; f0=len(np.arange(l0,s.CUFF,H))
-        for l in np.linspace(l0,l1,int(round((l1-l0)/H))+1): A.append(row(at(l),rib=float(l<s.CUFF)))
-        for l in np.linspace(l2,l3,int(round((l3-l2)/H))+1): (A if l<l3-.040 else B).append(row(at(l)))
+        for l in np.linspace(l0,l1,int(round((l1-l0)/H))+1): A.append((*row(at(l),rib=float(l<s.CUFF)),dots(s.LEG,len(A)+.5)))
+        nl=len(A)
+        for l in np.linspace(l2,l3,int(round((l3-l2)/H))+1): A.append((*row(at(l)),dots(s.FOOT,len(A)-nl+.5))) if l<l3-.040 else B.append(row(at(l)))
+        s.where=[(at(np.linspace(l0,l1,round((l1-l0)/H)+1)[v-1:v+1].mean() if q is s.LEG else l2+(v-.5)*H),z/Nst*N) for q in (s.LEG,s.FOOT) for p,v in q for z in mid(p)]      # row and column of the middle of every dot
         ia,ib=h0,h1; cum=np.vstack([np.zeros(N+1),np.cumsum(L[ia:ib],0)]); ci=np.stack([np.interp(col,J,g) for g in cum]); tot=ci[-1]      # the turned heel: rows that meet along a slanting line
         def place(want): g=np.clip((ci<=want).sum(0)-1,0,len(cum)-2); return ia+g+np.clip((want-ci[g,u])/(ci[g+1,u]-ci[g,u]+1e-9),0,1),(ci[g+1,u]-ci[g,u])
         for b in range(60):
@@ -230,7 +245,7 @@ class Knit:
             for want in (D,tot-D):
                 pos,sp_=place(want); e=np.flatnonzero(np.diff(np.r_[False,ok,False].astype(int)))
                 for a0,a1 in zip(e[::2],e[1::2]):
-                    if a1-a0>m: k_=np.linspace(a0,a1-1,len(T)); (B if b>2 else A).append(row(np.interp(k_,u,pos),np.interp(k_,u,T),np.interp(k_,u,sp_)))      # every row has the same number of points: then quick.py draws it
+                    if a1-a0>m: k_=np.linspace(a0,a1-1,len(T)); (B if b>2 else A).append((*row(np.interp(k_,u,pos),np.interp(k_,u,T),np.interp(k_,u,sp_)),*([] if b>2 else [np.zeros(len(T))])))      # every row has the same number of points: then quick.py draws it
         d='#6b3f06'; s.yarn(A,RIGHT,WRONG,yr,'knit'); s.yarn(B,mix(RIGHT,d,DYE*.9),mix(WRONG,d,DYE),yr,'knit2'); s.heel=place(tot/2)[0],tot,col; s.stitches=sum(len(r[0]) for r in A+B)//m
     def extras(s,R,h0,h1,fuzz):
         """the wrong side has a thick seam across the toe and loose ends; both sides have a halo of fine wool, the wrong side more of it"""
@@ -240,14 +255,15 @@ class Knit:
         for w in np.flatnonzero(tot>5*s.H)[::12]:
             for g in (-1,1): t=np.linspace(-1,1,5); O.append((pos[w]+t*.55*q.uniform(.8,1.2),(col[w]+g*t*.62)%N,-.0030-.0008*(1-t*t)))
         s.yarn(O,mix(RIGHT,'#fff0c8',.1),mix(WRONG,'#fff0c8',.22),.0010,'seam',ply=2)
-        for nm,g,k,co,L,sp_ in (('halo',1,11000,mix(RIGHT,'#fff0c0',.10),.0030,1.),('halo2',-1,16000,mix(WRONG,'#fff0c0',.16),.0046,1.1)): c.fuzz(int(k*fuzz),L,.00009,co,7+g,h=g*.0022,lift=.75*g,spread=sp_,curl=1.2,vary=.3,trans=.2,name=nm)
+        C=np.array([(lambda a,b:(R[int(a),int(b)%N]*(1-a%1)+R[int(a)+1,int(b)%N]*(a%1)))(i,j) for i,j in s.where]); near=lambda P:cKDTree(C).query(P)[0]<.0088; c.fuzz(int(1500*fuzz),.0030,.00009,mix(DOT,'#ffffff',.1),18,h=.0022,lift=.75,curl=1.2,spread=1.,vary=.2,trans=.2,keep=near,name='halodots')
+        for nm,g,k,co,L,sp_ in (('halo',1,11000,mix(RIGHT,'#fff0c0',.10),.0030,1.),('halo2',-1,16000,mix(WRONG,'#fff0c0',.16),.0046,1.1)): c.fuzz(int(k*fuzz),L,.00009,co,7+g,h=g*.0022,lift=.75*g,spread=sp_,curl=1.2,vary=.3,trans=.2,name=nm,keep=(lambda P:~near(P)) if g>0 else None)
         # ends of yarn that were never sewn in: they disappear inside while the sock is turned
         s.end=np.array([[8.,N*.86],[17.,N*.66],[30.,N*.80],[46.,N*.70],[60.,N*.83],[69.,N*.70]]); f,st=c.on_grid('sock',s.end[:,0],s.end[:,1]); s.er=Ride(c,f,st); s.el=np.array([.030,.046,.026,.040,.052,.034]); s.eq=q.normal(size=(6,3)); s.show=np.ones(6); k=22
         class Hang:
             @staticmethod
             def at(c):
                 O,T,B_,Nn=s.er.frame(c); t=np.linspace(0,1,k); out=-Nn*.05+T*.8*np.sign(s.eq[:,:1])+B_*.25; D=out[:,None]*((1-t)**3*1.1+.01)[None,:,None]+(np.array([0,0,-1.])+s.eq*np.array([.28,.10,.2]))[:,None]*(t*1.4+.03)[None,:,None]; D/=np.linalg.norm(D,axis=2)[...,None]; P=O[:,None]-Nn[:,None]*.0032+np.cumsum(D,1)*(s.el*s.show/k)[:,None,None]; x=np.cross(D,[.31,.2,.93]); x/=np.linalg.norm(x,axis=2)[...,None]; y=np.cross(D,x); w=t*s.el[:,None]/.0080*2*np.pi+s.eq[:,:1]; am=.0013*np.minimum(1,t*4)*s.show[:,None]; P=P+x*(am*np.cos(w))[...,None]+y*(am*np.sin(w))[...,None]; return PB._ply(P.reshape(-1,3),[k]*6,np.tile([.31,.2,.93],(6*k,1)),.0011*float(1),3,6.5)
-        c.hairs(Hang,.0011*.54,k,fibre(mix(WRONG,'#fff0c0',.10),.2,.15),'ends')
+        c.hairs(Hang,.0011*.54,k,fibre(mix(WRONG,DOT,.65),.2,.15),'ends')
     def lay(s,X,shift=(0,0,0),done=False):
         """X: rows x columns x 3. A loose end is drawn in while the edge of the cuff comes over it; done: the right side is outside, all ends are inside"""
         a=slice(int(s.MN[1]*.62),int(s.MN[1]*.88)); z=X[s.end[:,0].astype(int)][:,a,2].mean(1); s.show=np.clip((z-X[0,a,2].mean()-.008)/.035,0.,1.)*(0. if done else 1.)*(s.end[:,0]>12); c=s.c; c.x=np.asarray(X,float).reshape(-1,3)+shift; c.fine(); c.redress()

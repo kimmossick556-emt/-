@@ -611,11 +611,12 @@ class Rabbit(Puppet):
                 mat('wool','#54282a',scale=30.),head))
         s.liplow=s.add('lip_low',mesh('lip_low',*yarns(s.lipP[None],.00062,(0,1,.2),seg=6),lip,head))
         X,Z=np.linspace(-.014,.014,15),np.linspace(.0165,.0365,21); s.lipy=np.array([s.front(X,np.full(15,k))[0][:,1] for k in Z],np.float32); s.mouth(0)
+    tall=1.      # height of the open mouth; the witness speaks with 1.5, so that a phone shows it
     lipz=staticmethod(lambda x:.0342-.0050*np.sin(np.minimum(np.abs(x)/.0118,1)*np.pi/2)**1.3+.0012*np.abs(x/.0118)**6)
     def mouth(s,k=0.,wide=0.):
         """speak: k 0..1 opens the little mouth under the Y (up to 7 mm), wide -1..1 makes it narrow (o, u) or broad (i, e)"""
-        k=float(np.clip(k,0,1)); g=lambda q:np.clip(q,0,1)**2*(3-2*np.clip(q,0,1)); sink=lambda x,z:.0050*np.exp(-(x/.0120)**2)*g((s.lipz(x)-z)/.0040)*g((z-.004)/.014)
-        w=.0118*(.56+.14*wide-.05*k); drop=lambda x:(g(k*1.8)*np.maximum(s.lipz(x)-s.lipz(w),0)+(.0048-.0008*wide)*k*np.sqrt(np.clip(1-(x/w)**2,0,1)))*(np.abs(x)<w)
+        k=float(np.clip(k,0,1)); g=lambda q:np.clip(q,0,1)**2*(3-2*np.clip(q,0,1)); sink=lambda x,z:.0050*s.tall*np.exp(-(x/.0120)**2)*g((s.lipz(x)-z)/.0040)*g((z-.004)/.014)
+        w=.0118*(.56+.14*wide-.05*k)*(.5+.5*s.tall); drop=lambda x:(g(k*1.8)*np.maximum(s.lipz(x)-s.lipz(w),0)+(.0048-.0008*wide)*s.tall*k*np.sqrt(np.clip(1-(x/w)**2,0,1)))*(np.abs(x)<w)
         m=9
         def skin(x,z):      # y of the skin after the chin has sunk
             q=z

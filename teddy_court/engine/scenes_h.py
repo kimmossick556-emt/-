@@ -52,17 +52,25 @@ def lashes(G,brow=.9,mood=-.85):
 def edge(s):
     """from `andme` on: the torch on the floor draws a cold edge from below on chin and scarf. The last thing of the court; its lamps are s.cold"""
     e=s.eyes(); s.cold=[hidden(lamp('SPOT',(-.27,-.36,.50),(e.x-.035,e.y+.05,e.z-.13),13.,'#6fa4ff',.02,44,.8)),s.W.C.L['torch'][0],s.W.C.L['torch2'][0]]
+def wave(F,k=1.):
+    """the open hand of the father, five fingers spread, for a shadow: hangs on his right wrist in place of the flat one (which holds its fingers together: as a shadow it is a paddle). Call show() after every F.show()"""
+    A=lambda f,t:(0.,-t*k,-f*k); C=lambda a,b,r0,r1:sdf.round_cone(a,b,r0*k,r1*k); N=[C(A(.0,0.),A(.030,.002),.021,.027),C(A(.030,-.012),A(.058,-.018),.018,.0125),C(A(.030,.012),A(.060,.020),.018,.0125),C(A(.035,0.),A(.062,0.),.018,.013)]
+    for t,f,L,g in ((.0245,.060,.066,17.),(.0085,.066,.074,4.),(-.0085,.064,.069,-9.),(-.0245,.055,.056,-24.)): g=math.radians(g); N.append(C(A(f,t),A(f+L*math.cos(g),t+L*math.sin(g)),.0098,.0082))
+    N+=[C(A(.014,.012),A(.040,.042),.0150,.0118),C(A(.040,.042),A(.072,.066),.0115,.0095)]; o=solid('wave',sdf.blend(*N,k=.005*k),mat('wool','#c98f6c',scale=8.),.0022,F.j['handR'])
+    def show(on): o.hide_render=not on; [setattr(q,'hide_render',True) for q in (F.p['handR_flat'],*F.p['handR_flat'].children_recursive)]
+    return show
 class Her(Shot):
     """common stage: the little tent, the girl on the saucer in coat, scarf and backpack; the torch on the floor lights her from low on her right side. From `proof` on warm light falls in from the open blankets before her"""
-    grade=dict(exposure=.90,bloom=.14); cut=dict(vignette=.32); UPTO=(.03,.0,.84); POSE='together'; WARM=0.; TURN=0.
+    grade=dict(exposure=.90,bloom=.14); cut=dict(vignette=.32); UPTO=(.03,.0,.84); POSE='together'; WARM=0.; TURN=0.; LASH=(.9,-.85)      # LASH: brow and mood of the closed eyes
     def build(s):
-        s.W=T=Tent(slit=(.75,.50) if s.WARM else (0.,0.)); T.warm(s.WARM); T.C.hide('front'); s.G=G=her(s.POSE,(0,0,SAUCER),rot=(0,0,s.TURN),pack=True); straps(G,color='#3f9fe6' if s.WARM else '#7fc4ea'); bpy.context.view_layer.update(); tuck(G); s.lash=lashes(G); s.ready(G); G.settle(); s.p=G.state(); T.lay(T.REST[0],s.UPTO); bpy.context.view_layer.update(); s.h=G.head.root.matrix_world.translation.copy(); s.n0=math.degrees(G.j['neck'].rotation_euler[0]); s.lights()
+        s.W=T=Tent(slit=(.75,.50) if s.WARM else (0.,0.)); T.warm(s.WARM); T.C.hide('front'); s.G=G=her(s.POSE,(0,0,SAUCER),rot=(0,0,s.TURN),pack=True); straps(G,color='#3f9fe6' if s.WARM else '#7fc4ea'); bpy.context.view_layer.update(); tuck(G); s.lash=lashes(G,*s.LASH); s.ready(G); G.settle(); s.p=G.state(); T.lay(T.REST[0],s.UPTO); bpy.context.view_layer.update(); s.h=G.head.root.matrix_world.translation.copy(); s.n0=math.degrees(G.j['neck'].rotation_euler[0]); s.lights()
     def ready(s,G): fists(G)
     def lights(s):
         h=tuple(s.eyes()); s.l=hidden(lamp('SPOT',(-.36,-.75,.46),h,15.,'#eaf0ff',.10,36,.9),lamp('AREA',(.75,.35,1.15),(0,-.02,.85),4.2,'#8fa8ff',.25)); s.W.fill(1.1)
+    word=None      # (open, wide) set by hand instead of lips()
     def eyes(s): return s.h+Vector((0,-.10,.124))
     def talk(s,line,t,**k):
-        shut=min(k.get('lids',(0,0)))>=.9; k['lids']=tuple(min(.9,v) for v in k.get('lids',(0,0))); k['gaze']=(0,.05) if shut else k.get('gaze',(0,0)); [setattr(o,'hide_render',not shut) for o in s.lash]; o,w=lips(line,t-s.cue[line]) if line else (0.,0.); s.G.head.say(on(o,5),on(w,3),**k)
+        shut=min(k.get('lids',(0,0)))>=.9; k['lids']=tuple(min(.9,v) for v in k.get('lids',(0,0))); k['gaze']=(0,.05) if shut else k.get('gaze',(0,0)); [setattr(o,'hide_render',not shut) for o in s.lash]; o,w=(s.word or lips(line,t-s.cue[line])) if line else (0.,0.); s.G.head.say(on(o,5) if not s.word else o,on(w,3),**k)
     def nod(s,x=0.,z=0.,y=0.): s.G.set(s.p); s.G.pose(neck=(s.n0+on(x,1),on(y,1),on(z,1)))
 class any(Her):
     """any objections? very calm. She looks from one toy to the other: the dinosaur on her right, the rabbit on her left, the bear at her feet. She stands half turned, so that one sees what she carries on her back"""
@@ -71,38 +79,40 @@ class any(Her):
         z=k(t,(0,-19.),(.50,-19.),(.75,0.,'io'),(1.17,0.),(1.42,17.,'io'),(2.45,17.)); g=k(t,(0,-.6),(.42,-.6),(.5,.3),(.75,0.),(1.08,0.),(1.17,.7),(1.42,.45),(1.92,.45),(2.0,-.5),(2.45,-.5)); y=k(t,(0,-.45),(.42,-.45),(.5,0.),(1.08,0.),(1.17,-.4),(2.0,-.75),(2.45,-.75)); b=1. if 1.99<t<2.09 or .41<t<.51 else 0.
         s.nod(4 if y<-.1 else 1.,z-s.TURN); s.talk('g5',t,gaze=(on(g,10),on(y,10)),lids=(max(b,.12),)*2,brow=(0,.12)); e=s.eyes(); s.cam.look((.0,-1.14,e.z-.20),(-.035,0,e.z-.050),26.5,2.6,tuple(e)); s.G.head.eyelight((.0,-1.14,e.z-.20))
 class silence(Her):
-    """nobody answers. (a) her hands stand the dinosaur on his feet again and wait for him; he tips over. Her face is not in the picture: nobody has seen her cry (b) the rabbit (c) the bear. The longest five seconds of the film"""
-    POSE='crouch'; CUT1,CUT2=3.13,4.08; D0=(-.030,-.330,0); LEAN=12.
+    """nobody answers. (a) her hands stand the dinosaur on his feet again, hold him and shake him softly, twice: say something. They let go; he nods loosely and tips over. Her face is not in the picture: nobody has seen her cry (b) the rabbit (c) the bear. The longest five seconds of the film"""
+    POSE='crouch'; cut=dict(vignette=.32,zoom=(1.,1.09,.46,.42)); CUT1,CUT2=3.13,4.08; D0=(-.030,-.282,0); LEAN=12.
     def ready(s,G): G.reach('R',(-.165,-.190,.262),elbow=(1,.3,-.2),fingers=(.35,-1,-.35),palm=(.2,.1,-1),at='root'); G.reach('L',(.165,-.190,.262),elbow=(1,.3,-.2),fingers=(.35,-1,-.35),palm=(.2,.1,-1),at='root'); G.sleeve('R',.8).sleeve('L',.8)
     def build(s):
-        from dino import dino; from rabbit import rabbit; s.D=dino(); s.D.pose(jaw=(9,0,0),spine=(3,0,0)); s.D.face(lids=.35,frown=.2); s.D._hull=s.D.hull(); super().build()
+        from dino import dino; from rabbit import rabbit; s.D=dino(); s.D.pose(jaw=(9,0,0),spine=(3,0,0)); s.D.face(lids=.35,frown=.2); s.D._hull=s.D.hull(); bpy.context.view_layer.update(); s.s0=s.D.j['spine'].matrix_world.inverted()@s.D.root.matrix_world; s.arms={q:s.D.deg(q) for q in ('armL','armR')}; super().build()
         s.R=r=rabbit(loc=RABBIT,rot=(0,0,-34)); r.limp('sit',edge=True); s.B=b=bear(rot=(0,0,BESIDE[3]),**FUR); b.pose(**SUNK); b.root.location=BESIDE[:3]
-        s.a=hidden(lamp('SPOT',(-.34,-.77,.50),(-.03,-.33,.16),13.,'#e6edff',.07,48,.85),lamp('AREA',(.62,.10,.62),(0,-.30,.15),9.,'#8fa8ff',.18)); s.b=hidden(lamp('SPOT',(-.20,-.62,.60),(.50,.20,.34),34.,'#e6edff',.05,24,.9)); s.c=hidden(lamp('SPOT',(-.75,-.75,.42),(-.285,.10,.16),11.,'#e6edff',.05,20,.9),lamp('AREA',(.15,-.55,.35),(-.285,.10,.16),.35,'#dfe8ff',.06))
+        s.a=hidden(lamp('SPOT',(-.34,-.74,.50),(-.03,-.27,.16),13.,'#e6edff',.07,48,.85),lamp('AREA',(.62,.10,.62),(0,-.24,.15),9.,'#8fa8ff',.18),lamp('AREA',(.50,-.76,.42),(.07,-.29,.16),2.4,'#dfe6ff',.16)); c=bpy.data.collections.new('hands'); [c.objects.link(q) for a in 'LR' for o in (s.G.p['hand'+a+'_relaxed'],) for q in (o,*o.children_recursive)]; s.a[2].light_linking.receiver_collection=c; s.b=hidden(lamp('SPOT',(-.20,-.62,.60),(.50,.20,.34),34.,'#e6edff',.05,24,.9)); s.c=hidden(lamp('SPOT',(-.75,-.75,.42),(-.285,.10,.16),11.,'#e6edff',.05,20,.9),lamp('AREA',(.15,-.55,.35),(-.285,.10,.16),.35,'#dfe8ff',.06))
     def lights(s): pass
     def act(s,t):
         a=t<s.CUT1; b=not a and t<s.CUT2; [setattr(l,'hide_render',not a) for l in s.a]; s.b.hide_render=not b; [setattr(l,'hide_render',a or b) for l in s.c]; s.W.fill(.7); s.D.show(a); s.G.show(a)
         if a:
             G,D=s.G,s.D; u=k(t,(0,1.),(.33,1.),(.92,-.03,'io'),(1.0,.02),(1.08,0.)); f=k(t,(0,0.),(2.17,0.),(2.33,.05,'in'),(2.83,1.,'in'),(2.92,.985),(3.0,1.)); G.set(s.p)
-            nd=k(t,(1.08,0.),(1.17,5.,'lin'),(1.25,17.,'lin'),(1.33,20.,'lin'),(1.42,9.,'lin'),(1.50,3.,'lin'),(1.58,8.,'lin'),(1.67,6.,'lin')); D.pose(neck=(nd*.4,0,0),head=(nd*.6,0,.35*nd))      # she lets go: the head nods once, loosely, like dead matter
-            D.fall(max(0.,u),to=1,loc=s.D0,turn=s.LEAN) if f<=0 else D.fall(f,to=-1,loc=s.D0,turn=s.LEAN); bpy.context.view_layer.update(); m=D.root.matrix_world
+            nd=k(t,(1.92,0.),(2.0,9.,'lin'),(2.08,21.,'lin'),(2.17,14.,'lin'),(2.25,7.,'lin'),(2.33,10.,'lin'))      # she lets go: the head nods once, loosely, like dead matter
+            i=int(t*12+.01); a=next((g*(1.,-1.)[i-n] for n,g in ((13,1.),(19,1.35)) if 0<=i-n<2),0.); h=next((g*(-.7,1.2,-.6,.25)[i-n] for n,g in ((13,1.),(19,1.35)) if 0<=i-n<4),0.)      # two small shakes, two poses each; head and arms come after, like cloth
+            D.pose(spine=(3+3*abs(a),5*a,8*a),neck=(nd*.4,5*h,4*h),head=(nd*.6+5*abs(h),11*h,.35*nd+8*h),**{q:tuple(np.add(s.arms[q],(26*h*g,0,0))) for q,g in (('armL',1),('armR',-1))})
+            D.fall(max(0.,u),to=1,loc=s.D0,turn=s.LEAN) if f<=0 else D.fall(f,to=-1,loc=s.D0,turn=s.LEAN); bpy.context.view_layer.update(); m=D.root.matrix_world; mS=D.j['spine'].matrix_world
             # both hands take him at the sides of his head; they let go carefully and stay near, in case he falls; when he falls they come too late, and then they sink
-            r=k(t,(0,0.),(.25,1.,'io'),(1.08,1.),(1.33,.62,'io'),(1.58,.55),(2.33,.55),(2.58,.80,'out'),(2.83,.45),(3.1,.25,'io'))
-            for q,sd in (('L',1),('R',-1)): near=m@Vector((sd*.078,.020,.185)); free=Vector((sd*.165,-.190,.262)); p=free.lerp(near if f<=0 or r<.7 else Vector((near.x*.4+sd*.05,near.y,.20)),on(r,24)) if f<=.5 else free.lerp(Vector((sd*.09-.05,-.33,.20)),on(r,24)); G.hand(q,'relaxed').reach(q,tuple(p),elbow=(1,.5,.1),fingers=(-.45,-1,-.35),palm=(-.9,.1,-.35))
-            s.cam.look((.05,-1.30,.40),(-.020,-.325,.140),23.5,3.2,(0,-.36,.16))
+            r=k(t,(0,0.),(.25,1.,'io'),(1.92,1.),(2.17,.62,'io'),(2.25,.55),(2.33,.55),(2.58,.80,'out'),(2.83,.45),(3.1,.25,'io'))
+            for q,sd in (('L',1),('R',-1)): near=(mS@s.s0 if f<=0 else m)@Vector((sd*.090,-.052,.160)); free=Vector((sd*.165,-.190,.262)); p=free.lerp(near if f<=0 or r<.7 else Vector((near.x*.4+sd*.05,near.y,.19)),on(r,24)) if f<=.5 else free.lerp(Vector((sd*.09-.05,-.30,.19)),on(r,24)); G.hand(q,'relaxed').reach(q,tuple(p),elbow=(1,.5,.1),fingers=(-.50,-1,-.05),palm=(-.95,.3,-.15))
+            s.cam.look((.05,-1.256,.388),(-.020,-.280,.125),23.5,3.2,(0,-.30,.16))
         elif b: s.cam.look((.10,-.50,.34),(.462,.170,.292),26,3.2,(.44,.12,.34))
-        else: s.cam.look((-.235,-.60,.095),(-.283,.10,.150),19.5,3.2,(-.285,.03,.18))
+        else: s.cam.look((-.235,-.60,.095),(-.283,.10,.150),21.,3.2,(-.285,.03,.18))
 class object(Her):
     """the turning point. From behind: a small girl with a backpack before the closed tent, one black line from roof to floor. Then a voice that is not hers: her shoulders jump, nothing else. A switch is heard; on one single frame the blankets glow,
     and on them stands, huge above the child, the shadow of a man with messy hair, one hand raised as in school. She turns her head: a cheek, lashes, a nose with a warm edge.
     (For this picture the tent is a quarter bigger, and she stands nearer to the opening. The man is real: he kneels outside between the lamp of the living room and the blankets)"""
-    grade=dict(exposure=.65,bloom=.16); cut=dict(vignette=.36,zoom=(1.,1.03,.60,.40)); TURN=26.; AT=(-.34,-.20,SAUCER); LAMP=Vector((-.16,-3.4,.35))
+    grade=dict(exposure=.65,bloom=.16); cut=dict(vignette=.36,zoom=(1.,1.03,.60,.40)); TURN=26.; AT=(-.34,-.20,SAUCER); LAMP=Vector((-.16,-3.4,.35)); PALM=(.100,-1.66,1.035)      # PALM: his right wrist beside his ear, the forearm upright, the elbow low
     def build(s):
         from parents_body import father; from heads_parents import father_head; super().build(); G,T=s.G,s.W; nape(G); G.root.location=s.AT; T.C.show('front'); T.C.hide('tower','table','back','rack',solid=True); T.C.tent.j.scale=(1.25,)*3; T.C.slit(.014,.006); T.fill(.42)
-        s.F=F=father(father_head,loc=(-.205,-1.66,0),rot=(0,0,180)); F.kneel(sit=0.,lean=2,raise_='R'); F.pose(armR=(0,137,0),foreR=(0,30,0)); s.sun=hidden(lamp('AREA',tuple(s.LAMP),(-.1,-1.,1.1),400.,'#ffb869',.022)); s.room=mesh('room',[(-1.6,-3.5,-.1),(1.6,-3.5,-.1),(1.6,-3.5,3.),(-1.6,-3.5,3.)],[(0,1,2,3)],glow('#c9772a',.55,'room')); s.room.visible_diffuse=s.room.visible_shadow=False
+        s.F=F=father(father_head,loc=(-.205,-1.66,0),rot=(0,0,180)); F.kneel(sit=0.,lean=2,raise_='R'); F.reach('R',F.here(s.PALM),bow=(-.62,-.70,-.75)); F.aim('handR',[[0,-1,0],[-1,0,0],[0,0,-1]]); s.open_=wave(F,1.42); s.sun=hidden(lamp('AREA',tuple(s.LAMP),(-.1,-1.,1.1),400.,'#ffb869',.014)); s.room=mesh('room',[(-1.6,-3.5,-.1),(1.6,-3.5,-.1),(1.6,-3.5,3.),(-1.6,-3.5,3.)],[(0,1,2,3)],glow('#c9772a',.55,'room')); s.room.visible_diffuse=s.room.visible_shadow=False
         s.r=hidden(lamp('SPOT',(1.05,1.25,1.15),(-.32,-.15,.80),20.,'#dfe8ff',.10,48,.9),lamp('AREA',(.75,.35,1.35),(-.3,-.1,.9),3.2,'#8fa8ff',.25)); s.hot=hidden(lamp('AREA',(.22,-.74,1.02),(-.30,-.22,.97),4.5,'#ffc98f',.16))
     def lights(s): pass
     def act(s,t):
-        G,F=s.G,s.F; on_=t>=s.M['click']-.01; F.show(on_); s.sun.hide_render=s.hot.hide_render=s.room.hide_render=not on_
+        G,F=s.G,s.F; on_=t>=s.M['click']-.01; F.show(on_); s.open_(on_); s.sun.hide_render=s.hot.hide_render=s.room.hide_render=not on_
         j=k(t,(0,0.),(.62,0.),(.67,1.,'hold'),(.75,1.),(.83,.55),(.92,.55),(1.0,.35),(1.17,.35),(1.33,.2)); w=k(t,(0,0.),(2.40,0.),(2.42,.45,'hold'),(2.50,1.,'hold')) if t<2.5 else 1.      # the start: up in one pose, down slowly. The head: two poses
         G.set(s.p); G.root.location=s.AT[:2]+(s.AT[2]+(.012 if .66<t<.74 else 0.),); G.shift(armL=(.004*j,0,.024*j),armR=(-.004*j,0,.024*j),padL=(0,0,.020*j),padR=(0,0,.020*j)); G.j['pack'].location=G.j['pack'].location+Vector((0,0,(0,.030,.012)[1 if .66<t<.74 else 2 if .74<t<.83 else 0]))
         G.pose(neck=(15-18*max(w,.3*(j>0)),0,-10+73*w),chest=(0,0,14*w),spine=(0,0,6*w)); s.talk(None,t,tear=1.,lids=(.12,.12),brow=(.4,.5),gaze=(-.25*w,.35*w-.3*(1-w))); s.cam.look((.60,2.2,1.20),(-.115,-.35,1.02),24.6,3.2,(-.30,-.15,1.))
@@ -122,12 +132,14 @@ class andme(Her):
     def act(s,t):
         u=k(t,(0,0.),(.67,0.),(1.0,1.,'io')); v=k(t,(0,0.),(1.67,0.),(1.92,1.,'io')); b=1. if .74<t<.84 or 2.57<t<2.68 else 0.; s.nod(15-15*u+2*v,-6*(1-u)+7*u-12*v); s.talk('g9',t,gaze=(on(.15*(1-u)+.35*u*(1-v)-.35*v,10),on(-.85*(1-u)+.30*u,10)),lids=(max(b,.22-.14*u),)*2,brow=(on(.15+.35*u,6),on(.45+.25*u,6)),mood=on(-.15-.25*v,8),tear=on(.10+.12*v,20)); e=s.eyes(); s.cam.look((.10,-.98,e.z+.05),(0,0,e.z-.045),24,2.2,tuple(e)); s.G.head.eyelight((.10,-.98,e.z+.05))
 class tang(Her):
-    """she wants to stay a judge. Chin, one tear, a hammer made of breath; then the torch clicks off: only the cold edge from below goes out, the warm light stays half a second on her closed eyes. The court is switched off, not the home"""
-    WARM=.55; lights=lambda s:(proof.lights(s),edge(s)); wipe=lambda s:None; grade=dict(exposure=.12,bloom=.18)
+    """she wants to stay a judge. Chin, one tear, a hammer made of breath: she says it with her whole mouth, and her head strikes once. Then the mouth lets go together with the lids; the torch clicks off: only the cold edge from below goes out, the warm light stays half a second on her closed eyes. The court is switched off, not the home"""
+    WARM=.55; LASH=(.42,.30); lights=lambda s:(proof.lights(s),edge(s)); wipe=lambda s:None; grade=dict(exposure=.12,bloom=.18)
     def act(s,t):
         e=s.eyes(); off=t>=s.M['black']-.01; click=t>=s.M['click']-.01
         if off and not hasattr(s,'_lit'): s._lit=[(o,o.hide_render) for o in bpy.data.objects if o.type=='LIGHT']
         if hasattr(s,'_lit'): [setattr(o,'hide_render',True if off else h) for o,h in s._lit]
         [setattr(o,'hide_render',click) for o in s.cold]
         if hasattr(s.W.torch,'on'): s.W.torch.on(not click)
-        world('#0a1022',0. if off else .02); q=k(t,(0,0.),(.5,.35),(1.0,.55),(1.67,.85),(2.4,1.)); c=(0,.16,-.06,.12)[int(t*12+.01)%4]*k(t,(0,0.),(.4,1.),(1.75,1.),(1.95,0.)); shut=k(t,(0,0.),(2.42,0.),(2.58,1.)); s.nod(2+6*shut,0.,2.); s.talk('g8',t,mood=on(-.45-.4*q+c,16),tear=k(t,(0,.25),(.67,.60),(1.08,.70),(1.92,1.)),lids=(max(shut,.10+.08*q),)*2,brow=(on(.15+.15*q,8),on(.45+.45*q,8)),gaze=(0,.05),blush=.75); s.cam.look((.03,-.92,e.z-.02),(0,0,e.z-.045),21.5,2.4,tuple(e)); s.G.head.eyelight((.03,-.92,e.z-.02),0. if off else 1.3)
+        world('#0a1022',0. if off else .02); q=k(t,(0,0.),(.5,.35),(1.0,.55),(1.67,.85),(2.4,1.)); c=(0,.16,-.06,.12)[int(t*12+.01)%4]*k(t,(0,0.),(.4,1.),(1.75,1.),(1.95,0.)); u=k(t,(0,0.),(2.25,0.),(2.58,1.)); s.nod(2+k(t,(1.67,0.),(1.75,-1.,'lin'),(1.83,-3.,'lin'),(1.92,-3.,'lin'),(2.0,4.,'lin'),(2.08,5.,'lin'),(2.17,3.,'lin'),(2.25,1.,'lin'),(2.33,0.,'lin'))+6*u,0.,2.)      # one stroke of a hammer: up, down, rest
+        i=int(t*12+.01); s.word=[(.62,-.3),(1.09,.1),(.90,.1),(.36,-.3)][i-23] if 23<=i<27 else (0.,0.)      # `tang`: round, wide open, open, closing; shut from 2.25
+        shut=1. if u>.7 else u; s.talk('g8',t,mood=on((-.45-.4*q+c)*(1-u)+.30*u,16),tear=k(t,(0,.25),(.67,.60),(1.08,.70),(1.92,1.)),lids=(max(shut,.10+.08*q),)*2,brow=(on(.15+.15*q*(1-u),8),on((.45+.45*q)*(1-u)+.42*u,8)),gaze=(0,.05),blush=.75); s.cam.look((.03,-.92,e.z-.02),(0,0,e.z-.045),21.5,2.4,tuple(e)); s.G.head.eyelight((.03,-.92,e.z-.02),0. if off else 1.3)

@@ -113,7 +113,7 @@ def effects():
     def p(x,at,send=0.,room='hall',g=0.): put(dry,x,at,db(g)); put(wet[room],x,at,send*db(g))
     G=gavel(); sh=lambda lv:pan(bp(clip('t1'),260,4200))*db(lv); v=.10      # the vowel of her 'tang' starts .10 s into the clip
     for at,g in ((T('tower','tang'),0.),(T('tower','tang2'),-1.5),(T('order','tang'),0.)): p(G,at,.50,g=g); p(sh(-22.),at-v,.1)
-    p(cutout('dust',.3,3.6,-29.,lo=1500,fi=.3,fo=1.2),T('tower',.9),.15); h=hit('drop'); p(cutout('drop',0,2.2,-13.,hi=5000),T('tower','drop')+.42-h,.12); p(cutout('plushjump',.42,.8,-23.),T('tower',.52),.35); p(cutout('plush',.35,.8,-31.),T('bear',1.34),.12); p(cutout('plushjump',.42,1.1,-20.),T('bear',2.19),.15); p(cutout('dust',.5,1.3,-33.,lo=2500),T('bear',.15),.05)
+    p(cutout('dust',.3,3.6,-29.,lo=1500,fi=.3,fo=1.2),T('tower',.9),.15); h=hit('drop'); p(cutout('drop',0,2.2,-13.,hi=5000),T('tower','drop')+.42-h,.12); p(cutout('plushjump',.42,.8,-23.),T('tower',.52),.35); p(cutout('coat',.2,1.3,-24.,hi=2600,fi=.12,fo=.4,st=-4.),T('tower','lean'),.45); p(cutout('plushjump',.42,.75,-27.),T('tower',1.62),.3); p(cutout('plush',.35,.8,-31.),T('bear',1.34),.12); p(cutout('plushjump',.42,1.1,-20.),T('bear',2.19),.15); p(cutout('dust',.5,1.3,-33.,lo=2500),T('bear',.15),.05)
     h=hit('loom'); p(cutout('loom',0,3,-13.,fi=.2,fo=.5),T('dino',-.15)+.75-h,.12); p(cutout('plush',0,1.4,-27.),T('dino',1.62),.12); p(cutout('plush',.2,1.4,-29.),T('lawyer',.02),.1); tag(p,T('lawyer','tag'),'hall')
     p(cutout('squeak',.02,.24,-29.,hi=2600,st=-5.),T('order','tang')+.03,.10); p(cutout('squeak',.30,.56,-31.,hi=2600,st=-5.),T('order','tang')+.19,.10)      # under the thunder, for whoever listens twice: a toy
     m=murmur(); n=int((MK['order']['tang']+.10)*SR); p(fade(m[:n]*db(-1.),.05,.03),T('order',-.10),.12); 
@@ -128,7 +128,7 @@ def effects():
     # under the ears: twice they shout again, twice two small hands press, and each time there is less of it left
     q=quarrel(D['press'],11); u=np.arange(len(q))/SR; near=np.interp(u,[0,.42,.50,.92,.97,1.30,1.36,1.67,1.72,2.3],[0,0,1.,1.1,.22,.22,.75,.85,.06,0.]); far=np.interp(u,[0,.92,.97,1.67,1.72,2.5],[0,0,.9,1.,.45,.2]); p(fade(q*near[:,None]*db(-3.)+bp(q,60,150)*far[:,None],.03,.05),T('press'),.08,'head')
     for o,l in ((.90,-22.),(1.65,-20.)): p(cutout('plush',.36,.75,l,hi=1700,fi=.02),T('press',o),.05,'head')
-    for k,o in enumerate((.50,1.42,1.83,2.50,2.67)): p(cutout('hop',.1,.24,-31.+.5*k,hi=3800,st=2.-1.5*k),T('both',o)-.02,.25)      # his jaw sinks, tooth by tooth
+    for k,o in enumerate((2.42,2.58,2.75)): p(cutout('hop',.1,.24,-29.+k,hi=3800,st=1.-2.*k),T('both',o)-.02,.25)      # his jaw sinks, tooth by tooth
     p(cutout('cloth',.1,1.9,-22.,fi=.1,fo=.5),T('cloth',2.05),.12); p(cutout('coat',.1,1.2,-27.,hi=2500,fo=.4),T('stop',.05),.35)
     for k in range(9): p(cutout('plush',.3,.75,-31.+.5*k,st=float(-3+k*.7)),T('case',2.55+.12*k),.2)
     p(cutout('plush',.2,.9,-22.),T('me',.06),.12); p(cutout('plushjump',.42,1.1,-16.),T('me','jump')+.22,.18); p(cutout('hop',.1,.45,-22.),T('whom',2.02),.15); p(cutout('coat',.2,1.8,-31.,hi=3000,fi=.2,fo=.5),T('whom','leave'),.25); p(cutout('sleeve',0,1.5,-25.,fi=.1,fo=.4),T('hand','hand')-.15,.10)
@@ -137,7 +137,7 @@ def effects():
     for k,(a,b) in enumerate(((.15,.27),(1.60,1.78))): p(cutout('plate',a,b,-23.,fo=.04),T('plate','step1' if k==0 else 'step2'),.2,q)
     h=hit('bagpack'); p(cutout('bagpack',.05,.95,-20.,fi=.05,fo=.25),T('leave',.38),.2,q); p(cutout('slipper',1.15,1.95,-23.),T('leave',3.07)-(hit('slipper')-1.15),.25,'night'); p(cutout('sleeve',.2,.9,-29.,fi=.05,fo=.3),T('leave',3.24),.15,'night'); p(cutout('turnsock',2.6,3.0,-34.,fi=.05,fo=.15),T('leave',4.18),.12,'night'); p(cutout('sniff',0,.55,-30.),T('any',.12),.15,q)
     p(cutout('plush',.1,1.,-25.),T('silence','stand'),.2,q); h=hit('tip'); p(cutout('tip',.5,1.2,-13.),T('silence',2.83)-(h-.5),.25,q)      # he hits the floor at 2.83
-    p(cutout('plush',.3,.75,-35.,fi=.05,fo=.2),T('silence',1.16),.2,q); p(cutout('plush',.2,.8,-29.,fo=.2),T('silence',2.20),.2,q)
+    [p(cutout('plush',.35,.62,l,fi=.02,fo=.12),T('silence',m)+o,.2,q) for m in('shake','shake2') for o,l in((0.,-29.),(.17,-32.))]; p(cutout('plush',.2,.8,-29.,fo=.2),T('silence',2.20),.2,q)
     p(cutout('bagpack',.02,.22,-30.,fo=.1),T('object',.66),.2,q); p(cutout('coat',.2,.8,-34.,fi=.03,fo=.3),T('object',.64),.2,q); h=hit('click'); p(cutout('click',max(0,h-.02),h+.14,-13.,lo=350,hi=5200,st=-4.),T('object','click'),.45,'night')      # the wall switch of the living room
     # a hand lands, the blanket goes aside, he crawls in, far too big; the little block goes, he kneels in its place
     p(cutout('stamp',.10,.36,-25.,hi=700),T('enter',.13),.15,q); p(cutout('blanket',.55,1.45,-18.,fi=.08,fo=.35),T('enter',.18),.15,q); p(cutout('knees',0,.6,-21.,fo=.15),T('enter',1.15),.15,q); p(cutout('knees',1.45,2.3,-22.,fo=.2),T('enter',1.42),.15,q); p(cutout('nudge',.15,.45,-29.,fi=.02,fo=.1,st=-4.),T('enter',3.0),.15,q); p(cutout('nudge',.84,1.12,-21.,hi=3000,fo=.12,st=-5.),T('enter',3.26),.2,q); p(cutout('plush',.2,1.1,-23.,fo=.3),T('enter',3.24),.15,q); p(cutout('knees',0,.6,-20.,hi=2500,fo=.15),T('enter',3.27),.15,q); tag(p,T('enter','tag'),q)
