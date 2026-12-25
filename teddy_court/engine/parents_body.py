@@ -1,8 +1,10 @@
 """parents_body.py - the bodies of father and mother: felt dolls in real cloth, and feet() for pictures in which only feet are seen.
-    F=father(head); F.root.location=(0,.2,0); F.crawl(0.,look=(0,-.9,1.)); F.foot_up(1.)      M=mother(head); M.kneel(raise_='R')      S=feet('child'); S.wiggle(.3)
+    F=father(father_head); F.root.location=(0,.2,0); F.crawl(0.,look=(0,-.9,1.)); F.foot_up(1.)      M=mother(mother_head); M.kneel(raise_='R')      S=feet('child'); S.wiggle(.3)
+In act(t) always begin with a whole pose (rest_pose, crawl, kneel, lie), then change it: foot_up, school, reach, grasp, look, pose, hand. Points are given as seen from the root; F.here(p) turns a point of the stage into one.
 The clothes are sewn from flat pattern pieces and fall by gravity: a small model of threads and weight (numba) lays them on the
 body again for every pose, so the folds at elbows, knees and waist are true folds. All that belongs to a cloth (fuzz, yarn,
-seams, buttons) rides on it. This happens by itself before every picture; P.settle() does it at once."""
+seams, buttons) rides on it. This happens by itself before every picture; P.settle() does it at once. A new pose costs about half a second of
+computing per person, then it is on disk (build/parents); turning the head, walking and turning round cost nothing."""
 from toys import *
 import felt, hashlib
 import scipy.sparse as sp
@@ -16,36 +18,48 @@ def _fall(x,x0,pin,I,L,kt,kc,sh,msk,off,mu,g,floor,steps,damp,lc,ln,lg,s0,total,
     I,L,kt,kc: threads (pairs of points), their length, resistance to pulling and to pushing. sh: body shapes in this pose
     (ax ay az bx by bz ra rb bit), msk: which of them a point feels, off: distance it keeps. mu: friction, g: weight per step, floor: plane.
     lc,ln,lg: point, normal and distance of another cloth under this one (lg<=0: none). s0,total: steps already done and planned, amp: 1 = heavy at first, so that it falls quickly, 0 = light all the time, so that it only gives way"""
-    n=len(x); p=x.copy(); m=len(I)
+    n=len(x); p=x.copy(); m=len(I); K=len(sh); D=np.empty((K,3)); inv=np.empty(K); dr=np.empty(K); on=np.zeros((n,K),np.int32); cn=np.zeros(n,np.int32)
+    for j in range(K):
+        for c in range(3): D[j,c]=sh[j,3+c]-sh[j,c]
+        inv[j]=1/(D[j,0]*D[j,0]+D[j,1]*D[j,1]+D[j,2]*D[j,2]+1e-12); dr[j]=sh[j,7]-sh[j,6]; b=int(sh[j,8])
+        for i in range(n):
+            if (msk[i]>>b)&1: on[i,cn[i]]=j; cn[i]+=1
     for s in range(steps):
         w=max(0.,1-(s+s0)/total)**2*amp; w=w+(1-w)*.05      # at the end it is always light, so that the threads get their length back
         for i in range(n):
             for c in range(3): v=(x[i,c]-p[i,c])*damp; p[i,c]=x[i,c]; x[i,c]+=v+g[c]*w
         for q in range(2*m):      # there and back: this keeps the model calm
-            e=q if q<m else 2*m-1-q; a=I[e,0]; b=I[e,1]; dx=x[a,0]-x[b,0]; dy=x[a,1]-x[b,1]; dz=x[a,2]-x[b,2]; d=(dx*dx+dy*dy+dz*dz)**.5+1e-9; k=kt[e] if d>L[e] else kc[e]; r=.5*k*(d-L[e])/d
-            x[a,0]-=r*dx; x[a,1]-=r*dy; x[a,2]-=r*dz; x[b,0]+=r*dx; x[b,1]+=r*dy; x[b,2]+=r*dz
+            e=q if q<m else 2*m-1-q; a=I[e,0]; b=I[e,1]; ax=x[a,0]; ay=x[a,1]; az=x[a,2]; bx=x[b,0]; by=x[b,1]; bz=x[b,2]; dx=ax-bx; dy=ay-by; dz=az-bz; d=(dx*dx+dy*dy+dz*dz)**.5+1e-9; k=kt[e] if d>L[e] else kc[e]; r=.5*k*(d-L[e])/d
+            dx*=r; dy*=r; dz*=r; x[a,0]=ax-dx; x[a,1]=ay-dy; x[a,2]=az-dz; x[b,0]=bx+dx; x[b,1]=by+dy; x[b,2]=bz+dz
         for i in range(n):
-            if pin[i]>0:
-                for c in range(3): x[i,c]+=(x0[i,c]-x[i,c])*pin[i]
-            hit=False
-            for j in range(len(sh)):
-                if not (msk[i]>>int(sh[j,8]))&1: continue
-                bx,by,bz=sh[j,3]-sh[j,0],sh[j,4]-sh[j,1],sh[j,5]-sh[j,2]; qx,qy,qz=x[i,0]-sh[j,0],x[i,1]-sh[j,1],x[i,2]-sh[j,2]; t=min(1.,max(0.,(qx*bx+qy*by+qz*bz)/(bx*bx+by*by+bz*bz+1e-12))); qx-=t*bx; qy-=t*by; qz-=t*bz; d=(qx*qx+qy*qy+qz*qz)**.5+1e-9; r=sh[j,6]+(sh[j,7]-sh[j,6])*t+off[i]
-                if d<r: r=(r-d)/d; x[i,0]+=qx*r; x[i,1]+=qy*r; x[i,2]+=qz*r; hit=True; nx,ny,nz=qx/d,qy/d,qz/d
-            if hit:      # friction: cloth that lies on the body does not glide away
-                dx,dy,dz=x[i,0]-p[i,0],x[i,1]-p[i,1],x[i,2]-p[i,2]; d=dx*nx+dy*ny+dz*nz; x[i,0]-=mu*(dx-d*nx); x[i,1]-=mu*(dy-d*ny); x[i,2]-=mu*(dz-d*nz)
+            X=x[i,0]; Y=x[i,1]; Z=x[i,2]; f=pin[i]
+            if f>0: X+=(x0[i,0]-X)*f; Y+=(x0[i,1]-Y)*f; Z+=(x0[i,2]-Z)*f
+            hit=False; nx=ny=nz=0.
+            for u in range(cn[i]):
+                j=on[i,u]; qx=X-sh[j,0]; qy=Y-sh[j,1]; qz=Z-sh[j,2]; t=min(1.,max(0.,(qx*D[j,0]+qy*D[j,1]+qz*D[j,2])*inv[j])); qx-=t*D[j,0]; qy-=t*D[j,1]; qz-=t*D[j,2]; r=sh[j,6]+dr[j]*t+off[i]; d=qx*qx+qy*qy+qz*qz
+                if d<r*r: d=d**.5+1e-9; r=(r-d)/d; X+=qx*r; Y+=qy*r; Z+=qz*r; hit=True; nx,ny,nz=qx/d,qy/d,qz/d
+            if hit: dx,dy,dz=X-p[i,0],Y-p[i,1],Z-p[i,2]; d=dx*nx+dy*ny+dz*nz; X-=mu*(dx-d*nx); Y-=mu*(dy-d*ny); Z-=mu*(dz-d*nz)      # friction: cloth that lies on the body does not glide away
             if lg[i]>0:
-                h=(x[i,0]-lc[i,0])*ln[i,0]+(x[i,1]-lc[i,1])*ln[i,1]+(x[i,2]-lc[i,2])*ln[i,2]-lg[i]
-                if h<0:
-                    for c in range(3): x[i,c]-=h*ln[i,c]
-            h=x[i,0]*floor[0]+x[i,1]*floor[1]+x[i,2]*floor[2]-floor[3]-off[i]*.6
-            if h<0:
-                dx,dy,dz=x[i,0]-p[i,0],x[i,1]-p[i,1],x[i,2]-p[i,2]; d=dx*floor[0]+dy*floor[1]+dz*floor[2]
-                x[i,0]-=h*floor[0]+.6*(dx-d*floor[0]); x[i,1]-=h*floor[1]+.6*(dy-d*floor[1]); x[i,2]-=h*floor[2]+.6*(dz-d*floor[2])
+                h=(X-lc[i,0])*ln[i,0]+(Y-lc[i,1])*ln[i,1]+(Z-lc[i,2])*ln[i,2]-lg[i]
+                if h<0: X-=h*ln[i,0]; Y-=h*ln[i,1]; Z-=h*ln[i,2]
+            h=X*floor[0]+Y*floor[1]+Z*floor[2]-floor[3]-off[i]*.6
+            if h<0: dx,dy,dz=X-p[i,0],Y-p[i,1],Z-p[i,2]; d=dx*floor[0]+dy*floor[1]+dz*floor[2]; X-=h*floor[0]+.6*(dx-d*floor[0]); Y-=h*floor[1]+.6*(dy-d*floor[1]); Z-=h*floor[2]+.6*(dz-d*floor[2])
+            x[i,0]=X; x[i,1]=Y; x[i,2]=Z
     r=0.
     for i in range(n):
         for c in range(3): r+=(x[i,c]-p[i,c])**2
     return (r/max(1,n))**.5
+
+@njit(cache=True,error_model='numpy')
+def _carry(W,T,x):
+    """points x moved by the matrices T (joints,3,4) with the weights W (points,joints)"""
+    n,J=W.shape; o=np.zeros((n,3))
+    for i in range(n):
+        for j in range(J):
+            w=W[i,j]
+            if w!=0.:
+                for a in range(3): o[i,a]+=w*(T[j,a,0]*x[i,0]+T[j,a,1]*x[i,1]+T[j,a,2]*x[i,2]+T[j,a,3])
+    return o
 
 @njit(cache=True,error_model='numpy')
 def _out(x,sh,msk,off):
@@ -149,7 +163,7 @@ class Soft:
         s.V=s.S@s.x if s.S is not None else s.x; a,b,c,d=(s.V[s.f[:,k]] for k in range(4)); s.Nf=np.cross(c-a,d-b); s.N=_unit(s.inc@s.Nf)
     def carried(s,M,x=None,inv=None):
         """where the skeleton alone brings the points"""
-        x=s.X if x is None else x; T=np.stack([M[k] for k in s.J])@(s.inv if inv is None else inv); return np.einsum('nj,jab,nb->na',s.W,T[:,:3],np.c_[x,np.ones(len(x))])
+        x=s.X if x is None else x; T=np.stack([M[k] for k in s.J])@(s.inv if inv is None else inv); return _carry(np.ascontiguousarray(s.W),np.ascontiguousarray(T[:,:3]),np.ascontiguousarray(x))
     def follow(s,M,B,down,fl): s.x=s.carried(M); s.fine(); s.redress()
     def redress(s):
         for r in s.rider: r(s)
@@ -948,8 +962,9 @@ def father(head=None,parent=None,loc=(0,0,0),rot=(0,0,0)):
       hips (also moves the whole body: shift(hips=(dx,dy,dz))), spine, chest: x+ = bent forward, z+ = turned to his left; neck: x- = up, x+ = down, z+ = to his left
       armL/R: x -90 = forward, left y- and right y+ = to the side; foreL/R: x 0 ... -140 = elbow bends; handL/R: x- = fingers up, z = turn
       thighL/R: x- = forward; shinL/R: x 0 ... 150 = knee bends; footL/R: x+ = toes down; toesL/R: x- = toes up; toe1R ... toe5R (1 = big toe): x+ = curls
-    Hands: hand(side,kind) with 'flat', 'relaxed', 'floor' (the wrist .040 above the ground), 'hold'.
-    Ready acting: rest_pose, crawl, foot_up, kneel, school, lie, look, reach, step, knee, wiggle (see there). floor: world height of the ground for the cloth (None = none). The clothes fall into place by themselves before each picture; P.settle() does it at once"""
+    Hands: hand(side,kind) with 'flat', 'relaxed', 'floor' (the wrist .040 above the ground), 'hold' (round a handle), 'pinch' (thumb and forefinger). What he holds hangs on the joints gripL/R.
+    Ready poses: rest_pose, crawl, kneel, lie; then foot_up, school, sidestep, reach (wrist to a point), grasp (the grip to a point), step, knee, look, wiggle, pose (single angles), see there. now() gives the present pose for poses() and pose_mix() of shoot.py, here(p) a point of the stage as seen from him.
+    floor: world height of the ground for the cloth (None = none). keep(name) in build() if a shot stays in an unusual pose"""
     P=_doll('father',DAD,head,parent,loc,rot); _bust(P); _arm(P,1,'L'); _arm(P,-1,'R'); _hands(P); _barefoot(P,-1,'R'); _shin(P,1,'L'); _sock(P,1,'L'); u=_sweatpants(P); _tshirt(P,u); return P._basis(stand=P.rest_pose,crawl=P.crawl,up=lambda:P.crawl().foot_up(1.),kneel=P.kneel,heels=lambda:P.kneel(sit=1.),lie=P.lie)
 def mother(head=None,parent=None,loc=(0,0,0),rot=(0,0,0)):
     """the mother, 1.56 m standing: hand-knitted oatmeal cardigan over a cream shirt, dark green trousers, open felt slippers (P.slippers(False) takes them off, her feet are bare). Joints, hands and acting as in father(); both feet have toes toe1L ... toe5R"""

@@ -694,7 +694,7 @@ class Girl(Puppet):
         P=P[P[:,2]>.11]; a,b=np.percentile(P[:,1],[.2,99.8]); s.skull=((0,(a+b)/2,.145),(np.percentile(np.abs(P[:,0]),99.7)+.004,(b-a)/2+.004,P[:,2].max()-.145+.004))
     def _skin(s):
         w=mat('wool',SKIN,scale=8.,blush=.55,blushc='#d0705a',sheen=.45)
-        s.add('neck',felt_part('neck',(bone,(0,.004,.120),(0,-.002,.222),.034,.0265),w,.005,s.j['chest'],fuzz=(500,.0035),seed=50))
+        s.add('neck',felt_part('neck',(bone,(0,.004,.120),(0,-.003,.186),.034,.0285),w,.005,s.j['chest'],fuzz=(500,.0035),seed=50))
         no=(0,0); s.add('trunk',felt_part('trunk',(chest_shape,),w,.008,s.j['chest'],fuzz=no)); s.add('belly',felt_part('belly',(belly_shape,),w,.010,s.j['hips'],fuzz=no))
         for m,a in SIDES:
             q=np.array([m,1,1.]); s.add('arm'+a,felt_part('arm',(bone,(0,0,0),(0,0,-.145),.0225,.0175),w,.006,s.j['arm'+a],fuzz=no)); s.add('fore'+a,felt_part('fore',(bone,(0,0,0),(0,0,-.137),.0175,.0128),w,.0045,s.j['fore'+a],fuzz=(600,.0032),seed=51,keep=lambda P:P[:,2]<-.085)); s.add('thigh'+a,felt_part('thigh',(bone,(0,0,0),(0,0,-.205),.038,.028),w,.009,s.j['thigh'+a],fuzz=no))

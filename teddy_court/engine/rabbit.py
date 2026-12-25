@@ -2,7 +2,7 @@
 from toys import *
 import felt,functools
 __all__=['rabbit','cap','Rabbit']
-GREY,FADE,DIRT,PINK,NOSE,YARN,DARK='#a0a4a6','#c4c8c8','#7a7876','#a99694','#a07c7e','#e6e2d8','#55514f'
+GREY,FADE,DIRT,PINK,NOSE,YARN,DARK='#a3a2a7','#c7c6ca','#7b7678','#a99694','#a07c7e','#e6e2d8','#55514f'
 
 # ================= cloth, threads, stitches =================
 class Soft(sdf.SDF):
@@ -307,6 +307,53 @@ def _body_node():
         return L(P)+G(P)-.0034*np.exp(-w*w)*np.clip(-y/.02+.2,0,1)-.0016*np.exp(-q*q)*np.clip(-y/.02+.3,0,1)
     return Soft(base,f)
 
+# ================= the eyelids =================
+class Lid:
+    """both lids of one eye: soft cloth drawn over the bead and sewn to the rim of its hollow. lay(o) puts it down again for the opening o (0 closed
+    .. 1 wide) and the present place of the bead"""
+    U=np.linspace(-1,1,37); M=13
+    def __init__(s,R,c,skin,lash,grey,fluffy):
+        s.R,s.c,s.q=R,c,1 if c=='L' else -1; s.o=np.array(R.rest['eye'+c][0]); s.d=np.zeros(3); n=np.array([.56*s.q,-.828,.03]); n/=np.linalg.norm(n)
+        a=_unit(np.cross([0,0,1.],n))
+        s.E=E=np.stack([a,np.cross(n,a),n]); A,B=[q.ravel() for q in np.meshgrid(*[np.linspace(-.024,.024,49)]*2)]
+        P,_=hit(R.nh,s.o+A[:,None]*E[0]+B[:,None]*E[1]+.05*n,-n); H=(P-s.o)@n; p=np.hypot(A,B); q=np.stack([p*0+1,A,B,A*A,A*B,B*B],1); k=(p>.0150)&(p<.0215)
+        # height of the skin around the bead, and the same without the hollow
+        s.H=H.reshape(49,49).astype(np.float32)
+        s.G=np.maximum(H,q@np.linalg.lstsq(q[k],H[k],rcond=None)[0]*np.clip((.0215-p)/.004,0,1)+H*np.clip((p-.0175)/.004,0,1)).reshape(49,49).astype(np.float32)
+        j=R.j['lid'+c]; k=len(s.U); m=s.M; F=np.array([(a*k+i,a*k+i+1,(a+1)*k+i+1,(a+1)*k+i) for a in range(m-1) for i in range(k-1)])
+        v=np.repeat(np.linspace(0,1,m),k); up,low,line,_=s.shape(0.)
+        s.up=R.add('lid'+c,mesh('lid',up,F,skin,j,attrs=dict(blush=.22+.45*(1-v)**2)))
+        s.low=R.add('lowlid'+c,mesh('lid',low,F[:,::-1],skin,j,attrs=dict(blush=.35+.35*(1-v)**2)))
+        for o in (s.up,s.low): o.modifiers.new('s','SOLIDIFY').thickness=.0008
+        s.lash=R.add('lash'+c,mesh('lash',*s.sew(line),lash,j)); f=fluffy(s.up); p=np.empty(len(f.data.points)*3,np.float32)
+        f.data.position_data.foreach_get('vector',p); s.fz,s.fp=f.data,p.reshape(len(f.data.curves),-1,3)
+        s.fi=np.array([np.argmin(((up-q)**2).sum(1)) for q in s.fp[:,0]]); s.V0=up
+        # the crease under his eyes
+        u=np.linspace(-.66,.74,26)*s.q; a,b=u*.0146,-.0150*np.sqrt(1-u*u)-.0002; P,N=hit(R.nh,s.o+a[:,None]*E[0]+b[:,None]*E[1]+.05*n,-n)
+        R.add('bag'+c,thread('bag',P+N*.0003,.00042,grey,R.j['head']))
+    def sew(s,line): return yarns(line[None],.00062,s.E[2],turn=2.6,seg=6)
+    def shape(s,o):
+        """points of the upper lid, the lower lid and the lash seam around the rest place of the bead, and how far the bead has to sink. Closing,
+        the bead goes back into the head and the round lid becomes a flat soft hill, so that the lash seam lies in the light"""
+        g=lambda t:np.clip(t,0,1)**2*(3-2*np.clip(t,0,1)); f=lambda K,V:float(np.interp(o,K,V)); x,y,z=s.E@s.d; shut=1-g(o/.38)
+        skin=float(s.G[24+int(round(y*1e3)),24+int(round(x*1e3))]); top=(z+.0097)*(1-shut)+(skin+.0036)*shut; r=.0097+.0085*shut
+        # corners; the outer ones hang a little
+        u=s.U; w=np.abs(u); arc=(1-w**2.2)**.75; dome=np.sqrt(1-w*w); v=np.linspace(0,1,s.M)[:,None]; k=f((0,.35,1),(.0012,.0004,.0008)); sad=-s.q*u*(.0010+.0008*o)
+        a0,a1=.0120,.0150
+        def cloth(edge,rim,deep,roll):
+            b=(edge+y)*(1-v)+rim*v; a=u*(a0+(a1-a0)*v)+x*(1-v); m=lambda t:((t+.024)/.001).astype(np.float32)
+            H,G=(cv2.remap(q,m(a),m(b),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE) for q in (s.H,s.G)); p=np.hypot(a-x,b-y); e=.80*r
+            h=top-deep-r+np.where(p<e,np.sqrt(np.maximum(r*r-p*p,0)),.6*r-(p-e)*4/3); h=np.maximum(h,G)+np.maximum(.005-np.abs(h-G),0)**2/.020+roll*(1-w**4)
+            t=1-(1-g((v-.74)/.26))*(1-g((w-.84)/.16)); h=h*(1-t)+(H-.0006)*t; return a[...,None]*s.E[0]+b[...,None]*s.E[1]+h[...,None]*s.E[2]
+        up=cloth(k+(f((0,.15,.35,.5,.72,.86,1),(-.0058,-.0042,-.0013,.0022,.0066,.0082,.0091))-k)*arc+sad,k+(.0160-k)*dome,0.,
+                .0011*o*np.exp(-((v-.45)/.2)**2)-(.0004+.0005*o)*np.exp(-((v-.72)/.08)**2))
+        low=cloth(k-.0003+(f((0,.12,.35,.6),(-.0052,-.0066,-.0092,-.0104))-k)*arc+sad,k-(.0152+k)*dome,.0004+.0003*shut,.0005*np.exp(-((v-.25)/.2)**2))
+        return up.reshape(-1,3),low.reshape(-1,3),up[0]+s.E[2]*.0003,max(0.,z+.0097-top)
+    def lay(s,o):
+        up,low,line,sink=s.shape(o); s.R.j['eye'+s.c].location=s.o+s.d-s.E[2]*sink
+        f=lambda q,V:(q.data.vertices.foreach_set('co',V.astype(np.float32).ravel()),q.data.update()); f(s.up,up); f(s.low,low); f(s.lash,s.sew(line)[0])
+        s.fz.position_data.foreach_set('vector',(s.fp+(up-s.V0)[s.fi][:,None]).astype(np.float32).ravel()); s.fz.update_tag()
+
 # ================= the puppet =================
 class Rabbit(Puppet):
     """the witness as a puppet. Set the pose first; the last call of every frame is hang() (or lift, cap, limp), because the ears are heavy cloth
@@ -458,11 +505,11 @@ class Rabbit(Puppet):
         s.eyes=(side,up); o=(.72+.20*up if up>0 else .72+.34*up) if lids is None else lids; w=(.35+.25*max(up,0)) if brow is None else brow
         for c,q in (('L',1),('R',-1)):
             x,z=side*.0030,up*.0034; a=EX+x*q; y=float(np.interp(a,s.eg[0],s.eg[2][:,0]*0+[np.interp(EZ+z,s.eg[1],r) for r in s.eg[2]]))-s.ey
-            s.shift(**{'eye'+c:(x,y*.8,z),'brow'+c:(0,0,.0016*up+.0008*w)}); s.lid(c,o); s.pose(**{'brow'+c:(0,q*(18*w-2),0)})
+            s.eyelid[c].d=np.array([x,y*.8,z]); s.shift(**{'brow'+c:(0,0,.0016*up+.0008*w)}); s.lid(c,o); s.pose(**{'brow'+c:(0,q*(18*w-2),0)})
         return s
     def lid(s,c,open_=.72):
         """one lid ('L' or 'R'): 0 = closed, .72 = calm, 1 = wide open"""
-        q=1 if c=='L' else -1; s.lids[c]=open_; return s.pose(**{'lid'+c:(56-138*min(open_,.8)-60*max(open_-.8,0),q*(3+9*min(1,open_*1.4)),0)})
+        s.lids[c]=open_; s.eyelid[c].lay(float(np.clip(open_,0,1))); return s
     def blink(s,k=1.):
         """close both lids by the share k (0..1) of what they are open now; call it after gaze()"""
         for c in 'LR': o=s.lids[c]; s.lid(c,o*(1-k)); s.lids[c]=o
@@ -482,14 +529,15 @@ class Rabbit(Puppet):
     def state(s):
         """remember the whole pose (all joints, lids, mouth, ears; not the place of the root); mix(a, b, t) goes from one to the other"""
         return dict(j={k:(o.location.copy(),o.rotation_euler.to_quaternion()) for k,o in s.j.items() if k!='root'},open=s.open,lids=dict(s.lids),
-                ears={c:(e.flat,e.pinch,e.stretch) for c,e in s.ear.items()})
+                eyes={c:e.d for c,e in s.eyelid.items()},ears={c:(e.flat,e.pinch,e.stretch) for c,e in s.ear.items()})
     def mix(s,a,b,t):
         """pose between two states a and b (t 0..1); ears included, so hang() is not needed for small ways"""
         for k,o in s.j.items():
             if k=='root': continue
             (l0,q0),(l1,q1)=a['j'][k],b['j'][k]; q0=q0.copy(); q0.negate() if q0.dot(q1)<0 else None; o.location=l0.lerp(l1,t); r=q0.slerp(q1,t).to_euler('XYZ')
             o.rotation_euler=r; s.b[k]=tuple(math.degrees(x)-y for x,y in zip(r,s.rest[k][1]))
-        s.mouth(a['open']*(1-t)+b['open']*t); s.lids={c:a['lids'][c]*(1-t)+b['lids'][c]*t for c in 'LR'}
+        s.mouth(a['open']*(1-t)+b['open']*t); 
+        for c,e in s.eyelid.items(): e.d=a['eyes'][c]*(1-t)+b['eyes'][c]*t; s.lid(c,a['lids'][c]*(1-t)+b['lids'][c]*t)
         for c,e in s.ear.items():
             (f0,p0,w0),(f1,p1,w1)=a['ears'][c],b['ears'][c]; e.flat=f0*(1-t)+f1*t; e.pinch=p1 if t>.5 else p0; e.stretch=w0*(1-t)+w1*t; e.touch=s.obstacles()
             e.refresh()
@@ -582,7 +630,7 @@ class Rabbit(Puppet):
 
 def rabbit(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fuzz=1.):
     """the witness. fuzz: amount of the short fluff (1 = as filmed)"""
-    R=Rabbit('rabbit',parent,loc,rot,scale); R.b={}; R.ear={}; R.lids={}; R.open=0.; R.shake=None; R.ground(0.); skin=cotton(GREY)
+    R=Rabbit('rabbit',parent,loc,rot,scale); R.b={}; R.ear={}; R.lids={}; R.eyelid={}; R.open=0.; R.shake=None; R.ground(0.); skin=cotton(GREY)
     pink=cotton(PINK,mix(PINK,'#ffffff',.35),mix(PINK,'#5a4040',.4),key='p'); white,dark,grey=yarn(YARN),yarn(DARK),yarn('#8f8c8a')
     fz=lambda o,n,L=.0019,c='#c6c9cb',seed=0,**k: fluff(o,int(n*2.2*fuzz),L,.00009,c,seed,spread=.9,curl=1.6,lift=.45,pts=4,vary=.3,**k)
     grime=lambda f:(lambda P:np.clip(-f(P)/.0030-.15,0,1)); worn=lambda seed,wave=.03,b=0.:(lambda P:np.clip(lumps(seed,wave,.6)(P)*.7+b,0,1))
@@ -610,13 +658,8 @@ def rabbit(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fuzz=1.):
     # ---- eyes: beads that can slide in soft hollows, lids of the same cloth
     for s in (-1,1):
         c='RL'[s>0]; y=front(s*EX,EZ)[0][0,1]; e=R.joint('eye'+c,'head',(s*EX,y+.0006,EZ),(0,0,s*16))
-        R.add('eye'+c,ball('eye',.0088,plastic('#0b0807',.06,.6),e,seg=30)); lid=R.joint('lid'+c,'eye'+c)
-        r=.0098; u=np.radians(np.linspace(-88,88,25)); v=np.radians(np.linspace(-60,90,17))
-        V=np.array([(r*math.sin(i),-r*math.cos(i)*math.sin(j),r*math.cos(i)*math.cos(j)) for j in v for i in u])
-        F=[(j*25+i,(j+1)*25+i,(j+1)*25+i+1,j*25+i+1) for j in range(16) for i in range(24)]; o=R.add('lid'+c,mesh('lid',V,F,skin,lid))
-        o.modifiers.new('s','SOLIDIFY').thickness=.0007; fz(o,100,.0024,seed=9)
-        i=np.radians(np.linspace(-80,80,30)); R.add('lash'+c,thread('lash',np.stack([(r+.0002)*np.sin(i),-(r+.0002)*np.cos(i),i*0-.0002],1),.00050,dark,lid))
-        x=np.linspace(-.0085,.0085,16); z=EZ-.0105-.0016*np.cos(x/.0085*1.4); P,N=front(s*EX+x,z); R.add('bag'+c,thread('bag',P+N*.0004,.00046,grey,head))
+        R.add('eye'+c,ball('eye',.0088,plastic('#0b0807',.06,.6),e,seg=30)); R.joint('lid'+c,'head',(s*EX,y+.0006,EZ))
+        R.eyelid[c]=Lid(R,c,skin,yarn('#3b3633'),grey,lambda o:fz(o,110,seed=9))
         bx,bz=s*(EX-.0015),EZ+.0205; b=R.joint('brow'+c,'head',(bx,front(bx,bz)[0][0,1],bz)); x=np.linspace(-.0090,.0090,18)
         P,N=front(bx+x,bz+.0020*np.cos(x/.0090*1.5)-s*x*.27-.0016*np.clip(s*x/.009,0,1)**2); P=P+N*.0004-np.array(R.rest['brow'+c][0])
         R.add('brow'+c,thread('brow',P,.00085,dark,b))

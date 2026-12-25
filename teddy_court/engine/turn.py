@@ -117,17 +117,17 @@ POP=6.55
 def hands(t):
     """the hands at the time t: name -> (columns f,t,n, place of the wrist, size, sculpts and how far between them). mL,mR mother's, dL,dR father's left and right hand"""
     H={}; up=lambda *k:way(t,*k)
-    # hers: half distance, height, tilt (the heel side is longer), middle, depth. She lifts the sock out of the bag; she pulls while she speaks: over the wrist, over the fingers
-    D,z,h,x,y=up((.20,(.044,-.052,.004,0,.002)),(.58,(.046,-.018,.004,0,.002)),(.78,(.046,-.026,.004,0,.002)),(2.50,(.046,-.026,.004,0,.002)),(2.62,(.047,-.031,.004,0,.002)),(2.98,(.060,.040,.006,0,-.014),'io'),(3.20,(.064,.080,.008,0,-.014),'lin'),(3.60,(.055,.166,.010,0,-.014),'out'),(3.92,(.050,.176,.010,0,-.014)),(4.62,(.050,.176,.010,0,-.014)),(4.95,(.051,.170,.012,0,-.014)),(5.40,(.050,.174,.012,0,-.014)),(6.38,(.049,.166,.018,0,-.014)),(6.50,(.049,.168,.018,0,-.014)),
-                 (6.58,(.049,.186,.004,-.022,-.010),'lin'),(6.75,(.047,.158,.002,-.033,-.008)),(6.95,(.047,.166,.002,-.034,-.008)))
-    for s,q in ((1,'mL'),(-1,'mR')): R=frame(q[1],(-s*.55,-.12,-.83),(-s*.05,-1.,.10)); c=np.array([x+s*D,y,z-s*h]); H[q]=(R,c-R@PINCH*KM,KM,('pinch','pinch',0.))
-    # his right hand: slides in from below and takes the toe from inside; holds still while she pulls; then it is his turn: a first tug, the heel is stuck, a long pull, the toe
-    x,z,f,u=up((.70,(.012,-.330,-.10,.4)),(1.36,(.002,.118,-.06,.5),'io'),(1.50,(0.,.146,-.06,.5),'out'),(1.67,(0.,.150,-.06,1.)),(4.62,(0.,.150,-.06,1.)),(4.98,(.002,.090,-.05,1.)),(5.40,(.002,.086,-.05,1.)),(5.85,(.004,.016,-.02,1.),'in'),(6.38,(.012,-.080,-.05,1.),'lin'),(6.50,(.014,-.092,-.06,1.),'lin'),
-               (6.58,(.040,-.112,-.18,1.),'lin'),(6.67,(.052,-.090,-.26,1.),'lin'),(6.83,(.088,-.004,-.52,1.)),(7.00,(.084,-.018,-.55,1.)))
+    # hers: half distance, height, tilt (the heel side is longer), middle, depth, how closed. She draws the bag off, comes back, takes the cuff; she pulls while she speaks: over the wrist, over the fingers
+    D,z,h,x,y,u=up((.08,(.052,.222,0,0,.002,1)),(.20,(.053,.215,0,0,.002,1)),(.62,(.050,.640,0,0,.002,1),'in'),(.80,(.130,.420,0,0,.002,0)),(1.25,(.061,-.022,.004,0,.002,.2),'out'),(1.42,(.046,-.028,.004,0,.002,1.)),(1.60,(.046,-.026,.004,0,.002,1.)),
+                 (2.50,(.046,-.026,.004,0,.002,1)),(2.62,(.047,-.031,.004,0,.002,1)),(2.98,(.060,.040,.006,0,-.014,1),'io'),(3.20,(.064,.080,.008,0,-.014,1),'lin'),(3.60,(.055,.166,.010,0,-.014,1),'out'),(3.92,(.050,.176,.010,0,-.014,1)),(4.62,(.050,.176,.010,0,-.014,1)),(4.95,(.051,.170,.012,0,-.014,1)),(5.40,(.050,.174,.012,0,-.014,1)),(6.38,(.049,.166,.018,0,-.014,1)),(6.50,(.049,.168,.018,0,-.014,1)),
+                 (6.58,(.040,.190,.014,-.008,-.010,1),'lin'),(6.75,(.036,.156,.012,-.008,-.008,1)),(6.95,(.037,.163,.013,-.008,-.008,1)))
+    for s,q in ((1,'mL'),(-1,'mR')): R=frame(q[1],(-s*.55,-.12,-.83),(-s*.05,-1.,.10)); c=np.array([x+s*D,y,z-s*h]); H[q]=(R,c-R@PINCH*KM,KM,('open','pinch',u))
+    # his right hand stands there with the sock on, the toe between its fingers; holds still while she pulls; then it is his turn: a first tug, the heel is stuck, a long pull, the toe
+    x,z,f,u=up((4.62,(0.,.150,-.06,1.)),(4.98,(.002,.090,-.05,1.)),(5.40,(.002,.086,-.05,1.)),(5.85,(.004,.016,-.02,1.),'in'),(6.38,(.012,-.080,-.05,1.),'lin'),(6.50,(.014,-.092,-.06,1.),'lin'),
+               (6.58,(.074,-.074,-1.0,1.),'lin'),(6.67,(.090,-.046,-1.4,1.),'lin'),(6.83,(.086,-.026,-1.6,1.)),(7.00,(.087,-.033,-1.5,1.)))
     R=frame('R',(f,0,1.),(0,-1.,0)); H['dR']=(R,np.array([x,-.012,z])-R@PINCH*KD,KD,('open','beak',u))
-    # his left hand: draws the bag off the sock; later it comes from below and takes the heel
-    if t<T0: x,z,f=up((.18,(-.066,-.165,.35)),(.60,(-.150,-.520,.45),'in')); u=1
-    else: x,z,f,u=up((5.25,(-.170,-.170,.70,0)),(5.80,(-.074,.026,.62,0),'out'),(6.05,(-.060,.040,.60,1)),(6.50,(-.060,.038,.60,1)),(6.58,(-.090,.020,.62,.4),'lin'),(6.83,(-.098,-.002,.62,.4)),(7.08,(-.088,.004,.62,1)))
+    # his left hand comes from below and takes the heel
+    x,z,f,u=up((5.20,(-.190,-.260,.70,0)),(5.80,(-.074,.026,.62,0),'out'),(6.05,(-.060,.040,.60,1)),(6.50,(-.060,.038,.60,1)),(6.58,(-.090,.030,.95,1),'lin'),(6.75,(-.100,.040,1.1,1)),(7.00,(-.097,.036,1.1,1)))
     R=frame('L',(f,0,1.),(.10,-1.,0)); H['dL']=(R,np.array([x,-.010,z])-R@PINCH*KD,KD,('open','pinch',u)); return H
 def bones(H,soft=.0033):
     """the hands as thick lines for the cloth: from, to, radius, radius, friction"""
@@ -138,16 +138,21 @@ def bones(H,soft=.0033):
         for (a,b,r0,r1),e,v in L: v=np.array([0,0,v]); A.append(R@((np.asarray(a)+v)*k)+o); B.append(R@((np.asarray(b)+v)*k)+o); ra.append(r0*k+soft+e); rb.append(r1*k+soft+e); mu.append(.14 if q[0]=='d' else .2)
         if q=='dR': own=(n0,len(A))
     return np.array(A),np.array(B),np.array(ra),np.array(rb),np.array(mu),own
-def held(t,H,R,toe=True):
-    """the points of the cloth that lie between thumb and fingers: numbers and places. The corners of the cuff lie double, so does the toe (toe=False: his right hand holds nothing)"""
+def held(t,H,R,cuff=True,heel=False):
+    """the points of the cloth that lie between thumb and fingers: numbers and places. The corners of the cuff lie double, so do the toe and (heel=True) the heel. cuff=False: she has not taken it yet"""
     M,N=R.shape[:2]; S=np.r_[0,np.cumsum(np.linalg.norm(np.diff(R,axis=0),axis=2).mean(1))]; du=np.linalg.norm(R[0]-np.roll(R[0],-1,0),axis=1).mean(); I=[];X=[]
-    for q,jc,s in (('mL',0,1),('mR',N//2,-1)):
+    for q,jc,s in (('mL',0,1),('mR',N//2,-1)) if cuff else ():
         A,o,k,_=H[q]; c=A@PINCH*k+o; n=A[:,2]; up=np.array([0,0,1.]); up=up-n*(up@n); up/=np.linalg.norm(up); out=np.cross(up,n)*s; out=out if out[0]*s>0 else -out
         for i in range(8):
             for d in range(-7,8):
                 v=.012-S[i]; h=.011-abs(d)*du
                 if v*v+h*h<.0125**2: I.append(i*N+(jc+d)%N); X.append(c+up*v+out*h+n*(THICK/2*np.sign(d)*(-s) if d else 0))      # columns before the instep and behind the heel belong to the side of the camera
-    if not toe: return np.array(I),np.array(X)
+    if heel:
+        A,o,k,_=H['dL']; c=A@PINCH*k+o; n=A[:,2]; out=-A[:,0]; dn=np.cross(out,n); dn=dn*np.sign(-dn[2]); dh=np.linalg.norm(R[38,N//2]-R[38,N//2+1]); Sh=np.r_[0,np.cumsum(np.linalg.norm(np.diff(R[:,N//2],axis=0),axis=1))]
+        for i in range(33,44):
+            for d in range(-5,6):
+                v=Sh[i]-Sh[38]; h=.011-abs(d)*dh
+                if v*v+h*h<.0120**2: I.append(i*N+(N//2+d)%N); X.append(c+dn*v+out*h-n*(THICK/2*np.sign(d) if d else 0)*-1)
     A,o,k,_=H['dR']; f,tt,n=A.T; c=A@(PINCH+[way(t,(6.2,0.),(6.5,.005),(6.58,.002,'lin'))[()],0,0])*k+o; Sm=S[-1]
     for i in range(M-5,M):
         for j in range(N): a=2*np.pi*j/N; wide=np.linalg.norm(R[i,0]-R[i,N//2])/2; X.append(c+f*(Sm-S[i]-.010)+tt*np.cos(a)*wide+n*(-THICK/2*np.sign(round(np.sin(a),6))*min(1.,abs(np.sin(a))*3))); I.append(i*N+j)
@@ -161,27 +166,24 @@ def begin(R):
         need=np.interp(h,[-.02,0,.015,.05,.085,.105,.135,.17,.3],[.012,.032,.042,.050,.059,.054,.038,.037,.042]); deep=np.interp(h,[-.02,0,.02,.05,.085,.105,.135,.17,.3],[.006,.026,.036,.038,.038,.036,.033,.033,.038]); fore=np.interp(h,[-.02,.0,.02,.06,.10,.135,.17],[.012,.014,.016,.016,.010,0,0]); bump=.006*np.exp(-((S[i]-.140)/.015)**2)*np.clip(-np.cos(a),0,1)**1.5
         X.append(c+np.outer(np.cos(a)*(max(wx[i],need)+g+bump),[1.,0,0])+np.outer(np.sin(a)*(max(wy[i],deep)+g),[0,1.,0])+A[:,2]*fore)
     return np.array(X)
-def simulate(steps=150,parts='abc',settle=1800,say=print):
+def simulate(steps=150,parts='ab',settle=1800,say=print):
     """the whole handling as poses on twos: {pose i: (row, column, 3)}, pose i = i/12 s. Nothing here knows how a sock looks; it follows from yarn, hands and weight.
-    a: before T0 (calculated backwards: his hand leaves the sock, which falls together), b: the turning, c: after the pop, the finished sock"""
-    R,_,_=pattern(); M,N=R.shape[:2]; rest=np.ascontiguousarray(R.reshape(-1,3)); run=_solver(); out={}; i0=int(round(T0*FPS)); i1=int(POP*FPS)
-    def go(E,ts,x,p,pinned=None,damp=.93,iters=2,toe=True,g=(0,.00003,-.00011),leave=(),bulk=1.):
-        Hs=[{q:h for q,h in hands(t).items() if q not in leave} for t in ts]; B=[bones(h) for h in Hs]; held_=[held(t,h,R,toe) for t,h in zip(ts,Hs)]; I=held_[0][0]; Q=np.stack([h[1] for h in held_[1:]])
-        if pinned is not None: Q=pinned(Q,I)
-        w=np.ones(len(x)); w[I]=0; return run(x,p,w,*E,rest,np.stack([b[0] for b in B]),np.stack([b[1] for b in B]),B[0][2],B[0][3],B[0][4],I.astype(np.int64),np.ascontiguousarray(Q),np.array(g,float),damp,THICK,.05,iters,Hs[-1]['dR'][0][:,0],B[0][5] if bulk else (0,0),M,N)
-    def soft(x0):
-        def f(Q,I): u=np.linspace(0,1,len(Q))[:,None,None]; u=np.clip(u*1.35,0,1); u=u*u*(3-2*u); return x0[I][None]*(1-u)+Q*u
-        return f
-    def tell(i,x,far,z,E): E,L=E[:2]; n=len(rest)*2-N; l=np.linalg.norm(x[E[:n,1]]-x[E[:n,0]],axis=1)/L[:n]; say(f'{i/FPS:.2f} s: moving {far*1000:.3f} mm at {divmod(z,N)}, yarn {np.percentile(l,2):.2f} .. {np.percentile(l,98):.2f}, longest {l.max():.2f} at {divmod(int(E[int(l.argmax()),0]),N)}')
-    if set('ab')&set(parts):
-        E=threads(R,.30); x=begin(R).reshape(-1,3).copy(); p=x.copy(); far,z=go(E,[T0]*(settle+1),x,p,soft(x.copy()),leave=('dL',)); tell(i0,x,far,z,E); out[i0]=x.copy(); start=x.copy()
-    if 'b' in parts:
-        for i in range(i0,i1): far,z=go(E,np.linspace(i/FPS,(i+1)/FPS,steps+1),x,p); out[i+1]=x.copy(); i%12==0 and tell(i+1,x,far,z,E)
+    a: up to the pop, b: after the pop, the finished sock (a replacement part with a real heel)"""
+    R,_,_=pattern(); M,N=R.shape[:2]; rest=np.ascontiguousarray(R.reshape(-1,3)); run=_solver(); out={}; i1=int(POP*FPS)
+    def go(E,ts,x,p,start=None,u=(0,1),damp=.93,iters=2,cuff=True,heel=False,leave=(),bulk=1.):
+        """start: the held points move from here to their places while u goes from u[0] to u[1]"""
+        Hs=[{q:h for q,h in hands(t).items() if q not in leave} for t in ts]; B=[bones(h) for h in Hs]; held_=[held(t,h,R,cuff,heel) for t,h in zip(ts,Hs)]; I=held_[0][0]; Q=np.stack([h[1] for h in held_[1:]])
+        if start is not None: v=np.clip(np.linspace(*u,len(Q)),0,1)[:,None,None]; v=v*v*(3-2*v); Q=start[I][None]*(1-v)+Q*v
+        w=np.ones(len(x)); w[I]=0; return run(x,p,w,*E,rest,np.stack([b[0] for b in B]),np.stack([b[1] for b in B]),B[0][2],B[0][3],B[0][4],I.astype(np.int64),np.ascontiguousarray(Q),np.array([0,.00003,-.00011]),damp,THICK,.05,iters,Hs[-1]['dR'][0][:,0],B[0][5] if bulk else (0,0),M,N)
+    def tell(i,x,p,far,z,E): E,L=E[:2]; n=len(rest)*2-N; l=np.linalg.norm(x[E[:n,1]]-x[E[:n,0]],axis=1)/L[:n]; v=np.linalg.norm(x-p,axis=1)*1000; say(f'{i/FPS:.2f} s: moving {np.median(v):.3f} {np.percentile(v,95):.3f} {far*1000:.3f} mm at {divmod(z,N)}, yarn {np.percentile(l,2):.2f} .. {np.percentile(l,98):.2f}, longest {l.max():.2f} at {divmod(int(E[int(l.argmax()),0]),N)}')
     if 'a' in parts:
-        x=start; p=x.copy()
-        for i in range(i0,0,-1): far,z=go(E,np.linspace(i/FPS,(i-1)/FPS,steps+1),x,p,toe=i/FPS>1.6,g=(0,.00012,-.00014),leave=('dL',),bulk=0); out[i-1]=x.copy(); i%6==0 and tell(i-1,x,far,z,E)
-    if 'c' in parts:
-        E=threads(R); t=(i1+1)/FPS; q=np.radians(-14); m=hands(t); c=(m['mL'][0]@PINCH*KM+m['mL'][1]+m['mR'][0]@PINCH*KM+m['mR'][1])/2; X=rest-[0,0,rest[:N,2].mean()]; x=np.stack([X[:,0]*math.cos(q)-X[:,2]*math.sin(q),X[:,1],X[:,0]*math.sin(q)+X[:,2]*math.cos(q)],1)+c+[0,0,.012]; x=np.ascontiguousarray(x); p=x.copy()
-        far,z=go(E,[t]*(settle+1),x,p,soft(x.copy()),bulk=0); tell(i1+1,x,far,z,E); out[i1+1]=x.copy()
-        for i in range(i1+1,int(math.ceil(7.6*FPS-1e-6))-1): far,z=go(E,np.linspace(i/FPS,(i+1)/FPS,steps+1),x,p,bulk=0); out[i+1]=x.copy(); i%6==0 and tell(i+1,x,far,z,E)
+        E=threads(R,.30); hers=('mL','mR','dL'); x=begin(R).reshape(-1,3).copy(); p=x.copy(); far,z=go(E,[T0]*(settle+1),x,p,x.copy(),(0,1.35),cuff=False,leave=hers); tell(0,x,p,far,z,E); out[0]=x.copy(); alone=x.copy(); j=15      # his hand alone; at j her fingers arrive
+        for i in range(j,j+3): far,z=go(E,np.linspace(i/FPS,(i+1)/FPS,steps*2+1),x,p,alone,((i-j)/3,(i-j+1)/3),leave=('dL',)); out[i+1]=x.copy()
+        far,z=go(E,[T0]*(settle//2+1),x,p,leave=('dL',)); i0=30; out[j+4]=x.copy(); tell(j+4,x,p,far,z,E)      # she holds it, he waits, up to pose i0
+        for i in range(i0,i1): far,z=go(E,np.linspace(i/FPS,(i+1)/FPS,steps+1),x,p); out[i+1]=x.copy(); i%12==0 and tell(i+1,x,p,far,z,E)
+    if 'b' in parts:
+        E=threads(R); t=(i1+1)/FPS; q=np.radians(-20); m=hands(t); c=(m['mL'][0]@PINCH*KM+m['mL'][1]+m['mR'][0]@PINCH*KM+m['mR'][1])/2; X=rest-[0,0,rest[:N,2].mean()]; x=np.stack([X[:,0]*math.cos(q)-X[:,2]*math.sin(q),X[:,1],X[:,0]*math.sin(q)+X[:,2]*math.cos(q)],1)+c+[0,0,.012]; x=np.ascontiguousarray(x); p=x.copy()
+        far,z=go(E,[t]*(settle+1),x,p,x.copy(),(0,1.35),bulk=0,heel=True); tell(i1+1,x,p,far,z,E); out[i1+1]=x.copy()
+        for i in range(i1+1,86): far,z=go(E,np.linspace(i/FPS,(i+1)/FPS,steps+1),x,p,bulk=0,heel=True); out[i+1]=x.copy(); i%6==0 and tell(i+1,x,p,far,z,E)
+        y=x.reshape(M,N,3); say('heel',y[28:46,32].round(3).tolist())
     return {k:v.reshape(M,N,3).astype(np.float32) for k,v in sorted(out.items())}

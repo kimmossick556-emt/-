@@ -258,7 +258,7 @@ TUFTS=[((.30,-.80,.55),.09,.02,.05,(.75,-.70,.60)),((-.50,-.60,.62),.05,.03,.07,
 class Girl(Puppet):
     """see girl_head"""
     def __init__(s,parent=None,loc=(0,0,0),rot=(0,0,0),fuzz=1.):
-        super().__init__('girl_b',parent,loc,rot); s.many=lambda n:max(40,int(n*fuzz)); s.h=s.joint('head'); s._cloth(); s._neck(); s._mouth(); s._eyes(); s._brows(); s._mole(); s._tears(); s.ear=s._ear(); s._hair(); s.face()
+        super().__init__('girl_b',parent,loc,rot); s.many=lambda n:max(40,int(n*fuzz)); s._on={}; s.h=s.joint('head'); s._cloth(); s._neck(); s._mouth(); s._eyes(); s._brows(); s._mole(); s._tears(); s.ear=s._ear(); s._hair(); s.face()
     def on(s,x,z,lift=0.):
         """point on the skin (rest shape) in front of (x,z), lifted by so many metres; and its normal"""
         p,n,_,_=s.bvh.ray_cast(Vector((x,-.3,z)),Vector((0,1,0))); n=np.array(n); n=n if n[1]<0 else -n; return np.array(p)+n*lift,n
@@ -340,8 +340,8 @@ class Girl(Puppet):
             W=np.array(W); s.tear['w'+k]=W; r=np.sin(np.linspace(0,np.pi,17))**.5; s.tear['r'+k]=r; s.add('wet'+k,tube('wet',W,r*.0008+1e-5,edge,s.h,seg=10))
             ball_=ball('drop',1.,g,s.joint('drop'+k,'head'),seg=28); c=np.empty(len(ball_.data.vertices)*3,np.float32); ball_.data.vertices.foreach_get('co',c); c=c.reshape(-1,3); c[:,:2]*=(1-.34*np.clip(c[:,2:],0,1)-.10*c[:,2:]); c[:,1]*=.66; c[:,2]*=1.12; ball_.data.vertices.foreach_set('co',c.ravel()); ball_.data.update(); s.add('drop'+k,ball_)
     def _weep(s,k,d,t):
-        o=s.p['wet'+k]; o.hide_render=t<=.01; w=min(1,t/.35); V,_=tube(None,s.tear['w'+k],s.tear['r'+k]*(.0005+.0011*w)+1e-5,None,seg=10); o.data.vertices.foreach_set('co',V.astype(np.float32).ravel()); o.data.update()
-        p=s.p['drop'+k]; g=ss(.25,.62,t); run=max(0.,(t-.62)/.38); p.hide_render=bool(g<=0); j=s.j['drop'+k]; i=run*(len(s.path)-1); a=int(min(i,len(s.path)-2)); q=s.path[a]+(s.path[a+1]-s.path[a])*(i-a); r=.0053*g*(1-.14*run); c,n=s.on(d*q[0],q[1]-.0008*g,r*.30); j.location=c; j.scale=(r,)*3; j.rotation_euler=(math.atan2(n[2],-n[1]),0,math.atan2(n[0],-n[1])); return run
+        o=s.p['wet'+k]; s._see('wet'+k,t>.01); w=min(1,t/.35); V,_=tube(None,s.tear['w'+k],s.tear['r'+k]*(.0005+.0011*w)+1e-5,None,seg=10); o.data.vertices.foreach_set('co',V.astype(np.float32).ravel()); o.data.update()
+        g=ss(.25,.62,t); run=max(0.,(t-.62)/.38); s._see('drop'+k,g>0); j=s.j['drop'+k]; i=run*(len(s.path)-1); a=int(min(i,len(s.path)-2)); q=s.path[a]+(s.path[a+1]-s.path[a])*(i-a); r=.0053*g*(1-.14*run); c,n=s.on(d*q[0],q[1]-.0008*g,r*.30); j.location=c; j.scale=(r,)*3; j.rotation_euler=(math.atan2(n[2],-n[1]),0,math.atan2(n[0],-n[1])); return run
     # ---- ear and hair
     def _ear(s):
         """her left ear is free, the hair is combed behind it: this is the ear that has heard everything"""
@@ -365,7 +365,7 @@ class Girl(Puppet):
     def hair(s,wild=0.,flat=None):
         """wild  0 combed .. 1 on end, as in the morning; flat  True: pressed down and without loose wisps (for the scarf), False: free again"""
         s._h['wild']=wild
-        if flat is not None: s._h['flat']=s.p['loose'].hide_render=s.p['fuzz'].hide_render=bool(flat)
+        if flat is not None: s._h['flat']=bool(flat); s._see('loose',not flat); s._see('fuzz',not flat)
         return s._comb()
     def _comb(s):
         dx,dy,wild,flat=(s._h[k] for k in ('dx','dy','wild','flat')); A=s.yarn.A; P=A
@@ -390,11 +390,15 @@ class Girl(Puppet):
         blush  0 .. 1 chalk on the cheeks                  chin   0 .. 1 the chin crumples, without the mouth (mood below 0 does it too)"""
         w,hu,hl,eu,el,push,jaw,pin,drop,tee=MOUTHS[mouth]; o=max(0.,open); k=.45+.55*min(1,o); mo=max(-1.,min(1.,mood)); V=s.skin.shape(SLIT+(w-SLIT)*k+(.0014*mo if mo>0 else -.0006*mo),hu*o,hl*o,eu,el,push*k,mo,jaw*o,min(1.,.8*max(0,-mo)+chin),max(0,mo)*.0022,pin,drop); s._set(s.p['skin'],np.append(V.reshape(-1,3),s.skin.P0[-1].mean(0)[None],0)); s.nap.follow(); s.lips.move(s._lipline(V)); s._blush.node.outputs[0].default_value=blush
         s.shift(bag=(0,0,-.0035*jaw*o),teeth=(0,0,0 if o>.01 else .003),tongue=(0,0,-.0080-.0095*jaw*o)); s.pose(tongue=(-6-10*jaw*o,0,0))
-        for q in ('teeth','gum'): s.p[q].hide_render=not tee
+        s._see('teeth',tee); s._see('gum',tee)
         gx,gy=gaze; ty=tear if hasattr(tear,'__len__') else (tear,min(tear,.55)*.8); by=brow if hasattr(brow[0],'__len__') else (brow,brow)
         for q,e,c,t,b,wet in zip('LR',(1,-1),lids,ty,by,s._wet):
             c=max(-.3,min(1.,c)); tilt=5+9*b[1]-3*mo; s.shift(**{'eye'+q:(gx*.0032,abs(gx)*.0006,gy*.0024)}); s._set(s.lid[q],s._lid(e,c,gy,tilt)[0]); s.lnap[q].follow(); s.rim[q].move(s._rim(e,c,gy,tilt)[None]); s.brow[q].move(s._brow(e,*b)); r=s._weep(q,e,t); wet.node.outputs[0].default_value=r if r>0 else -.5+.45*min(1.,t/.3) if t>.02 else -1.
         return s
+    def _see(s,k,on): s._on[k]=bool(on); s.p[k].hide_render=not on or s.root.hide_render
+    def show(s,on=True):
+        """hide the head (False) or bring back exactly what belongs to the present face (True)"""
+        super().show(on); [s._see(k,v) for k,v in s._on.items()]; return s
     def _set(s,o,V): o.data.vertices.foreach_set('co',V.astype(np.float32).ravel()); o.data.update()
 def girl_head(parent=None,loc=(0,0,0),rot=(0,0,0),fuzz=1.):
     """the head of the girl, design B: a cloth doll. Returns a Girl (a Puppet).
