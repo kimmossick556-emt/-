@@ -308,6 +308,7 @@ def _body_node():
     return Soft(base,f)
 
 # ================= the eyelids =================
+HILL=(.0036,.0085)      # the closed lid: how high above the skin, how flat
 class Lid:
     """both lids of one eye: soft cloth drawn over the bead and sewn to the rim of its hollow. lay(o) puts it down again for the opening o (0 closed
     .. 1 wide) and the present place of the bead"""
@@ -336,7 +337,7 @@ class Lid:
         """points of the upper lid, the lower lid and the lash seam around the rest place of the bead, and how far the bead has to sink. Closing,
         the bead goes back into the head and the round lid becomes a flat soft hill, so that the lash seam lies in the light"""
         g=lambda t:np.clip(t,0,1)**2*(3-2*np.clip(t,0,1)); f=lambda K,V:float(np.interp(o,K,V)); x,y,z=s.E@s.d; shut=1-g(o/.38)
-        skin=float(s.G[24+int(round(y*1e3)),24+int(round(x*1e3))]); top=(z+.0097)*(1-shut)+(skin+.0036)*shut; r=.0097+.0085*shut
+        skin=float(s.G[24+int(round(y*1e3)),24+int(round(x*1e3))]); top=(z+.0097)*(1-shut)+(skin+HILL[0])*shut; r=.0097+HILL[1]*shut
         # corners; the outer ones hang a little
         u=s.U; w=np.abs(u); arc=(1-w**2.2)**.75; dome=np.sqrt(1-w*w); v=np.linspace(0,1,s.M)[:,None]; k=f((0,.35,1),(.0012,.0004,.0008)); sad=-s.q*u*(.0010+.0008*o)
         a0,a1=.0120,.0150
