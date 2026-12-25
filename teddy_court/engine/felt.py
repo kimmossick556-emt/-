@@ -6,7 +6,7 @@ import numpy as np, cv2
 import bpy
 from mathutils import Vector, Matrix, Euler, Quaternion
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); REPO=os.path.dirname(ROOT)
-CACHE=os.environ.get('TEDDY_CACHE',ROOT+'/build'); os.makedirs(CACHE+'/tex',exist_ok=True)
+CACHE=os.environ.get('TEDDY_CACHE',os.path.realpath(ROOT+'/build')); os.makedirs(CACHE+'/tex',exist_ok=True)
 if REPO not in sys.path: sys.path.append(REPO)
 from petforge import sdf, meshing
 
