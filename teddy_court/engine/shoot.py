@@ -64,7 +64,7 @@ def word(shot,i,n):
     return CUE[shot][i]+LINES[i]['words'][n][1]
 # ---------------------------------------------------------------- a shot
 class Shot:
-    grade={}; half=6; fast=3; bounces=3
+    grade={}; half=4; fast=3; bounces=3
     cut={}      # for the cutting room, see post.py: zoom=(z0,z1,cx,cy) shake=[(t,pixels,seconds)] dust=.5 label=dict(...) fade=(in,out) vignette=.3
     def __init__(s): s.name=type(s).__name__; s.T=DUR[s.name]; s.M=timeline.MARK.get(s.name,{}); s.cue=CUE[s.name]; s.note={}
     def build(s): ...

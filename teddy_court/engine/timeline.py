@@ -7,7 +7,7 @@ TL=[
  ('tower',  3.60,[('j1',.72)]),
  ('bear',   2.75,[('b1',.38)]),
  ('dino',   3.60,[('p1',.62)]),
- ('lawyer', 1.55,[('b5',.22)]),
+ ('lawyer', 2.00,[('b5',.22)]),
  ('order',  2.75,[('j2',1.02)]),
  ('bag',    3.75,[('p2',.50)]),
  ('photo',  1.65,[]),
@@ -16,7 +16,7 @@ TL=[
  # 2. the witness
  ('ears',   4.75,[('r1',1.95)]),
  ('whose',  1.30,[('p6',.24)]),
- ('climb',  4.25,[('r2',.45)]),
+ ('climb',  3.80,[('r2',.45)]),
  ('gap',    3.40,[]),
  ('press',  2.60,[]),
  ('cloth',  4.74,[('r3',.32)]),
@@ -28,15 +28,15 @@ TL=[
  ('whom',   4.35,[('p7',.45)]),
  ('hand',   3.70,[('g1',1.50)]),
  # 3. the verdict
- ('open',   5.60,[]),
+ ('open',   5.00,[]),
  ('free',   5.25,[('g2',1.15)]),
  ('plate',  2.60,[]),
  ('leave',  4.85,[('g4',.38)]),
  ('any',    2.45,[('g5',.60)]),
  ('silence',5.80,[]),
- ('object', 3.20,[('f1',.70)]),
+ ('object', 3.20,[('f1',.50)]),
  # 4. the defence
- ('enter',  5.25,[('g11',2.15),('f2',3.55)]),
+ ('enter',  5.40,[('g11',2.15),('f2',3.55)]),
  ('proof',  2.15,[('g6',.45)]),
  ('foot',   6.00,[('f3',2.65)]),
  ('mother', 4.45,[('m1',.30)]),
@@ -45,11 +45,12 @@ TL=[
  ('andme',  2.90,[('g9',1.05)]),
  ('free2',  1.80,[('f6',.50),('m3',.45)]),
  ('tang',   3.70,[('g8',1.85)]),
- ('morning',12.0,[('g10',.90),('f7',3.55),('m5',5.60)]),
+ ('morning',12.5,[('g10',.90),('f7',3.55),('m5',5.60)]),
 ]
-MARK=dict(tower=dict(tang=0.,tang2=.31,drop=2.78),order=dict(murmur=0.,tang=.88),bag=dict(faint=3.05),photo=dict(flash=0.),gap=dict(throw=1.75,plop=2.35),words=dict(cut=2.45),me=dict(jump=.30),
- whom=dict(leave=1.30,mouth=3.15),hand=dict(hand=1.05),open=dict(drop=.45,land=1.05,tip=3.95),free=dict(lift=.55),plate=dict(step1=.75,step2=1.45),leave=dict(drag=.45,cut=1.35),
- silence=dict(stand=.35,tip=2.25,rabbit=3.15,stitch=4.10),enter=dict(flap=.10),foot=dict(rise=.35,top=1.75),turn=dict(start=1.0,pop=6.55),tang=dict(click=2.75),morning=dict(drop=2.20,squeak=9.15,label=9.45))
+MARK=dict(tower=dict(tang=0.,tang2=.50,drop=2.78),lawyer=dict(tag=1.12),order=dict(murmur=0.,tang=.88),bag=dict(faint=3.05,clack=3.41),photo=dict(flash=0.),gap=dict(throw=1.75,plop=2.35),words=dict(cut=2.45),me=dict(jump=.30),
+ whom=dict(leave=1.30,mouth=3.15),hand=dict(hand=1.05),open=dict(drop=.45,land=1.05,tip=3.35),free=dict(lift=.55),plate=dict(step1=.75,step2=1.45),leave=dict(drag=.45,rest=1.05,cut=1.35),
+ silence=dict(stand=.35,tip=2.25,rabbit=3.15,stitch=4.10),object=dict(click=2.25),enter=dict(flap=.10,tag=4.35),foot=dict(rise=.35,top=1.75,girl=3.30),turn=dict(give=.35,free=1.05,start=2.55,girl=4.05,back=5.05,pop=6.50),
+ tang=dict(click=2.75,black=3.25),morning=dict(drop=2.20,squeak=9.15,label=9.95,last=12.25))
 def starts():
     S={}; t=0.
     for n,d,_ in TL: S[n]=t; t+=d

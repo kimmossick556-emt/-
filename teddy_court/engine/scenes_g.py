@@ -1,14 +1,47 @@
-"""scenes_g.py - turn: four hands, one sock. While the sentence is turned right side out, so is the sock"""
+"""scenes_g.py - turn: the three of them together, and one sock. While the sentence is turned right side out, so is the sock"""
 from stage import *
+from scenes_f import Home,hidden,steps
 from turn import Turning
-def hidden(*L): [setattr(o,'visible_camera',False) for o in L]; return L if len(L)>1 else L[0]
-class turn(Shot):
-    """...because of you / ...we are still together. The dull wrong side with its loose ends goes in, the bright right side comes out"""
-    grade=dict(exposure=.0,bloom=.12); cut=dict(zoom=(1.,1.05,.58,.62),ease=True,vignette=.3)
+class turn(Home):
+    """(a) between the dark shoulders of her parents the girl gives the evidence out of her hand: for half a second all three hold it. (b) his hand in the sock, her hands at the cuff: `because of you`
+    (c) her face: `still` (d) `we are together` (e) the sock is a sock: four arms from four corners, behind it a pair of eyes"""
+    grade=dict(exposure=.25,bloom=.14); cut=dict(vignette=.3); CUTS=(2.45,4.05,5.05,6.50); PLACE=(0,-.42,.60); LAMP=(1.5,-2.6,0.)
     def build(s):
-        world('#1a120c',.03); s.S=Turning()
-        s.key=hidden(lamp('SPOT',(-.78,-.72,.70),(0,-.02,.085),92.,'#ffe0b8',.08,29,1.)); s.rim=hidden(lamp('AREA',(.55,.52,.48),(0,0,.05),15.,'#e6e8ff',.18),lamp('AREA',(-.62,.50,.28),(0,0,.02),6.,'#cfdcff',.2)); s.fill=hidden(lamp('AREA',(.8,-.9,.0),(0,0,.03),.8,'#ffc89a',.6))      # the lamp of the living room from the left; the edges are still drawn by the night
-        s.cam.look((.006,-1.15,.053),(.006,0,.007),15.2,4.,(0,-.045,.04))
+        import props; from girl_body import girl; super().build(); T=s.W; T.saucer.location=(0,0,0)
+        s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,0,SAUCER)); G.satchel(props.backpack('worn')); G.around(('floor',0.)); G.take('give'); s.arm(1.); G.settle(); s.p1=G.state(); bpy.context.view_layer.update(); s.grip=Vector(G.j['gripR'].matrix_world.translation)
+        s.arm(.92,'relaxed'); s.p2=G.state(); s.arm(.70,'relaxed'); s.p3=G.state(); G.take('together'); s.p4=G.state(); s.b=props.bag(drop=.035,with_peg=False)
+        s.t=joint(None,s.PLACE,name='turning'); bpy.context.view_layer.update(); s.S=Turning(s.t,bag=False)
+        G.set(s.p4); bpy.context.view_layer.update(); s.e=G.head.root.matrix_world.translation+Vector((0,-.10,.124)); print('eyes',tuple(round(v,3) for v in s.e))
+        e=tuple(s.e); P=Vector(s.PLACE); at=lambda *q:tuple(P+Vector(q))
+        s.la=hidden(lamp('SPOT',(-.02,-1.02,1.62),(-.01,-.12,.80),27.,'#ffd9ab',.12,42,.8),lamp('AREA',(.62,.20,1.30),(.30,-.55,.95),6.5,'#9fb6ff',.25),lamp('AREA',(-.66,.20,1.20),(-.30,-.54,.95),6.5,'#9fb6ff',.25))
+        s.lb=hidden(lamp('SPOT',at(-.52,-1.0,.62),at(0,-.02,.07),76.,'#ffe0b8',.08,27,1.),lamp('AREA',at(.55,.52,.48),at(0,0,.05),15.,'#e6e8ff',.18),lamp('AREA',at(-.62,.50,.28),at(0,0,.02),6.,'#cfdcff',.2),lamp('AREA',at(.7,-1.0,.05),at(0,0,.03),2.4,'#ffc89a',.6))
+        s.le=hidden(lamp('SPOT',(.62,-.02,.92),at(0,-.02,.05),16.,'#e6e8ff',.10,34,.7),lamp('SPOT',(-.62,-.02,.80),at(0,-.02,.03),9.,'#cfdcff',.10,34,.7))      # (e): cold edges for the sock only, they pass in front of the child
+        s.lc=hidden(lamp('AREA',(.46,-.98,1.10),(0,0,.86),3.4,'#ffcf98',.28),lamp('AREA',(-.75,.35,1.15),(0,-.02,.85),3.,'#8fa8ff',.25))
+    def arm(s,h,kind='hold'): G=s.G; G.reach('R',k(h,(0,(-.09,-.27,.62)),(1,(-.030,-.40,.90))),elbow=(1,.3,-.4),fingers=(0,-1,.05),palm=(0,0,-1),at='root'); G.hand('R',kind); G.sleeve('R',.75)
     def act(s,t):
-        s.S.at(t); a=k(t,(2.62,0.),(3.60,.5),(5.40,.5),(6.67,1.)); s.key.data.energy=80+34*a      # while the sock is turned the night leaves the edges and the lamp gains strength; in the holds nothing changes
-        for l,e in zip(s.rim,(17.,8.)): l.data.energy=e*(1-.55*a)
+        G,F,M,S,T=s.G,s.F,s.D,s.S,s.W; part='abcde'[sum(t>=x-.01 for x in s.CUTS)]; a,hands=part=='a',part in 'bde'; F.show(a); M.show(a); G.show(True)
+        for o in s.b.root.children_recursive: o.hide_render=not a
+        for o in s.t.children_recursive: o.hide_render=not hands
+        for L,v in ((s.la,a),(s.lb,hands),(s.lc,part in 'bcde'),(s.le,part=='e')): [setattr(l,'hide_render',not v) for l in L]
+        if part=='e': s.lb[1].hide_render=s.lb[2].hide_render=True
+        s.lc[0].data.energy={'c':3.4,'e':1.5}.get(part,.35); s.lc[1].data.energy={'c':3.,'e':2.}.get(part,.8)      # behind the hands the child is only a dark warm shape
+        T.C.hide('front'); (T.C.show if part in 'ac' else T.C.hide)('tower','table'); T.warm({'a':.10,'b':.12,'c':.40,'d':.12,'e':.30}[part]); T.fill({'a':.35,'b':.15,'c':.25,'d':.15,'e':.25}[part])
+        getattr(s,'part_'+part)(t)
+    def part_a(s,t):
+        G,F,M=s.G,s.F,s.D; F.root.location=(.325,-.58,0); M.root.location=(-.315,-.56,0); F.root.rotation_euler=(0,0,math.pi+.22); M.root.rotation_euler=(0,0,math.pi-.22); F.kneel(sit=.85,lean=8); M.kneel(sit=.70,lean=8)
+        G.tween(s.p1,s.p2,on(k(t,(0,0.),(1.05,0.),(1.25,1.,'io')),6)) if t<1.6 else G.tween(s.p2,s.p3,on(k(t,(1.6,0.),(2.2,1.,'io')),6))
+        bpy.context.view_layer.update(); b0=s.grip; d=k(t,(0,0.),(1.05,0.),(1.17,.022,'io'),(1.42,.026),(2.0,.34,'io')); b=b0+Vector((0,-.04*min(1,d/.03)-.13*max(0,d-.03)/.31,-d)); s.b.root.location=b; s.b.pose(swing=(on(k(t,(0,0.),(.42,0.),(.5,5.),(.67,-3.),(.83,0.)),1),0,0),hang=(0,0,0),spin=(0,0,180))
+        h=k(t,(0,0.),(.17,0.),(.42,1.,'out')); w=(1-h); q=lambda g:F.here if g>0 else M.here
+        for P,sd,g in ((F,'R',1),(M,'L',-1)): P.grasp(sd,P.here(b+Vector((g*(.098+.09*w),-.012-.03*w,-.100-.12*w))),fingers=(g*.88,-.42,.20),thumb=(0,.1,1),kind='pinch' if h>.9 else 'relaxed',bow=(-g*.7,.1,-.7))      # the outer hands: they come out of the dark from left and right and take the bag at its edges
+        to=tuple(b+Vector((0,.1,-.15))); F.look(F.here(to)); M.look(M.here(to)); F.head.face('M'); M.head.face('M'); F.head.glasses(6,.35)
+        g=k(t,(0,(0.,-.35,0.)),(1.10,(0.,-.35,0.)),(1.25,(0.,-.75,0.)),(1.58,(0.,-.85,0.)),(1.67,(-.7,-.35,-9.)),(1.92,(-.7,-.35,-9.)),(2.0,(.7,-.35,9.)),(2.25,(.7,-.35,9.)),(2.34,(0.,-.9,0.)))      # after the bag; to her mother, to her father; down to their hands
+        G.pose(neck=(-2.+4*(t>1.2),0,-3+on(g[2],1))); G.head.face('M',gaze=(on(g[0],8),on(g[1],8)),lids=(.12-.1*min(0,g[1]+.4),)*2,brow=(-.05,.30*(t>1.2)-.35*(t<=1.2)))
+        s.cam.look((0,-2.1,1.10),(0,-.05,.762),19.4,2.8,(0,-.1,.95))
+    def close(s,t,mid,fov,roll,d=1.15,x=0.,up=.028): P=Vector(s.PLACE); s.S.at(t); s.cam.look(tuple(P+Vector((x,-d,mid))),tuple(P+Vector((x,0,mid))),fov,4.,tuple(P+Vector((0,-.045,mid))),roll=roll); s.lift(up)
+    def lift(s,up): bpy.context.view_layer.update(); c=bpy.context.scene.camera; c.location-=c.matrix_world.to_3x3()@Vector((0,up,0))      # the picture moves up, so that the writing has its place below
+    def part_b(s,t): s.G.set(s.p4); s.close(t,.075,11.,-60.)
+    def part_d(s,t): s.G.set(s.p4); s.close(t,.050,12.5,-60.)
+    def part_e(s,t):
+        G=s.G; G.set(s.p4); G.head.face('M',gaze=(0,-.6),lids=(.15,.15),brow=(.1,.3)); P=Vector(s.PLACE); s.S.at(t); s.cam.look(tuple(P+Vector((0,-1.15,.135))),tuple(P+Vector((0,0,.052))),21.,4.,tuple(P+Vector((0,-.045,.04)))); s.lift(.026)
+    def part_c(s,t):
+        G=s.G; G.set(s.p4); u=k(t,(4.05,0.),(4.67,0.),(4.83,1.,'out')); b=1. if 4.30<t<4.43 else 0.; e=s.e; G.pose(neck=(on(9-9*u,1),0,on(5*u,1))); G.head.face('MO'[t>=4.83],open=.28,gaze=(on(.62*u,10),on(-.85+1.10*u,10)),lids=(max(b,.24-.18*u),)*2,brow=(on(.10+.30*u,6),on(.45+.10*u,6))); c=(-.34,-.84,e.z-.055); s.cam.look(c,(.012,-.02,e.z-.048),22.5,2.2,(e.x-.03,e.y,e.z)); G.head.eyelight(c)

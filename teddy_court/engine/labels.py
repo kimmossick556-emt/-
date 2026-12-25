@@ -52,6 +52,14 @@ def nametag(text,color='#1d1712',tape_='#e6d9ba',parent=None,h=27.,font=SERIF):
     j=joint(parent,name='tag'); L=joint(j,(0,-.0002,0),name='l'); o,w,hh,_,_=embroider([text],font,h,color,L,space=1.2,seed=len(text),ground=waves_()); W,H=w+.030,hh+.024; tape(W,H,tape_,j)
     for s in(-1,1): P=[(s*(W/2-.012),-.001,H/2-.007),(s*(W/2-.014),-.0035,H/2+.002),(s*W*.30,-.002,H/2+.050),(0,0,H/2+.115)]; thread('string',bez(P,40),.0006,mat('wool','#efe6d0',scale=30.),j)
     thread('string',[(0,0,H/2+.113),(0,0,H/2+.9)],.0007,mat('wool','#efe6d0',scale=30.),j); ball('knot',.0021,mat('wool','#efe6d0',scale=30.),j,(0,0,H/2+.114),seg=14); j['w'],j['h']=W,H; return j
+def seat(name=None,color='#1d1712',tape_='#e6d9ba',h=27.):
+    """the name label of the empty chair: `lawyer`, and behind it nothing but a sewn line. Later a child writes a name on the line"""
+    j=joint(None,name='tag'); L=joint(j,(0,-.0002,0),name='l'); f=waves_(); size=lambda t,font,h,sp,bold=0.:(lambda M:(M.shape[1]/14e3,M.shape[0]/14e3))(raster([t],font,h,14.,1.18,sp,bold)); w,hh=size('변호사',SERIF,h,1.2); gap,wn=.013,.066; W,H=w+gap+wn+.030,hh+.024; xc=-W/2+.015+w/2; xn=xc+w/2+gap+wn/2; tape(W,H,tape_,j)
+    embroider(['변호사'],SERIF,h,color,L,space=1.2,seed=3,ground=lambda X,Z:f(X+xc,Z))[0].location.x=xc      # the cloth has waves: the letters lie on it where they stand, not where they were made
+    t=np.linspace(0,1,60); xx=xn-wn/2+wn*t; zz=np.full(60,-hh/2-.001); strands('line',dashes(np.stack([xx,f(xx,zz)-.0004,zz],1),np.tile([0,-1.,0],(60,1)),.0074,.0046,.0006,seed=5),.00045,silk(color),j)
+    if name: q=embroider([name],HAND,h*1.16,'#b3312a',L,pitch=.36,space=.6,seed=9,bold=.25,ground=lambda X,Z:f(X+xn,Z+.0015))[0]; q.location.x=xn; q.location.z=.0015
+    for s_ in(-1,1): P=[(s_*(W/2-.012),-.001,H/2-.007),(s_*(W/2-.014),-.0035,H/2+.002),(s_*W*.30,-.002,H/2+.050),(0,0,H/2+.115)]; thread('string',bez(P,40),.0006,mat('wool','#efe6d0',scale=30.),j)
+    thread('string',[(0,0,H/2+.113),(0,0,H/2+.9)],.0007,mat('wool','#efe6d0',scale=30.),j); ball('knot',.0021,mat('wool','#efe6d0',scale=30.),j,(0,0,H/2+.114),seg=14); j['w'],j['h']=W,H; return j
 def title(rows=('피고인','곰돌이'),parent=None,h=100.,color='#f5e8cc',back='#17120f'):
     """the title: big satin letters on a patch of dark felt that follows them"""
     j=joint(parent,name='title'); L=joint(j,(0,-.004,0),name='l'); o,w,hh,M,px=embroider(list(rows),SERIF,h,color,L,pitch=.95,r=.60,angle=62.,lift=1.15,space=5.,lead=1.10,bold=.6)
@@ -72,6 +80,6 @@ def picture(build,name,W=1100,half=24,margin=1.06,power=1.):
     al=np.clip((al[0]+al[1])/2,0,1); x=D.film(D.clean(a,b,k=.35)/np.maximum(al,.02)[...,None].clip(0,1)); os.makedirs(CACHE+'/labels',exist_ok=True); out=np.concatenate([x[...,::-1],al[...,None]],-1); cv2.imwrite(f'{CACHE}/labels/{name}.png',(np.clip(out,0,1)*255+.5).astype(np.uint8)); print(name,out.shape,flush=True)
 def tag_with_string(text):
     j=nametag(text); j['top']=.0; return j
-ALL=dict(bear=lambda:nametag('피고인 곰돌이'),dino=lambda:nametag('검사 공룡'),rabbit=lambda:nametag('증인 토끼'),dad=lambda:nametag('피고인 아빠'),title=title,care=care_label,e1=lambda:nametag('1화'),e2=lambda:nametag('2화'),e3=lambda:nametag('3화',font=HAND,h=34.),e4=lambda:nametag('4화',font=HAND,h=34.))      # e1..e4: the episodes; when the masks have fallen they are written by a child
+ALL=dict(bear=lambda:nametag('피고인 곰돌이'),dino=lambda:nametag('검사 공룡'),rabbit=lambda:nametag('증인 토끼'),dad=lambda:nametag('피고인 아빠'),mom=lambda:nametag('검사 엄마'),seat=seat,seat2=lambda:seat('아빠'),title=title,care=care_label,e1=lambda:nametag('1화'),e2=lambda:nametag('2화'),e3=lambda:nametag('3화',font=HAND,h=34.),e4=lambda:nametag('4화',font=HAND,h=34.))      # e1..e4: the episodes; when the masks have fallen they are written by a child
 if __name__=='__main__':
     for n in (sys.argv[1:] or ALL): picture(ALL[n],n,**(dict(W=620,half=16) if n[0]=='e' else {}))

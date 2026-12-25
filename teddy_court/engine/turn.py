@@ -274,7 +274,7 @@ class Hand:
     def pose(s,R,o,k,g,shift=(0,0,0)):
         u=round(float(g[2])*4)/4; kind=g[0] if u<=0 else g[1] if u>=1 else (g[0],g[1],u); J=s.sculpt(kind)
         for j in s.set.values(): [setattr(q,'hide_render',j is not J) for q in j.children_recursive]
-        f,t,n=R.T; M=np.eye(4); M[:3,0]=(-n if s.side=='L' else n)*k; M[:3,1]=-t*k; M[:3,2]=-f*k; M[:3,3]=np.asarray(o)+shift; s.j.matrix_world=Matrix(M.tolist())
+        f,t,n=R.T; M=np.eye(4); M[:3,0]=(-n if s.side=='L' else n)*k; M[:3,1]=-t*k; M[:3,2]=-f*k; M[:3,3]=np.asarray(o)+shift; M=Matrix(M.tolist()); s.j.matrix_world=s.j.parent.matrix_world@M if s.j.parent else M
     def knit(s):
         """the sleeve of her cardigan, a little pushed together above the ribbed cuff"""
         P=Rig(s.j,'sleeve'); N,n,nc=44,34,6; z=np.linspace(.36,.052,n+1); a=np.arange(N)/N*2*np.pi; q=np.clip((z-.095)/.05,0,1); q=q*q*(3-2*q); rx=.0300+q*.0150+np.clip(z-.15,0,1)*.03; ry=.0345+q*.0125+np.clip(z-.15,0,1)*.03; X=[]; sd=1. if s.side=='L' else -1.
@@ -307,11 +307,12 @@ def poses_():
 class Turning:
     """four hands and a sock; at(t): everything as it stands t seconds after the beginning"""
     STILL=((47,55),(60,63),(86,99))      # poses in which nothing moves
-    def __init__(s,parent=None,rings=True,fuzz=1.):
-        s.P=poses_(); s.ks=sorted(s.P); s.K=Knit(parent,fuzz); s.H=dict(mL=Hand('L',MOM,parent,True,rings,fuzz),mR=Hand('R',MOM,parent,True,False,fuzz),dL=Hand('L',DAD,parent,False,rings,fuzz),dR=Hand('R',DAD,parent,False,False,fuzz)); s.B=Bag(s.P[0],parent)
+    def __init__(s,parent=None,rings=True,fuzz=1.,bag=True):
+        s.P=poses_(); s.ks=sorted(s.P); s.K=Knit(parent,fuzz); s.H=dict(mL=Hand('L',MOM,parent,True,rings,fuzz),mR=Hand('R',MOM,parent,True,False,fuzz),dL=Hand('L',DAD,parent,False,rings,fuzz),dR=Hand('R',DAD,parent,False,False,fuzz)); s.B=Bag(s.P[0],parent) if bag else None; s.root=parent
     def at(s,t):
         i=int(round(t*FPS)); i=next((a for a,b in s.STILL if a<=i<=b),i); q=max(k for k in s.ks if k<=i); X=s.P[q]; t0=i/FPS
         lift=float(way(t,(.20,0.),(.33,-.004),(.50,.010),(.62,-.006),(.83,-.013),(1.0,.004),(1.17,0.)))      # the film drags the sock along a little; then he settles into the toe
         s.K.lay(X,(0,0,lift),i/FPS>POP)
         for n,h in hands(t).items(): s.H[n].pose(*h,shift=(0,0,lift) if n=='dR' else (0,0,0))
+        if s.B is None: return
         b=float(way(t,(.08,0.),(.20,-.007),(.62,.418,'in'),(.7,.6,'lin'))); s.B.at(b,2.5*math.sin(t*9)*min(1,b*20) if 0<b<.5 else 0.,float(way(t,(.1,0.),(.33,-9.),(.5,10.),(.6,0.))))

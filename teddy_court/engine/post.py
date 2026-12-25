@@ -88,6 +88,7 @@ def frame(q,f):
     if a and u<a: e*=io(u/a)
     if b and u>D[n]-b: e*=io((D[n]-u)/b)
     if e<1: im=(im*e).astype(np.uint8)
+    if C.get('black') and u>=C['black']-1e-6: im=im*0      # the picture ends before the sound
     im=letters.burn(im,t,f//4)
     return finish(im,f,C.get('vignette',.22))
 def strip(q,n,out,rate=4.,w=200):

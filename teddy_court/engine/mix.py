@@ -113,7 +113,7 @@ def effects():
     p(cutout('dust',.3,3.6,-29.,lo=1500,fi=.3,fo=1.2),T('tower',.9),.15); h=hit('drop'); p(cutout('drop',0,2.2,-13.,hi=5000),T('tower','drop')+.42-h,.12); p(cutout('plushjump',.42,1.1,-19.),T('bear',.02),.15); p(cutout('dust',.5,1.3,-33.,lo=2500),T('bear',.15),.05)
     h=hit('loom'); p(cutout('loom',0,3,-13.,fi=.2,fo=.5),T('dino',-.15)+.75-h,.12); p(cutout('plush',0,1.4,-27.),T('dino',1.62),.12); p(cutout('plush',.2,1.4,-29.),T('lawyer',.02),.1)
     m=murmur(); n=int((MK['order']['tang']+.10)*SR); p(fade(m[:n]*db(-1.),.05,.03),T('order',-.10),.12); 
-    p(cutout('thread',0,3.2,-25.,fi=.2,fo=.4),T('bag',.05),.10); p(cutout('zipbag',.1,1.2,-27.),T('bag',.75),.1); h=hit('clack'); p(cutout('clack',0,.7,-15.),T('bag','faint')-h,.18); p(cutout('duck',.9,2.3,-31.,fo=.5),T('bag','faint')+.12,.08)
+    p(cutout('thread',0,3.2,-25.,fi=.2,fo=.4),T('bag',.05),.10); p(cutout('zipbag',.1,1.2,-27.),T('bag',.75),.1); h=hit('clack'); p(cutout('clack',0,.7,-15.),T('bag','clack')-h,.18); p(cutout('duck',.9,2.3,-31.,fo=.5),T('bag','clack')+.12,.08)
     h=hit('flash'); p(cutout('flash',0,1.9,-8.,hi=8500,fo=.7),T('photo','flash')-h,.10,'night'); p(cutout('plush',0,1.,-28.),T('nose',.0),.1)
     h=hit('loom'); p(cutout('loom',0,h+.75,-16.,fi=.2,fo=.4),T('stitch',3.10)-h,.15)      # the horned shadow grows
     p(cutout('cloth',.1,1.9,-28.,fi=.2,fo=.4),T('stitch',2.75),.1); p(cutout('cloth',.1,1.9,-29.,fi=.2,fo=.4),T('ears',.75),.1)

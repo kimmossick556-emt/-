@@ -9,7 +9,7 @@ STY=dict(judge=('noto-serif-kr-900',86,0,(255,244,222),7),court=('noto-serif-kr-
 # text of every line: '|' next piece appears with word k ('|k:'), '/' new row
 CAP=dict(
  j1='피고인 곰돌이.|2:/일어나세요.',b1='…이게,|1: 일어난 건데요.',p1='죄명.|1: 엄마 아빠를,|3:/싸우게 한 죄!',b5='…변호사는요?',j2='정숙.',p2='증거물, 일 호.|2:/뒤집어 벗은…|4: 양말.',p4='왜,|1: 안 말렸습니까?',b2='…입이,|1: 꿰매져 있어서요.',
- p5='증인.|1: 그때,|2:/뭘 하고 있었습니까?',r1='…귀를,|1: 막고 있었습니다.',p6='본인 귀를요?',r2='…아니요.|1:/…재판장님,|2: 귀를요.',r3='…그래도,|1: 다 들렸습니다.|3:/제 귀는…|5: 헝겊이라서요.',r4='두 분 다…|3:/똑같은 말을,|5: 하셨습니다.',j3='…그만.',r5='“애만 아니었으면,|2:/벌써 헤어졌어.”',
+ p5='증인.|1: 그때,|2:/뭘 하고 있었습니까?',r1='…귀를,|1: 막고 있었습니다.',p6='본인 귀를요?',r2='…아니요.|1:/…재판장님|2: 귀를요.',r3='…그래도,|1: 다 들렸습니다.|3:/제 귀는…|5: 헝겊이라서요.',r4='두 분 다…|3:/똑같은 말을,|5: 하셨습니다.',j3='…그만.',r5='“애만 아니었으면,|2:/벌써 헤어졌어.”',
  p9='그럼 범인은…|2: 그 애입니다!|4:/그 애는,|6: 손 드세요!',b3='접니다!|1: …제가, 했습니다!',p7='피고인.|1: 지금…|2:/누굴 감싸는 겁니까.',g1='…저요.',
  g2='판결.|1:/피고인 곰돌이는…|3: 무죄.',g4='벌로…|1: 제가,|2:/집을 나가겠습니다.',g5='…이의,|1: 있습니까?',f1='…이의|2: 있습니다.',g11='…누구십니까?',f2='…변호사입니다.',g6='…증거,|1: 있습니까?',f3='양말은…|1: 제가,|2:/뒤집어 벗었습니다.',m1='…말은,|1: 둘이 같이,|3:/뒤집어 벗었고요.',
  g7='…그럼,|1: 둘이 같이.|3:/뒤집으세요.',m2='…네가 있어서,',f4='…아직,|1: 같이 있는 거야.',g9='…그럼,|1: 저는요?',f6='무죄.',g8='…탕.',g10='피고인 아빠.|2:/일어나세요.',f7='…이게,|1: 일어난 건데요.',m5='죄명.|1: 또…|2:/뒤집어 벗은 양말.')
@@ -39,11 +39,45 @@ def cues():
     for a,b in zip(o[:-1],o[1:]): a[1]=min(a[1],b[0]-.05)
     return o
 MIX=dict(p7=(2.45,3.35),j3=(.16,.17))      # here the mask falls: letter after letter turns into her handwriting (seconds inside the line)
+# ---- the shot `turn`: the sentence that hurt stands there once more, dull, with loose ends, like the wrong side of a seam. Piece by piece it is turned over together with the sock
+TURNED=('m2','f4'); FROM=1.30; ROWS=[[('“애만 아니었으면,','네가 있어서,',2.62)],[('벌써','아직,',4.62),(' 헤어졌어.”',' 같이 있는 거야.',5.46)]]; DULL=(176,166,150); GOLD=(255,221,138); YT=.775
+@functools.lru_cache(64)
+def strip_(text,st,loose):
+    """a piece of a row as a mask; the middle of the letters lies in the middle of the strip. loose: threads hang out of the letters"""
+    font,size,thick,_,sp=STY[st]; f=ImageFont.truetype(F+font+'.ttf',size); mid=lambda im:(lambda q:(q.min()+q.max())/2)(np.where(np.asarray(im).max(1)>90)[0]); w=int(sum(f.getlength(c)+sp for c in text))+24; h=300
+    im=Image.new('L',(w,h),0); d=ImageDraw.Draw(im); d.text((12,60),'가',font=f,fill=255,stroke_width=thick,stroke_fill=255); y=60+h/2-mid(im); im=Image.new('L',(w,h),0); d=ImageDraw.Draw(im); x=12.
+    for c in text: d.text((x,y),c,font=f,fill=255,stroke_width=thick,stroke_fill=255); x+=f.getlength(c)+sp
+    m=np.asarray(im,np.float32)/255
+    if loose:      # fine gaps as between stitches, and ends of thread that were never sewn in
+        r=np.random.default_rng(len(text)*7+3); yy,xx=np.mgrid[0:h,0:w]; m=m*(1-.20*(np.sin((xx+yy*.55)*2*np.pi/7.)>.72)); T=np.zeros((h,w),np.float32); x=12.
+        for c in text:
+            a=f.getlength(c)+sp; q=m[:,int(x):int(x+a)]
+            if '가'<=c<='힣':
+                for _ in range(int(r.integers(1,3))):
+                    ys,xs=np.where(q>.6); k=int(r.integers(len(ys))); k=int(np.argmax(ys*(np.abs(xs-xs[k])<4))); x0,y0=x+xs[k],float(ys[k]); L=r.uniform(26,62); p,g=r.uniform(0,6.3),r.uniform(5,11); t=np.linspace(0,1,40); P=np.stack([x0+g*(np.sin(p+t*r.uniform(3,6.5))-np.sin(p))+t*r.uniform(-14,14),y0-3+t*L],1); cv2.polylines(T,[np.round(P*16).astype(np.int32)],False,.92,3,cv2.LINE_AA,4)
+            x+=a
+        m=np.maximum(m,T)
+    return m
+def turned(u):
+    """the two rows of the shot `turn` at u seconds after its beginning -> [(mask, colour, x, y)] in pixels"""
+    out=[]; q=np.floor(u*12+1e-6)/12; lead=108
+    for r,row in enumerate(ROWS):
+        P=[]
+        for old,new,t0 in row:
+            a=(q-t0+.02)*12; k=0 if a<0 else int(a)+1; s,side=((1.,0),(.62,0),(.16,0),(.42,1),(1.10,1),(1.,1))[min(k,5)]; m0,m1=strip_(old,'court',True),strip_(new,'old',False); e=min(1.,k/4); P.append((m1 if side else m0,s,side,m0.shape[1]*(1-e)+m1.shape[1]*e,k))
+        x=(W-sum(p[3]-20 for p in P))/2
+        for m,s,side,w,k in P:
+            h=max(2,int(round(m.shape[0]*s))); z=cv2.resize(m,(m.shape[1],h),interpolation=cv2.INTER_AREA) if s!=1. else m; up=np.array(GOLD if side else DULL,np.float32)/255; up=np.minimum(1.,up*(1.12 if side and k<6 else 1.)); out.append((z,up,x+(w-m.shape[1])/2,H*YT+(r-.5)*lead-h/2)); x+=w-20
+    return out
 def layer(t,boil=0):
     """the writing at time t: (colour RGB float, alpha) of the whole picture, or None"""
-    A=np.zeros((H,W),np.float32); C=np.zeros((H,W,3),np.float32); any_=False
+    A=np.zeros((H,W),np.float32); C=np.zeros((H,W,3),np.float32); any_=False; u=t-S['turn']
+    if FROM<=u<D['turn']-1e-6:
+        any_=True; e=np.clip((u-FROM)/.16,0,1)
+        for z,col,x,y in turned(u):
+            h,w=z.shape; px,py=int(round(x)),int(round(y)); X0,Y0,X1,Y1=max(0,px),max(0,py),min(W,px+w),min(H,py+h); z=z[Y0-py:Y1-py,X0-px:X1-px]*e; al=A[Y0:Y1,X0:X1]; C[Y0:Y1,X0:X1]=np.where((z>al)[...,None],col,C[Y0:Y1,X0:X1]); A[Y0:Y1,X0:X1]=np.maximum(al,z)
     for a,b,i,shot in cues():
-        if not a<=t<b: continue
+        if not a<=t<b or i in TURNED: continue
         any_=True; u=t-a; ch,rows=parse(i); st=style(i); fade=min(1,(b-t)/.10); lead=1.30*STY[st][1]; y0=H*Y.get(shot,.755)-rows*lead/2
         for r in range(rows):
             row=[(c,q) for c,rr,q in ch if rr==r]

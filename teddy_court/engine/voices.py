@@ -147,13 +147,19 @@ def choice(k):
     if k=='r3': x=splice(trim(x),[(.64,.84),(2.20,2.78),(3.80,4.12)])       # pauses a little shorter
     if k=='r4': x=splice(trim(x),[(.86,1.22)])
     x=dehiss(x) if q[0][:3]=='mom' else x; return trim(faster(x,CHILD) if q[0][:4] in('duri','girl') else x)
+AFTER=dict(r2=[(2.36,2.80)])      # taken out at the very end, of the voice and of its shadow alike: `재판장님 귀를요` in one breath, otherwise it sounds as if the judge were being called
 def export(keys=None):
     import soundfile as sf
     M=json.load(open(OUT+'/lines.json')) if keys else {}
     def one(k):
         x=choice(k); sf.write(f'{OUT}/{k}.wav',x,SR,subtype='PCM_24'); r=dict(dur=len(x)/SR,take=list(PICK[k]))
         if k in TOYS: y=shadow(x,'pick_'+k,'duri',CHILD); y=y[:len(x)] if len(y)>=len(x) else np.pad(y,(0,len(x)-len(y))); sf.write(f'{OUT}/{k}_sh.wav',y,SR,subtype='PCM_24')
-        c=f'{OUT}/{k}.stt.json'; q=stt(f'{OUT}/{k}.wav'); json.dump(q,open(c,'w'),ensure_ascii=False); r['words']=[(w['text'],round(w['start'],3),round(w['end'],3)) for w in q['words'] if w['type']=='word']; return k,r
+        c=f'{OUT}/{k}.stt.json'; q=stt(f'{OUT}/{k}.wav'); json.dump(q,open(c,'w'),ensure_ascii=False); r['words']=[(w['text'],round(w['start'],3),round(w['end'],3)) for w in q['words'] if w['type']=='word']
+        if k in AFTER:
+            for f in (k,k+'_sh'):
+                if os.path.exists(f'{OUT}/{f}.wav'): sf.write(f'{OUT}/{f}.wav',splice(sf.read(f'{OUT}/{f}.wav',dtype='float32')[0],AFTER[k]),SR,subtype='PCM_24')
+            shift=lambda t:round(t-sum(b-a for a,b in AFTER[k] if t>=b),3); r['words']=[(w,shift(a),shift(b)) for w,a,b in r['words']]; r['dur']=len(sf.read(f'{OUT}/{k}.wav')[0])/SR
+        return k,r
     for k,r in each([lambda k=k:one(k) for k in (keys or PICK)],3): M[k]=r
     json.dump(M,open(OUT+'/lines.json','w'),ensure_ascii=False,indent=1)
     for k,r in M.items():
