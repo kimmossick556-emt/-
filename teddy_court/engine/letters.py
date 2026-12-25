@@ -40,7 +40,7 @@ def cues():
     return o
 MIX=dict(p7=(2.45,3.35),j3=(.16,.17))      # here the mask falls: letter after letter turns into her handwriting (seconds inside the line)
 # ---- the shot `turn`: the sentence that hurt stands there once more, dull, with loose ends, like the wrong side of a seam. Piece by piece it is turned over together with the sock
-TURNED=('m2','f4'); FROM=1.30; ROWS=[[('“애만 아니었으면,','네가 있어서,',2.62)],[('벌써','아직,',4.62),(' 헤어졌어.”',' 같이 있는 거야.',5.46)]]; DULL=(176,166,150); GOLD=(255,221,138); YT=.7604
+TURNED=('m2','f4'); FROM=1.30; ROWS=[[('“애만 아니었으면,','네가 있어서,',2.62)],[('벌써','아직,',4.62),(' 헤어졌어.”',' 같이 있는 거야.',5.46)]]; DULL=(176,166,150); GHOST=.17; GOLD=(255,221,138); YT=.7604
 @functools.lru_cache(64)
 def strip_(text,st,loose):
     """a piece of a row as a mask; the middle of the letters lies in the middle of the strip. loose: threads hang out of the letters"""
@@ -60,11 +60,11 @@ def strip_(text,st,loose):
     return m
 def turned(u):
     """the two rows of the shot `turn` at u seconds after its beginning -> [(mask, colour, x, y)] in pixels"""
-    out=[]; q=np.floor(u*12+1e-6)/12; lead=104
+    out=[]; q=np.floor(u*12+1e-6)/12; lead=104; ghost=float(np.interp(q,[ROWS[0][0][2],ROWS[0][0][2]+.25],[1.,GHOST]))      # as soon as the first row turns, what has not been turned yet sinks to a ghost: otherwise the picture says the opposite for two seconds
     for r,row in enumerate(ROWS):
         P=[]
         for old,new,t0 in row:
-            a=(q-t0+.02)*12; k=0 if a<0 else int(a)+1; s,side=((1.,0),(.62,0),(.16,0),(.42,1),(1.10,1),(1.,1))[min(k,5)]; m0,m1=strip_(old,'court',True),strip_(new,'old',False); e=min(1.,k/4); P.append((m1 if side else m0,s,side,m0.shape[1]*(1-e)+m1.shape[1]*e,k))
+            a=(q-t0+.02)*12; k=0 if a<0 else int(a)+1; s,side=((1.,0),(.62,0),(.16,0),(.42,1),(1.10,1),(1.,1))[min(k,5)]; m0,m1=strip_(old,'court',True),strip_(new,'old',False); e=min(1.,k/4); P.append(((m1 if side else m0)*(1. if side or k else ghost),s,side,m0.shape[1]*(1-e)+m1.shape[1]*e,k))
         x=(W-sum(p[3]-20 for p in P))/2
         for m,s,side,w,k in P:
             h=max(2,int(round(m.shape[0]*s))); z=cv2.resize(m,(m.shape[1],h),interpolation=cv2.INTER_AREA) if s!=1. else m; up=np.array(GOLD if side else DULL,np.float32)/255; up=np.minimum(1.,up*(1.12 if side and k<6 else 1.)); out.append((z,up,x+(w-m.shape[1])/2,H*YT+(r-.5)*lead-h/2)); x+=w-20

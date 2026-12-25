@@ -30,11 +30,11 @@ TL=[
  # 3. the verdict
  ('open',   5.00,[]),
  ('free',   5.25,[('g2',1.15)]),
- ('plate',  2.60,[]),
+ ('plate',  2.10,[]),
  ('leave',  4.85,[('g4',.38)]),
  ('any',    2.45,[('g5',.60)]),
  ('silence',5.80,[]),
- ('object', 3.20,[('f1',.50)]),
+ ('object', 3.70,[('f1',.50)]),
  # 4. the defence
  ('enter',  5.40,[('g11',2.15),('f2',3.55)]),
  ('proof',  2.15,[('g6',.45)]),
@@ -47,9 +47,9 @@ TL=[
  ('tang',   3.70,[('g8',1.85)]),
  ('morning',12.85,[('g10',.90),('f7',3.55),('m5',5.60)]),
 ]
-MARK=dict(tower=dict(tang=0.,tang2=.50,drop=2.78),lawyer=dict(tag=1.12),order=dict(murmur=0.,tang=.88),bag=dict(faint=3.05,clack=3.41),photo=dict(flash=0.),gap=dict(throw=1.75,plop=2.35),words=dict(cut=2.45),me=dict(jump=.30),
+MARK=dict(tower=dict(tang=0.,tang2=.50,lean=.92,drop=2.25),lawyer=dict(tag=1.12),order=dict(murmur=0.,tang=.88),bag=dict(faint=3.05,clack=3.41),photo=dict(flash=0.),gap=dict(throw=1.75,plop=2.35),words=dict(cut=2.45),me=dict(jump=.30),
  whom=dict(leave=1.30,mouth=3.15),hand=dict(hand=1.05),open=dict(drop=.45,land=1.05,tip=3.35),free=dict(lift=.55),plate=dict(step1=.75,step2=1.45),leave=dict(drag=.45,rest=1.05,cut=1.35),
- silence=dict(stand=.35,tip=2.25,rabbit=3.15,stitch=4.10),object=dict(click=2.25),enter=dict(flap=.10,tag=4.35),foot=dict(rise=.35,top=1.75,girl=3.30),turn=dict(give=.35,free=1.05,start=2.55,girl=4.05,back=5.05,pop=6.50),
+ silence=dict(stand=.35,shake=1.08,shake2=1.58,tip=2.25,rabbit=3.15,stitch=4.10),object=dict(click=2.25),enter=dict(flap=.10,tag=4.35),foot=dict(rise=.35,top=1.75,girl=3.30),turn=dict(give=.35,free=1.05,start=2.55,girl=4.05,back=5.05,pop=6.50),
  tang=dict(click=2.75,black=3.25),morning=dict(drop=2.20,squeak=9.15,label=9.95,last=12.25))
 def starts():
     S={}; t=0.
