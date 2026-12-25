@@ -20,7 +20,7 @@ def apart(L,P):
     for o in P.root.children_recursive:
         if o.type in('MESH','CURVES'): c.objects.link(o); c.collection_objects[-1].light_linking.link_state='EXCLUDE'
     L.light_linking.receiver_collection=c
-THROAT=(.30,.0035)      # how far the skin bulges on its way to the collar, how far it stays inside the cloth
+THROAT=(.30,.0052)      # how far the skin bulges on its way to the collar, how far it stays inside the cloth
 def throat(F,rows=30,n=30):
     """father's neck fills the neck hole of his shirt. The stuffed neck of the model is narrower than the collar, and the collar hangs forward when he bends: one saw a black hole under his chin. Here the skin of the neck runs on until it touches the collar all round, wherever the cloth has come to lie, and goes on inside it. Same points, same wool; call it once after father(...)"""
     b,c=(next(o for o in F.soft if o.name==q) for q in ('bust','shirt')); F.soft.remove(b); F.soft.append(b); I=c.patch['collar']['ids'][:,:-1]; W=c.X[I[0]]; m=W.mean(0); a=np.unwrap(np.arctan2(W[:,0]-m[0],-(W[:,1]-m[1]))); N=len(a); j=np.interp(np.arange(n)/n*2*np.pi,np.r_[a-2*np.pi,a,a+2*np.pi],np.arange(-N,2*N)); i0=np.floor(j).astype(int); f=(j-i0)[None,:,None]; up=8; unit=lambda v:v/np.linalg.norm(v,axis=-1,keepdims=True)
