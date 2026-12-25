@@ -66,7 +66,7 @@ def compose():
     b=.56; a=AT['r1']+.20; tick(a,a+2.3,b,34); tune('clar',a+.62,b*.9,4,46,upto=3); note('bass',a+.62,'D2',.6,56); note('bass',a+.62+2*b*.9,'Bb1',.6,54)
     w=AT['p6']+.12; note('pizz',w,['G3','Bb3','E4'],.15,84); note('pizz',w+.34,['A3','C#4','G4'],.2,92); note('bass',w+.34,'A1',.4,84)
     # his eyes climb: three steps, then a held breath
-    s=S['climb']; [note('pizz',s+o,p,.2,48+4*i) for i,(o,p) in enumerate(((1.02,'D4'),(1.42,'F4'),(1.86,'A4')))]; [note('celesta',s+o,p,.6,30) for o,p in ((1.02,'D5'),(1.42,'F5'),(1.86,'A5'))]; note('trem',s+1.95,['A4','D5','E5'],2.2,46); swell('trem',(s+1.9,6),(s+3.9,84),(S['gap']-.02,96),(S['gap']+.02,0))
+    s=S['climb']; [note('pizz',s+o,p,.2,48+4*i) for i,(o,p) in enumerate(((1.15,'D4'),(1.45,'F4'),(1.75,'A4')))]; [note('celesta',s+o,p,.6,30) for o,p in ((1.15,'D5'),(1.45,'F5'),(1.75,'A5'))]; note('trem',s+1.90,['A4','D5','E5'],2.0,46); swell('trem',(s+1.85,6),(s+3.35,84),(S['gap']-.02,96),(S['gap']+.02,0))
     # cloth ears: the tune, slow and bare
     s=AT['r3']+.95; b=.62; tune('celesta',s,b,5,40,upto=6); note('harp',s,['Bb2','F3','D4'],1.6,40,arp=.05); note('harp',s+2*b,['G2','D3','Bb3'],1.6,38,arp=.05); note('slow',s-.4,['D3','F3','Bb3'],3.7,40); swell('slow',(s-.4,8),(s+1.5,62),(s+3.2,10)); note('violin',s+2.7,'E5',1.2,34); swell('violin',(s+2.7,8),(s+3.3,58),(s+3.8,4))
     s=S['both']; note('slow',s,['C#3','E3','G3','Bb3'],3.6,46); swell('slow',(s,8),(s+2.1,86),(T('stop',.42),104),(T('stop',.50),0)); [note('pizzL',s+.45+.55*i,p,.25,46+4*i) for i,p in enumerate(['A2','G2','F2','E2','C#2'])]

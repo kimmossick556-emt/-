@@ -13,19 +13,18 @@ class turn(Home):
         s.t=joint(None,s.PLACE,name='turning'); bpy.context.view_layer.update(); s.S=Turning(s.t,bag=False)
         G.set(s.p4); bpy.context.view_layer.update(); s.e=G.head.root.matrix_world.translation+Vector((0,-.10,.124)); print('eyes',tuple(round(v,3) for v in s.e))
         e=tuple(s.e); P=Vector(s.PLACE); at=lambda *q:tuple(P+Vector(q))
-        s.la=hidden(lamp('SPOT',(-.02,-1.02,1.62),(-.01,-.12,.80),27.,'#ffd9ab',.12,42,.8),lamp('AREA',(.62,.20,1.30),(.30,-.55,.95),6.5,'#9fb6ff',.25),lamp('AREA',(-.66,.20,1.20),(-.30,-.54,.95),6.5,'#9fb6ff',.25))
-        s.lb=hidden(lamp('SPOT',at(-.52,-1.0,.62),at(0,-.02,.07),76.,'#ffe0b8',.08,27,1.),lamp('AREA',at(.55,.52,.48),at(0,0,.05),15.,'#e6e8ff',.18),lamp('AREA',at(-.62,.50,.28),at(0,0,.02),6.,'#cfdcff',.2),lamp('AREA',at(.7,-1.0,.05),at(0,0,.03),2.4,'#ffc89a',.6))
-        s.le=hidden(lamp('SPOT',(.62,-.02,.92),at(0,-.02,.05),16.,'#e6e8ff',.10,34,.7),lamp('SPOT',(-.62,-.02,.80),at(0,-.02,.03),9.,'#cfdcff',.10,34,.7))      # (e): cold edges for the sock only, they pass in front of the child
+        s.la=hidden(lamp('SPOT',(-.02,-1.02,1.62),(-.01,-.12,.80),36.,'#ffd9ab',.12,44,.8),lamp('AREA',(.62,.20,1.30),(.30,-.55,.95),8.,'#9fb6ff',.25),lamp('AREA',(-.66,.20,1.20),(-.30,-.54,.95),8.,'#9fb6ff',.25))
+        s.lb=hidden(lamp('SPOT',at(-.52,-1.0,.62),at(0,-.02,.07),76.,'#ffe0b8',.08,27,1.),lamp('AREA',at(.7,-1.0,.05),at(0,0,.03),2.4,'#ffc89a',.6))
+        s.le=hidden(lamp('SPOT',(.62,-.02,.92),at(0,-.02,.05),16.,'#e6e8ff',.10,34,.7),lamp('SPOT',(-.62,-.02,.80),at(0,-.02,.03),9.,'#cfdcff',.10,34,.7))      # cold edges for the hands and the sock only: they pass in front of the child
         s.lc=hidden(lamp('AREA',(.46,-.98,1.10),(0,0,.86),3.4,'#ffcf98',.28),lamp('AREA',(-.75,.35,1.15),(0,-.02,.85),3.,'#8fa8ff',.25))
     def arm(s,h,kind='hold'): G=s.G; G.reach('R',k(h,(0,(-.09,-.27,.62)),(1,(-.030,-.40,.90))),elbow=(1,.3,-.4),fingers=(0,-1,.05),palm=(0,0,-1),at='root'); G.hand('R',kind); G.sleeve('R',.75)
     def act(s,t):
         G,F,M,S,T=s.G,s.F,s.D,s.S,s.W; part='abcde'[sum(t>=x-.01 for x in s.CUTS)]; a,hands=part=='a',part in 'bde'; F.show(a); M.show(a); G.show(True)
         for o in s.b.root.children_recursive: o.hide_render=not a
         for o in s.t.children_recursive: o.hide_render=not hands
-        for L,v in ((s.la,a),(s.lb,hands),(s.lc,part in 'bcde'),(s.le,part=='e')): [setattr(l,'hide_render',not v) for l in L]
-        if part=='e': s.lb[1].hide_render=s.lb[2].hide_render=True
+        for L,v in ((s.la,a),(s.lb,hands),(s.lc,part in 'bcde'),(s.le,hands)): [setattr(l,'hide_render',not v) for l in L]
         s.lc[0].data.energy={'c':3.4,'e':1.5}.get(part,.35); s.lc[1].data.energy={'c':3.,'e':2.}.get(part,.8)      # behind the hands the child is only a dark warm shape
-        T.C.hide('front'); (T.C.show if part in 'ac' else T.C.hide)('tower','table'); T.warm({'a':.10,'b':.12,'c':.40,'d':.12,'e':.30}[part]); T.fill({'a':.35,'b':.15,'c':.25,'d':.15,'e':.25}[part])
+        T.C.hide('front'); (T.C.show if part in 'ac' else T.C.hide)('tower','table'); T.warm({'a':.20,'b':.12,'c':.40,'d':.12,'e':.30}[part]); T.fill({'a':.60,'b':.15,'c':.25,'d':.15,'e':.25}[part])
         getattr(s,'part_'+part)(t)
     def part_a(s,t):
         G,F,M=s.G,s.F,s.D; F.root.location=(.325,-.58,0); M.root.location=(-.315,-.56,0); F.root.rotation_euler=(0,0,math.pi+.22); M.root.rotation_euler=(0,0,math.pi-.22); F.kneel(sit=.85,lean=8); M.kneel(sit=.70,lean=8)

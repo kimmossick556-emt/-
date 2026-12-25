@@ -105,19 +105,23 @@ def quarrel(d,seed=4):
         x=np.concatenate([clip(i)[::-1] for i in (('f3','f2','f4','f7') if role=='f' else ('m1','m5','m2'))]); q=0.
         while q<d: a=int(r.uniform(0,len(x)-1.5*SR)); u=fade(x[a:a+int(r.uniform(.35,1.0)*SR)],.03,.08); put(o,bp(pan(u,p),110,430),q,1.7*r.uniform(.7,1.2)); q+=len(u)/SR*r.uniform(.6,1.15)
     return o
+def tag(p,at,room):
+    """a sewn label drops on its two threads, jerks, swings"""
+    p(cutout('thread',.35,.95,-29.,fi=.03,fo=.25),at-.04,.12,room); p(cutout('hop',.1,.40,-22.,st=4.),at+.10,.18,room); p(cutout('cloth',.35,.75,-33.,fi=.05,fo=.2),at+.42,.12,room)
 def effects():
     dry=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}
     def p(x,at,send=0.,room='hall',g=0.): put(dry,x,at,db(g)); put(wet[room],x,at,send*db(g))
     G=gavel(); sh=lambda lv:pan(bp(clip('t1'),260,4200))*db(lv); v=.10      # the vowel of her 'tang' starts .10 s into the clip
     for at,g in ((T('tower','tang'),0.),(T('tower','tang2'),-1.5),(T('order','tang'),0.)): p(G,at,.50,g=g); p(sh(-22.),at-v,.1)
-    p(cutout('dust',.3,3.6,-29.,lo=1500,fi=.3,fo=1.2),T('tower',.9),.15); h=hit('drop'); p(cutout('drop',0,2.2,-13.,hi=5000),T('tower','drop')+.42-h,.12); p(cutout('plushjump',.42,1.1,-19.),T('bear',.02),.15); p(cutout('dust',.5,1.3,-33.,lo=2500),T('bear',.15),.05)
-    h=hit('loom'); p(cutout('loom',0,3,-13.,fi=.2,fo=.5),T('dino',-.15)+.75-h,.12); p(cutout('plush',0,1.4,-27.),T('dino',1.62),.12); p(cutout('plush',.2,1.4,-29.),T('lawyer',.02),.1)
+    p(cutout('dust',.3,3.6,-29.,lo=1500,fi=.3,fo=1.2),T('tower',.9),.15); h=hit('drop'); p(cutout('drop',0,2.2,-13.,hi=5000),T('tower','drop')+.42-h,.12); p(cutout('plush',.35,.8,-32.),T('bear',1.28),.12); p(cutout('plushjump',.42,1.1,-20.),T('bear',2.20),.15); p(cutout('dust',.5,1.3,-33.,lo=2500),T('bear',.15),.05)
+    h=hit('loom'); p(cutout('loom',0,3,-13.,fi=.2,fo=.5),T('dino',-.15)+.75-h,.12); p(cutout('plush',0,1.4,-27.),T('dino',1.62),.12); p(cutout('plush',.2,1.4,-29.),T('lawyer',.02),.1); tag(p,T('lawyer','tag'),'hall')
+    p(cutout('squeak',.04,.24,-31.,hi=2600,st=-5.),T('order','tang')+.05,.10)      # under the thunder, for whoever listens twice: a toy
     m=murmur(); n=int((MK['order']['tang']+.10)*SR); p(fade(m[:n]*db(-1.),.05,.03),T('order',-.10),.12); 
     p(cutout('thread',0,3.2,-25.,fi=.2,fo=.4),T('bag',.05),.10); p(cutout('zipbag',.1,1.2,-27.),T('bag',.75),.1); h=hit('clack'); p(cutout('clack',0,.7,-15.),T('bag','clack')-h,.18); p(cutout('duck',.9,2.3,-31.,fo=.5),T('bag','clack')+.12,.08)
     h=hit('flash'); p(cutout('flash',0,1.9,-8.,hi=8500,fo=.7),T('photo','flash')-h,.10,'night'); p(cutout('plush',0,1.,-28.),T('nose',.0),.1)
     h=hit('loom'); p(cutout('loom',0,h+.75,-16.,fi=.2,fo=.4),T('stitch',3.10)-h,.15)      # the horned shadow grows
     p(cutout('cloth',.1,1.9,-28.,fi=.2,fo=.4),T('stitch',2.75),.1); p(cutout('cloth',.1,1.9,-29.,fi=.2,fo=.4),T('ears',.75),.1)
-    for k,o in enumerate((1.02,1.42,1.86)): p(cutout('plush',.35,.62,-31.+k),T('climb',o),.2)
+    for k,o in enumerate((1.15,1.45,1.75)): p(cutout('plush',.35,.62,-31.+k),T('climb',o),.2)
     d=D['gap']+D['press']; b=fx('ears'); b=bp(b,28,420); b=fade(b[int(1.3*SR):int((1.3+d)*SR)],.03,.03); b=b/np.percentile(np.abs(b),99.9)*db(-11.); p(b,T('gap'),.0); p(fade(quarrel(d)*db(-5.),.05,.03),T('gap'),.10,'head')
     n=int(.5*SR); r=np.random.default_rng(2); w=bp(r.standard_normal(n),200,900)*np.sin(np.pi*np.arange(n)/n)**2; p(pan(w)*db(-27.),T('gap','throw'),0.); p(cutout('plushjump',.42,.9,-17.,hi=900),T('gap','plop'),.1,'head')
     p(cutout('cloth',.1,1.9,-22.,fi=.1,fo=.5),T('cloth',2.05),.12); p(cutout('coat',.1,1.2,-27.,hi=2500,fo=.4),T('stop',.05),.35)
@@ -126,12 +130,17 @@ def effects():
     # the lamp opens: dry
     q='tent'; h=.88; p(cutout('roll',.62,3.1,-13.,fo=.5),T('open','drop')+.18,.25,q); h=hit('tip'); p(cutout('tip',.5,1.2,-14.),T('open','tip')-(h-.5),.25,q); p(cutout('feet',0,3,-24.,fo=.4),T('free',-.55),.2,q); p(cutout('plush',0,1.2,-24.),T('free','lift'),.2,q); p(cutout('plush',.3,1.,-27.),T('free',2.25),.2,q)
     for k,(a,b) in enumerate(((.15,.27),(1.60,1.78))): p(cutout('plate',a,b,-23.,fo=.04),T('plate','step1' if k==0 else 'step2'),.2,q)
-    h=hit('bagpack'); p(cutout('bagpack',0,1.6,-19.),T('leave','drag'),.2,q); p(cutout('slipper',1.15,1.95,-24.),T('leave',3.55),.25,'night'); p(cutout('sniff',0,.55,-30.),T('any',.12),.15,q)
+    h=hit('bagpack'); p(cutout('bagpack',0,1.6,-19.),T('leave','drag'),.2,q); p(cutout('slipper',1.15,1.95,-24.),T('leave',2.78),.25,'night'); p(cutout('sleeve',.2,.9,-29.,fi=.05,fo=.3),T('leave',2.98),.15,'night'); p(cutout('turnsock',2.6,3.0,-34.,fi=.05,fo=.15),T('leave',4.18),.12,'night'); p(cutout('sniff',0,.55,-30.),T('any',.12),.15,q)
     p(cutout('plush',.1,1.,-25.),T('silence','stand'),.2,q); h=hit('tip'); p(cutout('tip',.5,1.2,-13.),T('silence',2.83)-(h-.5),.25,q)      # he hits the floor at 2.83
     p(cutout('plush',.2,.8,-29.,fo=.2),T('silence',2.20),.2,q)
-    p(cutout('blanket',.2,2.,-17.,fi=.1,fo=.4),T('enter','flap'),.15,q); p(cutout('knees',0,.6,-19.,fo=.15),T('enter',1.02),.15,q); p(cutout('knees',1.45,2.3,-21.,fo=.2),T('enter',1.46),.15,q); p(cutout('nudge',0,.75,-23.,fo=.2,st=-4.),T('enter',3.06),.15,q); p(cutout('plush',.2,1.1,-23.,fo=.3),T('enter',3.38),.15,q); p(cutout('nudge',.05,.30,-33.,fo=.08,hi=6000),T('enter',4.68),.12,q);      # the glasses slip
+    h=hit('click'); p(cutout('click',max(0,h-.02),h+.14,-13.,lo=350,hi=5200,st=-4.),T('object','click'),.45,'night')      # the wall switch of the living room
+    p(cutout('blanket',.2,2.,-17.,fi=.1,fo=.4),T('enter','flap'),.15,q); tag(p,T('enter','tag'),q); p(cutout('knees',0,.6,-19.,fo=.15),T('enter',1.02),.15,q); p(cutout('knees',1.45,2.3,-21.,fo=.2),T('enter',1.46),.15,q); p(cutout('nudge',0,.75,-23.,fo=.2,st=-4.),T('enter',3.06),.15,q); p(cutout('plush',.2,1.1,-23.,fo=.3),T('enter',3.38),.15,q); p(cutout('nudge',.05,.30,-33.,fo=.08,hi=6000),T('enter',4.68),.12,q);      # the glasses slip
     p(cutout('pop',0,.5,-25.,fo=.1),T('foot',1.67),.15,q); p(cutout('turnsock',2.10,2.6,-29.,fi=.03,fo=.2),T('foot',2.02),.12,q); p(cutout('turnsock',2.6,3.4,-31.,fi=.05,fo=.25),T('foot',3.42),.12,q); p(cutout('knees',0,.6,-24.,fo=.15),T('mother',.28),.15,q); p(cutout('sniff',0,.55,-27.),T('proof',.10),.15,q); p(cutout('footup',.1,2.2,-30.,fi=.5,fo=.5),T('foot','rise'),.15,q); p(cutout('cloth',.3,1.5,-28.),T('mother',.05),.15,q)
-    p(cutout('zipbag',.05,1.9,-20.),T('order2',.17),.15,q); p(cutout('zipbag',.9,1.9,-22.),T('turn',.10),.15,q); p(cutout('turnsock',0,3.9,-23.,fi=.2,fo=.3),T('turn',1.0),.12,q); p(cutout('turnsock',.5,3.2,-22.,fi=.2,fo=.2),T('turn',4.2),.12,q); n=int(.16*SR); t=np.arange(n)/SR; y=np.sin(2*np.pi*np.cumsum(240+520*np.exp(-t*30))/SR)*np.exp(-t*34); p(pan(y)*db(-19.),T('turn','pop'),.4,q); p(cutout('plushjump',.42,.8,-21.),T('turn','pop'),.2,q)
+    p(cutout('zipbag',.05,1.9,-20.),T('order2',.17),.15,q); 
+    p(cutout('zipbag',.55,1.35,-23.,fi=.03,fo=.3),T('turn','give')-.12,.15,q); p(cutout('zipbag',1.0,1.9,-28.,fi=.05,fo=.4),T('turn','free')+.10,.15,q)      # two hands take the bag; it sinks
+    for a,b,at,lv in ((.10,1.25,2.60,-22.),(1.5,1.95,4.62,-29.),(1.9,2.4,5.12,-25.),(2.3,3.5,5.38,-21.)): p(cutout('turnsock',a,b,lv,fi=.06,fo=.12),T('turn',at),.12,q)      # she draws; he helps, sticks, draws
+    for at in (2.70,4.70,5.54): p(cutout('hop',.1,.32,-27.,st=7.),T('turn',at),.2,q); p(cutout('cloth',.45,.62,-29.,fi=.01,fo=.08),T('turn',at)-.08,.15,q)      # a piece of the sentence turns over like a patch of felt
+    p(cutout('sleeve',.3,1.0,-31.,fi=.1,fo=.3),T('turn',7.06),.12,q); n=int(.16*SR); t=np.arange(n)/SR; y=np.sin(2*np.pi*np.cumsum(240+520*np.exp(-t*30))/SR)*np.exp(-t*34); p(pan(y)*db(-19.),T('turn','pop'),.4,q); p(cutout('plushjump',.42,.8,-21.),T('turn','pop'),.2,q)
     h=hit('click'); p(cutout('click',max(0,h-.02),h+.12,-15.),T('tang','click'),.2,q)
     h=hit('drop'); p(cutout('drop',0,2.2,-22.,hi=2500),T('morning','drop')+.42-h,.1,'day'); p(cutout('squeak',.02,.30,-11.),T('morning','squeak'),.25,'day'); p(cutout('plush',0,1.2,-28.),T('morning',3.3),.2,'day'); p(cutout('plush',.1,.9,-30.,fo=.3),T('morning',5.42),.2,'day'); p(cutout('sip',0,1.,-27.,fo=.2),T('morning',6.42),.12,'day')
     return dry+wetten(wet)

@@ -26,28 +26,30 @@ class Home(Shot):
         """mouth and face of father or mother"""
         o,w=lips(line,t-s.cue[line]) if line else (0.,0.); P.head.say(on(o,5),on(w,3),**{a:steps(v) for a,v in k_.items()})
 class enter(Home):
-    """seen from the floor, over the bear's shoulder, as in the first picture of the film. The blankets part like a curtain, a giant stands black in the light. He crawls in, is asked who he is, finds the empty place and takes it: a lawyer.
-    She stands behind the camera: he looks up to her. (The block stands .1 nearer to the opening than usual, so that he has room before the lens)"""
-    grade=dict(exposure=.45,bloom=.2); HEAD=-8.; A=(.0,-.92); STOP=.40; k_room=1.8; LAMP=(-.02,-1.80,0.); cut=dict(vignette=.3,dust=.55,labels=[dict(name='e4',t0=.15,t1=1.45,x=.20,y=.12,w=.22,rot=-4)]); HER=(.0,1.05,.86); PLACE=(.17,-.13)
+    """the picture of `lawyer` once more: the bear on the right, on the left the empty place. Low down a big hand pushes the blanket aside, a wedge of warm light runs over the quilts; then his head comes through, no higher than the bear, a clothes-peg in the hair.
+    He looks up at her (she stands behind the camera), is asked who he is, lifts the block out of the way and kneels in exactly its place: a man far too big for it. The label drops beside him once more, with a name on it"""
+    grade=dict(exposure=.45,bloom=.18); k_room=1.2; LAMP=(-.60,-1.75,0.); HER=(.0,1.05,.70); HER2=(.0,1.20,.80); PLACE=(.255,-.03); KNEEL=(.215,-.12); IN=(.035,-.52); HEAD=-3.
+    cut=dict(vignette=.3,dust=.5,labels=[dict(name='seat2',t0=4.35,t1=5.45,x=.71,y=.475,w=.52,rot=-3)])
     def build(s):
-        super().build(); T=s.W; T.stool.scale=(1,1,1); T.saucer.location=(0,0,-9); T.C.hide('crate',solid=True)
-        s.B=b=bear(loc=(-.185,.10,0),rot=(0,0,-10),**FUR); b.pose(**SUNK); s.D.root.location=(-.30,-1.10,0); s.D.root.rotation_euler=(0,0,math.pi-.2); s.block=Vector((*s.PLACE,0))
-        s.key=hidden(lamp('AREA',(.62,.62,1.10),(.1,-.3,.7),8.,'#ffe3c4',.5))
+        import props; super().build(); T=s.W; F,M=s.F,s.D; T.lay(*T.REST,k=.4); T.stool.scale=(1,1,1); T.saucer.location=(0,0,-9); T.C.hide('crate',solid=True); s.block=Vector((*s.PLACE,0))
+        s.B=b=bear(loc=(-.185,.10,0),rot=(0,0,-10),**FUR); b.pose(**SUNK); props.peg(parent=F.head.root,loc=(-.050,-.030,.322),rot=(-14,-30,24),scale=1.25)
+        M.root.location=(-.20,-1.02,0); M.root.rotation_euler=(0,0,math.pi-.25)
+        s.back=hidden(lamp('AREA',(-.22,-2.55,1.50),(0,-.5,.25),120.,'#ffb869',.16)); s.key=hidden(lamp('AREA',(.52,.80,.85),(.05,-.35,.40),7.,'#ffe3c4',.45)); s.km=hidden(lamp('SPOT',(.10,.30,1.15),(-.20,-1.02,.86),14.,'#ffdcb0',.06,17,.8))
     def act(s,t):
-        F,M,T=s.F,s.D,s.W; o=k(t,(0,.0),(.083,0.),(.42,1.15,'out'),(.62,.95),(.8,1.)); T.warm(1.,slit=(.05+.80*o,.03+.62*o)); f=k(t,(0,0.),(.9,.06),(1.9,1.)); T._w[0].data.energy*=1.35*min(1.,.04+o); T._w[1].data.energy*=f; s.key.data.energy=8.*f; T._soft.data.energy=2.2*(.12+.88*f)
-        # the way in: d metres on all fours
-        d=on(k(t,(0,0.),(1.08,0.),(1.95,s.STOP,'lin')),48); a=math.radians(180+s.HEAD); u=k(t,(0,1.),(.80,1.),(1.10,0.,'io')); r=k(t,(0,0.),(3.17,0.),(3.50,1.,'io'))
-        X=Vector((s.A[0]+math.sin(a)*d,s.A[1]-math.cos(a)*d,0)).lerp(Vector((s.PLACE[0]-.01,s.PLACE[1]-.13,0)),r); F.root.location=X; F.root.rotation_euler=(0,0,a+(math.radians(184)-a)*r)
-        if u>0:      # upright on his knees, both arms hold the curtain open
-            F.crawl(0); C=F.now(); F.kneel(sit=0,y=.2,lean=6); F.pose(armL=(-10,-30-62*o,0),armR=(-10,30+62*o,0),foreL=(-18,0,0),foreR=(-18,0,0)); K=F.now(); F.pose(**pose_mix(C,K,u)); [F.hand(q,'flat' if u>.5 else 'floor') for q in 'LR']
-        elif r<=0: F.crawl(d,stride=.40)
-        else: F.crawl(d,stride=.40); C=F.now(); F.kneel(sit=k(t,(3.17,.0),(3.60,1.,'over')),lean=6); F.pose(**pose_mix(C,F.now(),r)); [F.hand(q,'floor' if t>3.45 else 'relaxed') for q in 'LR']
-        b=k(t,(0,0.),(3.10,0.),(3.33,1.,'out')); T.stool.location=s.block+Vector((.21*b,.05*b,0)); q=k(t,(2.85,0.),(3.05,1.,'io'),(3.33,1.),(3.5,0.))
-        if q>0 and r<.6: P=F.fk()['handR'][:3,3]; to=Vector(F.here(T.stool.location+Vector((-.075,-.03,.085)))); F.reach('R',tuple(Vector(P).lerp(to,q)),kind='relaxed')
-        her=s.HER; low=tuple(T.stool.location+Vector((0,0,.05))); look=k(t,(0,(0,.4,.95)),(.8,(0,.4,.95)),(1.1,(0,.4,.75)),(1.7,(0,.4,.75)),(1.95,her),(2.72,her),(2.88,low),(3.25,low),(3.5,her),(5.25,her))
-        F.look(F.here(look)); s.talk(F,'f2',t,brow=(k(t,(0,0.),(2.2,0.),(2.35,.8,'out'),(2.8,.7),(3.4,0.)),0)); F.head.glasses(k(t,(0,4.),(1.1,5.),(1.2,11.),(4.6,11.),(4.75,8.)),k(t,(0,.1),(1.1,.1),(1.2,.5),(4.6,.5),(4.7,.95,'out')))
-        M.root.location.x=-.62+k(t,(1.1,0.),(1.6,.29,'io'),(3.2,.29),(3.6,.22)); M.kneel(sit=.2); M.look(M.here(her)); M.head.face('M')
-        w=on(k(t,(0,0.),(.95,0.),(1.85,1.,'io')),24); z=on(k(t,(3.17,0.),(3.75,1.,'io')),24); s.cam.look(k(z,(0,(.02,.80,.30)),(1,(.06,.74,.66)),ease='lin'),k(z,(0,k(w,(0,(.02,-.5,.60)),(1,(.02,-.5,.62)),ease='lin')),(1,(.085,-.30,.70)),ease='lin'),41+7*w-7*z,None)      # the camera shrinks back before him and follows him down
+        F,M,T=s.F,s.D,s.W; o=k(t,(0,0.),(.08,.0),(.21,.13,'out'),(.33,.13),(.54,.54,'out'),(.67,.52),(.92,.78,'out')); q=k(t,(0,0.),(.67,0.),(1.0,.35),(1.92,1.)); o,q=on(o,24),on(q,12); T.warm(1.,slit=(.012+.72*o+.10*q,.004+.10*o+.42*q)); T._w[0].data.energy*=.12+.75*q; T._w[1].data.energy*=.1+.6*q; T._soft.data.energy=2.2*(.35+.4*q); s.key.data.energy=7.*k(t,(0,.12),(.17,.6),(1.2,1.)); s.km.data.energy=14.*k(t,(3.3,0.),(3.7,1.))
+        # the way in, d metres on all fours, chest near the ground
+        d=on(k(t,(0,.04),(.33,.04),(.58,.22),(.92,.60,'out'),(1.33,.60),(1.95,.92,'io')),48); a=math.radians(180+s.HEAD); r=k(t,(0,0.),(3.25,0.),(3.58,1.,'io')); X=Vector((s.IN[0]+.0*d,s.IN[1]-.92+d,0)).lerp(Vector((*s.KNEEL,0)),r); F.root.location=X; F.root.rotation_euler=(0,0,a+(math.radians(186)-a)*r)
+        F.crawl(d,stride=.40,trunk=(97,-4,-6),low=k(t,(0,.15),(.54,.15),(.92,.085),(1.33,.085),(1.95,.05))); h=t<.70
+        if h:      # his right hand comes first: it lands flat on the quilt, big beside the toys, and wipes the blanket aside with the forearm
+            y=k(t,(0,-1.0),(.08,-.92),(.21,-.63,'out')); F.reach('R',F.here((k(t,(0,.02),(.33,.02),(.54,.165,'out')),y,.040+k(t,(0,.07),(.12,.07),(.21,0.,'in')))),kind='floor',yaw=k(t,(.33,8.),(.54,-24.,'out')))
+        if r>0: C=F.now(); F.kneel(sit=k(t,(3.25,.0),(3.62,1.06,'out'),(3.75,1.)),lean=k(t,(3.25,34.),(3.62,14.),(3.8,17.))); F.pose(**pose_mix(C,F.now(),r)); [F.hand(q_,'floor' if t>3.5 else 'relaxed') for q_ in 'LR']
+        # the block: he takes it from above, lifts it so that everybody sees it, and puts it aside
+        b=k(t,(0,0.),(3.04,0.),(3.33,1.,'io')); T.stool.location=s.block+Vector((.115*b,.02*b,.075*math.sin(math.pi*b))); q=k(t,(2.83,0.),(3.0,1.,'io'),(3.36,1.),(3.5,0.))
+        if q>0: P=F.fk()['handR'][:3,3]; to=Vector(F.here(T.stool.location+Vector((0,-.045,.135)))); F.reach('R',tuple(Vector(P).lerp(to,q)),kind='relaxed'); F.aim('handR',sdf.euler_matrix((22,0,0)))
+        up=s.HER; low=tuple(T.stool.location+Vector((0,0,.05))); look=k(t,(0,(.05,-.50,.0)),(.67,(.05,-.50,.0)),(.92,up,'over'),(2.58,up),(2.72,(-.25,.15,.20)),(2.80,(-.25,.15,.20)),(2.92,low),(3.36,low),(3.62,s.HER2),(4.45,s.HER2),(4.58,(-.12,.30,.82)),(4.92,(-.12,.30,.82)),(5.06,s.HER2)); F.look(F.here(look),roll=k(t,(0,0.),(.83,0.),(1.0,6.),(2.58,6.),(2.72,0.)))
+        shut=1. if .57<t<.90 or .99<t<1.10 or 2.41<t<2.51 or 3.40<t<3.52 or 5.06<t<5.18 else 0.; s.talk(F,'f2',t,lids=(shut,)*2,brow=(k(t,(0,0.),(.95,.0),(1.0,.7,'out'),(2.0,.4),(2.25,.4),(2.33,.9,'out'),(2.7,.2),(3.6,.3)),k(t,(0,.1),(3.4,.1),(3.7,.5)))); F.head.glasses(k(t,(0,13.),(3.4,13.),(3.62,9.)),k(t,(0,.55),(3.4,.55),(3.62,.75)))
+        M.root.location.x=-.50+.27*k(t,(3.3,0.),(3.58,0.),(3.83,1.)); M.kneel(sit=.30); M.look(M.here((-.05,.9,.80)),roll=-6); M.head.face('M',brow=(.2,.4)); M.show(t>3.3)
+        z=on(k(t,(3.29,0.),(3.75,1.,'io')),24); s.cam.look(k(z,(0,(.13,1.16,.36)),(1,(.12,1.35,.57)),ease='lin'),k(z,(0,(.055,0,.245)),(1,(.075,-.1,.545)),ease='lin'),29,None)
 class foot(Home):
     """exhibit two rises by itself behind the lawyer. Neither of them finds that funny"""
     mum=False; LAMP=(.95,-1.95,0.); k_room=.5

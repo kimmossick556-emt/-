@@ -59,13 +59,14 @@ class cloth(Witness):
         if i in(43,44): s.R.blink((.6,1.)[i-43])
         s.cam.look(s.p(*s.CAM),s.p(.062,.0,.180),24.5,4.5,s.p(.05,.03,.19))
 class both(Witness):
-    """both of them said the same words. Behind him the dinosaur lets his arm sink"""
+    """both of them said the same words. The picture is the prosecutor: his jaw sinks, tooth by tooth, and the accusing arm with it"""
+    STEP=[(0.,0.),(.42,.0),(.50,.20),(.75,.16),(1.33,.16),(1.42,.42),(1.67,.38),(1.75,.38),(1.83,.62),(2.08,.58),(2.42,.58),(2.50,.85),(2.67,1.04),(2.83,1.)]; DX,DY=-.215,.02
     def build(s):
-        from dino import dino; super().build(); s.key(1.8); s.D=dino(loc=s.p(-.36,-.62,-.18),rot=(0,0,s.TURN+20)); d=[o for o in s.D.root.children_recursive]; s.dr=s.lamp('AREA',(-.75,-.95,.55),(-.36,-.62,.15),24.,'#a9bdff',.15,on=d); s.df=s.lamp('AREA',(.2,.6,.9),(-.36,-.62,.15),8.,'#e8ecff',.3,on=d); s.act(0)
+        from dino import dino; super().build(); s.key(1.5); s.D=dino(loc=s.p(s.DX,s.DY,-.18),rot=(0,0,s.TURN+26)); d=[o for o in s.D.root.children_recursive if o.type!='EMPTY']; h=(s.DX,s.DY,.17); s.dl=[s.lamp('SPOT',(-.55,.75,.75),h,24.,WHITE,.03,26,.7,on=d),s.lamp('AREA',(.05,.75,.10),h,.5,'#dfe6ff',.3,on=d),s.lamp('AREA',(-.70,-.35,.45),h,5.,'#a9bdff',.12,on=d),s.lamp('AREA',(.10,-.45,.45),h,3.,'#a9bdff',.12,on=d)]; s.act(0)
     def act(s,t):
-        i=int(round(t*12)); v=t-s.cue['r4']; t=t*3.35/2.99; e=k(t,(0,1.),(.15,1.),(1.05,.0,'io')); up=k(t,(0,-8.),(.9,-24.),(1.6,-22.),(2.0,-27.),(2.7,-26.),(3.35,-32.))
+        i=int(round(t*12)); v=t-s.cue['r4']; a=k(t,*s.STEP,ease='lin'); t=t*3.35/2.99; e=k(t,(0,1.),(.15,1.),(1.05,.0,'io')); up=k(t,(0,-8.),(.9,-24.),(1.6,-22.),(2.0,-27.),(2.7,-26.),(3.35,-32.))
         s.do(k(t,(0,.15),(1.0,.45),(3.35,.55)),up=on(up,2),side=k(t,(0,4.),(.7,0.)),eye=(0,k(t,(0,0.),(.5,-.5),(3.35,-.8))),lids=k(t,(0,.7),(.6,.52),(2.7,.5),(3.1,.34)),brow=.85,say=('r4',v),ear=e if e>.03 else 0.,shiver=k(t,(0,0.),(1.6,0.),(2.0,.25),(3.35,.2)),i=i//2)
-        a=k(t,(0,1.),(.9,1.),(1.9,.0,'io')); s.D.pose(spine=(4*a,0,0),neck=(-4+10*(1-a),0,0),head=(-6+18*(1-a),0,0),jaw=(3*a,0,0)); s.D.point('R',s.p(.5,.6,.3),amount=.05+.95*a); s.D.face(lids=.3+.12*(1-a),frown=.7-1.1*(1-a)); s.cam.look(s.p(.09,.92,.05),s.p(-.050,.0,.115),24,2.2,s.p(0,.05,.18))
+        D=s.D; D.pose(spine=(7-6*a,0,0),neck=(2+5*a,0,0),head=(-6+9*a,0,4*a),jaw=(3+27*a,0,0),armL=(0,0,0),foreL=(0,0,0),thumbL=(0,0,0)); D.point('L',s.p(.02,.06,.17),amount=max(.02,1-a)); D.face(lids=.26-.26*a,low=.3*(1-a),frown=.9-1.7*a,lift=.35*a); D.look(s.p(-.01,.05,.20)); s.cam.look(s.p(-.02,1.02,.10),s.p(-.097,.0,.090),24,3.2,s.p(s.DX,s.DY+.1,.18))
 class words(Witness):
     """the sentence. Then the gap once more: two shadows back to back, and two seconds of nothing"""
     cut=dict(vignette=.35)
