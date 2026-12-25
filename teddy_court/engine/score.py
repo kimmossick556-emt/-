@@ -59,15 +59,17 @@ def compose():
     s=S['nose']; t=s; k=.42
     while t<T('stitch',.55): note('timp',t,'D2',.2,int(46+20*(t-s)/2)); note('pizzL',t,['D2','D3'],.15,int(48+18*(t-s)/2)); t+=k; k*=.90
     note('violin',s,'A6',2.35,34); swell('violin',(s,10),(s+2.2,70),(s+2.36,0))
+    # the next witness is called: something long hangs over him
+    t=T('stitch',2.82); note('low',t,['D2','Ab2'],1.5,64); swell('low',(t,4),(t+.75,104),(t+1.5,30)); note('timp',W('p5',0),'D2',1.0,74)
     # 2. the ears: up a long, long way
-    s=S['ears']; [note('harp',s+.35+.17*i,p,.9,46+i) for i,p in enumerate(['D3','A3','D4','E4','F4','A4','D5','E5','F5','A5','D6'])]; note('cello',s+.2,'D3',2.4,58); note('low',s+.2,['D2','A2'],2.6,48); swell('low',(s,16),(s+1.6,72),(s+2.9,10)); swell('cello',(s,20),(s+1.6,86),(s+2.7,10))
+    s=S['ears']; [note('harp',s+.10+.115*i,p,.9,48+i) for i,p in enumerate(['D3','A3','D4','E4','F4','A4','D5','E5','F5','A5','D6'])]; note('cello',s+.05,'D3',1.8,58); note('low',s+.35,['D2','A2'],1.7,48); swell('low',(s+.35,40),(s+1.0,72),(s+1.95,10)); swell('cello',(s,30),(s+1.0,86),(s+1.8,10))
     b=.56; a=AT['r1']+.20; tick(a,a+2.3,b,34); tune('clar',a+.62,b*.9,4,46,upto=3); note('bass',a+.62,'D2',.6,56); note('bass',a+.62+2*b*.9,'Bb1',.6,54)
     w=AT['p6']+.12; note('pizz',w,['G3','Bb3','E4'],.15,84); note('pizz',w+.34,['A3','C#4','G4'],.2,92); note('bass',w+.34,'A1',.4,84)
     # his eyes climb: three steps, then a held breath
     s=S['climb']; [note('pizz',s+o,p,.2,48+4*i) for i,(o,p) in enumerate(((1.02,'D4'),(1.42,'F4'),(1.86,'A4')))]; [note('celesta',s+o,p,.6,30) for o,p in ((1.02,'D5'),(1.42,'F5'),(1.86,'A5'))]; note('trem',s+1.95,['A4','D5','E5'],2.2,46); swell('trem',(s+1.9,6),(s+3.9,84),(S['gap']-.02,96),(S['gap']+.02,0))
     # cloth ears: the tune, slow and bare
-    s=AT['r3']+.95; b=.62; tune('celesta',s,b,5,40,upto=6); note('harp',s,['Bb2','F3','D4'],1.6,40,arp=.05); note('harp',s+2*b,['G2','D3','Bb3'],1.6,38,arp=.05); note('slow',s-.4,['D3','F3','Bb3'],4.1,40); swell('slow',(s-.4,8),(s+1.6,62),(s+3.6,10)); note('violin',s+3.1,'E5',1.3,34); swell('violin',(s+3.1,8),(s+3.8,58),(s+4.4,4))
-    s=S['both']; note('slow',s,['C#3','E3','G3','Bb3'],3.6,46); swell('slow',(s,8),(s+2.4,86),(T('stop',.42),104),(T('stop',.50),0)); [note('pizzL',s+.5+.62*i,p,.25,46+4*i) for i,p in enumerate(['A2','G2','F2','E2','C#2'])]
+    s=AT['r3']+.95; b=.62; tune('celesta',s,b,5,40,upto=6); note('harp',s,['Bb2','F3','D4'],1.6,40,arp=.05); note('harp',s+2*b,['G2','D3','Bb3'],1.6,38,arp=.05); note('slow',s-.4,['D3','F3','Bb3'],3.7,40); swell('slow',(s-.4,8),(s+1.5,62),(s+3.2,10)); note('violin',s+2.7,'E5',1.2,34); swell('violin',(s+2.7,8),(s+3.3,58),(s+3.8,4))
+    s=S['both']; note('slow',s,['C#3','E3','G3','Bb3'],3.6,46); swell('slow',(s,8),(s+2.1,86),(T('stop',.42),104),(T('stop',.50),0)); [note('pizzL',s+.45+.55*i,p,.25,46+4*i) for i,p in enumerate(['A2','G2','F2','E2','C#2'])]
     # solved! brass, swagger, a question mark
     a=AT['p9']+.05; b=.36; walk(a,b,['D2','F2','A2','C3','Bb2','A2','G2','E2'],86); tick(a,a+8*b,b,50); [note('horn',a+k*b,c,.22,86) for k,c in ((0,['D3','F3','A3']),(1.5,['D3','F3','A3']),(3,['E3','G3','Bb3']),(4.5,['D3','G3','Bb3']),(6,['E3','G3','A3']))]; tune('bone',a,b,3,84,upto=6); h=W('p9',6); note('horn',h,['A2','E3','G3','C#4'],.45,108); note('bone',h,['A2','C#3'],.45,104); note('timp',h,'A2',.5,104); note('trem',h,['A4','C#5','G5'],.5,96); note('drum',h,49,.4,58); swell('trem',(h,112),(h+.5,30))
     # "it was me!" one jump
@@ -140,7 +142,7 @@ def build():
     c=climb(); dry+=c; wet+=.25*c; ir=room_ir(); y=dry+.9*np.stack([oaconvolve(wet[:,c],ir[:,c])[:len(dry)] for c in range(2)],1)
     # silences are silences: reverb tails end where the music has to be gone
     g=np.ones(len(y)); t=np.arange(len(y))/SR
-    for a,b in ((T('stitch',.55),S['ears']),(S['gap'],S['cloth']+.2),(T('stop',.50),S['case']),(T('whom','mouth'),W('g2',3)+.5),(S['any']-.2,T('foot','rise')-.05),(T('tang',1.75),S['morning'])): g*=1-np.clip((t-a)/.22,0,1)*np.clip((b-t)/.05,0,1)
+    for a,b in ((T('stitch',.55),T('stitch',2.80)),(S['gap'],S['cloth']+.2),(T('stop',.50),S['case']),(T('whom','mouth'),W('g2',3)+.5),(S['any']-.2,T('foot','rise')-.05),(T('tang',1.75),S['morning'])): g*=1-np.clip((t-a)/.22,0,1)*np.clip((b-t)/.05,0,1)
     y=(y*g[:,None]).astype(np.float32); sf.write(B+'/music.wav',y,SR,subtype='FLOAT'); return y,stems
 if __name__=='__main__':
     y,stems=build(); r=lambda v:20*np.log10(np.sqrt((v**2).mean())+1e-9); print('peak',round(float(np.abs(y).max()),2),{k:round(float(r(v)),1) for k,v in stems.items()}); print('  '.join(f'{n} {r(y[int(S[n]*SR):int((S[n]+d)*SR)]):.0f}' for n,d,_ in timeline.TL))

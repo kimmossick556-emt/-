@@ -1,16 +1,22 @@
 """scenes_a.py - episode 1: the accused"""
 from stage import *
+def fit(eye,top,bottom,ytop,ybot,side=0.):
+    """camera at eye, turned up so that the point top (y,z) lies at the height ytop of the picture and the point bottom at ybot (fractions from above). -> target, width angle"""
+    from scipy.optimize import brentq; q=lambda p:math.atan2(p[1]-eye[2],p[0]-eye[1]); a,b=q(top),q(bottom); f=lambda c:math.tan(a-c)*(ybot-.5)+math.tan(b-c)*(.5-ytop); c=brentq(f,b+.01,a-.01); F=(.5-ytop)/math.tan(a-c)
+    return (side,eye[1]+math.cos(c),eye[2]+math.sin(c)),math.degrees(2*math.atan(.5*1080/1920/F))
 class tower(Shot):
-    grade=dict(exposure=.55,bloom=.18); cut=dict(shake=[(0.,20,.35),(.31,16,.45)],dust=.7)
+    """the first picture: far up a judge as big as a house, far down in the light a teddy bear"""
+    grade=dict(exposure=.55,bloom=.18); cut=dict(shake=[(0.,20,.35),(.31,16,.45)],dust=.7); SMALL,GROW,NEAR=.75,.66,1.30
     def build(s):
-        s.N=N=Night(.76,small=.52,slim=.84); N.C.hide('front'); s.B=N.bear; s.G=G=judge(N,'stand',up=-.10,head=girl_head); s.arm(0); G.settle(); N.behind(.82); N.hold(G,k=1.7,air=4.); G.head.face('M',lids=(1,1))
+        q=s.SMALL; s.N=N=Night(s.GROW,small=q,slim=.84); N.C.hide('front'); s.B=N.bear; s.G=G=judge(N,'stand',up=-.10,head=girl_head); s.arm(0); G.settle(); N.behind(.82); N.hold(G,k=1.7,air=4.); G.head.face('M',lids=(1,1)); bpy.context.view_layer.update()
+        h=max(v.z for o in (G.g['scarf']['S'].o,) for v in (o.matrix_world@p.co for p in o.data.vertices)); y=G.head.root.matrix_world.translation.y; e=(-.05,-s.NEAR,.13); to,fov=fit(e,(y,h),(0,0),.045,.715); s.K=((e,(-.03,-1.42*q,.54*q)),(to,(0,.096*q,.26*q)),(fov,30.)); print('camera',e,[round(v,3) for v in to],'width angle',round(fov,1),'head at',round(h,2))
     def arm(s,h):
         """h: 0 the hammer lies on the table .. 1 it is raised"""
         G=s.G; G.pose(hips=(6,0,0),spine=(12,0,0),chest=(12,0,0),neck=(-2,0,0)); G.reach('L',(.40,-.38,.84),fingers=(.45,-1,-.05),palm=(-1,-.4,-.1),elbow=(1,.2,-.5),at='root'); G.sleeve('L',.55); G.reach('R',k(h,(0,(-.34,-.30,.50)),(1,(-.44,-.14,1.02))),fingers=(-.3,-1,.0+.6*h),palm=(-1,.2,-.1),elbow=(1,.2,-.4),at='root')
     def act(s,t):
         h=k(t,(0,0.),(.083,.0),(.20,.8,'out'),(.29,.8),(.31,0.,'in'),(.5,0.),(.75,.12,'out')); s.arm(on(h,8)); s.N.hold(s.G,k=1.7,air=4.)
         s.B.pose(head=(-24,0,0))
-        z=k(t,(0,0.),(s.M['drop'],.06,'lin'),(s.M['drop']+.62,1.,'io')); s.cam.look(k(z,(0,(-.06,-2.0,.15)),(1,(-.02,-.74,.28)),ease='lin'),k(z,(0,(0,.35,.73)),(1,(0,.05,.135)),ease='lin'),k(z,(0,42.),(1,30.),ease='lin'),5.,k(z,(0,(0,0,.2)),(1,(0,-.03,.16)),ease='lin'))
+        z=k(t,(0,0.),(s.M['drop'],.05,'lin'),(s.M['drop']+.62,1.,'io')); e,to,f=s.K; q=s.SMALL; g=lambda a,ease='lin':k(z,(0,a[0]),(1,a[1]),ease=ease); s.cam.look(g(e),g(to),g(f),5.,k(z,(0,(0,0,.2*q)),(1,(0,-.058*q,.31*q)),ease='lin'))
 class bear(Shot):
     grade=dict(exposure=.35,bloom=.14); cut=dict(zoom=(1.,1.04,.5,.4),dust=.5,labels=[dict(name='bear',t0=.55,t1=2.75,x=.27,y=.17,w=.40)])
     def build(s): s.N=N=Night(1); N.front(); s.B=N.bear; s.cam.look((.06,1.35,.34),(0,0,.235),25,3.2,(0,.08,.3))
@@ -23,7 +29,7 @@ class lawyer(Shot):
         q=poses(t,(0,dict(h=(-12,0,0),b=(0,0,0))),(.17,dict(h=(-12,0,0))),(.33,dict(h=(4,-4,-46),b=(0,0,-7)),'over'),(1.02,dict(h=(6,-5,-48),b=(0,0,-7))),(1.25,dict(h=(-17,5,0),b=(0,0,0)),'over')); s.B.pose(head=q['h'],hips=q['b'])
 class order(Shot):
     """the gallery whispers. TANG: from the judge's seat steeply down into the depth"""
-    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=2.80,x=.5,y=.27,w=.80)])
+    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=2.80,x=.5,y=.27,w=.80),dict(name='e1',t0=1.80,t1=2.80,x=.79,y=.463,w=.17,rot=-5)])
     def build(s):
         s.S=S=Sets(); s.N=N=Night(1); s.G=G=judge(N,'gavel',head=girl_head); G.settle(); s.p0=G.state(); s.hit(0.); bpy.context.view_layer.update(); N.hold(G,k=1.5,air=2.4); s.B=N.bear; s.B.pose(head=(-30,0,0)); S.keep('deep')
         import props; from court import floor; world('#0a1022',.05); floor(); s.Q=Q=dict(octopus=props.octopus(loc=(.115,.14,.0),rot=(0,0,-16)),robot=props.robot(loc=(-.035,.16,.0),rot=(0,0,6)),duck=props.duck(loc=(-.125,-.04,.0),rot=(0,0,40)),whale=props.whale(loc=(.075,-.13,.0),rot=(0,0,-30)))
@@ -50,13 +56,18 @@ class nose(Shot):
 class stitch(Shot):
     """...it is sewn shut. A paw touches the thread, then nothing moves"""
     grade=dict(exposure=.35,bloom=.14); cut=dict(vignette=.35)
-    def build(s): s.N=N=Night(1); N.front(); s.B=N.bear; N.beam(at=(0,.03,.26),r=.21,hand=(.30,.95,1.35),k=.8,air=0.)
+    def build(s):
+        s.N=N=Night(1); N.front(); s.B=N.bear; N.beam(at=(0,.03,.26),r=.21,hand=(.30,.95,1.35),k=.8,air=0.); s.long=[ball('ear',(.0105,.004,.125),mat('wool','#222222',scale=20.)) for _ in 'LR']; [setattr(o,'visible_camera',False) for o in s.long]
     def act(s,t):
         B=s.B; h=k(t,(0,-6.),(.35,-6.),(.55,3.),(.95,3.),(1.5,-3.),(3.7,-3.)); n=2.2*max(0.,loud('b2',t-s.cue['b2'])) if t<2.75 else 0.; B.pose(head=(on(h+n,2),0,k(t,(0,0.),(.5,-3.),(1.6,-2.))))
         x=k(t,(0,0.),(.45,0.),(.80,1.,'io'),(1.62,1.),(2.15,0.,'io'))
         B.pose(armR=(0,6,0),foreR=(0,0,0))
         if x>0: B.pose(**paw(B,'R',(-.006+k(t,(0,0.),(.95,0.),(1.25,.012),(1.5,.0)),-.113,.036),k=on(x,8)))
-        u=k(t,(0,0.),(3.0,1.,'io'),(3.7,1.)); s.cam.look((.03-.03*u,.80-.42*u,.345-.045*u),(0,0,.292+.020*u),21-6.5*u,3.6,(0,.10,.31))
+        u=k(t,(0,0.),(2.75,1.,'io'),(3.7,1.)); s.cam.look((.03-.03*u,.80-.42*u,.345-.045*u),(0,0,.292+.020*u),21-6.5*u,3.6,(0,.10,.31))
+        e=k(t,(0,0.),(2.75,0.),(3.33,1.,'out'),(3.7,1.04)); [s.ear(j,on(e,24)) for j in (0,1)]
+    def ear(s,j,e):
+        """two long shadows come down over him from above: the next witness has very long ears. The ears themselves hang close to the lamp, where the camera does not see them"""
+        o=s.long[j]; o.hide_render=e<=0; P=Vector(s.N.C.L['spot'][0].location); F=Vector((.036*(1 if j else -1)+.002,.095,.276-.010*j)); n=(F-P).normalized(); up=(Vector((0,0,1))-n*n.z).normalized(); o.rotation_mode='QUATERNION'; o.rotation_quaternion=up.to_track_quat('Z','Y'); o.location=F+(P-F)*.18+up*(.12+.17*(1-e))
 class me(Shot):
     """it was me! He jumps up and throws both arms into the air"""
     grade=dict(exposure=.35,bloom=.14); cut=dict(shake=[(.60,5,.2)],dust=.6)

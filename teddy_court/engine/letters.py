@@ -15,7 +15,7 @@ CAP=dict(
  g7='…그럼,|1: 둘이 같이.|3:/뒤집으세요.',m2='…네가 있어서,',f4='…아직,|1: 같이 있는 거야.',g9='…그럼,|1: 저는요?',f6='무죄.',g8='…탕.',g10='피고인 아빠.|2:/일어나세요.',f7='…이게,|1: 일어난 건데요.',m5='죄명.|1: 또…|2:/뒤집어 벗은 양말.')
 WHO=dict(j='판사',p='검사 공룡',b='곰돌이',r='증인 토끼',g='아이',f='아빠',m='엄마'); WHO2=dict(f6='엄마·아빠')
 HOLD=.42      # a line stays a little longer than it sounds
-Y=dict()      # shot: other height of the letters (fraction of the picture), where something important is in the way
+Y=dict(tower=.795)      # shot: other height of the letters (fraction of the picture), where something important is in the way
 def style(i): return dict(j='judge',p='court',b='court',r='court',g='girl',f='old',m='old')[i[0]]
 def parse(i):
     """-> [(char, row, time inside the line)] and the number of rows"""

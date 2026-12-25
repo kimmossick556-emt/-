@@ -2,7 +2,7 @@
 from stage import *
 from scenes_d import child,under,hidden
 SUNK=dict(legL=(4,0,6),legR=(-2,0,-9),armL=(-6,-10,0),armR=(-14,16,0),foreL=(-24,14,0),foreR=(-14,-10,0),head=(26,9,5),lidL=(-38,14,0),lidR=(-38,-14,0))      # only a toy: he sits where he was put, the head has sunk
-BESIDE=(-.225,.045,.0,-14)      # where she puts him after the verdict: next to the saucer, looking the same way as she (x,y,z,turn)
+BESIDE=(-.285,.135,.0,-8)      # where she puts him after the verdict: next to the saucer, looking the same way as she (x,y,z,turn)
 def dolls(T,gallery_=True):
     """the court as it is: toys that somebody has leaned here and there. returns dict(dino,rabbit,duck,octopus,whale,robot,bear)"""
     from dino import dino; from rabbit import rabbit; import props; Q={}
@@ -19,59 +19,89 @@ def small(T,arm=True):
     """the girl where the judge sat: on the heap behind the folding table; the hand still up"""
     from girl_body import girl; C=T.C; bpy.context.view_layer.update(); z=C.seat.matrix_world.translation.z; d=C.desk.matrix_world.translation
     G=girl(lambda p:girl_head(p,flat=True),parent=C.seat,loc=(0,0,-.395)); G.around(('floor',0.),('box',(-.40,.70,z-.30),(.40,1.33,z-.004),.05),('table',(d.x-.30,d.y-.19,d.z-.02),(d.x+.30,d.y+.19,d.z),.012)); G.take('me'); G.reach('R',(-.196,-.075,.985),elbow=(1,-.5,.1),fingers=(-.06,-.05,1),palm=(0,-1,0),at='root'); G.reach('L',(.085,-.235,.646),fingers=(-.6,-1,-.06),palm=(0,0,-1),elbow=(1,.3,-.4),at='root'); G.hand('L','relaxed'); G.settle(); return G
+def her(pose='together',loc=(0,0,0),pack=False,**k):
+    """the girl as she is from now on: coat, scarf, bare feet; pack: her sky-blue backpack on her back. Put her in her place, then G.settle()"""
+    from girl_body import girl; import props; G=girl(lambda p:girl_head(p,flat=True),loc=loc,**k); G.around(('floor',0.))
+    if pack: G.satchel(props.backpack('worn'))
+    G.take(pose); return G
 class open(Shot):
     """she lets go of the torch. It rolls and shows what the court is made of"""
     grade=dict(exposure=.55,bloom=.16); cut=dict(vignette=.3)
     def build(s):
         s.S=S=Sets(); world('#0a1022',.02); s.G=G=child(); G.settle(); s.p0=G.state(); G.take('me'); G.reach('R',(-.196,-.075,.985),elbow=(1,-.5,.1),fingers=(-.06,-.05,1),palm=(0,-1,0),at='root'); G.hand('L','hold'); s.p1=G.state(); G.set(s.p0); G.hand('R','relaxed'); s.lm=under(G); G.set(s.p1); G.hand('R','flat'); s.e0=[l.data.energy for l in s.lm]; bpy.context.view_layer.update(); s.m0=G.torch.root.matrix_world.copy(); s.a0=[l.matrix_world.copy() for l in s.lm[:2]]; S.keep('hand')
-        s.t=T=Tent(); T.C.hide('front'); s.Q=dolls(T); s.K=K=small(T); s.up=K.state(); K.head.face('M',lids=(.05,.05)); S.keep('tent'); S.use('hand')
+        s.t=T=Tent(); T.C.hide('front'); s.Q=dolls(T); s.K=K=small(T); s.up=K.state(); K.reach('R',(-.115,-.235,.646),fingers=(-.5,-1,-.06),palm=(0,0,-1),elbow=(1,.3,-.4),at='root'); K.hand('R','relaxed'); s.dn=K.state(); K.set(s.up); K.head.face('M',lids=(.05,.05)); bpy.context.view_layer.update(); h=K.head.root.matrix_world.translation+Vector((0,0,.06)); s.kl=hidden(lamp('SPOT',(-.55,-.85,1.10),tuple(h),36.,'#dfe8ff',.12,22,.9),lamp('AREA',(.55,.55,1.45),tuple(h),5.,'#8fa8ff',.25)); S.keep('tent'); S.use('hand')
     STOPS=((13,.95),(17,1.),(21,1.),(25,1.))      # first pose of every glimpse
     def act(s,t):
         i=int(round(t*12)); S=s.S; G=s.G
         if i<13:
-            S.use('hand'); G.set(s.p1); G.hand('R','flat'); G.hand('L','hold' if i<5 else 'relaxed'); G.head.face('M',lids=(0,0)); h=G.head.root.matrix_world.translation; s.cam.look((0,h.y-1.25,h.z+.06),(0,h.y,h.z+.015),25.5,4.,(0,h.y-.10,h.z+.1))
+            S.use('hand'); G.set(s.p1); G.hand('R','flat'); G.hand('L','hold' if i<5 else 'relaxed'); G.head.face('M',lids=(0,0)); h=G.head.root.matrix_world.translation; s.cam.look((0,h.y-1.25,h.z+.06),(0,h.y,h.z+.015),27.,4.,(0,h.y-.10,h.z+.1))
             f={5:.12,6:.55,7:1.}.get(i,0. if i<5 else 1.); P=Vector((0,-.05,.64)); R=Matrix.Translation(Vector((0,-.05*f,-.03*f)))@Matrix.Translation(P)@Matrix.Rotation(math.radians(80*f),4,'X')@Matrix.Translation(-P); G.torch.root.matrix_world=R@s.m0
             for l,m in zip(s.lm,s.a0): l.matrix_world=R@m
             on_=[1,1,1,1,1,1,.8,.35][i] if i<8 else 0.
             for l,e in zip(s.lm,s.e0): l.data.energy=e*on_*(1 if i<7 else .5); l.hide_render=on_<=0
             S_=on_>0; G.root.hide_render=False; world('#0a1022',.02 if S_ else 0.); G.torch.on(S_); return
         S.use('tent'); T=s.t; K=s.K
+        for l in s.kl: l.hide_render=i<31
         if i<31: s.glimpse(i); return
-        u=t-31/12; q=k(u,(0,1.),(.25,-.62,'io'),(.5,.34,'io'),(.67,-.12),(.83,0.)); T.fill(1.); p,to=T.REST; T.lay((p[0]+.05*q,p[1]+.02*q,p[2]),(to[0]+.30*q,to[1],to[2]+.03*q),roll=40*q)
+        u=t-31/12; q=k(u,(0,1.),(.25,-.62,'io'),(.5,.34,'io'),(.67,-.12),(.83,0.)); T.fill(1.5); p,to=T.REST; T.lay((p[0]+.05*q,p[1]+.02*q,p[2]),(to[0]+.30*q,to[1],to[2]+.03*q),roll=40*q)
+        d=k(t,(3.08,0.),(3.75,1.,'io')); K.tween(s.up,s.dn,round(d*6)/6); K.hand('R','flat' if d<.4 else 'relaxed'); z=on(k(t,(4.08,0.),(4.25,1.,'over')),2); K.pose(neck=(8*d+6*z,0,-26*z)); K.head.face('M',lids=(.05+.1*z,.05+.1*z),gaze=(-.5*z,-.5*d))
         f=k(t,(3.40,0.),(3.92,1.,'in'),(4.0,.985),(4.08,1.)); s.Q['dino'].fall(f,to=1,loc=(-.49,.12,0),turn=75); s.cam.look((.10,-2.35,.50),(0,.3,.60),35,8.,(0,.4,.6))
     def glimpse(s,i):
-        T=s.t; T.fill(.10); n=max(j for j,(a,_) in enumerate(s.STOPS) if a<=i); u=(i-s.STOPS[n][0])/3.; r=lambda a,b:tuple(x+(y-x)*u for x,y in zip(a,b)); k_=(.55,1.,1.,.4)[min(3,int(u*3+.1))] if n<3 else 1.
+        T=s.t; T.fill(.10); n=max(j for j,(a,_) in enumerate(s.STOPS) if a<=i); u=(i-s.STOPS[n][0])/3.; r=lambda a,b:tuple(x+(y-x)*u for x,y in zip(a,b)); k_=(.7,1.,1.,.5)[min(3,int(u*3+.1))] if n<3 else 1.
         if n==0: T.lay(r((-.28,.30,.78),(-.22,.26,.60)),r((-.05,.68,.62),(.16,.68,.40)),k_*.6); s.cam.look((.0,-.15,.56),(.0,.68,.50),27,4.,(0,.67,.5))
-        elif n==1: T.lay(r((.30,.12,.03),(.42,.06,.03)),r((.60,.62,.10),(.85,.62,.42)),k_); s.cam.look((.36,-.30,.14),(.74,.62,.33),30,4.,(.72,.5,.3))
+        elif n==1: T.lay(r((.30,.02,.03),(.36,-.04,.03)),r((.60,.62,.16),(.80,.62,.40)),k_); s.cam.look((.36,-.42,.17),(.70,.62,.36),32,4.,(.72,.5,.3))
         elif n==2: T.lay(r((-.10,.0,.03),(-.12,-.05,.03)),r((-.95,.75,.85),(-.95,.25,1.0)),k_*1.4); s.cam.look((-.20,-.35,.42),(-.95,.45,.93),30,5.,(-.95,.45,.93))
         else: u=(i-25)/5; T.lay(r((.10,-.42,.03),(.0,-.44,.03)),r((.75,-.10,.18),(.45,.25,.22)),1.); s.cam.look((.12,-.75,.20),(.62,.05,.22),32,4.,(.62,.0,.2))
 class free(Shot):
-    """not guilty. She puts him down like somebody who has been wronged"""
-    grade=dict(exposure=.55,bloom=.14); cut=dict(vignette=.3)
-    SIT_=(.03,.36)
+    """not guilty. She sits the accused beside the empty plate, lifts his chin so that he hears it; when she lets go, the head sinks: he nods"""
+    grade=dict(exposure=.60,bloom=.14); cut=dict(vignette=.3)
     def build(s):
-        from girl_body import girl,soft; s.t=T=Tent(); T.C.hide('front'); s.Q=Q=dolls(T,False); Q['dino'].fall(1.,to=1,loc=(-.49,.12,0),turn=75); s.B=B=Q['bear']; s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(*s.SIT_,-.395)); G.around(('floor',0.)); G.take('sit'); G.settle(); s.sit=G.state(); s.hands0=((.13,.10,.10),(-.09,.10,.10))
+        s.t=T=Tent(); T.C.hide('front'); T.fill(1.2); s.Q=Q=dolls(T,False); Q['dino'].fall(1.,to=1,loc=(-.62,.30,0),turn=75); s.B=Q['bear']; s.G=G=her('sit',(.03,.36,-.395)); G.settle(); s.sit=G.state()
+        s.l=hidden(lamp('SPOT',(-.50,-.80,.42),(.0,.28,.56),11.,'#e6edff',.10,20,.9),lamp('AREA',(.62,.30,.85),(0,.3,.5),2.6,'#8fa8ff',.2)); G.head.eyelight((.06,-1.40,.40))
     def act(s,t):
-        i=int(round(t*12)); G,B=s.G,s.B; up=k(t,(0,0.),(.55,0.),(1.0,1.,'io'),(1.75,1.),(2.33,0.,'io')); go=k(t,(1.7,0.),(2.25,1.,'io')); X=(BESIDE[0]*go,.0+BESIDE[1]*go+.03*up,SAUCER*(1-go)+.17*up); B.root.location=X; B.root.rotation_euler[2]=math.radians(176+(BESIDE[3]+360-176)*go) ; B.pose(**{**SUNK,'head':(26-10*up,9,5)})
-        n=k(t,(0,17.),(.6,20.),(1.0,8.),(1.7,8.),(2.3,22.),(3.6,20.)); G.set(s.sit); G.pose(spine=(10+4*(1-up),0,0),chest=(6,0,-6*go),neck=(n,0,-10*go))
-        far=k(t,(0,.05),(.5,.0),(2.42,0.),(2.8,.09,'io')); w=k(t,(0,1.),(2.6,1.),(3.0,0.))
-        if w>0: G.clasp(B,half=.075,high=.10,far=far)
-        o,m=lips('g2',t-s.cue['g2']); G.head.say(o,m,lids=(.35,.35),mood=-.15,gaze=(-.3*go,-.5)); s.cam.look((.10,-1.45,.36),(-.02,.2,.36),25,4.,(0,.2,.4))
+        G,B=s.G,s.B; up=k(t,(0,0.),(.55,0.),(1.0,1.,'io'),(1.70,1.),(2.33,0.,'io')); go=k(t,(1.55,0.),(2.17,1.,'io')); hop=.10*math.sin(math.pi*go); B.root.location=(BESIDE[0]*go,BESIDE[1]*go+.02*up,SAUCER*(1-go)+.13*up+hop*.3); B.root.rotation_euler[2]=math.radians(176+(BESIDE[3]+360-176)*go)
+        c=k(t,(0,0.),(2.95,0.),(3.33,1.,'io'),(4.85,1.),(4.92,.55),(5.0,0.,'in')); d=k(t,(0,0.),(2.67,0.),(2.95,1.,'io'),(4.85,1.),(5.17,.0,'io')); B.pose(**{**SUNK,'head':(26-10*up-27*c+(4 if t>5.05 else 0),9-7*c,5-4*c)})
+        n=k(t,(0,17.),(.6,20.),(1.0,8.),(1.7,8.),(2.3,20.),(3.0,20.),(3.4,16.),(4.33,16.),(4.58,22.,'io'),(4.85,17.)); G.set(s.sit); G.pose(spine=(10+4*(1-up)+5*d,0,-5*d),chest=(6+3*d,0,-8*go),neck=(n-6*d,0,-14*go-6*d))
+        far=k(t,(0,.05),(.5,.0),(2.33,0.),(2.6,.07,'io')); w=t<2.55
+        if w: G.clasp(B,half=.075,high=.10,far=far)
+        elif d>0:
+            bpy.context.view_layer.update(); h=B.j['head'].matrix_world; chin=h@Vector((0,-.075,.004)); q=chin+Vector((.010,-.030,-.062))*1.; rest=Vector((-.10,.10,.16)); q=rest.lerp(q,d); G.hand('R','relaxed').sleeve('R',.8).reach('R',tuple(q),elbow=(1,.5,-.8),fingers=(.35,-.45,.9),palm=(-.2,.8,.3))
+        o,m=lips('g2',t-s.cue['g2']); g=-.6*go; G.head.say(on(o,5),on(m,3),lids=(.22,.22),mood=-.10,brow=(0,-.25),gaze=(g,-.45)); s.cam.look((.04,-1.40,.40),(-.068,.2,.375),23.8,4.,(0,.15,.4))
+def gather(G,k=.30):
+    """her father's coat is far too long for her: she holds its two front corners up in her fists, as one lifts a skirt, so that her bare feet come out. Call it before pose and settle()"""
+    P,F=G._pins,G._file; X=G.g['coat']['C'].X; low=[np.nonzero((X[:,2]<.035)&(X[:,1]<.05)&(X[:,0]*m>0)&(np.abs(X[:,0])<.235))[0] for m in (1,-1)]
+    def pins(name,M,q):
+        i,D=P(name,M,q)
+        if name!='coat': return i,D
+        I=[i]; E=[D]
+        for m,a,j in ((1,'L',low[0]),(-1,'R',low[1])):
+            c=(M['hand'+a]@np.array([-.022*m,0,-.0405,1.]))[:3]; o=(X[j]-[m*.12,X[j,1].min(),-.01])*[.22,.22,.6]; I.append(j); E.append(np.column_stack([np.full(len(j),k),c+o,np.zeros((len(j),3))]))
+        return np.concatenate(I),np.vstack(E)
+    G._pins=pins; G._file=lambda kind,*a:F(kind+'_lift',*a); return G
 class plate(Shot):
-    """the empty place is taken"""
-    grade=dict(exposure=.55,bloom=.14); cut=dict(vignette=.3)
+    """the empty place is taken. She lifts the hem of the coat, two bare feet step on the plate"""
+    grade=dict(exposure=.60,bloom=.14); cut=dict(vignette=.3)
     def build(s):
-        from girl_body import girl; s.t=T=Tent(); T.C.hide('front'); s.B=b=bear(rot=(0,0,BESIDE[3]),**FUR); b.pose(**SUNK); b.root.location=BESIDE[:3]; s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,.24,0)); G.around(('floor',0.)); G.take('stand'); G.settle(); s.p=G.state()
+        s.t=T=Tent(); T.C.hide('front'); T.fill(1.2); s.B=b=bear(rot=(0,0,BESIDE[3]),**FUR); b.pose(**SUNK); b.root.location=BESIDE[:3]; s.G=G=gather(her('stand',(0,.20,0))); G.pose(spine=(12,0,0),chest=(10,0,0),neck=(22,0,0))
+        for a in 'LR': G.hand(a,'hold').sleeve(a,.85).reach(a,((1 if a=='L' else -1)*.135,-.165,.425),elbow=(1,.5,-.2),fingers=(-.2,-.5,-1),palm=(-1,.2,0),at='root')
+        G.settle(); s.p=G.state(); s.l=hidden(lamp('SPOT',(-.60,-.80,.50),(.0,.0,.10),15.,'#e6edff',.05,26,.9),lamp('AREA',(.55,.10,.45),(0,0,.1),2.6,'#8fa8ff',.12))
     def act(s,t):
-        G=s.G; G.set(s.p); G.root.location=(0,.05,.0)
-        s.cam.look((.12,-.85,.09),(-.01,.0,.10),24,3.2,(0,-.05,.05))
+        G=s.G; a=k(t,(0,0.),(.30,0.),(.75,1.,'io')); b=k(t,(0,0.),(.95,0.),(1.45,1.,'io')); y=.20-.11*a-.09*b; G.set(s.p); z=SAUCER*(.5*a+.5*b); G.root.location=(-.02*a+.02*b,y,z)
+        f=lambda q,x:(x*(.06 if q<1 else .058),.20-.20*q,.048+SAUCER*(1. if q>.6 else q/.6)+.075*math.sin(math.pi*q)); G.tread('R',f(a,-1.),toes=(0,-1,-.75*math.sin(math.pi*a) if a<.9 else 0),sole=None); G.tread('L',f(b,1.),toes=(0,-1,-.75*math.sin(math.pi*b) if b<.9 else 0),sole=None)
+        c=k(t,(0,0.),(1.75,0.),(1.92,1.),(2.25,1.),(2.42,.4)); G.toes('R',on(max(c,.5*(0<a<1)),2)); G.toes('L',on(max(c,.5*(0<b<1)),2))
+        s.cam.look((.08,-.94,.17),(-.045,.0,.160),28.5,3.2,(0,-.05,.05))
 class leave(Shot):
-    """(a) her backpack out of the dark (b) outside: they hear everything"""
-    grade=dict(exposure=.6,bloom=.16); cut=dict(vignette=.3)
+    """(a) her backpack comes out of the dark (b) outside: two people stand far apart before the glowing tent, black as the shadows in the crack of the door, and hear everything. One of them takes a small step"""
+    grade=dict(exposure=.60,bloom=.16); cut=dict(vignette=.3)
     def build(s):
-        from girl_body import girl; import props; from parents_body import father,mother; s.S=S=Sets(); s.t=T=Tent(); s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,.0,SAUCER)); G.around(('floor',0.)); G.take('stand'); G.settle(); s.p=G.state(); s.P=props.backpack('standing',loc=(.45,.1,0),rot=(0,0,-30)); S.keep('tent')
-        s.F=F=father(); s.M_=M=mother(); F.root.location=(.36,-1.42,0); F.root.rotation_euler=(0,0,math.radians(180-6)); M.root.location=(-.40,-1.34,0); M.root.rotation_euler=(0,0,math.radians(180+8)); S.keep('out')
+        import props; from parents_body import father,mother; from heads_parents import father_head,mother_head; s.S=S=Sets(); s.t=T=Tent(); s.G=G=her('stand',(.14,.06,SAUCER)); G.pose(spine=(15,0,-6),chest=(14,0,-6),neck=(10,0,-8)); s.P=P=props.backpack('standing',loc=(.58,-.17,0),rot=(0,0,-24)); G.settle(); s.p=G.state(); s.l=hidden(lamp('SPOT',(-.25,-1.05,.55),(.33,-.18,.19),26.,'#e6edff',.05,22,.9),lamp('AREA',(.95,.25,.70),(.4,-.1,.2),4.,'#8fa8ff',.14)); S.keep('tent')
+        s.F=F=father(father_head,loc=(.40,-1.34,0),rot=(0,0,180-4)); s.M_=M=mother(mother_head,loc=(-.40,-1.40,0),rot=(0,0,180+5)); S.keep('out')
     def act(s,t):
         G=s.G; T=s.t; S=s.S
-        if t<s.M['cut']-.01: S.use('tent'); s.cam.look((.15,-1.2,.20),(.12,.0,.20),30,4.,(0,0,.1)); T.C.hide('front')
-        else: S.use('tent'); [setattr(o,'hide_render',h) for o,h in S.o['out']]; T.C.show('front'); T.C.hide('torch',solid=True); T.C.slit(.05,0.); T.outside(); s.cam.look((.0,-2.75,.10),(0,-.8,.52),40,None)
+        if t<s.M['cut']-.01:
+            S.use('tent'); T.C.hide('front'); T.C.hide('stool',solid=True) if 0 else None; r=k(t,(0,0.),(.08,0.),(.40,1.,'io')); u=k(t,(0,0.),(.45,0.),(1.05,1.,'io'),(1.33,1.06)); G.set(s.p); G.pose(spine=(15-5*u,0,-6+9*u),chest=(14-5*u,0,-6+9*u)); P=s.P; P.root.location=(.58-.21*u,-.17-.02*u,.0); P.root.rotation_euler=(0,math.radians(-9*math.sin(math.pi*min(1,u))),math.radians(-24+14*u))
+            h=Vector((.27,-.20,.52)).lerp(Vector((.435-.17*u,-.185,.405+.02*u)),r); G.hand('L','relaxed' if r<.8 else 'hold').sleeve('L',.75).reach('L',tuple(h),elbow=(1,.4,.2),fingers=(.25,-.35,-1),palm=(-.6,.6,0)); bpy.context.view_layer.update(); P.pull('L',tuple(G.j['gripL'].matrix_world.translation)) if r>.95 else P.pull('L')
+            s.cam.look((.35,-1.22,.32),(.335,-.17,.225),25,4.,(.33,-.2,.2))
+        else:
+            S.use('tent'); [setattr(o,'hide_render',h) for o,h in S.o['out']]; [setattr(l,'hide_render',True) for l in s.l]; s.P.show(False) if hasattr(s.P,'show') else None; T.C.show('front'); T.C.hide('torch',solid=True); T.C.slit(.05,0.); T.outside(); F,M=s.F,s.M_
+            a=k(t,(0,0.),(2.75,0.),(3.17,1.,'io')); F.look(F.here((.1,-.3,.85-.75*a))); n=k(t,(0,0.),(3.08,0.),(3.42,1.,'io')); M.sidestep(k(t,(0,0.),(3.50,0.),(4.08,1.,'lin')),d=-.15); M.look(M.here(tuple(Vector((-.1,-.3,.8)).lerp(Vector((.35,-1.25,1.0)),.62*n)))); s.cam.look((.0,-3.75,.50),(0,-1.2,.735),27.5,None)

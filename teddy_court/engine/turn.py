@@ -6,7 +6,7 @@ from felt import *
 import parents_body as PB
 from parents_body import DAD,MOM,OAT,MUSTARD,Soft,Sew,Ride,fabric,_dark,_soft,_loops,_knit,_keep
 from scipy.optimize import least_squares
-import functools
+import functools, felt
 
 # ================= hands: f = along the fingers, t = toward the thumb, n = out of the palm =================
 KT=np.array([.0250,.0083,-.0083,-.0240]); KF=np.array([.068,.071,.068,.061]); LEN=np.array([.062,.070,.065,.051]); RAD=np.array([.0099,.0101,.0097,.0087])
@@ -21,6 +21,7 @@ def _bend(i,to):
 #            tips of the fingers, the four points of the thumb
 GRIPS=dict(pinch=([(.1230,.0175,.0030),(.1250,.0005,.0030),(.0760,-.0130,.0400),(.0640,-.0270,.0370)],[(.014,.016,.006),(.0440,.0385,.0165),(.0770,.0370,.0300),(.1080,.0220,.0277)]),
            beak=([(.1235,.0165,.0030),(.1255,.0000,.0025),(.1195,-.0150,.0040),(.1040,-.0265,.0080)],[(.014,.016,.006),(.0440,.0370,.0165),(.0775,.0335,.0295),(.1085,.0195,.0277)]),
+           stroke=([(.1230,.0175,.0030),(.1250,.0005,.0030),(.0760,-.0130,.0400),(.0640,-.0270,.0370)],[(.014,.016,.006),(.0450,.0370,.0170),(.0820,.0270,.0300),(.1160,.0060,.0277)]),
            open=([(.1230,.0190,-.0040),(.1260,.0010,-.0050),(.1180,-.0170,-.0020),(.0990,-.0330,.0050)],[(.014,.016,.006),(.0440,.0420,.0150),(.0770,.0500,.0290),(.1070,.0440,.0400)]))      # hers on the cuff; his in the toe, fingers close together; ready to take something
 PINCH=np.array([.1140,.0130,.0150])      # the middle of the cloth between thumb and fingers
 @functools.lru_cache(None)
@@ -120,22 +121,22 @@ def hands(t):
     # hers: half distance, height, tilt (the heel side is longer), middle, depth, how closed. She draws the bag off, comes back, takes the cuff; she pulls while she speaks: over the wrist, over the fingers
     D,z,h,x,y,u=up((.08,(.052,.222,0,0,.002,1)),(.20,(.053,.215,0,0,.002,1)),(.62,(.050,.640,0,0,.002,1),'in'),(.80,(.130,.420,0,0,.002,0)),(1.25,(.061,-.022,.004,0,.002,.2),'out'),(1.42,(.046,-.028,.004,0,.002,1.)),(1.60,(.046,-.026,.004,0,.002,1.)),
                  (2.50,(.046,-.026,.004,0,.002,1)),(2.62,(.047,-.031,.004,0,.002,1)),(2.98,(.060,.040,.006,0,-.014,1),'io'),(3.20,(.064,.080,.008,0,-.014,1),'lin'),(3.60,(.055,.166,.010,0,-.014,1),'out'),(3.92,(.050,.176,.010,0,-.014,1)),(4.62,(.050,.176,.010,0,-.014,1)),(4.95,(.051,.170,.012,0,-.014,1)),(5.40,(.050,.174,.012,0,-.014,1)),(6.38,(.049,.166,.018,0,-.014,1)),(6.50,(.049,.168,.018,0,-.014,1)),
-                 (6.58,(.040,.190,.014,-.008,-.010,1),'lin'),(6.75,(.036,.156,.012,-.008,-.008,1)),(6.95,(.037,.163,.013,-.008,-.008,1)))
-    for s,q in ((1,'mL'),(-1,'mR')): R=frame(q[1],(-s*.55,-.12,-.83),(-s*.05,-1.,.10)); c=np.array([x+s*D,y,z-s*h]); H[q]=(R,c-R@PINCH*KM,KM,('open','pinch',u))
+                 (6.58,(.040,.190,.014,-.008,-.010,1),'lin'),(6.75,(.037,.168,.012,-.008,-.008,1)),(7.08,(.039,.190,.013,-.008,-.008,1)))      # the jerk; then all four lift it up a little
+    for s,q in ((1,'mL'),(-1,'mR')): R=frame(q[1],(-s*.55,-.12,-.83),(-s*.05,-1.,.10)); c=np.array([x+s*D,y,z-s*h]); H[q]=(R,c-R@PINCH*KM,KM,('open','pinch',u) if q=='mR' or t<7.1 else ('pinch','stroke',way(t,(7.08,0.),(7.5,1.))[()]))      # at the end her thumb smooths the ribs
     # his right hand stands there with the sock on, the toe between its fingers; holds still while she pulls; then it is his turn: a first tug, the heel is stuck, a long pull, the toe
     x,z,f,u=up((4.62,(0.,.150,-.06,1.)),(4.98,(.002,.090,-.05,1.)),(5.40,(.002,.086,-.05,1.)),(5.85,(.004,.016,-.02,1.),'in'),(6.38,(.012,-.080,-.05,1.),'lin'),(6.50,(.014,-.092,-.06,1.),'lin'),
-               (6.58,(.074,-.074,-1.0,1.),'lin'),(6.67,(.090,-.046,-1.4,1.),'lin'),(6.83,(.086,-.026,-1.6,1.)),(7.00,(.087,-.033,-1.5,1.)))
+               (6.58,(.074,-.078,-1.0,1.),'lin'),(6.67,(.094,-.074,-1.2,1.),'lin'),(6.83,(.097,-.070,-1.25,1.)),(7.08,(.099,-.055,-1.3,1.)))
     R=frame('R',(f,0,1.),(0,-1.,0)); H['dR']=(R,np.array([x,-.012,z])-R@PINCH*KD,KD,('open','beak',u))
     # his left hand comes from below and takes the heel
-    x,z,f,u=up((5.20,(-.190,-.260,.70,0)),(5.80,(-.074,.026,.62,0),'out'),(6.05,(-.060,.040,.60,1)),(6.50,(-.060,.038,.60,1)),(6.58,(-.090,.030,.95,1),'lin'),(6.75,(-.100,.040,1.1,1)),(7.00,(-.097,.036,1.1,1)))
+    x,z,f,u=up((5.20,(-.190,-.260,.70,0)),(5.80,(-.074,.026,.62,0),'out'),(6.05,(-.060,.040,.60,1)),(6.50,(-.060,.038,.60,1)),(6.58,(-.090,.030,.95,1),'lin'),(6.75,(-.099,.042,1.1,1)),(7.08,(-.094,.060,1.0,1)))
     R=frame('L',(f,0,1.),(.10,-1.,0)); H['dL']=(R,np.array([x,-.010,z])-R@PINCH*KD,KD,('open','pinch',u)); return H
-def bones(H,soft=.0033):
-    """the hands as thick lines for the cloth: from, to, radius, radius, friction"""
+def bones(H,soft=.0033,inside=False):
+    """the hands as thick lines for the cloth: from, to, radius, radius, friction. inside: his right hand is in the sock, the cloth keeps clear of all its tips"""
     A=[];B=[];ra=[];rb=[];mu=[]; own=(0,0)
     for q,(R,o,k,g) in H.items():
         n0=len(A)
         F,P,T=between(*g); w=np.array([-1.,0,0]); L=[(c,[0,0,-.0031][u],[0,-.0008,-.0012][u]) for f in F for u,c in enumerate(f)]+[(c,.0010,0) for c in P]+[(c,[.0006,.0004,-.0025][u],[0,.0006,.0016][u]) for u,c in enumerate(T)]+[((np.array([-.002,0,0]),w*.10,.0275,.0290),.0010,0),((w*.10,w*.25,.0290,.041),.001,0)]
-        for (a,b,r0,r1),e,v in L: v=np.array([0,0,v]); A.append(R@((np.asarray(a)+v)*k)+o); B.append(R@((np.asarray(b)+v)*k)+o); ra.append(r0*k+soft+e); rb.append(r1*k+soft+e); mu.append(.14 if q[0]=='d' else .2)
+        for (a,b,r0,r1),e,v in L: e=max(e,.0004) if inside and q=='dR' else e; v=np.array([0,0,v]); A.append(R@((np.asarray(a)+v)*k)+o); B.append(R@((np.asarray(b)+v)*k)+o); ra.append(r0*k+soft+e); rb.append(r1*k+soft+e); mu.append(.14 if q[0]=='d' else .2)
         if q=='dR': own=(n0,len(A))
     return np.array(A),np.array(B),np.array(ra),np.array(rb),np.array(mu),own
 def held(t,H,R,cuff=True,heel=False):
@@ -155,7 +156,7 @@ def held(t,H,R,cuff=True,heel=False):
                 if v*v+h*h<.0120**2: I.append(i*N+(N//2+d)%N); X.append(c+dn*v+out*h-n*(THICK/2*np.sign(d) if d else 0)*-1)
     A,o,k,_=H['dR']; f,tt,n=A.T; c=A@(PINCH+[way(t,(6.2,0.),(6.5,.005),(6.58,.002,'lin'))[()],0,0])*k+o; Sm=S[-1]
     for i in range(M-5,M):
-        for j in range(N): a=2*np.pi*j/N; wide=np.linalg.norm(R[i,0]-R[i,N//2])/2; X.append(c+f*(Sm-S[i]-.010)+tt*np.cos(a)*wide+n*(-THICK/2*np.sign(round(np.sin(a),6))*min(1.,abs(np.sin(a))*3))); I.append(i*N+j)
+        for j in range(N): a=2*np.pi*j/N; wide=np.linalg.norm(R[i,0]-R[i,N//2])/2; X.append(c+f*(Sm-S[i]-(.010 if t<POP else .019))+tt*np.cos(a)*wide+n*(-THICK/2*np.sign(round(np.sin(a),6))*min(1.,abs(np.sin(a))*3))); I.append(i*N+j)
     return np.array(I),np.array(X)
 def begin(R):
     """the sock drawn over his hand, still inside out, the cuff turned back by three centimetres"""
@@ -170,14 +171,15 @@ def simulate(steps=150,parts='ab',settle=1800,say=print):
     """the whole handling as poses on twos: {pose i: (row, column, 3)}, pose i = i/12 s. Nothing here knows how a sock looks; it follows from yarn, hands and weight.
     a: up to the pop, b: after the pop, the finished sock (a replacement part with a real heel)"""
     R,_,_=pattern(); M,N=R.shape[:2]; rest=np.ascontiguousarray(R.reshape(-1,3)); run=_solver(); out={}; i1=int(POP*FPS)
-    def go(E,ts,x,p,start=None,u=(0,1),damp=.93,iters=2,cuff=True,heel=False,leave=(),bulk=1.):
+    def go(E,ts,x,p,start=None,u=(0,1),damp=.93,iters=2,cuff=True,heel=False,leave=(),bulk=1.,rim=False):
         """start: the held points move from here to their places while u goes from u[0] to u[1]"""
-        Hs=[{q:h for q,h in hands(t).items() if q not in leave} for t in ts]; B=[bones(h) for h in Hs]; held_=[held(t,h,R,cuff,heel) for t,h in zip(ts,Hs)]; I=held_[0][0]; Q=np.stack([h[1] for h in held_[1:]])
+        Hs=[{q:h for q,h in hands(t).items() if q not in leave} for t in ts]; B=[bones(h,inside=t<POP) for h,t in zip(Hs,ts)]; held_=[held(t,h,R,cuff,heel) for t,h in zip(ts,Hs)]; I=held_[0][0]; Q=np.stack([h[1] for h in held_[1:]])
         if start is not None: v=np.clip(np.linspace(*u,len(Q)),0,1)[:,None,None]; v=v*v*(3-2*v); Q=start[I][None]*(1-v)+Q*v
+        if rim: J=np.setdiff1d(np.arange(2*N),I); I=np.r_[I,J]; Q=np.concatenate([Q,np.repeat(start[J][None],len(Q),0)],1)      # the edge of the cuff stays where she has turned it back
         w=np.ones(len(x)); w[I]=0; return run(x,p,w,*E,rest,np.stack([b[0] for b in B]),np.stack([b[1] for b in B]),B[0][2],B[0][3],B[0][4],I.astype(np.int64),np.ascontiguousarray(Q),np.array([0,.00003,-.00011]),damp,THICK,.05,iters,Hs[-1]['dR'][0][:,0],B[0][5] if bulk else (0,0),M,N)
     def tell(i,x,p,far,z,E): E,L=E[:2]; n=len(rest)*2-N; l=np.linalg.norm(x[E[:n,1]]-x[E[:n,0]],axis=1)/L[:n]; v=np.linalg.norm(x-p,axis=1)*1000; say(f'{i/FPS:.2f} s: moving {np.median(v):.3f} {np.percentile(v,95):.3f} {far*1000:.3f} mm at {divmod(z,N)}, yarn {np.percentile(l,2):.2f} .. {np.percentile(l,98):.2f}, longest {l.max():.2f} at {divmod(int(E[int(l.argmax()),0]),N)}')
     if 'a' in parts:
-        E=threads(R,.30); hers=('mL','mR','dL'); x=begin(R).reshape(-1,3).copy(); p=x.copy(); far,z=go(E,[T0]*(settle+1),x,p,x.copy(),(0,1.35),cuff=False,leave=hers); tell(0,x,p,far,z,E); out[0]=x.copy(); alone=x.copy(); j=15      # his hand alone; at j her fingers arrive
+        E=threads(R,.30); hers=('mL','mR','dL'); x=begin(R).reshape(-1,3).copy(); p=x.copy(); far,z=go(E,[T0]*(settle+1),x,p,x.copy(),(0,1.35),cuff=False,leave=hers,rim=True); tell(0,x,p,far,z,E); out[0]=x.copy(); alone=x.copy(); j=15      # his hand alone; at j her fingers arrive
         for i in range(j,j+3): far,z=go(E,np.linspace(i/FPS,(i+1)/FPS,steps*2+1),x,p,alone,((i-j)/3,(i-j+1)/3),leave=('dL',)); out[i+1]=x.copy()
         far,z=go(E,[T0]*(settle//2+1),x,p,leave=('dL',)); i0=30; out[j+4]=x.copy(); tell(j+4,x,p,far,z,E)      # she holds it, he waits, up to pose i0
         for i in range(i0,i1): far,z=go(E,np.linspace(i/FPS,(i+1)/FPS,steps+1),x,p); out[i+1]=x.copy(); i%12==0 and tell(i+1,x,p,far,z,E)
@@ -187,3 +189,129 @@ def simulate(steps=150,parts='ab',settle=1800,say=print):
         for i in range(i1+1,86): far,z=go(E,np.linspace(i/FPS,(i+1)/FPS,steps+1),x,p,bulk=0,heel=True); out[i+1]=x.copy(); i%6==0 and tell(i+1,x,p,far,z,E)
         y=x.reshape(M,N,3); say('heel',y[28:46,32].round(3).tolist())
     return {k:v.reshape(M,N,3).astype(np.float32) for k,v in sorted(out.items())}
+
+# ================= what one sees =================
+RIGHT=mix(MUSTARD,'#ffc832',.42); WRONG=mix(MUSTARD,'#76532a',.50); DYE=.46      # the right side has kept its colour, the wrong side is dull and felted; heel and toe are knitted from a darker yarn
+class Rig:
+    """the least that parents_body.Soft needs to know of a body: one joint"""
+    def __init__(s,parent=None,name='turn'): s.root=joint(parent,name=name); s.soft=[]; s.fibres=0; s.name=name
+    def fk(s,_): return dict(a=np.eye(4))
+def two_tone(right,wrong,vary=.24,trans=.14):
+    """yarn that is seen from both sides: the point attribute 'side' tells which (0 the wrong side, 1 the right side)"""
+    k=('twotone',lin(right),lin(wrong),vary,trans)
+    if k not in felt._M:
+        m=bpy.data.materials.new('twotone'); m.use_nodes=True; n=m.node_tree.nodes; l=m.node_tree.links; n.clear(); a=n.new('ShaderNodeAttribute'); a.attribute_name='side'; x=n.new('ShaderNodeMix'); x.data_type='RGBA'; l.new(a.outputs['Fac'],x.inputs['Factor']); x.inputs[6].default_value=(*lin(wrong),1); x.inputs[7].default_value=(*lin(right),1)
+        h=n.new('ShaderNodeHairInfo'); q=n.new('ShaderNodeMath'); q.operation='MULTIPLY_ADD'; l.new(h.outputs['Random'],q.inputs[0]); q.inputs[1].default_value=vary; q.inputs[2].default_value=1-vary*.5; v=n.new('ShaderNodeVectorMath'); v.operation='SCALE'; l.new(x.outputs[2],v.inputs[0]); l.new(q.outputs[0],v.inputs['Scale'])
+        d=n.new('ShaderNodeBsdfDiffuse'); t=n.new('ShaderNodeBsdfTranslucent'); s=n.new('ShaderNodeMixShader'); s.inputs[0].default_value=trans; o=n.new('ShaderNodeOutputMaterial'); l.new(v.outputs[0],d.inputs[0]); l.new(v.outputs[0],t.inputs[0]); l.new(d.outputs[0],s.inputs[1]); l.new(t.outputs[0],s.inputs[2]); l.new(s.outputs[0],o.inputs[0]); felt._M[k]=m
+    return felt._M[k]
+class Knit:
+    """the sock itself: every stitch is a loop of real yarn, so the V of the right side and the ripples of the wrong side are the two sides of the same thread. lay(X): the poses of simulate()"""
+    H=.0041; YR=.00128; NST=52; CUFF=.034
+    def __init__(s,parent=None,fuzz=1.):
+        s.P=P=Rig(parent,'sock'); R,h0,h1=pattern(); M,N=R.shape[:2]; s.MN=M,N; S=Sew(); ids=S.points(R); gu=np.linalg.norm(R[0]-np.roll(R[0],-1,0),axis=1).mean(); gv=np.r_[0,np.cumsum(np.linalg.norm(np.diff(R,axis=0),axis=2).mean(1))]; S.grid('sock',np.c_[ids,ids[:,:1]],np.arange(N+1)*gu,-gv[:,None],flip=False); X,F,U,_=S.done()
+        c=s.c=Soft(P,'sock',X,F,U,{'a':1.}); c.patch=S.patch
+        if (c.N[ids[10]]*(R[10]-R[10].mean(0))).sum()<0: S=Sew(); S.points(R); S.grid('sock',np.c_[ids,ids[:,:1]],np.arange(N+1)*gu,-gv[:,None],flip=True); X,F,U,_=S.done(); P.soft.clear(); c=s.c=Soft(P,'sock',X,F,U,{'a':1.}); c.patch=S.patch
+        c.skin(fabric('wool',mix(MUSTARD,'#4a2c05',.66),scale=12.),.0026); s.knit(R,h0,h1); s.extras(R,h0,h1,fuzz)
+    def yarn(s,runs,right,wrong,r,name,ply=3):
+        """like Soft.yarn, but the yarn knows on which side of the cloth it runs"""
+        c=s.c; o=c.yarn(runs,r,two_tone(right,wrong),ply=ply,turn=6.2,name=name,piece='sock'); h=np.concatenate([np.broadcast_to(np.asarray(q[2],float),(len(q[0]),)) for q in runs]); a=o.data.attributes.new('side','FLOAT','POINT'); a.data.foreach_set('value',np.tile(np.clip(.5+h/.0012,0,1),ply).astype(np.float32)); return o
+    def knit(s,R,h0,h1):
+        c=s.c; M,N=s.MN; H,yr,Nst=s.H,s.YR,s.NST; n=M; L=np.linalg.norm(np.diff(R[:,np.r_[0:N,0]],axis=0),axis=2); m=10; T=np.arange(Nst*m+1)/m; col=T/Nst*N; J=np.arange(N+1); u=np.arange(len(T)); A,B=[],[]
+        def row(i,w=None,sp_=None,rib=0.):
+            t=T if w is None else w; x,y,z=_loops(t,.21,.84); i=np.broadcast_to(i,t.shape); co=t/Nst*N; sp_=np.interp(co,J,L[min(int(i.mean()),n-2)]) if sp_ is None else sp_; g=np.where(np.floor(t)%4<2,1,-1)*rib; return np.clip(i+y*H/np.maximum(sp_,.0008)*(1+.10*np.sin(t*2.3+i)),0,n-1.001),(co+x*N/Nst)%N,-yr*.92*z*(1-rib+rib*g)+g*yr*.80      # g: two stitches right, two stitches wrong
+        way=np.r_[0,np.cumsum(L.mean(1))]; at=lambda l:np.interp(l,way,np.arange(n)); l0,l1,l2,l3=.0022,way[h0]-H*.5,way[h1]+H*.5,way[-1]-.0024; f0=len(np.arange(l0,s.CUFF,H))
+        for l in np.linspace(l0,l1,int(round((l1-l0)/H))+1): A.append(row(at(l),rib=float(l<s.CUFF)))
+        for l in np.linspace(l2,l3,int(round((l3-l2)/H))+1): (A if l<l3-.040 else B).append(row(at(l)))
+        ia,ib=h0,h1; cum=np.vstack([np.zeros(N+1),np.cumsum(L[ia:ib],0)]); ci=np.stack([np.interp(col,J,g) for g in cum]); tot=ci[-1]      # the turned heel: rows that meet along a slanting line
+        def place(want): g=np.clip((ci<=want).sum(0)-1,0,len(cum)-2); return ia+g+np.clip((want-ci[g,u])/(ci[g+1,u]-ci[g,u]+1e-9),0,1),(ci[g+1,u]-ci[g,u])
+        for b in range(60):
+            D=(b+.6)*H; ok=D<tot/2-.1*H
+            if not ok.any(): break
+            for want in (D,tot-D):
+                pos,sp_=place(want); e=np.flatnonzero(np.diff(np.r_[False,ok,False].astype(int)))
+                for a0,a1 in zip(e[::2],e[1::2]):
+                    if a1-a0>m: k_=np.linspace(a0,a1-1,len(T)); (B if b>2 else A).append(row(np.interp(k_,u,pos),np.interp(k_,u,T),np.interp(k_,u,sp_)))      # every row has the same number of points: then quick.py draws it
+        d='#6b3f06'; s.yarn(A,RIGHT,WRONG,yr,'knit'); s.yarn(B,mix(RIGHT,d,DYE*.9),mix(WRONG,d,DYE),yr,'knit2'); s.heel=place(tot/2)[0],tot,col; s.stitches=sum(len(r[0]) for r in A+B)//m
+    def extras(s,R,h0,h1,fuzz):
+        """the wrong side has a thick seam across the toe and loose ends; both sides have a halo of fine wool, the wrong side more of it"""
+        c=s.c; M,N=s.MN; q=np.random.default_rng(12); e=np.linspace(-N/2+.4,N/2-.4,90); s.yarn([(np.full(90,M-1.4),e%N,np.full(90,-.0024))],MUSTARD,mix(WRONG,'#6a3f08',.35),.0017,'ridge'); O=[]
+        for j in np.linspace(-N/2+1,N/2-1,40)+q.normal(0,.25,40): t=np.linspace(-1,1,6); O.append((np.clip(M-2.0+t*1.0,0,M-1.001),(j+t*.7)%N,-.0036-.0008*np.cos(t*1.5)))
+        pos,tot,col=s.heel
+        for w in np.flatnonzero(tot>5*s.H)[::12]:
+            for g in (-1,1): t=np.linspace(-1,1,5); O.append((pos[w]+t*.55*q.uniform(.8,1.2),(col[w]+g*t*.62)%N,-.0030-.0008*(1-t*t)))
+        s.yarn(O,mix(RIGHT,'#fff0c8',.1),mix(WRONG,'#fff0c8',.22),.0010,'seam',ply=2)
+        for nm,g,k,co,L,sp_ in (('halo',1,11000,mix(RIGHT,'#fff0c0',.10),.0030,1.),('halo2',-1,16000,mix(WRONG,'#fff0c0',.16),.0046,1.1)): c.fuzz(int(k*fuzz),L,.00009,co,7+g,h=g*.0022,lift=.75*g,spread=sp_,curl=1.2,vary=.3,trans=.2,name=nm)
+        # ends of yarn that were never sewn in: they disappear inside while the sock is turned
+        s.end=np.array([[8.,N*.86],[17.,N*.66],[30.,N*.80],[46.,N*.70],[60.,N*.83],[69.,N*.70]]); f,st=c.on_grid('sock',s.end[:,0],s.end[:,1]); s.er=Ride(c,f,st); s.el=np.array([.030,.046,.026,.040,.052,.034]); s.eq=q.normal(size=(6,3)); s.show=np.ones(6); k=22
+        class Hang:
+            @staticmethod
+            def at(c):
+                O,T,B_,Nn=s.er.frame(c); t=np.linspace(0,1,k); out=-Nn*.34+T*.8*np.sign(s.eq[:,:1])+B_*.25; D=out[:,None]*((1-t)**3*1.1+.01)[None,:,None]+(np.array([0,0,-1.])+s.eq*np.array([.28,.10,.2]))[:,None]*(t*1.4+.03)[None,:,None]; D/=np.linalg.norm(D,axis=2)[...,None]; P=O[:,None]-Nn[:,None]*.0042+np.cumsum(D,1)*(s.el*s.show/k)[:,None,None]; x=np.cross(D,[.31,.2,.93]); x/=np.linalg.norm(x,axis=2)[...,None]; y=np.cross(D,x); w=t*s.el[:,None]/.0080*2*np.pi+s.eq[:,:1]; am=.0017*np.minimum(1,t*4)*s.show[:,None]; P=P+x*(am*np.cos(w))[...,None]+y*(am*np.sin(w))[...,None]; return PB._ply(P.reshape(-1,3),[k]*6,np.tile([.31,.2,.93],(6*k,1)),.0011*float(1),3,6.5)
+        c.hairs(Hang,.0011*.54,k,fibre(mix(WRONG,'#fff0c0',.10),.2,.15),'ends')
+    def lay(s,X,shift=(0,0,0),done=False):
+        """X: rows x columns x 3. A loose end is drawn in while the edge of the cuff comes over it; done: the right side is outside, all ends are inside"""
+        a=slice(int(s.MN[1]*.62),int(s.MN[1]*.88)); z=X[s.end[:,0].astype(int)][:,a,2].mean(1); s.show=np.clip((z-X[0,a,2].mean()-.008)/.035,0.,1.)*(0. if done else 1.)*(s.end[:,0]>12); c=s.c; c.x=np.asarray(X,float).reshape(-1,3)+shift; c.fine(); c.redress()
+
+def frames(kind): return cones(kind) if isinstance(kind,str) else between(*kind)
+class Hand:
+    """one hand with its arm: a set of sculpts of stuffed felt that replace each other. side: L R, who: DAD or MOM, sleeve: an oatmeal cardigan instead of a bare forearm, ring: a thin wedding ring"""
+    def __init__(s,side,who,parent=None,sleeve=False,ring=False,nap=1.): s.side=side; s.who=who; s.j=joint(parent,name='hand'+side); s.set={}; s.ring=ring; s.nap=nap; s.sleeve=sleeve; s.arm=.20 if sleeve else .36; s.name=('m' if sleeve else 'd')+side; sleeve and s.knit()
+    def at(s,P): return local(P,s.side)
+    def sculpt(s,kind):
+        if kind in s.set: return s.set[kind]
+        j=joint(s.j,name='sculpt'); d=s.who; sk=d['skin']; m=mat('wool',_dark(sk),scale=8.,bump=.4); N=hand_shape(kind,arm=s.arm); r=PB._keep('turnhand',(repr(kind),s.arm,N(np.random.default_rng(1).uniform(-.05,.13,(300,3))).round(8)),lambda:(lambda d:dict(v=d.vertices,f=d.tris))(meshing.mesh_sdf(N,cell=.0017))); W=s.at(r['v']); F=r['f']; v=np.einsum('ij,ij->i',W[F[:,0]],np.cross(W[F[:,1]],W[F[:,2]])).sum(); F=np.ascontiguousarray(F if v>0 else F[:,::-1]); o=mesh('hand',W,(F,),m,j); K=frames(kind); A=[]
+        nails=[(f[-1],None) for f in K[0]]+[(K[2][-1],np.array([0,0,1.]))]; nm=mat('wool',mix(sk,'#fff0e2',.40),scale=20.,bump=.2,mottle=.1,rough=.6,sheen=.15)
+        for (a,b,r0,r1),up in nails:
+            e=(b-a)/np.linalg.norm(b-a); up=np.array([e[2],0,-e[0]]) if up is None else up; up=up-e*(up@e); up/=np.linalg.norm(up); w=np.cross(e,up); th=len(A)==4; c=b-e*r1*(.02 if th else .05)+up*r1*(.93 if th else .90); n=22; t=np.arange(n)/n*2*np.pi; V=[]
+            for q,h in ((1.,-.16),(1.02,.02),(.93,.12),(.6,.17),(.05,.18)): x=q*np.sign(np.cos(t))*np.abs(np.cos(t))**.8*.80; y=q*np.sign(np.sin(t))*np.abs(np.sin(t))**.8*.70; V.append(c+np.outer(x*r1,e)+np.outer(y*r1,w)+np.outer((h-.58*y*y-.16*x*x)*r1,up))
+            V=np.vstack(V); i=np.arange(4*n).reshape(4,n); G=np.stack([i,np.roll(i,-1,1),np.roll(i,-1,1)+n,i+n],-1).reshape(-1,4); W_=s.at(V); q=W_[G]; G=G if ((np.cross(q[:,1]-q[:,0],q[:,3]-q[:,0]))*(q.mean(1)-s.at(c-up*r1))).sum()>0 else G[:,::-1]; mesh('nail',W_,(np.ascontiguousarray(G),),nm,j); A.append((s.at(c),r1*.72))
+        if s.ring:
+            from props_kit import tin
+            a,b,r0,r1=K[0][2][0]; e=(b-a)/np.linalg.norm(b-a); c=a+(b-a)*.80; x=np.cross(e,[0,0,1.]); x/=np.linalg.norm(x); y=np.cross(e,x); t=np.arange(60)/60*2*np.pi; tube('ring',s.at(c+(np.outer(np.cos(t),x)+np.outer(np.sin(t),y))*(r0+r1)/2*1.03),.00115,tin('#c9c6c0',rough=.28,dark=.2),j,seg=10,closed=True)
+        keep=lambda P:np.min([np.linalg.norm(P-c,axis=1)-r for c,r in A],axis=0)>0
+        for n,L,co,sd in ((9000,.0030,sk,3),(5200,.0024,mix(sk,d['blush'],.35),4)): PB._soft(fluff(o,int(n*s.nap),L,.00012,co,sd,spread=.8,curl=1.,lift=.5,flow=(0,0,.35),vary=.28,clump=.2,keep=keep))
+        s.set[kind]=j; return j
+    def pose(s,R,o,k,g,shift=(0,0,0)):
+        u=round(float(g[2])*4)/4; kind=g[0] if u<=0 else g[1] if u>=1 else (g[0],g[1],u); J=s.sculpt(kind)
+        for j in s.set.values(): [setattr(q,'hide_render',j is not J) for q in j.children_recursive]
+        f,t,n=R.T; M=np.eye(4); M[:3,0]=(-n if s.side=='L' else n)*k; M[:3,1]=-t*k; M[:3,2]=-f*k; M[:3,3]=np.asarray(o)+shift; s.j.matrix_world=Matrix(M.tolist())
+    def knit(s):
+        """the sleeve of her cardigan, a little pushed together above the ribbed cuff"""
+        P=Rig(s.j,'sleeve'); N,n,nc=44,34,6; z=np.linspace(.36,.052,n+1); a=np.arange(N)/N*2*np.pi; q=np.clip((z-.095)/.05,0,1); q=q*q*(3-2*q); rx=.0300+q*.0150+np.clip(z-.15,0,1)*.03; ry=.0345+q*.0125+np.clip(z-.15,0,1)*.03; X=[]; sd=1. if s.side=='L' else -1.
+        for zi,x,y,w in zip(z,rx,ry,q): b=w*(.0036*np.sin((zi+.010*np.cos(a-1.*sd))*2*np.pi/.033+1.6*np.sin(a+.6))+.0022*np.sin(zi*2*np.pi/.021+2*np.cos(a*1.+2.)))*np.exp(-max(0,zi-.12)/.10); X.append(np.c_[(x+b)*np.cos(a),(y+b)*np.sin(a),zi+0*a-.004*w*np.cos(a-.5)])
+        S=Sew(); ids=S.points(np.array(X)); full=np.c_[ids,ids[:,:1]]; g=.250; uu=np.broadcast_to(np.arange(N+1)*g/N,full.shape); vv=np.broadcast_to((z-.36)[:,None]*1.04,full.shape); m=n-nc; cr=X[5]; o=np.cross(cr[1]-cr[0],np.array(X[6][0])-cr[0]); fl=(o@(cr[0]-cr.mean(0)))<0
+        S.grid('sleeve',full[:m+1],uu[:m+1],vv[:m+1],flip=fl); S.grid('cuff',full[m:],uu[m:],vv[m:],flip=fl); A,F,U,_=S.done(); c=Soft(P,'sleeve',A,F,U,{'a':1.}); c.patch=S.patch
+        if (c.N[ids[10]]*(np.array(X[10])-np.mean(X[10],0))).sum()<0: raise SystemExit('sleeve inside out')
+        c.skin(fabric('wool',mix(OAT,'#4a3a26',.50),scale=9.),.005); _knit(c,('sleeve',),OAT); _knit(c,('cuff',),OAT,rib=('cuff',),name='ribs'); c.fuzz(7000,.0055,.00012,mix(OAT,'#ffffff',.22),83,spread=1.,curl=1.2,lift=.7,vary=.2,h=.003); s.cloth=c
+class Bag:
+    """the evidence bag, upside down over the sock on his hand: two sheets of film, open below, with the zip and the paper tag"""
+    W,TOP,H=.098,.230,.318
+    def __init__(s,X,parent=None):
+        from props_kit import film,sheet,picture,sample,rubber; from props import _tag
+        s.j=joint(parent,(0,0,s.TOP),name='bag'); n,m=97,141; x=np.linspace(-s.W,s.W,n); z=np.linspace(0,-s.H,m); cr=picture('p_crumple'); P=X.reshape(-1,3); xx,zz=np.meshgrid(x,z,indexing='ij'); i=np.clip(np.round((P[:,0]+s.W)/(2*s.W)*(n-1)).astype(int),0,n-1); k=np.clip(np.round((s.TOP-P[:,2])/s.H*(m-1)).astype(int),0,m-1); e=(1-(np.abs(xx)/s.W)**4)*np.clip(-zz/.012,0,1)**.5; s.edge=[]
+        for sg,nm,ou in ((-1,'front',0.),(1,'back',.37)):
+            h=np.zeros((n,m)); np.maximum.at(h,(i,k),sg*P[:,1]+.010); h=cv2.dilate(h,np.ones((9,9))); h=np.maximum.accumulate(h,1); h=np.maximum(h,.004); h=np.maximum(cv2.GaussianBlur(h,(0,0),5.),h*.92); d=(sample(cr,xx*2.6+ou,zz*2.6+ou*2)-.5)*.011+.0028*np.sin(xx*95+3*np.sin(zz*24+ou*7)+ou*5)*np.exp(-((zz+.24)/.05)**2)
+            for x0,z0,x1,z1,A in ((-.09,-.050,.02,-.062,.0036),(.0,-.030,.07,-.075,.0030),(-.08,-.13,-.01,-.120,.0030),(.03,-.150,.09,-.170,.0034),(-.05,-.20,.03,-.215,.0028),(.045,-.02,.05,-.12,.0022)): L=math.hypot(x1-x0,z1-z0); a=((xx-x0)*(x1-x0)+(zz-z0)*(z1-z0))/L; b=((xx-x0)*(z1-z0)-(zz-z0)*(x1-x0))/L; d=d+A*1.5*np.clip(1-np.abs(b)/.006,0,1)**.85*np.clip(a/.01,0,1)*np.clip((L-a)/.01,0,1)
+            Q=np.stack([xx*(1-.02*np.exp(zz/.05)),sg*np.maximum(h*e+d*np.clip(e,0,1)*.8,.0004),zz],-1); sheet(nm,Q,film(bend=1.10),s.j,uv=np.stack([xx+.1+ou,zz],-1),flip=sg>0); s.edge.append(Q)
+        zm=rubber('#dfe6df',rough=.35,sss=.3)
+        for Q in s.edge: [tube('zip',Q[::2,m-1-g],.0010,zm,s.j,seg=8) for g in (4,7)]
+        Q=s.edge[0]; [tube('weld',L,.0005,zm,s.j,seg=6) for L in (Q[0],Q[-1],Q[:,0])]; i=int(.80*n); s.tag=_tag(joint(s.j,tuple(Q[i,m-12]+[0,-.004,.006]),(0,0,6),name='tag')); s.all=s.j.children_recursive
+    def at(s,z,sway=0.,tag=0.):
+        s.j.location=(0,0,s.TOP+z); s.j.rotation_euler=(0,math.radians(sway),0); s.tag.rotation_euler=(math.radians(4-.6*abs(tag)),math.radians(tag),math.radians(4)); [setattr(o,'hide_render',z>.36) for o in s.all]
+def poses_():
+    """the whole handling, from the build folder or computed (two minutes)"""
+    k=zlib.crc32(open(__file__).read().split('# ================= what one sees')[0].encode()); f=f'{CACHE}/turn_{k:08x}.npz'
+    if not os.path.exists(f):
+        print('the sock is being turned, that takes two minutes',flush=True); P=simulate(); np.savez(f'{f}.{os.getpid()}.npz',i=np.array(sorted(P)),x=np.stack([P[q] for q in sorted(P)])); os.replace(f'{f}.{os.getpid()}.npz',f)
+    with np.load(f) as z: return dict(zip(z['i'].tolist(),z['x']))
+class Turning:
+    """four hands and a sock; at(t): everything as it stands t seconds after the beginning"""
+    STILL=((47,55),(60,63),(86,99))      # poses in which nothing moves
+    def __init__(s,parent=None,rings=True,fuzz=1.):
+        s.P=poses_(); s.ks=sorted(s.P); s.K=Knit(parent,fuzz); s.H=dict(mL=Hand('L',MOM,parent,True,rings,fuzz),mR=Hand('R',MOM,parent,True,False,fuzz),dL=Hand('L',DAD,parent,False,rings,fuzz),dR=Hand('R',DAD,parent,False,False,fuzz)); s.B=Bag(s.P[0],parent)
+    def at(s,t):
+        i=int(round(t*FPS)); i=next((a for a,b in s.STILL if a<=i<=b),i); q=max(k for k in s.ks if k<=i); X=s.P[q]; t0=i/FPS
+        lift=float(way(t,(.20,0.),(.33,-.004),(.50,.010),(.62,-.006),(.83,-.013),(1.0,.004),(1.17,0.)))      # the film drags the sock along a little; then he settles into the toe
+        s.K.lay(X,(0,0,lift),i/FPS>POP)
+        for n,h in hands(t).items(): s.H[n].pose(*h,shift=(0,0,lift) if n=='dR' else (0,0,0))
+        b=float(way(t,(.08,0.),(.20,-.007),(.62,.418,'in'),(.7,.6,'lin'))); s.B.at(b,2.5*math.sin(t*9)*min(1,b*20) if b>0 else 0.,float(way(t,(.1,0.),(.33,-9.),(.5,10.),(.6,0.))))

@@ -144,7 +144,8 @@ def choice(k):
     if q[0]=='objection':       # the first words of the film that are not hers. Spelled apart so that both syllables are said clearly, then the little gap between them is closed
         x=trim(pcm(tts('[quiet, firm, voice rough from holding back tears, slowly] 이 의… 있습니다.',VOICE['dad'],'f1_e_2',seed=2,stability=.5,speed=.92))); return splice(x,[(.35,.52)])
     x=cut(q[0],q[1])[q[2]][0]
-    if k=='r3': x=splice(trim(x),[(2.20,2.52),(3.80,4.12)])       # two pauses a little shorter
+    if k=='r3': x=splice(trim(x),[(.64,.84),(2.20,2.78),(3.80,4.12)])       # pauses a little shorter
+    if k=='r4': x=splice(trim(x),[(.86,1.22)])
     x=dehiss(x) if q[0][:3]=='mom' else x; return trim(faster(x,CHILD) if q[0][:4] in('duri','girl') else x)
 def export(keys=None):
     import soundfile as sf

@@ -37,7 +37,7 @@ class bag(Shot):
             S.use('bag'); D,B=s.D,s.B; y=k(t,(0,.62),(.75,-.02,'out'),(.95,.012),(1.12,0.),(3.05,0.)); sp=k(t,(0,-95.),(.9,-20.,'out'),(1.6,8.),(2.4,-5.),(3.05,3.)); sw=k(t,(0,0.),(.75,0.),(.9,5.),(1.1,-3.),(1.3,1.5),(1.5,0.)); B.root.location=(.0,.0,1.0+y-.055); B.pose(spin=(0,0,on(sp,1)),swing=(on(sw,2),0,0),hang=(on(-.6*sw,2),0,0),tag=(0,0,on(k(t,(0,20.),(.9,-14.),(1.2,8.),(1.5,0.)),1)))
             r=k(t,(0,1.),(.33,1.),(.62,0.,'over'),(3.05,0.)); c=k(t,(0,0.),(1.60,0.),(1.95,1.,'io'),(2.70,1.),(2.82,.72,'out'),(3.05,.72)); D.place(loc=(-.004+.026*c,.285-.055*c,.030-.26*r)); D.pose(spine=(6*c,0,0),neck=(4-2*c,0,5*c),head=(4-5*c,6*c,15*c),jaw=(on(k(t,(0,14.),(2.7,12.),(2.8,30.))*o,3),0,0))
             D.face(lids=on(k(t,(0,.3),(1.6,.3),(1.95,.52),(2.68,.52),(2.80,-.12,'out'),(3.05,-.1)),24),low=k(t,(0,.1),(1.6,.1),(1.95,.5),(2.68,.5),(2.8,0.)),frown=k(t,(0,.5),(1.95,.8),(2.7,.8),(2.8,-.2)),lift=k(t,(0,0.),(2.7,-.1),(2.8,1.,'out')),liftR=k(t,(0,0.),(1.6,0.),(1.95,-.35),(2.7,-.35),(2.8,1.,'out')),tilt=5); D.look((.0,.0,.36)); z=1+.5*c; [setattr(D.j[n],'scale',(z,z,z)) for n in ('eyeR',)]
-            s.cam.look((.0,-.86,.345),(.0,0,.352),24,4.5,(0,.04,.37))
+            s.cam.look((.0,-.86,.330),(.0,0,.330),19.8,4.5,(0,.04,.37))
         else:
             S.use('gallery'); v=t-f; Q=s.Q; Q['duck'].faint(k(v,(0,.10),(.08,.22),(.45,.86,'lin'),(.70,1.,'lin')),side=1); Q['octopus'].look(turn=-6,up=k(v,(0,0.),(.10,0.),(.25,9.)),tilt=0); Q['octopus'].cover(k(v,(0,0.),(.08,-.05),(.33,1.,'over'),(.70,1.)),side=1); Q['robot'].look(turn=k(v,(0,0.),(.25,0.),(.36,-22.,'over')),up=k(v,(0,0.),(.25,0.),(.36,-14.)),tilt=0); s.cam.look((.03,-.92,.20),(.0,.02,.105),24,3.2,(0,-.02,.1))
 class whose(Shot):
@@ -104,6 +104,6 @@ def mouth(s,line,u,G,**k):
 class hand(Shot):
     """the judge is a child. Her hand goes up as in school"""
     grade=dict(exposure=.45,bloom=.18); cut=dict(vignette=.35)
-    def build(s): world('#0a1022',.02); s.G=G=child(); G.settle(); s.p0=G.state(); G.take('me'); G.reach('R',(-.196,-.075,.985),elbow=(1,-.5,.1),fingers=(-.06,-.05,1),palm=(0,-1,0),at='root'); G.hand('L','hold'); s.p1=G.state(); G.set(s.p0); G.hand('R','relaxed'); s.lm=under(G); print('head',[round(v,3) for v in G.head.root.matrix_world.translation])
+    def build(s): world('#0a1022',.02); s.G=G=child(); G.settle(); s.p0=G.state(); G.take('me'); G.reach('R',(-.196,-.075,.985),elbow=(1,-.5,.1),fingers=(-.06,-.05,1),palm=(0,-1,0),at='root'); G.hand('L','hold'); s.p1=G.state(); G.set(s.p0); G.hand('R','relaxed'); s.lm=under(G); s.h0=G.head.root.matrix_world.translation.copy(); s.n0=math.degrees(G.j['neck'].rotation_euler[0])
     def act(s,t):
-        G=s.G; a=k(t,(0,0.),(1.0,0.),(1.75,1.,'io'),(3.7,1.)); G.tween(s.p0,s.p1,on(a,16)); G.hand('R','relaxed' if a<.5 else 'flat'); mouth(s,'g1',t-s.cue['g1'],G); h=G.head.root.matrix_world.translation; s.cam.look((0,h.y-1.25,h.z+.06),(0,h.y,h.z+.015),25.5,4.,(0,h.y-.10,h.z+.1))
+        G=s.G; a=k(t,(0,0.),(1.0,0.),(1.75,1.,'io'),(3.7,1.)); G.tween(s.p0,s.p1,on(a,16)); G.hand('R','relaxed' if a<.5 else 'flat'); d=k(t,(0,0.),(.42,0.),(.58,1.,'io'),(.92,1.),(1.17,0.,'io')); w=k(t,(0,0.),(.42,.25),(.67,1.),(3.7,1.)); b=1. if .34<t<.46 or 2.42<t<2.54 else 0.; G.pose(neck=(s.n0+5*d-3*k(t,(0,0.),(1.0,0.),(1.6,1.,'io')),0,0)); mouth(s,'g1',t-s.cue['g1'],G,gaze=(-.10*d,-.75*d),brow=(.15*w,.55*w),lids=(max(b,.10*d),)*2,mood=-.25*w); h=s.h0; s.cam.look((0,h.y-1.25,h.z+.06),(0,h.y,h.z+.015),27.,4.,(0,h.y-.10,h.z+.1))

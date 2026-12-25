@@ -114,4 +114,17 @@ def judge(N,pose='lean',head=None,torch_=True,hammer_=True,up=0.,**k):
     G.around(('floor',0.),('box',(-.40,.70,z-.30),(.40,1.33,z-.004),.05),('table',(d.x-.30,d.y-.19,d.z-.02),(d.x+.30,d.y+.19,d.z),.012)); G.take(pose)
     if hammer_: hold_hammer(G)
     if torch_: hold_torch(G)
+    wig(G); return G
+def wig(G,color='#c9cfdd',k=1.):
+    """in the court that she imagines, her mother's scarf is the wig of a judge: the same cloth with the same folds, but pale wool. A dark lining closes the gaps between cheek and cloth (against the light they looked like headphones), two small cold lamps draw the curls out of the black and touch nothing else"""
+    from girl_body import fabric; S=G.g['scarf']['S']; knit=fabric('girl_knit',color,1/.112,bump=1.,tone=.55,mottle=.25,sheen=.4,rough=.95); wool=mat('wool',color,scale=24.,bump=.5,tone=.5); fz=fibre(color,.3,.2); O=[]
+    def put_(o,m):
+        if hasattr(o,'data') and hasattr(o.data,'materials'):
+            O.append(o)
+            for i in range(len(o.data.materials)): o.data.materials[i]=m
+    put_(S.o,knit); [put_(x,wool) for t in S.things for x in t if isinstance(x,bpy.types.Object)]; [put_(x,fz) for t in S.fuzzes for x in (t if isinstance(t,(tuple,list)) else (t,)) if isinstance(x,bpy.types.Object)]
+    (_,cy,cz),(rx,ry,rz)=G.skull; G.lining=solid('lining',sdf.ellipsoid((rx+.048,.040,rz+.046),(0,cy+.045,cz-.040)),mat('wool','#0b0c12',scale=20.),.006,G.j['neck']); G.wool=O
+    G.wl=[]
+    for x in (-1,1):
+        o=lamp('AREA',(x*.62,-.10,.98),(x*.06,-.05,.62),6.5*k,'#a9bdff',.10,parent=G.root); o.visible_camera=False; c=bpy.data.collections.new('wig'); [c.objects.link(q) for q in O]; o.light_linking.receiver_collection=c; G.wl.append(o)
     return G
