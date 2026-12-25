@@ -128,3 +128,8 @@ def wig(G,color='#c9cfdd',k=1.):
     for x in (-1,1):
         o=lamp('AREA',(x*.62,-.10,.98),(x*.06,-.05,.62),6.5*k,'#a9bdff',.10,parent=G.root); o.visible_camera=False; c=bpy.data.collections.new('wig'); [c.objects.link(q) for q in O]; o.light_linking.receiver_collection=c; G.wl.append(o)
     return G
+def faceless(G,k=1.):
+    """seen from the floor of the court the judge has no face: a pale wig round a black nothing. Call it after judge(), for cameras below; k: light on the wig"""
+    black=mat('wool','#07080c',scale=20.); [o.data.materials.__setitem__(j,black) for o in G.head.root.children_recursive if o.type in('MESH','CURVES') for j in range(len(o.data.materials))]
+    for q,o in zip((-1,1),G.wl): o.data.energy=3.6*k; o.location=(q*.40,-.62,1.02); o.rotation_euler=(Vector((q*.05,-.06,.80))-o.location).to_track_quat('-Z','Y').to_euler()
+    return G

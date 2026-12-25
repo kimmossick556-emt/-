@@ -130,6 +130,7 @@ class stop(Shot):
     grade=dict(exposure=.55,bloom=.18); cut=dict(zoom=(1.,1.06,.5,.38),dust=.6)
     def build(s):
         s.N=N=Night(.76,small=.52,slim=.84); N.C.hide('front'); s.G=G=judge(N,'stand',up=-.10,head=girl_head); s.arm(0.); G.settle(); N.behind(.82); N.hold(G,k=1.7,air=4.); G.head.face('M',lids=(1,1)); s.cam.look((.04,-1.55,.32),(.02,.85,2.60),18.5,None)
+        faceless(G)      # the same judge as in the first shot
     def arm(s,x):
         """x: 0 the giant .. 1 a small somebody with shoulders at the ears"""
         G=s.G; m=lambda a,b:tuple(p+(q-p)*x for p,q in zip(a,b)); G.pose(hips=(6,0,0),spine=(12+6*x,0,0),chest=(12+9*x,0,0),neck=(-2+20*x,0,0)); G.pair(pad=(0,-7+11*x,0)); G.shift(armL=m((.050,-.012,.030),(-.010,-.010,.054)),armR=m((-.050,-.006,.030),(.010,-.010,.054)),padL=m((.052,-.012,.036),(-.030,-.004,.052)),padR=m((-.052,-.012,.036),(.030,-.004,.052)))
