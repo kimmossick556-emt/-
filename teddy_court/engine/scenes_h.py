@@ -80,17 +80,17 @@ class object(Her):
     """the turning point. From behind: a small girl with a backpack before the closed tent, one black line from roof to floor. Then a voice that is not hers: her shoulders jump, nothing else. A switch is heard; on one single frame the blankets glow,
     and on them stands, huge above the child, the shadow of a man with messy hair, one hand raised as in school. She turns her head: a cheek, lashes, a nose with a warm edge.
     (For this picture the tent is a quarter bigger, and she stands nearer to the opening. The man is real: he kneels outside between the lamp of the living room and the blankets)"""
-    grade=dict(exposure=.75,bloom=.16); cut=dict(vignette=.34,zoom=(1.,1.03,.60,.40)); TURN=26.; AT=(-.34,-.20,SAUCER); LAMP=Vector((-.16,-3.4,.35))
+    grade=dict(exposure=.65,bloom=.16); cut=dict(vignette=.36,zoom=(1.,1.03,.60,.40)); TURN=26.; AT=(-.34,-.20,SAUCER); LAMP=Vector((-.16,-3.4,.35))
     def build(s):
         from parents_body import father; from heads_parents import father_head; super().build(); G,T=s.G,s.W; nape(G); G.root.location=s.AT; T.C.show('front'); T.C.hide('tower','table','back','rack',solid=True); T.C.tent.j.scale=(1.25,)*3; T.C.slit(.014,.006); T.fill(.42)
-        s.F=F=father(father_head,loc=(-.200,-1.77,0),rot=(0,0,180)); F.kneel(sit=0.,lean=2,raise_='R'); F.pose(armR=(0,137,0),foreR=(0,30,0)); s.sun=hidden(lamp('AREA',tuple(s.LAMP),(-.1,-1.,1.1),420.,'#ffb869',.05)); s.room=mesh('room',[(-1.6,-3.5,-.1),(1.6,-3.5,-.1),(1.6,-3.5,3.),(-1.6,-3.5,3.)],[(0,1,2,3)],glow('#c9772a',.55,'room')); s.room.visible_diffuse=s.room.visible_shadow=False
+        s.F=F=father(father_head,loc=(-.205,-1.66,0),rot=(0,0,180)); F.kneel(sit=0.,lean=2,raise_='R'); F.pose(armR=(0,137,0),foreR=(0,30,0)); s.sun=hidden(lamp('AREA',tuple(s.LAMP),(-.1,-1.,1.1),400.,'#ffb869',.022)); s.room=mesh('room',[(-1.6,-3.5,-.1),(1.6,-3.5,-.1),(1.6,-3.5,3.),(-1.6,-3.5,3.)],[(0,1,2,3)],glow('#c9772a',.55,'room')); s.room.visible_diffuse=s.room.visible_shadow=False
         s.r=hidden(lamp('SPOT',(1.05,1.25,1.15),(-.32,-.15,.80),20.,'#dfe8ff',.10,48,.9),lamp('AREA',(.75,.35,1.35),(-.3,-.1,.9),3.2,'#8fa8ff',.25)); s.hot=hidden(lamp('AREA',(.22,-.74,1.02),(-.30,-.22,.97),4.5,'#ffc98f',.16))
     def lights(s): pass
     def act(s,t):
         G,F=s.G,s.F; on_=t>=s.M['click']-.01; F.show(on_); s.sun.hide_render=s.hot.hide_render=s.room.hide_render=not on_
         j=k(t,(0,0.),(.62,0.),(.67,1.,'hold'),(.75,1.),(.83,.55),(.92,.55),(1.0,.35),(1.17,.35),(1.33,.2)); w=k(t,(0,0.),(2.40,0.),(2.42,.45,'hold'),(2.50,1.,'hold')) if t<2.5 else 1.      # the start: up in one pose, down slowly. The head: two poses
         G.set(s.p); G.root.location=s.AT[:2]+(s.AT[2]+(.012 if .66<t<.74 else 0.),); G.shift(armL=(.004*j,0,.024*j),armR=(-.004*j,0,.024*j),padL=(0,0,.020*j),padR=(0,0,.020*j)); G.j['pack'].location=G.j['pack'].location+Vector((0,0,(0,.030,.012)[1 if .66<t<.74 else 2 if .74<t<.83 else 0]))
-        G.pose(neck=(15-11*max(w,.45*(j>0)),0,-10+72*w),chest=(0,0,13*w)); s.talk(None,t,tear=1.,lids=(.15,.15),brow=(.4,.5),gaze=(.0,.15)); s.cam.look((.60,2.2,1.20),(-.115,-.35,1.02),24.6,3.2,(-.30,-.15,1.))
+        G.pose(neck=(15-18*max(w,.3*(j>0)),0,-10+73*w),chest=(0,0,14*w),spine=(0,0,6*w)); s.talk(None,t,tear=1.,lids=(.12,.12),brow=(.4,.5),gaze=(-.25*w,.35*w-.3*(1-w))); s.cam.look((.60,2.2,1.20),(-.115,-.35,1.02),24.6,3.2,(-.30,-.15,1.))
 class proof(Her):
     """she is the judge again: wipes her nose with the sleeve that is too long, then strict"""
     WARM=.55; grade=dict(exposure=.25,bloom=.14)
