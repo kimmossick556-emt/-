@@ -149,7 +149,7 @@ def ambience():
     bed('hum',f0,f1,-45.,1.2,.12,1800); bed('room',f0,S['tang']+D['tang'],-56.,.8,.4)
     bed('room',S['leave']+MK['leave']['cut'],S['any'],-47.,.05,.05); bed('morning',S['morning']-.15,END+.6,-41.,.35,.6)
     return t
-def limiter(x,ceil=-1.2,look=.004,rel=.12):
+def limiter(x,ceil=-1.9,look=.004,rel=.12):
     """look-ahead limiter on a 4x oversampled peak estimate"""
     from scipy.ndimage import maximum_filter1d,uniform_filter1d
     c=db(ceil); pk=np.zeros(len(x),np.float32)

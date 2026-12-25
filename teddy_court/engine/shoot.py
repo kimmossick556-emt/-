@@ -185,33 +185,49 @@ def recut(name):
     for q in ('quick','lo'):
         p=f'{OUT}/{q}/{name}.json'
         if os.path.exists(p): J=json.load(open(p)); J['cut']=find(name).cut; json.dump(J,open(p,'w')); print(q,name,J['cut'])
+def tree(L,Q,base,deep=3):
+    """in which order the poses are photographed and onto which finished picture each one is pasted: [(pose, finished pose, box)]. Always the cheapest next one; a paste on a paste on a paste is the limit"""
+    m={}; area=lambda x:0. if x is None else (x[1]-x[0])*(x[3]-x[2])
+    def box(a,b):
+        k=(a,b) if a<b else (b,a)
+        if k not in m: x=moving(L[k[0]],L[k[1]]); m[k]=(x,area(x) if area(x)<=.80 else 1.)
+        return m[k]
+    D={base:0}; left=[q for q in Q if q!=base]; out=[(base,None,None)]; near={q:(box(base,q)[1],base) for q in left}
+    while left:
+        q=min(left,key=lambda q:near[q][0]); a,p=near[q]; full=a>=1; D[q]=0 if full else D[p]+(a>0); out.append((q,None if full else p,box(p,q)[0])); left.remove(q)
+        if D[q]<deep:
+            for r in left:
+                c=box(q,r)[1]+.004*D[q]
+                if c<near[r][0]: near[r]=(c,q)
+    return out
 def hi(name,part='0/1',W=1080,H=1920):
-    """the film. The pose that the others resemble most becomes the plate; of all others only the moving part is photographed"""
-    J=json.load(open(f'{OUT}/lo/{name}.json')); I,N=map(int,part.split('/')); s=setup(name,W,H,None,0 if N==1 else max(1,4//N)); d=f'{OUT}/hi/{name}'; os.makedirs(d,exist_ok=True); L={q:cv2.imread(f'{OUT}/lo/{name}/{q}.jpg') for q in set(J['keys'])}; order=[]; [order.append((i,q)) for i,q in enumerate(J['keys']) if q not in [x[1] for x in order]]; tmp=f'{CACHE}/hi{os.getpid()}'
-    Q=[q for _,q in order]; mid=Q[len(Q)//2]; cand=[Q[0],mid,Q[-1]]; area=lambda a,b:(lambda x:0 if x is None else (x[1]-x[0])*(x[3]-x[2]))(moving(L[a],L[b])); base=min(cand,key=lambda c:sum(area(c,q) for q in Q)); lin=f'{d}/plate_{base}.npy'; t0=time.time(); done=0
+    """the film: of every pose only the part is photographed that differs from the most similar finished picture. part i/n: several processes for one shot; then everything is pasted onto the first picture only"""
+    J=json.load(open(f'{OUT}/lo/{name}.json')); I,N=map(int,part.split('/')); s=setup(name,W,H,None,0 if N==1 else max(1,4//N)); d=f'{OUT}/hi/{name}'; os.makedirs(d,exist_ok=True); L={q:cv2.imread(f'{OUT}/lo/{name}/{q}.jpg') for q in set(J['keys'])}; when={}; [when.setdefault(q,i) for i,q in enumerate(J['keys'])]; tmp=f'{CACHE}/hi{os.getpid()}'
+    Q=list(when); area=lambda a,b:(lambda x:0 if x is None else (x[1]-x[0])*(x[3]-x[2]))(moving(L[a],L[b])); base=min([Q[0],Q[len(Q)//2],Q[-1]],key=lambda c:sum(area(c,q) for q in Q)); lin=f'{d}/plate_{base}.npy'; t0=time.time(); done=0; parts=0.
     def linear(p): return D.clean(D.load(p[0]),D.load(p[1]))
-    i0=[i for i,q in order if q==base][0]
-    if not os.path.exists(lin):
-        s.act(i0/FPS); s_=sign(); assert s_==base,(s_,base,'the stage is not the same as in the animatic: run lo again'); x=linear(photo(f'{tmp}p')); np.save(f'{lin}.{os.getpid()}.npy',x.astype(np.float16)); os.replace(f'{lin}.{os.getpid()}.npy',lin)
-    P=np.load(lin).astype(np.float32)
-    for j,(i,q) in enumerate(order):
+    def stand(q):
+        s.act(when[q]/FPS)
+        if sign()!=q: [s.act(i/FPS) for i in range(when[q]+1)]      # a shot that remembers something of its earlier poses: play it from the start
+        assert sign()==q,'the stage is not the same as in the animatic: run lo again'
+    if not os.path.exists(lin): stand(base); np.save(f'{lin}.{os.getpid()}.npy',linear(photo(f'{tmp}p')).astype(np.float16)); os.replace(f'{lin}.{os.getpid()}.npy',lin)
+    P=np.load(lin).astype(np.float32); plan=tree(L,Q,base,3 if N==1 else 1)
+    for j,(q,p,b) in enumerate(plan):
         f=f'{d}/{q}.jpg'
         if j%N!=I or os.path.exists(f): continue
-        b=moving(L[base],L[q]) if q!=base else None
-        if q==base or b is None: x=P
+        if q==base: x=P
+        elif p is None: stand(q); x=linear(photo(tmp)); parts+=1
         else:
-            s.act(i/FPS); assert sign()==q,'the stage is not the same as in the animatic: run lo again'; full=(b[1]-b[0])*(b[3]-b[2])>.80
-            if full: x=linear(photo(tmp))
-            else:
-                y=linear(photo(tmp,box=b)); hh,ww=y.shape[:2]; X=int(round(b[0]*W)); Y=int(round((1-b[3])*H)); X=min(X,W-ww); Y=min(Y,H-hh); m=np.ones((hh,ww),np.float32); e=26; r=np.minimum(1,(np.arange(e)+.5)/e)
+            x=P.copy() if p==base else unstow(f'{d}/{p}.exr')
+            if b is not None:
+                stand(q); parts+=(b[1]-b[0])*(b[3]-b[2]); y=linear(photo(tmp,box=b)); hh,ww=y.shape[:2]; X=int(round(b[0]*W)); Y=int(round((1-b[3])*H)); X=min(X,W-ww); Y=min(Y,H-hh); m=np.ones((hh,ww),np.float32); e=26; r=np.minimum(1,(np.arange(e)+.5)/e)
                 if X>0: m[:,:e]*=r
                 if X+ww<W: m[:,-e:]*=r[::-1]
                 if Y>0: m[:e]*=r[:,None]
                 if Y+hh<H: m[-e:]*=r[::-1,None]
-                x=P.copy(); x[Y:Y+hh,X:X+ww]+=(y-x[Y:Y+hh,X:X+ww])*m[...,None]
+                x[Y:Y+hh,X:X+ww]+=(y-x[Y:Y+hh,X:X+ww])*m[...,None]
         stow(f[:-4]+'.exr',x); save(f,tone(x,s.grade),97); done+=1
         if done%10==0: print(f'{name} {part}: {done} pictures, {(time.time()-t0)/done:.1f} s each',flush=True)
-    [os.remove(q) for q in glob.glob(tmp+'*_*.exr')]; print(f'{name} {part}: ready, {done} new pictures of {len(order)}, {time.time()-t0:.0f} s',flush=True)
+    [os.remove(q) for q in glob.glob(tmp+'*_*.exr')]; print(f'{name} {part}: ready, {done} new pictures of {len(Q)} = {parts:.1f} whole ones, {time.time()-t0:.0f} s',flush=True)
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True); n,m=sys.argv[1:3]
     if m=='quick': quick(n,[float(x) for x in sys.argv[3:]] or None)
