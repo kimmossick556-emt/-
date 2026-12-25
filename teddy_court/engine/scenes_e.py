@@ -114,4 +114,4 @@ class leave(Shot):
             F.pose(handL=(0,0,0))
             if b<.9: F.reach('L',tuple(s.w0.lerp(Vector(F.here(H+Vector((.035,-.050,.015)))),b)),kind='relaxed')
             else: F.grasp('L',F.here(H+Vector((.004,-.006,-.046))),fingers=(.62,.10,-.78),thumb=(.78,0,.62),kind='hold')
-            s.cam.look((.0,-3.75,.34),(0,-1.2,.262),17.2,11.,(0,-1.36,.3))
+            s.cam.look((.0,-3.75,.34),(0,-1.2,.205),18.6,11.,(0,-1.36,.3))      # the feet stay above the writing

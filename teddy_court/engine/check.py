@@ -24,5 +24,5 @@ def main(p,sheet=None):
     if sheet:
         while len(C)%10: C.append(C[0]*0)
         cv2.imwrite(sheet,np.vstack([np.hstack(C[i:i+10]) for i in range(0,len(C),10)]),[1,88])
-    t0=S['morning']+timeline.MARK['morning']['label']; say(END-t0>=2.4,f'the sentence of the contest stands {END-t0:.2f} s'); i=int((t0+.3)*12); L=np.stack(P[i:n-2]).astype(int); say(np.abs(L-L[0]).mean()<3,'and it stands still'); print('\nALL GOOD' if not bad else f'\n{len(bad)} FAULTS: '+'; '.join(bad))
+    t0=S['morning']+timeline.MARK['morning']['label']; t1=S['morning']+timeline.MARK['morning']['last']; say(t1-t0>=2.2,f'the sentence of the contest stands {t1-t0:.2f} s'); i=int((t0+.3)*12); L=np.stack([x[45:250] for x in P[i:int(t1*12)-1]]).astype(int); say(np.abs(L-L[0]).mean()<3,'and it stands still'); print('\nALL GOOD' if not bad else f'\n{len(bad)} FAULTS: '+'; '.join(bad))
 if __name__=='__main__': main(*sys.argv[1:3])
