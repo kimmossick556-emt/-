@@ -72,6 +72,6 @@ def picture(build,name,W=1100,half=24,margin=1.06,power=1.):
     al=np.clip((al[0]+al[1])/2,0,1); x=D.film(D.clean(a,b,k=.35)/np.maximum(al,.02)[...,None].clip(0,1)); os.makedirs(CACHE+'/labels',exist_ok=True); out=np.concatenate([x[...,::-1],al[...,None]],-1); cv2.imwrite(f'{CACHE}/labels/{name}.png',(np.clip(out,0,1)*255+.5).astype(np.uint8)); print(name,out.shape,flush=True)
 def tag_with_string(text):
     j=nametag(text); j['top']=.0; return j
-ALL=dict(bear=lambda:nametag('피고인 곰돌이'),dino=lambda:nametag('검사 공룡'),rabbit=lambda:nametag('증인 토끼'),title=title,care=care_label,e1=lambda:nametag('1화'),e2=lambda:nametag('2화'),e3=lambda:nametag('3화',font=HAND,h=34.),e4=lambda:nametag('4화',font=HAND,h=34.))      # e1..e4: the episodes; when the masks have fallen they are written by a child
+ALL=dict(bear=lambda:nametag('피고인 곰돌이'),dino=lambda:nametag('검사 공룡'),rabbit=lambda:nametag('증인 토끼'),dad=lambda:nametag('피고인 아빠'),title=title,care=care_label,e1=lambda:nametag('1화'),e2=lambda:nametag('2화'),e3=lambda:nametag('3화',font=HAND,h=34.),e4=lambda:nametag('4화',font=HAND,h=34.))      # e1..e4: the episodes; when the masks have fallen they are written by a child
 if __name__=='__main__':
     for n in (sys.argv[1:] or ALL): picture(ALL[n],n,**(dict(W=620,half=16) if n[0]=='e' else {}))

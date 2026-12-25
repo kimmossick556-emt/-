@@ -56,9 +56,9 @@ class foot(Home):
         """u 0: the knee on the ground .. 1: the shin stands upright behind him. yaw 0: the sole looks at us, 70: from the side; point: how far the toes reach up"""
         F=s.F; F.foot_up(u,turn_=yaw,point=point,high=0,nod=nod,toe=toe); a=F.angles(); h=a.get('thighL',(0,0,0)); F.pose(thighL=(h[0]+66*u,h[1],h[2]),shinL=(a['shinL'][0]+(96.-a['shinL'][0])*u,*a['shinL'][1:]))
     def act(s,t):      # comes up like a periscope, looks round, finds her
-        F=s.F; F.crawl(0,trunk=(96,14,0)); u=k(t,(0,0.),(.35,0.),(.67,.50,'lin'),(1.17,.84,'out'),(1.33,.84),(1.58,1.),(6.,1.)); y=k(t,(0,72.),(1.42,72.),(1.67,16.,'io'),(1.75,25.)); pt=k(t,(0,34.),(1.42,34.),(1.67,62.,'io'),(1.75,56.),(5.17,56.),(5.42,26.,'io')); toe=k(t,(0,0.),(2.08,0.),(2.17,-26.),(2.33,-26.),(2.42,8.),(2.5,0.),(3.5,0.),(3.58,20.),(3.75,20.),(3.83,-10.),(3.92,0.)); b=k(t,(0,0.),(5.17,0.),(5.42,1.,'io')); s.leg(u,nod=16*b,toe=toe,yaw=y,point=pt)
+        F=s.F; F.crawl(0,trunk=(96,14,0)); u=k(t,(0,0.),(.35,0.),(.67,.50,'lin'),(1.17,.84,'out'),(1.33,.84),(1.58,1.),(6.,1.)); y=k(t,(0,72.),(1.42,72.),(1.67,16.,'io'),(1.75,25.)); pt=k(t,(0,34.),(1.42,34.),(1.67,62.,'io'),(1.75,56.),(5.17,56.),(5.42,26.,'io')); toe=k(t,(0,(0.,0.,0.)),(2.08,(0.,0.,0.)),(2.17,(-42.,26.,-14.)),(2.33,(-42.,26.,-14.)),(2.42,(12.,0.,6.)),(2.5,(0.,0.,0.)),(3.42,(0.,0.,0.)),(3.58,(38.,0.,26.)),(3.75,(38.,0.,26.)),(3.92,(0.,0.,0.))); b=k(t,(0,0.),(5.17,0.),(5.42,1.,'io')); s.leg(u,nod=16*b+toe[2],toe=toe[:2],yaw=y,point=pt)
         F.look(F.here((0,2.0,1.0-.55*b))); down=k(t,(0,0.),(3.35,0.),(3.5,-.7),(3.9,-.7),(4.0,0.)); s.talk(F,'f3',t,lids=(k(t,(0,0.),(2.58,0.),(2.67,1.),(2.75,0.)),)*2,gaze=(0,down),brow=(k(t,(0,.0),(2.6,0.),(2.8,.25),(4.9,.1)),.25)); F.head.glasses(9,.55)
-        s.cam.look((.0,2.2,1.08),(0,-.40,.41),15.,5.6,(0,-.02,.6))
+        s.cam.look((.0,2.2,1.08),(0,-.40,.425),14.2,5.6,(0,-.02,.6))
 class mother(Home):
     """the words we turned inside out together. She has come down beside him. He looks at her, she does not look at him"""
     def build(s): super().build(); s.F.root.location=(.205,-.42,0); s.D.root.location=(-.205,-.40,0); s.pair()

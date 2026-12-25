@@ -29,6 +29,7 @@ FX=dict(
  knees=('Adult man crawls on his knees and hands over a quilt, dull soft thuds and cloth rustle, quiet indoor',3,.5),
  footup=('A leg is slowly lifted, trousers rustle, tiny comic creak of a knee joint, very close, silent room',2.5,.5),
  lie=('Three people settle down under a coat in a small blanket tent, fabric rustling, soft breathing, night',4,.4),
+ sip=('One tiny careful sip of hot coffee from an enamel cup, very close, quiet room',1.0,.6),
  nudge=('A slippered foot nudges another foot twice, soft fabric taps, close',1.2,.5),
  stamp=('A small bare child foot stamps once on a quilt, short soft thump',1,.6),
  click=('A household torch is switched off, one small plastic click, close, silent room',.8,.7),

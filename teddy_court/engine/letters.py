@@ -15,6 +15,7 @@ CAP=dict(
  g7='…그럼,|1: 둘이 같이.|3:/뒤집으세요.',m2='…네가 있어서,',f4='…아직,|1: 같이 있는 거야.',g9='…그럼,|1: 저는요?',f6='무죄.',g8='…탕.',g10='피고인 아빠.|2:/일어나세요.',f7='…이게,|1: 일어난 건데요.',m5='죄명.|1: 또…|2:/뒤집어 벗은 양말.')
 WHO=dict(j='판사',p='검사 공룡',b='곰돌이',r='증인 토끼',g='아이',f='아빠',m='엄마'); WHO2=dict(f6='엄마·아빠')
 HOLD=.42      # a line stays a little longer than it sounds
+LEAVE=dict(m5=.05)      # line: other hold (the toy hammer has the picture to itself)
 Y=dict(tower=.795)      # shot: other height of the letters (fraction of the picture), where something important is in the way
 def style(i): return dict(j='judge',p='court',b='court',r='court',g='girl',f='old',m='old')[i[0]]
 def parse(i):
@@ -31,7 +32,7 @@ def glyph(font,size,thick,c):
     f=ImageFont.truetype(F+font+'.ttf',size); m=thick+6; w=int(f.getlength(c))+2*m; im=Image.new('L',(w,int(size*1.5)+2*m),0); ImageDraw.Draw(im).text((m,m),c,font=f,fill=255,stroke_width=thick,stroke_fill=255); return np.asarray(im,np.float32)/255,f.getlength(c),m,f.getmetrics()[0]
 def cues():
     """[(start, end, id, shot)]"""
-    o=[[S[n]+a-.04,S[n]+a+L[i]['dur']+HOLD,i,n] for n,_,c in timeline.TL for i,a in c if i!='m3']; o.sort()
+    o=[[S[n]+a-.04,S[n]+a+L[i]['dur']+LEAVE.get(i,HOLD),i,n] for n,_,c in timeline.TL for i,a in c if i!='m3']; o.sort()
     for c in o:      # the writing leaves with the picture in which it was spoken
         e=S[c[3]]+D[c[3]]
         if c[0]+.04+L[c[2]]['dur']<=e+.05: c[1]=min(c[1],e)
