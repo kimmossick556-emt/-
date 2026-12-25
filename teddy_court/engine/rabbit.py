@@ -308,7 +308,7 @@ def _body_node():
     return Soft(base,f)
 
 # ================= the eyelids =================
-HILL=(.0036,.0085)      # the closed lid: how high above the skin, how flat
+HILL=(.0016,.0085)      # the closed lid: how high above the skin, how flat
 class Lid:
     """both lids of one eye: soft cloth drawn over the bead and sewn to the rim of its hollow. lay(o) puts it down again for the opening o (0 closed
     .. 1 wide) and the present place of the bead"""
