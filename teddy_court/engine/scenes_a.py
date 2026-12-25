@@ -7,17 +7,34 @@ def fit(eye,top,bottom,ytop,ybot,side=0.):
 class tower(Shot):
     """bang: a teddy bear blinks into a hard white light. bang: far above him a judge as big as a house. Then the giant leans down over the edge of the table, toward him"""
     grade=dict(exposure=.55,bloom=.18); cut=dict(shake=[(0.,20,.30),(.50,18,.45)],dust=.7); SMALL,GROW,NEAR,BIG=.70,.41,1.50,1.60
-    BOW=12.
+    BOW=-25.      # how the neck bends when the giant leans down: the face stays turned to the bear, the wig frames it
     LEAN={11:-.05,12:.24,13:.56,14:.86,15:1.05,16:1.05}      # pose -> how far the giant has leaned down (from .92; the overshoot is held for two poses, from 1.42 it stands)
     DUCK={19:(-.03,-6,4),20:(.22,22,38),21:(.22,22,38),22:(.15,10,30),23:(0.,-26,8),24:(-.03,-36,0)}      # "곰돌이": squashed, head, ears back; then he looks up
     def build(s):
         q=s.SMALL; w=.76; s.S=S=Sets(); s.N=N=Night(s.GROW,small=q,slim=w); C=N.C; C.hide('front'); m=s.BIG
         C.seat.scale=(m/w,m,m); C.seat.location.y=1.17; C.table.scale=(1.45/w,m*.92,m); C.table.location.y=.915; bpy.context.view_layer.update()      # judge and table are built larger than the rest: shoulders wider than the tower
-        s.B=N.bear; s.G=G=judge(N,'stand',up=-.10,head=girl_head); s.arm(0.); s.wrist=G.frames(G.state())['handL'][:3,3]+[-.014,.035,.048]; s.arm(1.); G.settle(); N.behind(.82*m); N.hold(G,k=1.7,air=4.); s.torch=(lambda a,d:tuple(a+d*.035))(*G.torch.lens()); G.head.face('M',lids=(1,1)); bpy.context.view_layer.update()
+        s.B=N.bear; s.G=G=judge(N,'stand',up=-.10,head=girl_head); G.busy=True; s.arm(0.); s.wrist=G.frames(G.state())['handL'][:3,3]+[-.014,.035,.048]; s.dress(); s.arm(1.); s.wear(1.,0.); N.behind(.82*m); N.hold(G,k=1.7,air=4.); black=mat('wool','#07080c',scale=20.); [o.data.materials.__setitem__(j,black) for o in G.head.root.children_recursive if o.type in('MESH','CURVES') for j in range(len(o.data.materials))]; s.torch=(lambda a,d:tuple(a+d*.035))(*G.torch.lens()); G.head.face('M',lids=(1,1)); bpy.context.view_layer.update()
         h=max(v.z for o in (G.g['scarf']['S'].o,) for v in (o.matrix_world@p.co for p in o.data.vertices)); y=G.head.root.matrix_world.translation.y; e=(-.05,-s.NEAR,.13); to,fov=fit(e,(y,h),(0,0),.135,.715); s.K=((e,(-.03,-1.42*q,.54*q)),(to,(0,.096*q,.26*q)),(fov,30.)); print('camera',e,[round(v,3) for v in to],'width angle',round(fov,1),'head at',round(h,2)); s.z=C.pile.location.z; s.wl=[lamp('AREA',a,(0,.62,2.05),1.,'#a9bdff',.10) for a in((-.75,.05,1.75),(.55,.05,1.75))]; c=bpy.data.collections.new('wig2'); [c.objects.link(o) for o in G.wool]      # they draw the hanging wool of the wig when the giant leans down
         for o in s.wl: o.visible_camera=False; o.light_linking.receiver_collection=c
         S.keep('wide')
         world('#0a1022',.02); s.F=F=toys.bear(rot=(0,0,180),**FUR); F.pose(**STAND); s.f=[lamp('SPOT',(.20,.80,1.32),(0,.05,.375),92.,'#f8f8ff',.010,12.5,.45),lamp('AREA',(.13,1.10,.60),(0,.09,.33),3.,'#ffffff',.09),lamp('AREA',(-.42,-.34,.52),(0,0,.27),7.,'#a9bdff',.12),lamp('AREA',(.42,-.34,.44),(0,0,.27),5.,'#a9bdff',.12),lamp('AREA',(.05,.55,.02),(0,.05,.24),.22,'#dfe6ff',.2)]; [setattr(o,'visible_camera',False) for o in s.f]; c=bpy.data.collections.new('beads'); [c.objects.link(o) for q in 'LR' for o in F.j['eye'+q].children if o.type=='MESH']; s.f[1].light_linking.receiver_collection=c; S.keep('face')      # the second lamp is only the spark in his eyes
+    def dress(s):
+        """The giant is 1.6 times as large as life, but cloth only knows life size: laid on the giant herself, the scarf was too narrow and sank into the head. So the clothes are laid at life size and grow with her afterwards (vertices in the space of her root).
+        They follow the leaning in small steps: each pose starts from the folds of the one before"""
+        G=s.G; on=[k for k,g in G.g.items() if g['on']]; s.fold={}; world_=G.solids
+        def plain(): q=G.state(); U=q['up'].reshape(4,4).copy(); U[:3,:3]/=np.linalg.norm(U[:3,:3],axis=0); q1={**q,'up':U.ravel()}; return q1,G.frames(q1)['root'],G.frames(q)['root']
+        s.arm(0.); q0,R1,R=plain(); A=R1@np.linalg.inv(R); f=lambda P:tuple(A[:3,:3]@np.asarray(P,float)+A[:3,3]); G.solids=[(k,f(a),f(b),r) for k,*d in world_ if k in('box','table') for a,b,r in [d]]; G.home=q0; G.ice={}; G.base=None; G._dress(); n=G.base[2]
+        for h,x in ((0.,0.),(1.,0.),(0.,-.05),*((0.,v) for v in (.24,.56,.86,1.05,1.))):
+            if (h,x)==(0.,-.05): s.arm(0.); q0=plain()[0]; G._load(n0,on)      # the leaning starts from the quiet pose again
+            s.arm(h); x and s.lean(x); q,R1,_=plain(); n=G._file('giant',G._numbers(q),n)
+            if not G._load(n,on): G._go(q0,q,24,14,90); G._save(n,on)
+            if (h,x)==(0.,0.): n0=n
+            q0=q; I=np.linalg.inv(R1); s.fold[h,x]=(os.path.basename(n),{k:G.g[k]['C'].x@I[:3,:3].T+I[:3,3] for k in on})
+        G.solids=world_
+    def wear(s,h,x):
+        """puts on the folds that belong to the pose arm(h), lean(x)"""
+        n,f=s.fold[h,x]
+        for k,v in f.items(): s.G.g[k]['C'].x=v; s.G.g[k]['S'].update(np.eye(4),n)
     def lean(s,x):
         """0 upright .. 1 head and shoulders hang over the edge of the table. Both hands stay where they are: the left shoulder gives way so far that the torch does not move"""
         G=s.G; m=lambda a,b:a+(b-a)*x; G.shift(hips=(0,-.08*x,-.33*x)); G.pose(hips=(m(6,28),0,0),spine=(m(12,27),0,0),chest=(m(12,23),0,0),neck=(m(-2,s.BOW),0,0)); a0=np.array([.018+.06*x,-.006,.012]); a=a0.copy()
@@ -34,7 +51,7 @@ class tower(Shot):
         if i<5:      # five poses: a jolt, blinded, one eye opens
             s.S.use('face'); up,h,ear,L,R=[(.012,(-15,0,0),(-24,0),(-92,0,0),(-92,0,0)),(-.004,(-9,0,2),(-12,10),(-88,0,0),(-88,0,0)),(-.006,(2,3,5),(4,16),(30,-16,0),(30,16,0)),(-.006,(3,3,6),(6,16),(34,-18,0),(34,18,0)),(-.002,(-6,2,3),(-6,6),(-66,4,0),(26,14,0))][i]
             F.root.location=(0,0,STANDZ+up); F.pose(head=h,earL=(ear[1],ear[0],0),earR=(ear[1],-ear[0],0),lidL=L,lidR=R); [setattr(F.j['eye'+q],'scale',(1.16 if i<2 else 1.,)*3) for q in 'LR']; s.cam.look((.03,1.42,.345),(0,0,.318),9.6,5.6,(0,.09,.31)); return
-        s.S.use('wide'); q=s.SMALL; x=s.LEAN.get(i,float(i>16)); s.arm(float(i==5)); x and s.lean(x); s.N.C.pile.location.z=s.z-.022*(i==6); s.N.beam(hand=s.torch,k=1.7,air=4.); d,hd,e=s.DUCK.get(i,(0.,-24 if i!=6 and i<19 else -8 if i==6 else -31,0.)); [setattr(o.data,'energy',v*max(0.,x)) for o,v in zip(s.wl,(2.6,1.4))]; s.B.root.location=(0,0,STANDZ+SAUCER-.05*d+(.026 if i==6 else 0.)); s.B.root.scale=(1+.35*d,1+.35*d,1-d); s.B.pose(head=(hd,0,0),earL=(0,-e,0),earR=(0,e,0))      # the blow: the heap gives way, the bear hops
+        s.S.use('wide'); q=s.SMALL; x=s.LEAN.get(i,float(i>16)); s.arm(float(i==5)); x and s.lean(x); s.wear(float(i==5),x); s.N.C.pile.location.z=s.z-.022*(i==6); s.N.beam(hand=s.torch,k=1.7,air=4.); d,hd,e=s.DUCK.get(i,(0.,-24 if i!=6 and i<19 else -8 if i==6 else -31,0.)); [setattr(o.data,'energy',v*max(0.,x)) for o,v in zip(s.wl,(2.6,1.4))]; s.B.root.location=(0,0,STANDZ+SAUCER-.05*d+(.026 if i==6 else 0.)); s.B.root.scale=(1+.35*d,1+.35*d,1-d); s.B.pose(head=(hd,0,0),earL=(0,-e,0),earR=(0,e,0))      # the blow: the heap gives way, the bear hops
         z=k(t,(0,0.),(s.M['drop'],0.),(s.M['drop']+.62,1.,'io')); e,to,f=s.K; g=lambda a:k(z,(0,a[0]),(1,a[1]),ease='lin'); s.cam.look(g(e),g(to),g(f),5.,k(z,(0,(0,0,.2*q)),(1,(0,-.058*q,.31*q)),ease='lin'))
 class bear(Shot):
     """he looks down at his short legs. Then he stands up properly: two centimetres"""
