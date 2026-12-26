@@ -40,7 +40,7 @@ class Witness(Shot):
         elif hang: R.hang(sway=sway,apart=apart)
 class ears(Witness):
     """two very long ears in the black; the camera climbs along them to the face"""
-    box=False; cut=dict(dust=.4,vignette=.35,labels=[dict(name='e2',t0=0.,t1=1.85,x=.5,y=.115,w=.62,rot=-2,big=True),dict(name='rabbit',t0=1.88,t1=4.75,x=.76,y=.13,w=.38)])
+    box=False; cut=dict(dust=.4,vignette=.35,push=(2.0,4.75,1.10,.5,.36),labels=[dict(name='e2',t0=0.,t1=1.85,x=.5,y=.115,w=.62,rot=-2,big=True),dict(name='rabbit',t0=1.88,t1=4.75,x=.76,y=.13,w=.38)])
     def build(s):
         super().build(); s.do(1.,up=-54); bpy.context.view_layer.update(); s.key(.0)
         s.back=[s.lamp('AREA',(.16,-.42,.08),(.03,.08,.02),1.,'#dfe8ff',.10,on=s.earso,block=s.earso),s.lamp('AREA',(-.20,-.40,.12),(-.03,.08,.02),1.,'#dfe8ff',.10,on=s.earso,block=s.earso)]
