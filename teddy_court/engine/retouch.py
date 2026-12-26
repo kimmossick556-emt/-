@@ -14,6 +14,15 @@ SPOTS=dict(
 _B=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'beads.json')))      # where the bear's glass eyes are
 HEM={13:(284,781),14:(264,777),15:(244,768),16:(233,762),17:(233,756),18:(232,756),22:(229,756),23:(233,757)}      # plate: the lowest point of the lining of the coat
 def hem(i): X,Y=HEM[i]; return ((X-6,Y+2),(X-6,Y-40),(300,652),(338,652),(338,800),(326,864),(318,893),(300,1000),(196,1000),(196,Y+12)),12,790,(X,Y-30),31
+def corner(i):
+    """plate: the dark place between the leg of the table and her skirt"""
+    low=(985,1000),(1100,1010),(1100,1168)
+    if 7<=i<=12: return (*(((846,702),(872,700),(918,723),(970,753)) if i==7 else ((846,690),(870,688),(906,704),(951,727),(975,742))),*low,(896,1168),(896,1086),(903,1062),(893,1000),(881,920),(867,830),(851,740))
+    if 14<=i<=17: return (*(((915,960),(1085,960)) if i<16 else ((920,960),(985,700),(1003,684),(1046,722),(1046,800),(1085,830)) if i==16 else ((920,920),(1085,920))),*low[1:],(905,1168),(910,1095),(905,1000))
+    return ((886,815),(980,815),*low,(905,1168),(910,1095),(903,1000))
+THORN={11:((250,1000),(256,984),(275,984),(306,1086),(307,1094),(292,1086),(275,1069),(256,1043)),12:((258,990),(264,976),(283,976),(312,1083),(314,1092),(299,1083),(283,1069),(266,1046)),21:((254,990),(259,978),(273,978),(302,1079),(304,1088),(289,1079),(273,1063),(261,1044))}      # andme: a lock of hair that came through her cheek
+THORN|={i:THORN[12] for i in range(13,21)}
+BOTH=[(0,99,'eye',lambda i:('R',i)),(0,99,'eye',lambda i:('L',i))]
 #   shot: [(first pose, last pose, brush of brush.py, what it needs - or a function of the pose that gives it)]
 MORE=dict(
     tower=[(0,0,'strands',(375,675,53.5)),(0,0,'strands',(715.5,675,53.5)),(1,1,'strands',(385.5,776,54)),(1,1,'strands',(728,776,54)),      # hairs that grew through the glass of his eyes
@@ -30,10 +39,14 @@ MORE=dict(
     press=[(0,10,'dim',((300,1252,366,1312),.10,7.)),(11,18,'dim',((308,1220,362,1268),.10,7.)),(11,18,'fleck',((300,1240,400,1300),.05,5)),(19,31,'heal',((388,1376,440,1420),4,46,2.,9,2.5,'dark',.030,.05)),(19,31,'heal',((634,1376,690,1424),4,46,2.,9,2.5,'dark',.012,.03)),(19,31,'heal',((495,1408,578,1448),0,44,2.,9,3.,'dark',.007,.012))],
     whom=[(0,15,'brown',((560,0,1200,1920),.33)),(38,52,'disc',((384,696,430,700),((262,525,384,632,24,78),(698,525,812,632,-24,78)))),(33,33,'heal',((221,1306,281,1395),64,0)),(34,34,'heal',((211,1528,271,1618),64,0)),(35,37,'heal',((201,1638,267,1752),68,0))],
     stop=[(0,20,'heal',((80,1640,140,1748),66,0))],
-    tang=[(21,21,'fleck',((846,1018,866,1040),.08,5)),(24,24,'fleck',((895,970,914,988),.08,5)),(31,32,'fleck',((211,790,232,808),.08,5))],
+    tang=[(0,99,'melt',((150,560,1000,1300),)),(0,31,'loan',((-40,1722,236,1980),33,7.)),(21,21,'fleck',((846,1018,866,1040),.08,5)),(24,24,'fleck',((895,970,914,988),.08,5)),(31,32,'fleck',((211,790,232,808),.08,5))],
     any=[(15,29,'loan',((392,1478,456,1576),14,2.)),(15,29,'loan',((394,1576,442,1666),14,2.)),(16,29,'shade',((210,1684,284,1730),.10))],      # the strap of the satchel inside the sleeve was cut to pieces by a fold
-    plate=[(13,25,'lend',lambda i:hem(i))],      # the hem of the coat hung in front of the bear like a stick
-    **{n:[(0,99,'eye',lambda i:('R',i)),(0,99,'eye',lambda i:('L',i))] for n in ('bear','lawyer','me')},      # hairs in front of the glass eyes
+    andme=[(11,21,'spike',lambda i:(THORN[i],30,4)),(0,99,'melt',((150,560,1000,1300),)),(0,99,'wane',((888,1690,1046,1850),(918,1742),(1012,1794),.10,'skin')),(0,99,'wane',((0,1640,110,1800),None,None,.42,'pale'))],      # the edge of the cold light on her face was hard as the edge of a mask; her bare forearm ended like a stump in the wide sleeve; the cuff at the border shone
+    bag=[*((a,b,'pupil',((796.9,708.7,23.,24.6),15,(796.9,708.7,23.,24.6))) for a,b in ((8,12),(18,20))),(21,21,'pupil',((789.5,714.2,25.8,27.6),15,(796.9,708.7,23.,24.6))),(12,14,'pupil',((541.,708.,25.5,26.5),15,(541.,708.,25.5,26.5))),(34,36,'spike',(((858,592),(868,580),(884,577),(902,577),(916,582),(927,592),(928,602),(914,614),(894,619),(872,615),(860,604)),0,36,3.)),(0,36,'fade',(1640,1800))],      # the shine of the plastic on the pupils; a blot in the white of the eye; the feet hung in the black without a floor
+    plate=[(13,25,'lend',lambda i:hem(i)),(0,99,'gloom',lambda i:(corner(i),)),(0,0,'patch',(((752,1245),(762,1245),(762,1255),(752,1255)),14,0)),(15,15,'gloom',(((990,704),(1000,706),(1022,722),(1022,775),(990,775)),)),(4,4,'heal',((560,1231,588,1252),32,-1)),(0,4,'patch',(((524,1217),(576,1215),(576,1222),(524,1224)),58,-3)),(0,4,'patch',(((524,1223),(576,1221),(576,1235),(524,1236)),0,15,1.8)),(0,7,'patch',(((750,1217),(800,1222),(800,1229),(750,1224)),48,5)),(0,7,'patch',(((750,1223),(800,1228),(800,1240),(750,1236)),0,15,1.8)),(8,11,'patch',(((740,1216),(812,1224),(812,1231),(740,1223)),70,8)),(8,11,'patch',(((742,1223),(808,1229),(800,1240),(748,1236)),0,17,3.)),*((a,b,'dim',((925,958,1010,1024),.04,3.)) for a,b in ((0,6),(14,16))),(5,5,'crumbs',(((256,600),(334,600),(334,716),(277,716),(269,690),(264,665),(259,640)),))],      # her heels went through the rim of the plate; fur came through the lining; the hem of the coat hung in front of the bear like a stick; bits of her clothes shone in the dark behind the leg of the table
+    bear=BOTH,      # hairs in front of the glass eyes
+    lawyer=[*BOTH,(4,18,'spark',(689,626,2.0,3.2,(1.,.95,.88))),(4,18,'spark',(593,628,1.6,1.5,(1.,.95,.88))),(19,19,'heal',((926,713,950,740),34,0)),(20,23,'heal',((926,724,950,740),34,0))],      # under half-closed lids the eyes were dead; a hair of his cheek floated in the air
+    me=[*BOTH,*((a,b,'loan',((-60,1590,118,1960),20,9.)) for a,b in ((0,2),(8,16),(22,25))),(26,31,'loan',((-60,1622,1140,1980),20,9.))],      # the weave of the quilt changed from one picture to the next
     case=[(33,34,'claw',((652,1562,700,1632),35)),(16,16,'claw',((740,1566,782,1626),)),(0,3,'heal',((726,970,812,1064),64,0,3.,9,.9,'blue',1.8,.012))],
 )
 _M={}
@@ -57,7 +70,7 @@ def eye(x,n,e,i):
     if light: g=np.linspace(-brush.L,brush.L,brush.N); u,v=np.meshgrid(g,g); M=np.maximum(M,np.clip((.34-np.hypot(u-d[0]/b['r'],v-d[1]/b['r']))/.08+.5,0,1)).astype(np.float32)
     return brush.glass(x,b,(M,c),2*i+(e=='L'),light=light,size=.115,deep=0.)
 def other(n,i): K=json.load(open(f'{OUT}/lo/{n}.json'))['keys']; return unstow(f'{OUT}/hi/{n}/{K[i]}.exr').astype(np.float32)
-def more(x,b,a,n=''): return glass(x,*a) if b=='glass' else eye(x,n,*a) if b=='eye' else getattr(brush,b)(x,a[0],other(n,int(a[1])),*a[2:]) if b in ('claw','loan','lend') and len(a)>1 else getattr(brush,b)(x,*a)
+def more(x,b,a,n=''): return glass(x,*a) if b=='glass' else eye(x,n,*a) if b=='eye' else getattr(brush,b)(x,a[0],other(n,int(a[1])),*a[2:]) if b in ('claw','loan','lend','pupil') and len(a)>1 else getattr(brush,b)(x,*a)
 def lists(v): return [lists(q) for q in v] if isinstance(v,(tuple,list)) else (float(v) if isinstance(v,np.floating) else v)
 def cloth(x,x0,y0,x1,y1,far=70):
     """the piece of the same size nearby whose surroundings resemble those of the spot most"""

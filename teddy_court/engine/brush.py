@@ -27,9 +27,10 @@ def strands(x,cx,cy,r):
 def night(x,box,k,s=8.,lo=.009,hi=.024):
     """what is nearly black becomes black (times k); everything brighter in the box stays"""
     m=soft(x.shape,*box,s); q=np.minimum(G(x.max(-1),6.),4*G(x.max(-1),1.5)); w=1-np.clip((q-lo)/(hi-lo),0,1); return x*(1-(1-k)*m*w)[...,None]
-def heal(x,box,dx,dy,s=3.,ring=9,far=.50,only=None,v=0.,least=.004):
-    """cloth from (dx,dy) further is laid over the box and takes on the light of the place where it now lies: the difference along the rim is carried on into the middle. Parts of the rim that are another material (difference above `far`, or darker than `least`) do not count. only='dark' (darker than v), 'blue', 'cream': not the whole box, just what looks like that"""
+def heal(x,box,dx,dy,s=3.,ring=9,far=.50,only=None,v=0.,least=.004,poly=None):
+    """cloth from (dx,dy) further is laid over the box and takes on the light of the place where it now lies: the difference along the rim is carried on into the middle. Parts of the rim that are another material (difference above `far`, or darker than `least`) do not count. only='dark' (darker than v), 'blue', 'cream': not the whole box, just what looks like that. poly: only inside this outline"""
     P=ring+int(4*s)+4; X0,Y0,X1,Y1,p=area(x,box,P); q=np.roll(x,(-dy,-dx),(0,1))[Y0:Y1,X0:X1]; I=np.zeros(p.shape[:2],np.uint8); I[max(0,box[1]-Y0):box[3]-Y0,max(0,box[0]-X0):box[2]-X0]=1
+    if poly is not None: M=np.zeros_like(I); cv2.fillPoly(M,[np.array(poly,np.int32)-[X0,Y0]],1); I=I*M
     if only:
         g=np.stack([G(p[...,c],1. if only!='blue' else 2.5) for c in range(3)],-1); w=g.max(-1)<v if only=='dark' else g[...,2]>v*g[...,0] if only=='blue' else (g[...,0]>1.12*g[...,2])&(g.mean(-1)>v); I=cv2.dilate(cv2.morphologyEx((w&((g.max(-1)>least)|(only=='dark'))).astype(np.uint8)*I,cv2.MORPH_OPEN,El(3)),El(9))
         if only=='blue': I=I*(g.max(-1)>least).astype(np.uint8)
@@ -81,6 +82,42 @@ def lend(x,poly,y,top,keep,wide=13,s=1.3):
 def shade(x,box,k,s=2.):
     """something light blue in the box gets k times its light"""
     w=np.clip((x[...,2]/np.maximum(x[...,0],1e-4)-1.2)/.25,0,1)*np.clip((x[...,2]-.015)/.02,0,1); w=G(cv2.dilate(cv2.morphologyEx(w.astype(np.float32),cv2.MORPH_CLOSE,El(5)),El(3)),.8)*soft(x.shape,*box,s); return x*(1-(1-k)*w)[...,None]
+def melt(x,box,s=38.,far=130,warm=(1.,.33,.105),cold=(.50,.59,1.)):
+    """the hard edge of the cold light on her cheek and jaw becomes a soft one. On skin the light is taken apart into a warm and a cold part; around the edge the cold part is spread over the skin, the warm part and the grain stay as they are, and so do eyes, brows and mouth"""
+    X0,Y0,X1,Y1,p=area(x,box,0); y=np.stack([G(p[...,c],2.5) for c in range(3)],-1); R=np.maximum(y[...,0],1e-4); g,b=y[...,1]/R,y[...,2]/R; S=((y[...,0]>.10)&(g>.23)&(g<.58)&(b>.06)&(b<.70)).astype(np.uint8); S=cv2.morphologyEx(S,cv2.MORPH_OPEN,El(9)); n,L,T,_=cv2.connectedComponentsWithStats(S)
+    if n<2: return x
+    S=(L==1+int(np.argmax(T[1:,4]))).astype(np.uint8)
+    q=np.maximum(G(p[...,2],1.2)-warm[2]*G(p[...,0],1.2),0)/(1-warm[2]*cold[0]); w=S.astype(np.float32); f=G(q*w,4.)/np.maximum(G(w,4.),.05); F=cv2.morphologyEx(cv2.copyMakeBorder(S,90,90,90,90,cv2.BORDER_CONSTANT),cv2.MORPH_CLOSE,El(121))[90:-90,90:-90]; D=cv2.distanceTransform(F,cv2.DIST_L2,5)
+    e=np.hypot(cv2.Sobel(f,cv2.CV_32F,1,0,scale=.125),cv2.Sobel(f,cv2.CV_32F,0,1,scale=.125)); lo=cv2.erode(np.where(S>0,f,9.).astype(np.float32),El(37)); n,L=cv2.connectedComponents(((f<.05)&(S>0)).astype(np.uint8)); Z=np.isin(L,[i for i in np.unique(L[(D>0)&(D<14)]) if i]).astype(np.uint8); E=(e>.0028)&(lo<.035)&(cv2.dilate(Z,El(31))>0)&(D>9)&(D<far)&(cv2.erode(S,El(9))>0); E=cv2.morphologyEx(E.astype(np.uint8),cv2.MORPH_OPEN,El(3)); n,L,T,_=cv2.connectedComponentsWithStats(E,connectivity=8); E=np.isin(L,[i for i in range(1,n) if T[i,4]>160])
+    if not E.any(): return x
+    d=cv2.distanceTransform((~E).astype(np.uint8),cv2.DIST_L2,5); m=np.clip(1-d/(2.7*s),0,1); H=((y[...,0]<.45*G(p[...,0],25.))&(D>26)).astype(np.uint8); H=cv2.dilate(cv2.morphologyEx(H,cv2.MORPH_CLOSE,El(51)),El(15)); gm=G(g*w,25.)/np.maximum(G(w,25.),.05); lip=cv2.morphologyEx(((g<.88*gm)&(D>45)&(d>50)).astype(np.uint8),cv2.MORPH_OPEN,El(3)); H=np.maximum(H,cv2.dilate(lip,El(15))).astype(np.float32); m=G((m*m*(3-2*m)).astype(np.float32),6.)*G(w,1.5)*(1-G(H,5.)); f1=G(q*w,s)/np.maximum(G(w,s),.02); x=x.copy(); x[Y0:Y1,X0:X1]=np.maximum(p+((f1-q)*m)[...,None]*np.array(cold,np.float32),p*.25); return x
+def spike(x,poly,dx,dy,s=1.6):
+    """a dark thorn of hair on the skin goes: skin from (dx,dy) further, in the light of the place, inside the outline"""
+    P=np.array(poly,np.int32); return heal(x,(*P.min(0).tolist(),*P.max(0).tolist()),dx,dy,s,9,.6,None,0.,.05,poly)
+def wane(x,box,a,b,k,what='skin',s=3.):
+    """light goes out on something in the box: 'skin' (from the point a, where all of it stays, to the point b, where k of it is left) or something 'pale' (bluish white; everywhere k of its light)"""
+    X0,Y0,X1,Y1,p=area(x,box,20); y=np.stack([G(p[...,c],1.5) for c in range(3)],-1); r=y[...,2]/np.maximum(y[...,0],1e-4); l=y.max(-1); w=(r<.62)&(l>.10) if what=='skin' else (r>.42)&(l>.13); w=G(cv2.dilate(cv2.morphologyEx(cv2.morphologyEx(w.astype(np.uint8),cv2.MORPH_OPEN,El(5)),cv2.MORPH_CLOSE,El(9)),El(7)).astype(np.float32),1.5)
+    if a: yy,xx=np.mgrid[Y0:Y1,X0:X1].astype(np.float32); d=np.array(b,float)-a; t=np.clip(((xx-a[0])*d[0]+(yy-a[1])*d[1])/(d@d),0,1); w=w*(t*t*(3-2*t))
+    w=w*soft(p.shape,box[0]-X0,box[1]-Y0,box[2]-X0,box[3]-Y0,s); x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-(1-k)*w)[...,None]; return x
+def pupil(x,at,y,of,k=.75,edge=3.):
+    """the shine of the plastic lay on a black pupil like a cataract: k of it is taken from the photograph y, in which the plastic is clear there. at, of: middle and half axes of the pupil here and there"""
+    X0,Y0,X1,Y1,p=area(x,(int(at[0]-at[2]),int(at[1]-at[3]),int(at[0]+at[2]),int(at[1]+at[3])),12); yy,xx=np.mgrid[Y0:Y1,X0:X1].astype(np.float32); u,v=(xx-at[0])/at[2],(yy-at[1])/at[3]; q=cv2.remap(y,(of[0]+u*of[2]).astype(np.float32),(of[1]+v*of[3]).astype(np.float32),cv2.INTER_CUBIC)
+    m=np.clip((1-np.hypot(u,v))*min(at[2:4])/edge+.5,0,1); m=(k*m*m*(3-2*m)).astype(np.float32)[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-m)+np.minimum(p,q)*m; return x
+def fade(x,y0,y1,k=0.):
+    """what hangs in the dark goes over into the dark from row y0 to row y1"""
+    t=np.clip((np.arange(x.shape[0],dtype=np.float32)-y0)/(y1-y0),0,1); return x*(1-(1-k)*t*t*(3-2*t))[:,None,None]
+def gloom(x,poly,k=.05,s=2.5,hue=1.10,tol=.21):
+    """bits of grey cloth that catch light in the dark inside the outline go back into the dark (k times their light); anything of another colour stays"""
+    m=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],1); m=G(m.astype(np.float32),s); r,b=G(x[...,0],2.5),G(x[...,2],2.5); w=np.clip((tol-np.abs(b/np.maximum(r,1e-4)-hue))/.08,0,1)*np.clip((r-.0008)/.001,0,1); w=G(cv2.dilate(cv2.morphologyEx(w.astype(np.float32),cv2.MORPH_OPEN,El(5)),El(9)),2.); return x*(1-(1-k)*m*w)[...,None]
+def patch(x,poly,dx,dy,s=1.2):
+    """the inside of the outline is taken from (dx,dy) further in the same picture as it is there"""
+    m=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],1); m=G(m.astype(np.float32),s)[...,None]; return x*(1-m)+np.roll(x,(-dy,-dx),(0,1))*m
+def crumbs(x,poly,ratio=1.10,grow=7,s=6.):
+    """orange hairs that came through grey cloth inside the outline: only they go; the cloth around them closes the gaps, with its own grain"""
+    m=np.zeros(x.shape[:2],np.uint8); P=np.array(poly,np.int32); cv2.fillPoly(m,[P],1); X0,Y0,X1,Y1,p=area(x,(*P.min(0).tolist(),*P.max(0).tolist()),40); I=m[Y0:Y1,X0:X1]; y=np.stack([G(p[...,c],1.2) for c in range(3)],-1); w=((y[...,0]>ratio*y[...,2])&(y[...,0]>.004)).astype(np.uint8); o=1-cv2.dilate(w,El(grow)); w=cv2.dilate(cv2.morphologyEx(w*I,cv2.MORPH_OPEN,El(2)),El(grow))
+    o=o.astype(np.float32); a=b=0.
+    for g,k in ((s,1.),(3*s,.02),(8*s,.0005)): a=a+k*G(p*o[...,None],g); b=b+k*G(o,g)
+    f=a/np.maximum(b,1e-7)[...,None]*(1+.13*np.random.default_rng(5).normal(size=I.shape+(1,)).astype(np.float32)); w=G(w.astype(np.float32),1.5)[...,None]*G(I.astype(np.float32),1.)[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-w)+f*w; return x
 # ---- the bear's glass eyes in a close-up: the outline of the dark glass is measured in the sharp pictures, in units of the radius of the bead, so that it moves with him and stays calm from picture to picture
 N,L=221,1.35
 def pull(x,b): g=np.linspace(-L,L,N,dtype=np.float32); u,v=np.meshgrid(g,g); return cv2.remap(x,u*b['r']+b['x'],v*b['r']+b['y'],cv2.INTER_AREA if b['r']>N/2/L else cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)

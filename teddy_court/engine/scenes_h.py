@@ -1,4 +1,5 @@
 """scenes_h.py - her face: any, silence, object, proof, andme, tang. The girl stands on the saucer of the accused, her backpack on her back, and faces the opening of the tent (-Y)."""
+import re
 from stage import *
 from scenes_e import her,hidden,SUNK,BESIDE,RABBIT
 from flow import flow
@@ -66,6 +67,14 @@ def lashes(G,brow=.9,mood=-.85):
 def edge(s):
     """from `andme` on: the torch on the floor draws a cold edge from below on chin and scarf. The last thing of the court; its lamps are s.cold"""
     e=s.eyes(); s.cold=[hidden(lamp('SPOT',(-.27,-.36,.50),(e.x-.035,e.y+.05,e.z-.13),13.,'#6fa4ff',.02,44,.8)),s.W.C.L['torch'][0],s.W.C.L['torch2'][0]]
+def clear(s,l,k=.62,size=.26):
+    """the lamp l on the skin of her face: the part k of it comes past scarf, coat, straps and hands, the rest still throws their shadow, but a softer one; everything else keeps the lamp as it is. (Lit from below, the scarf laid its shadow on her jaw like a beard)"""
+    H=s.G.head; p={o:n for n,o in H.p.items()}; O=[o for o in H.root.children_recursive if o.type in('MESH','CURVES')]; skin=[o for o in O if not re.match('hair|stray|neck|bead|drop|rim|shade',p.get(o,o.name)) and 'hair' not in o.name]; rest=[o for o in s.G.root.children_recursive if o.type in('MESH','CURVES') and o not in O]
+    def some(name,things,out): c=bpy.data.collections.new(name); [c.objects.link(o) for o in things]; out and [setattr(q.light_linking,'link_state','EXCLUDE') for q in c.collection_objects]; return c
+    on,off,no=some('skin',skin,False),some('not skin',skin,True),some('no shadow',rest,True); l.light_linking.receiver_collection=off
+    for v,free in ((k,True),(1-k,False)):
+        q=l.copy(); q.data=l.data.copy(); q.data.energy=l.data.energy*v; q.data.shadow_soft_size=l.data.shadow_soft_size if free else size; bpy.context.scene.collection.objects.link(q); q.light_linking.receiver_collection=on; q.light_linking.blocker_collection=no if free else None
+    s.skin=skin; return s
 def wave(F,k=1.):
     """the open hand of the father, five fingers spread, for a shadow: hangs on his right wrist in place of the flat one (which holds its fingers together: as a shadow it is a paddle). Call show() after every F.show()"""
     A=lambda f,t:(0.,-t*k,-f*k); C=lambda a,b,r0,r1:sdf.round_cone(a,b,r0*k,r1*k); N=[C(A(.0,0.),A(.030,.002),.021,.027),C(A(.030,-.012),A(.058,-.018),.018,.0125),C(A(.030,.012),A(.060,.020),.018,.0125),C(A(.035,0.),A(.062,0.),.018,.013)]
@@ -98,6 +107,7 @@ class Her(Shot):
 class any(Her):
     """any objections? very calm. She looks from one toy to the other: the dinosaur on her right, the rabbit on her left, the bear at her feet. She stands half turned, so that one sees what she carries on her back"""
     TURN=13.
+    def lights(s): super().lights(); clear(s,s.l[0])
     def act(s,t):
         z=k(t,(0,-19.),(.50,-19.),(.75,0.,'io'),(1.17,0.),(1.42,17.,'io'),(2.45,17.)); g=k(t,(0,-.6),(.42,-.6),(.5,.3),(.75,0.),(1.08,0.),(1.17,.7),(1.42,.45),(1.92,.45),(2.0,-.5),(2.45,-.5)); y=k(t,(0,-.45),(.42,-.45),(.5,0.),(1.08,0.),(1.17,-.4),(2.0,-.75),(2.45,-.75)); b=1. if 1.99<t<2.09 or .41<t<.51 else 0.
         s.nod(4 if y<-.1 else 1.,z-s.TURN); s.talk('g5',t,gaze=(on(g,10),on(y,10)),lids=(max(b,.12),)*2,brow=(0,.12)); e=s.eyes(); s.cam.look((.0,-1.14,e.z-.20),(-.035,0,e.z-.050),26.5,2.6,tuple(e)); s.G.head.eyelight((.0,-1.14,e.z-.20))
