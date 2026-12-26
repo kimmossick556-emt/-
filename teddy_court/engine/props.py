@@ -142,7 +142,7 @@ def sock(kind='flat',parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,fuzz=1.,right=
     'turn': the sock that is turned right side out by hands. It lies along X, 0.27 long; the fingertips of the father's hand end at the origin (toe), his arm comes from -X, thumb up (+Z). .turn(k): -1 it hangs empty from its open cuff, 0 his hand is in it, 0..08 the cuff is folded over, ...93 it is pulled over his hand toward +X, .93..1 his hand goes and the toe jumps out; then the sock reaches from the toe (0) to the cuff (+0.25). .at(place): 'top','bottom' (where her hands pull), 'cuff','toe','heel','fold' in the world; .hand(): matrix of his wrist in the world"""
     S=Prop('sock',parent,loc,rot,scale)
     if kind=='turn': return _turning(S,fuzz)
-    make=dict(flat=(_sock_flat,()),hat=(lambda:_sock_hat(**_HAT),(repr(_HAT),)),bag=(_sock_bag,()),head=(_sock_head,(2,)))[kind]; Z=baked('sock_'+kind,make[0],3,_ROWS.tolist(),*make[1])['P']; S.add('sock',_knit_tube('sock',Z,S.root,fuzz=int(5200*fuzz),floor=.0008 if kind=='flat' else None,right=right)); S.Z=Z
+    make=dict(flat=(_sock_flat,()),hat=(lambda:_sock_hat(**_HAT),(repr(_HAT),)),bag=(_sock_bag,()),head=(_sock_head,(2,)))[kind]; Z=baked('sock_'+kind,make[0],3,_ROWS.tolist(),*make[1])['P']; S.add('sock',_knit_tube('sock',Z,S.root,fuzz=int(5200*fuzz),floor=dict(flat=.0008,bag=.007).get(kind),right=right)); S.Z=Z
     def tuck(B,on=True):
         """presses the bear's fur flat where the sock covers it, so that no hair comes through"""
         h=next(c for c in B.p['head'].children if c.type=='CURVES')
@@ -180,9 +180,12 @@ def _film_sheets(P,w=.100,h=.280,zip_=.030,n=61,m=85,steps=600):
     return np.linspace(-w,w,2*n-1),np.linspace(0,-h,2*m-1),out
 # folds that the film has kept: x0,z0,x1,z1,height. Those that lie across catch the lamp from above
 _CREASES=[(-.098,-.098,.030,-.103,.0036),(.030,-.103,.098,-.094,.0030),(-.070,-.050,-.020,-.066,.0032),(-.090,-.070,-.050,-.082,.0026),(.012,-.052,.040,-.075,.0028),(.040,-.128,.092,-.140,.0032),(.022,-.150,.070,-.165,.0028),(.050,-.172,.096,-.186,.0026),(.000,-.040,.004,-.150,.0018),(-.060,-.036,-.030,-.043,.0026),(.020,-.118,.050,-.112,.0024),(.060,-.200,.094,-.212,.0024)]
-def bag(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,drop=.30,with_peg=True,figure=1,bend=1.16):
+# a bag that is nearly new: only a few long soft folds along its edges
+_CALM=[(-.090,-.045,-.079,-.150,.0030),(.091,-.050,.083,-.170,.0032),(.076,-.175,.092,-.262,.0026),(-.050,-.036,.040,-.040,.0018)]
+def bag(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,drop=.30,with_peg=True,figure=1,bend=1.16,clear=False,tag=(.066,-.006,-.030)):
     """exhibit 1: a clear zip bag 0.20 x 0.28 with the inside-out sock, a paper tag with the hand-drawn figure 1, on a white thread that hangs from a clothes-peg.
     The origin is the bar in the notch of the peg; the bag's upper edge is drop + 0.016 below it. The bag shows its front to -Y. figure: only 1 is drawn. bend: how strongly whatever is behind the bag is distorted by the film (1 = not at all, 1.16 = normal, 1.3 = like water)
+    clear: hardly used film, smooth and without distortion: a face behind it can be read, only the edges mirror the lamps. tag: where the paper tag hangs
     joints: swing (+x: the bag swings to the back, +Y; +y: to its right, -X), spin (z: turns thread and bag), hang (x,y: the bag nods at the end of its thread, use it with a delay), tag (x,y,z: the paper tag)"""
     G=Prop('bag',parent,loc,rot,scale)
     if with_peg: G.peg=peg(G.root,rot=(0,0,62)); G.p['peg']=G.peg.root
@@ -195,15 +198,15 @@ def bag(parent=None,loc=(0,0,0),rot=(0,0,0),scale=1.,drop=.30,with_peg=True,figu
         a=np.abs(X)/.1; return X*(1-.050*np.exp(-((Zz+.085)/.055)**2)),.012*a**2*np.exp(Zz/.05)+.004*np.sin(X*28+1)*np.exp(Zz/.10)+.0035*np.sin(Zz*30+X*9),Zz-.017*a**1.5*np.exp(Zz/.10)-.004
     edge=(1-(np.abs(X)/.1)**6)*np.clip(-Zz/.02,0,1)*np.clip((Zz+.28)/.012,0,1); r=np.hypot(X,Zz+.0105); th=np.arctan2(X,-(Zz+.0105)); hx,hy,hz=hang(X,Zz)
     for s,H,nm,ou in ((-1,HH[0],'front',.0),(1,HH[1],'back',.37)):
-        free=np.where(H>.004,.6,1.); d=.0026*np.sin(th*11+ou*9+np.sin(th*5+ou)*1.2)*np.clip(r/.05,0,1)*np.exp(-(r/.125)**4)+.0014*np.sin(X*130+4*np.sin(Zz*22+ou*7)+ou*5)*np.exp(-((Zz+.13)/.06)**2)+(sample(cr,X*2.6+ou,Zz*2.6+ou*2)-.5)*.0100
-        for x0,z0,x1,z1,A in _CREASES: L=math.hypot(x1-x0,z1-z0); a=((X-x0)*(x1-x0)+(Zz-z0)*(z1-z0))/L; b=((X-x0)*(z1-z0)-(Zz-z0)*(x1-x0))/L; wob=.0016*np.sin(a*210+ou*20+x0*90); d=d+1.7*A*np.clip(1-np.abs(b+wob)/.0060,0,1)**.85*np.clip(a/.008,0,1)*np.clip((L-a)/.008,0,1)*(.75+.35*np.sin(a*330+z0*400+ou*9))
-        o=sheet(nm,np.stack([hx,s*np.maximum(H+d*edge*free,.0003)+hy,hz],-1),film(bend=bend),hg,uv=np.stack([X+.1+ou,Zz],-1),flip=s>0); G.add(nm,o)
+        free=np.where(H>.004,.6,1.); d=.0026*np.sin(th*11+ou*9+np.sin(th*5+ou)*1.2)*np.clip(r/.05,0,1)*np.exp(-(r/.125)**4)+.0014*np.sin(X*130+4*np.sin(Zz*22+ou*7)+ou*5)*np.exp(-((Zz+.13)/.06)**2)+(sample(cr,X*2.6+ou,Zz*2.6+ou*2)-.5)*.0100; d=d*.04 if clear else d
+        for x0,z0,x1,z1,A in (_CALM if clear else _CREASES): L=math.hypot(x1-x0,z1-z0); a=((X-x0)*(x1-x0)+(Zz-z0)*(z1-z0))/L; b=((X-x0)*(z1-z0)-(Zz-z0)*(x1-x0))/L; wob=.0016*np.sin(a*210+ou*20+x0*90); d=d+(A*np.exp(-((b+.4*np.sin(a*24+ou*9)*.01)/.0055)**2)*np.sin(np.pi*np.clip(a/L,0,1))**2 if clear else 1.7*A*np.clip(1-np.abs(b+wob)/.0060,0,1)**.85*np.clip(a/.008,0,1)*np.clip((L-a)/.008,0,1)*(.75+.35*np.sin(a*330+z0*400+ou*9)))
+        o=sheet(nm,np.stack([hx,s*np.maximum(H+d*edge*free,.0003)+hy,hz],-1),film(gain=.16,base=.003,rough=.16,haze=.010,crease=.00012,glint=0.) if clear else film(bend=bend),hg,uv=np.stack([X+.1+ou,Zz],-1),flip=s>0); G.add(nm,o)
     zipm=rubber('#dfe6df',rough=.35,sss=.3); e=lambda a,b,r:tube('weld',np.stack(hang(np.linspace(a[0],b[0],40),np.linspace(a[1],b[1],40)),1),r,zipm,hg,seg=8)
     for zz in (-.0235,-.0275): G.add('zip',e((-.099,zz),(.099,zz),.0009))
     for a,b in (((-.1,0),(-.1,-.28)),((.1,0),(.1,-.28)),((-.1,-.28),(.1,-.28)),((-.1,0),(.1,0))): e(a,b,.00045)
     # eyelet with the knot, tag
     turned('eyelet',round_profile([(.0030,-.0008),(.0052,-.0008),(.0052,.0008),(.0030,.0008),(.0030,-.0008)],.0005),tin('#a9a79f'),hg,seg=24,loc=(0,-.0005,-.0105),rot=(90,0,0)); K=[(0,.002,-.0055+.002),(.0016,-.0026,-.004),(.0004,-.0030,-.010),(0,.0026,-.0125),(-.0008,.0030,-.006),(-.002,-.0022,-.003),(.0012,-.0026,-.0012),(.0006,.0016,.0004),(-.0008,.0002,-.0024)]; thread('knot',bez(K,60),.0010,white,hg,ply=3); ends('tail',[(-.0008,-.001,-.002)],[(-1,-.6,.3)],.022,.0009,white,hg,seed=3,ply=3)
-    tg=G.joint('tag','hang',(.066,-.006,-.030),(0,0,0)); G.add('tag',_tag(tg)); return G
+    tg=G.joint('tag','hang',tag,(0,0,0)); G.add('tag',_tag(tg)); return G
 def _tag(j):
     """a luggage tag of cream paper with a child's figure 1; hangs from the origin on a loop of thread"""
     w,h=.0245,.0760

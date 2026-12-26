@@ -320,15 +320,26 @@ def poses_():
     if not os.path.exists(f):
         print('the sock is being turned, that takes two minutes',flush=True); P=simulate(); np.savez(f'{f}.{os.getpid()}.npz',i=np.array(sorted(P)),x=np.stack([P[q] for q in sorted(P)])); os.replace(f'{f}.{os.getpid()}.npz',f)
     with np.load(f) as z: return dict(zip(z['i'].tolist(),z['x']))
+COVER={34:'mR',35:'mR',36:'mR',72:'dL'}      # poses in which tips of ring and little finger came through the knitting, and whose
+def cover(X,h,fingers=(2,3),off=.0052):
+    """the cloth lies over the tips of these fingers: whatever of its front layer is not `off` in front of them comes forward (-y), softly, with its surroundings"""
+    R,o,k,g=h; F=frames(g[1] if g[2]>=.875 else g[0] if g[2]<.125 else (g[0],g[1],round(float(g[2])*4)/4))[0]; D=np.zeros(X.shape[:2])
+    for f in fingers:
+        for a,b,r0,r1 in F[f][1:]:
+            a,b=(R@(np.asarray(v)*k)+o for v in (a,b)); d=(b-a)[[0,2]]; u=np.clip(((X[...,[0,2]]-a[[0,2]])@d)/(d@d+1e-12),0,1); c=a+u[...,None]*(b-a); l=np.linalg.norm((X-c)[...,[0,2]],axis=2); q=(r0+(r1-r0)*u)*k+off; to=c[...,1]-np.sqrt(np.maximum(q*q-l*l,0)); D=np.maximum(D,np.where((l<q)&(X[...,1]<c[...,1]+.25*q),X[...,1]-to,0))
+    G=D
+    for _ in range(3): G=np.maximum(D,cv2.GaussianBlur(np.pad(G,((0,0),(8,8)),'wrap').astype(np.float32),(0,0),1.3)[:,8:-8])
+    return X-G[...,None]*[0,1.,0]
 class Turning:
     """four hands and a sock; at(t): everything as it stands t seconds after the beginning"""
-    STILL=((47,55),(60,63),(86,99))      # poses in which nothing moves
+    STILL=((47,55),(60,63),(86,99)); POPS=79      # poses in which nothing moves; the pose after the pop
     def __init__(s,parent=None,rings=True,fuzz=1.,bag=True):
         s.P=poses_(); s.ks=sorted(s.P); s.K=Knit(parent,fuzz); s.H=dict(mL=Hand('L',MOM,parent,True,rings,fuzz),mR=Hand('R',MOM,parent,True,False,fuzz),dL=Hand('L',DAD,parent,False,rings,fuzz),dR=Hand('R',DAD,parent,False,False,fuzz)); s.B=Bag(s.P[0],parent) if bag else None; s.root=parent
     def at(s,t):
         i=int(round(t*FPS)); i=next((a for a,b in s.STILL if a<=i<=b),i); q=max(k for k in s.ks if k<=i); X=s.P[q]; t0=i/FPS
+        if i==s.POPS: X=(s.P[i-1]+X)/2; t=(i-.5)/FPS      # one picture between: the toe is on its way out
         lift=float(way(t,(.20,0.),(.33,-.004),(.50,.010),(.62,-.006),(.83,-.013),(1.0,.004),(1.17,0.)))      # the film drags the sock along a little; then he settles into the toe
-        s.K.lay(X,(0,0,lift),i/FPS>POP)
-        for n,h in hands(t).items(): s.H[n].pose(*h,shift=(0,0,lift) if n=='dR' else (0,0,0))
+        H=hands(t); X=cover(X,H[COVER[i]]) if i in COVER else X; s.K.lay(X,(0,0,lift),i/FPS>POP)
+        for n,h in H.items(): s.H[n].pose(*h,shift=(0,0,lift) if n=='dR' else (0,0,0))
         if s.B is None: return
         b=float(way(t,(.08,0.),(.20,-.007),(.62,.418,'in'),(.7,.6,'lin'))); s.B.at(b,2.5*math.sin(t*9)*min(1,b*20) if 0<b<.5 else 0.,float(way(t,(.1,0.),(.33,-9.),(.5,10.),(.6,0.))))

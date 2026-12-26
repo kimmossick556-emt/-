@@ -33,6 +33,13 @@ static void nlm(const float*G,const float*S,const float*F,const float*SF,int nf,
   #pragma omp parallel for schedule(static)
   for(size_t p=0;p<N;p++){ float n=1.f/std::max(1e-9f,wsum[p]); for(int c=0;c<3;c++) out[p*3+c]=acc[p*3+c]*n; }
 }
+// a single ray far brighter than everything around it (3x3 in both halves) is cut to the brightest of its neighbours, or to `times` their mean
+static void single(const float*A,const float*B,float*O,int W,int H,float times){
+  #pragma omp parallel for schedule(static)
+  for(int y=0;y<H;y++) for(int x=0;x<W;x++) for(int c=0;c<3;c++){ size_t p=(size_t(y)*W+x)*3+c; float m=0,s=0; int n=0;
+    for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ size_t q=(size_t(std::min(H-1,std::max(0,y+j)))*W+std::min(W-1,std::max(0,x+i)))*3+c; float a=B[q]; m=std::max(m,a); s+=a; n++; if(i||j){ m=std::max(m,A[q]); s+=A[q]; n++; } }
+    O[p]=std::min(A[p],std::max(times*s/n,m)); }
+}
 extern "C" void clean(const float*A,const float*B,const float*FA,const float*FB,int nf,int W,int H,int R,int P,float k,float kf,float keep,float*out){
   size_t N=size_t(W)*H; V a(N*3),b(N*3),v(N*3),fv(N*nf),t(N),u(N),f(N*nf);
   // work on a compressed scale so that bright spots do not dominate; undo at the end
@@ -50,4 +57,7 @@ extern "C" void clean(const float*A,const float*B,const float*FA,const float*FB,
   V oa(N*3),ob(N*3); nlm(b.data(),v.data(),f.data(),fv.data(),nf,A,oa.data(),W,H,R,P,k,kf); nlm(a.data(),v.data(),f.data(),fv.data(),nf,B,ob.data(),W,H,R,P,k,kf);
   #pragma omp parallel for schedule(static)
   for(size_t i=0;i<N*3;i++) out[i]=(1-keep)*.5f*(oa[i]+ob[i])+keep*.5f*(A[i]+B[i]);
+}
+extern "C" void clean_cut(const float*A,const float*B,const float*FA,const float*FB,int nf,int W,int H,int R,int P,float k,float kf,float keep,float times,float*out){
+  size_t N=size_t(W)*H; V a(N*3),b(N*3); single(A,B,a.data(),W,H,times); single(B,A,b.data(),W,H,times); clean(a.data(),b.data(),FA,FB,nf,W,H,R,P,k,kf,keep,out);
 }

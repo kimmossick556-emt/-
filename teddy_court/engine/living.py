@@ -4,7 +4,7 @@
     grade=V.GRADE       development: almost without colour except for the mustard sock"""
 from felt import *; import shapely, shapely.affinity as af
 from shapely.geometry import Point,Polygon
-from gap import _boards,_plank,_cap
+from gap import _boards,_plank,_cap,SITS
 GRADE=dict(exposure=0.,bloom=.10,sat=.9,only=(43,8,.10))
 def bear_outline(k_=1.):
     """a teddy bear lying on its back with arms and legs spread, seen from above (metres), head toward +y"""
@@ -37,7 +37,7 @@ def living(sofa='#77806f'):
     for x in(-.98,0.,1.0): tube('foot',[(x,.09,.105),(x,.085,0)],[.026,.018],mat('wood','#5a3f2a',scale=2.),S,seg=20)
     tube('leg',[(.345,-.20,.60),(.322,-.235,0)],[.024,.017],mat('wood','#80603f',scale=2.),None,seg=24)      # a leg of the low table, near the camera
     V.outline=af.translate(af.rotate(bear_outline(1.16),-9,origin=(0,0)),.006,.03); chalk(V.outline); V.marker=marker(None,(-.196,-.118,0),(0,0,-17))
-    V.B=B=bear(); sit=dict(legL=(-84,12,0),legR=(-84,-12,0),armL=(-12,-10,0),armR=(-12,10,0)); B.pose(**{k_:v for k_,v in sit.items() if k_ in B.j}); bpy.context.view_layer.update(); V.hat=sock('hat',parent=B.j['head']); V.hat.tuck(B); B.pose(head=(-31,0,-2))
+    V.B=B=bear(); B.pose(**SITS); bpy.context.view_layer.update(); V.hat=sock('hat',parent=B.j['head']); V.hat.tuck(B); B.pose(head=(-31,0,-2))
     V.flash=lamp('SPOT',(0,0,0),(0,0,0),1.,'#f7faff',.012,70,.6)
     def camera(cam,k_=1.):
         eye=Vector((.05,-1.02,.86)); to=Vector((-.004,.035,.158)); cam.look(eye,to,24.5,9.,(0,-.05,.15),roll=5.5); V.flash.location=eye+Vector((-.060,.0,.075)); aim(V.flash,to); V.flash.data.energy=52*k_; return cam

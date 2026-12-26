@@ -2,9 +2,9 @@
 from stage import *
 from scenes_e import her,hidden,SUNK,BESIDE,RABBIT
 STRAP=((.150,-.185,.655),(1,.2,-1.),(-1,-.1,.5),(0,1,.15))      # her fists close round the straps in front of the shoulders: wrist, elbow, fingers, palm (seen from the root)
-def straps(G,over=.186,chest=.155,wide=.024,low=-.105,half=.056,top=.098,color='#7fc4ea'):
+def straps(G,over=.186,chest=.155,wide=.024,low=-.105,half=.056,top=.098,color='#7fc4ea',clean=True):
     """the sky-blue backpack seen from the front: two bands, sewn on to the coat, come over her shoulders beside the scarf and run down her chest. Call it once, after G.satchel(...) and before settle(): straps(G).
-    Where a fist lies at the place of STRAP (see fists), the band runs taut from the shoulder into the fist and a short end hangs out below; this happens by itself in every pose. over, chest: distance from the middle on the shoulder and on the chest"""
+    Where a fist lies at the place of STRAP (see fists), the band runs taut from the shoulder into the fist and a short end hangs out below; this happens by itself in every pose. over, chest: distance from the middle on the shoulder and on the chest. clean: while the fist holds the band, the piece sewn on below it is not there (otherwise its edges come through), and the band goes on from the fist to the bag"""
     from girl_body import SIDES,put,fabric,bez,unit,step
     k='coat' if 'coat' in G.g and G.g['coat']['on'] else 'top'; g=G.g[k]; S,C=g['S'],g['C']; X=C.X
     if [x for x in S.things[-3:] if x[1].name.startswith('strap')]: [bpy.data.objects.remove(S.things.pop()[1]) for _ in range(3)]      # those of satchel() disappear under the scarf
@@ -12,31 +12,43 @@ def straps(G,over=.186,chest=.155,wide=.024,low=-.105,half=.056,top=.098,color='
     for m,a in SIDES:
         F=C.grid['front'+a]; R=len(F)-1; b=B if m>0 else B[:,::-1]
         def col(P,r,x): i=P[int(round(r)),:P.shape[1] if P is F else nB//2+1]; return float(np.interp(-x,-np.abs(X[i,0]),np.arange(len(i))))
-        r0,lo=row(b,zp+top,8),row(F,zp+low,2); t=np.linspace(0,1,9); rb=r0+(R-r0)*t; cb=np.array([col(b,r,half+(over-half)*float(step(-.2,1.1,u))) for r,u in zip(rb,t)]); t=np.linspace(0,1,24); rf=R+(lo-R)*t; cf=np.array([col(F,r,over+(chest-over)*float(step(0,.45,u))) for r,u in zip(rf,t)])*(1-step(.72,1.02,t)); rl=row(b,zp+low-.012,16); un=np.array([(lo+(rl-lo)*u,col(b,rl,.084)*u) for u in np.linspace(0,1,14)]); I=[];W=[]
+        r0,lo=row(b,zp+top,8),row(F,zp+low,2); t=np.linspace(0,1,9); rb=r0+(R-r0)*t; cb=np.array([col(b,r,half+(over-half)*float(step(-.2,1.1,u))) for r,u in zip(rb,t)]); t=np.linspace(0,1,24); rf=R+(lo-R)*t; cf=np.array([col(F,r,over+(chest-over)*float(step(0,.45,u))) for r,u in zip(rf,t)])*(1-step(.72,1.02,t)); rl=row(b,zp-.050,16); un=np.array([(lo+(rl-lo)*u,col(b,rl,.090)*u) for u in np.linspace(0,1,14)]); I=[];W=[]
         sm=lambda r,c,n:bez(np.stack([r,c,0*r],1)[np.linspace(0,len(r)-1,n).astype(int)],len(r))[:,:2]; back=lambda L:np.stack([L[:,0],L[:,1] if m>0 else nB-L[:,1]],1)
         for n,L in (('back',back(sm(rb,cb,6))),('front'+a,sm(rf,cf,8)),('back',back(un))):
             P=C.grid[n]; T=np.gradient(L,axis=0); ri,ci=np.clip(L[:,0].astype(int),0,len(P)-2),np.clip(L[:,1].astype(int),0,P.shape[1]-2); hr=np.linalg.norm(X[P[ri+1,ci]]-X[P[ri,ci]],axis=1); hc=np.linalg.norm(X[P[ri,ci+1]]-X[P[ri,ci]],axis=1)+1e-6; t=unit(np.stack([T[:,0]*hr,T[:,1]*hc],1)); sd=m if n=='back' else -1; w_=q[None]*wide/2; i,w=S.spots(n,L[:,:1]-t[:,1:]*w_/hr[:,None]*sd,L[:,1:]+t[:,:1]*w_/hc[:,None]*sd); I.append(i); W.append(w)
-        I,W=np.concatenate(I),np.concatenate(W); out.append(S.cover('strap',I,W,cloth,np.where(np.abs(q)==1,-.0008,.0078-.0018*q**2)[None]*np.ones((len(I),1)),flip=m<0)); z=len(I)//3*3
+        I,W=np.concatenate(I),np.concatenate(W); out.append(S.cover('strap',I,W,cloth,np.where(np.abs(q)==1,-.0008,.0078-.0018*q**2)[None]*np.ones((len(I),1)),flip=m<0)); z=9 if clean else len(I)//3*3
+        if clean: o=out[-1]; o.vertex_groups.new(name='held').add([int(v) for v in range(7*7,30*7)],1.,'REPLACE'); M=o.modifiers.new('held','MASK'); M.vertex_group='held'; M.invert_vertex_group=True
         for j in (1,5): S._sew((mix(color,'#ffffff',.35),.0008,5),I[:z,j].reshape(-1,3,4),W[:z,j].reshape(-1,3,4),np.tile(np.array([.0056,.0078,.0056]),(z//3,1)),1)
     S.finish(); G.last=None
     # the taut piece between shoulder and fist: 40 rows, 8 points round
     n=40; r=np.arange(8)*np.pi/4; i=np.arange(n*8).reshape(n,8); Q=np.stack([i[:-1],np.roll(i[:-1],-1,1),np.roll(i[1:],-1,1),i[1:]],-1).reshape(-1,4); H=[(m,a,o,mesh('strap',np.zeros((n*8,3)),[*Q.tolist(),i[0,::-1].tolist(),i[-1].tolist()],cloth,G.root)) for (m,a),o in zip(SIDES,out)]
+    # between coat and bag: both ends of a strap leave the cloth and run into the back of the bag, wherever it swings
+    B_=[(m,o,k_,mesh('strap',np.zeros((n*8,3)),[*Q.tolist(),i[0,::-1].tolist(),i[-1].tolist()],cloth,G.root)) for (m,a),o in zip(SIDES,out) for k_ in (0,1)]; IN=((.058,.022,.052),(.078,.024,-.034))      # where they are sewn on inside the bag (joint pack): top, bottom
+    def bridge(I):
+        J=np.array(G.j['pack'].matrix_world)
+        for m,o,k_,h in B_:
+            p=np.empty(len(o.data.vertices)*3,np.float32); o.data.vertices.foreach_get('co',p); M=I@np.array(o.matrix_world); p=put(M,p.reshape(-1,7,3)); p=p[::-1] if k_ else p; a_=put(I,put(J,np.array(IN[k_])*[m,1,1])); c=p[:,1:6].mean(1); d=unit(c[0]-c[3]); L=bez(np.array([c[3],c[0],c[0]+d*.012,a_*.55+(c[0]+d*.012)*.45,a_]),n); T=unit(np.gradient(L,axis=0)); s_=unit(p[0,6]-p[0,0]); s_=unit(s_-T*(T@s_)[:,None]); f=np.cross(T,s_); v=L[:,None]+s_[:,None]*(np.cos(r)*wide*.44)[None,:,None]+f[:,None]*(np.sin(r)*.0034)[None,:,None]; h.data.vertices.foreach_set('co',np.asarray(v,np.float32).ravel()); h.data.update()
+    def ring(m,L,w):
+        x=np.linspace(0,1,n); u=np.linspace(0,1,len(L)); w=np.interp(x,np.linspace(0,1,len(w)),w)*wide/2; L=np.stack([np.interp(x,u,L[:,c]) for c in range(3)],1); T=unit(np.gradient(L,axis=0)); f=unit(np.array([[.25*m,-.8,.6]])-T*(T@np.array([.25*m,-.8,.6]))[:,None]); s_=np.cross(T,f); return L[:,None]+s_[:,None]*(np.cos(r)[None,:,None]*w[:,None,None])+f[:,None]*(np.sin(r)[None,:,None]*.0034)
     def taut(*_):
-        bpy.context.view_layer.update(); I=np.array(G.root.matrix_world.inverted())
+        bpy.context.view_layer.update(); I=np.array(G.root.matrix_world.inverted()); bridge(I)
         for m,a,o,h in H:
             g=put(I,np.array(G.j['grip'+a].matrix_world.translation)); p=np.empty(len(o.data.vertices)*3,np.float32); o.data.vertices.foreach_get('co',p); p=p.reshape(-1,7,3); e=put(I,p[[9,12],3]@np.array(o.matrix_world)[:3,:3].T+np.array(o.matrix_world)[:3,3]); near=abs(g[0]*m-.15)<.075 and -.32<g[1]<-.10 and e[0,2]-.24<g[2]<e[0,2]-.03
-            if near: L=bez(np.array([e[0]+[0,-.002,.003],e[1]+[0,-.012,.006],e[1]*.45+g*.55+[m*.004,-.020,.006],g+[0,-.004,.012],g+[0,-.002,-.014],g+[m*.004,-.006,-.050],g+[m*.008,.004,-.092]]),120); x=np.linspace(0,len(L)-1,n); L=np.stack([np.interp(x,np.arange(len(L)),L[:,c]) for c in range(3)],1); w=np.interp(np.linspace(0,1,n),[0,.45,.60,.70,.78,1],[1,1,.55,.55,.8,.8])*wide/2; T=unit(np.gradient(L,axis=0)); f=unit(np.array([[.25*m,-.8,.6]])-T*(T@np.array([.25*m,-.8,.6]))[:,None]); s_=np.cross(T,f); v=L[:,None]+s_[:,None]*(np.cos(r)[None,:,None]*w[:,None,None])+f[:,None]*(np.sin(r)[None,:,None]*.0034)
+            if near and not clean: L=bez(np.array([e[0]+[0,-.002,.003],e[1]+[0,-.012,.006],e[1]*.45+g*.55+[m*.004,-.020,.006],g+[0,-.004,.012],g+[0,-.002,-.014],g+[m*.004,-.006,-.050],g+[m*.008,.004,-.092]]),120); x=np.linspace(0,len(L)-1,n); L=np.stack([np.interp(x,np.arange(len(L)),L[:,c]) for c in range(3)],1)
+            if near and clean: c=put(I@np.array(o.matrix_world),p[[4,6,8,10,12,32],1:6].mean(1)); L=bez(np.array([c[0],c[1]+[0,0,.004],c[2]+[m*.002,-.003,.010],c[3]+[m*.002,-.012,.011],c[4]*.45+g*.55+[m*.004,-.020,.006],g+[0,-.004,.012],g+[0,-.002,-.014],g+[m*.006,.004,-.052],(g+c[5])/2+[m*.014,0,-.046],c[5]]),180); v=ring(m,L,np.interp(np.linspace(0,1,len(L)),[0,.38,.50,.58,.66,1],[1.02,1.02,.55,.55,.85,1.]))
+            elif near: v=ring(m,L,np.interp(np.linspace(0,1,n),[0,.45,.60,.70,.78,1],[1,1,.55,.55,.8,.8]))
             else: v=np.repeat(np.repeat(e[:1]-[0,-.02,.02],n,0)[:,None],8,1)
             h.data.vertices.foreach_set('co',np.asarray(v,np.float32).ravel()); h.data.update()
+            if clean: M=o.modifiers['held']; M.show_render=M.show_viewport=bool(near)
     bpy.app.handlers.render_pre.append(taut); return out
 def fists(G,sides='LR',dz=0.):
     """hands at the straps of the backpack, like a child on the way to school"""
     p,e,f,q=STRAP; [G.hand(a,'hold').sleeve(a,.8).reach(a,((1 if a=='L' else -1)*p[0],p[1],p[2]+dz),elbow=e,fingers=f,palm=q,at='root') for a in sides]; return G
 def nape(G):
     """for pictures from behind: her mother's scarf also lies over the back of her head, down over the collar of the coat (by itself it covers only crown and cheeks, and from behind one sees black hair like a hole). Rides on the neck"""
-    n,m=150,120; v=np.linspace(0,1,n)[:,None]; a=np.radians(np.linspace(-112,112,m))[None]; z=np.interp(v,[0,.14,.30,.48,.62,.74,.84,.93,1],[.302,.290,.248,.170,.100,.045,.006,-.030,-.052]); r=np.interp(v,[0,.14,.30,.48,.62,.74,.84,.93,1],[.012,.075,.128,.151,.148,.143,.146,.153,.154])
+    n,m=150,120; v=np.linspace(0,1,n)[:,None]; a=np.radians(np.linspace(-112,112,m))[None]; z=np.interp(v,[0,.14,.30,.48,.62,.74,.84,.93,1],[.302,.290,.248,.170,.100,.045,.006,-.030,-.052]); r=np.interp(v,[0,.14,.30,.48,.62,.74,.84,.93,1],[.012,.075,.128,.151,.153,.153,.153,.155,.155])
     for _ in range(12): z[1:-1]=(z[:-2]+2*z[1:-1]+z[2:])/4; r[1:-1]=(r[:-2]+2*r[1:-1]+r[2:])/4
-    sag=np.clip((v-.45)/.35,0,1)**2; q=v*26+.5*np.cos(a*1.3)*sag; r=r+.0042*np.abs(np.sin(np.pi*q))+sag*(.0040*np.sin(5*a+9*v)+.0030*np.sin(9*a-14*v+1)); z=z-.030*sag+.062*(1-np.cos(a))*sag; a=a*(1-.18*sag)
+    sag=np.clip((v-.45)/.35,0,1)**2; q=v*26+.5*np.cos(a*1.3)*sag; r=r+.0042*np.abs(np.sin(np.pi*q))+sag*(.0040*np.sin(5*a+9*v)+.0030*np.sin(9*a-14*v+1)); z=z-.030*sag+.062*(1-np.cos(a))*sag; a=a*(1+.10*sag)
     V=np.stack([r*1.02*np.sin(a),.010+r*.98*np.cos(a),np.broadcast_to(z,r.shape)],-1).reshape(-1,3); i=np.arange(n*m).reshape(n,m); Q=np.stack([i[:-1,:-1],i[1:,:-1],i[1:,1:],i[:-1,1:]],-1).reshape(-1,4); U=np.stack(np.broadcast_arrays(a*.15,-v*.42),-1).reshape(-1,2)
     return mesh('nape',V,Q,G.g['scarf']['S'].o.data.materials[0],G.j['neck'],uv=U)
 def tuck(G):
@@ -61,9 +73,9 @@ def wave(F,k=1.):
     return show
 class Her(Shot):
     """common stage: the little tent, the girl on the saucer in coat, scarf and backpack; the torch on the floor lights her from low on her right side. From `proof` on warm light falls in from the open blankets before her"""
-    grade=dict(exposure=.90,bloom=.14); cut=dict(vignette=.32); UPTO=(.03,.0,.84); POSE='together'; WARM=0.; TURN=0.; LASH=(.9,-.85)      # LASH: brow and mood of the closed eyes
+    grade=dict(exposure=.90,bloom=.14); cut=dict(vignette=.32); UPTO=(.03,.0,.84); POSE='together'; WARM=0.; TURN=0.; LASH=(.9,-.85); CLEAN=True      # CLEAN: see straps(); LASH: brow and mood of the closed eyes
     def build(s):
-        s.W=T=Tent(slit=(.75,.50) if s.WARM else (0.,0.)); T.warm(s.WARM); T.C.hide('front'); s.G=G=her(s.POSE,(0,0,SAUCER),rot=(0,0,s.TURN),pack=True); straps(G,color='#3f9fe6' if s.WARM else '#7fc4ea'); bpy.context.view_layer.update(); tuck(G); s.lash=lashes(G,*s.LASH); s.ready(G); G.settle(); s.p=G.state(); T.lay(T.REST[0],s.UPTO); bpy.context.view_layer.update(); s.h=G.head.root.matrix_world.translation.copy(); s.n0=math.degrees(G.j['neck'].rotation_euler[0]); s.lights()
+        s.W=T=Tent(slit=(.75,.50) if s.WARM else (0.,0.)); T.warm(s.WARM); T.C.hide('front'); s.G=G=her(s.POSE,(0,0,SAUCER),rot=(0,0,s.TURN),pack=True); straps(G,color='#3f9fe6' if s.WARM else '#7fc4ea',clean=s.CLEAN); bpy.context.view_layer.update(); tuck(G); s.lash=lashes(G,*s.LASH); s.ready(G); G.settle(); s.p=G.state(); T.lay(T.REST[0],s.UPTO); bpy.context.view_layer.update(); s.h=G.head.root.matrix_world.translation.copy(); s.n0=math.degrees(G.j['neck'].rotation_euler[0]); s.lights()
     def ready(s,G): fists(G)
     def lights(s):
         h=tuple(s.eyes()); s.l=hidden(lamp('SPOT',(-.36,-.75,.46),h,15.,'#eaf0ff',.10,36,.9),lamp('AREA',(.75,.35,1.15),(0,-.02,.85),4.2,'#8fa8ff',.25)); s.W.fill(1.1)
@@ -113,9 +125,9 @@ class object(Her):
     def lights(s): pass
     def act(s,t):
         G,F=s.G,s.F; on_=t>=s.M['click']-.01; F.show(on_); s.open_(on_); s.sun.hide_render=s.hot.hide_render=s.room.hide_render=not on_
-        j=k(t,(0,0.),(.62,0.),(.67,1.,'hold'),(.75,1.),(.83,.55),(.92,.55),(1.0,.35),(1.17,.35),(1.33,.2)); w=k(t,(0,0.),(2.40,0.),(2.42,.45,'hold'),(2.50,1.,'hold')) if t<2.5 else 1.      # the start: up in one pose, down slowly. The head: two poses
+        j=k(t,(0,0.),(.62,0.),(.67,1.,'hold'),(.75,1.),(.83,.55),(.92,.55),(1.0,.35),(1.17,.35),(1.33,.2)); i=int(t*12+.01)-29; w,c=(0.,0.) if i<0 else ((.38,0.),(.80,.55),(1.05,1.06))[i] if i<3 else (1.,1.)      # the start: up in one pose, down slowly. The turn: the head begins, the shoulders follow, she stands (and settles by a hair)
         G.set(s.p); G.root.location=s.AT[:2]+(s.AT[2]+(.012 if .66<t<.74 else 0.),); G.shift(armL=(.004*j,0,.024*j),armR=(-.004*j,0,.024*j),padL=(0,0,.020*j),padR=(0,0,.020*j)); G.j['pack'].location=G.j['pack'].location+Vector((0,0,(0,.030,.012)[1 if .66<t<.74 else 2 if .74<t<.83 else 0]))
-        G.pose(neck=(15-18*max(w,.3*(j>0)),0,-10+73*w),chest=(0,0,14*w),spine=(0,0,6*w)); s.talk(None,t,tear=1.,lids=(.12,.12),brow=(.4,.5),gaze=(-.25*w,.35*w-.3*(1-w))); s.cam.look((.60,2.2,1.20),(-.115,-.35,1.02),24.6,3.2,(-.30,-.15,1.))
+        G.pose(neck=(15-18*max(w,.3*(j>0))-6*w,0,-10+64*w),chest=(0,0,10*c),spine=(0,0,4*c)); s.talk(None,t,tear=1.,lids=(.12,.12),brow=(.4,.5),gaze=(-.25*w,.35*w-.3*(1-w))); s.cam.look((.60,2.2,1.20),(-.115,-.35,1.02),24.6,3.2,(-.30,-.15,1.))
 class proof(Her):
     """she is the judge again: wipes her nose with the sleeve that is too long, then strict"""
     WARM=.55; grade=dict(exposure=.25,bloom=.14)
@@ -133,7 +145,7 @@ class andme(Her):
         u=k(t,(0,0.),(.67,0.),(1.0,1.,'io')); v=k(t,(0,0.),(1.67,0.),(1.92,1.,'io')); b=1. if .74<t<.84 or 2.57<t<2.68 else 0.; s.nod(15-15*u+2*v,-6*(1-u)+7*u-12*v); s.talk('g9',t,gaze=(on(.15*(1-u)+.35*u*(1-v)-.35*v,10),on(-.85*(1-u)+.30*u,10)),lids=(max(b,.22-.14*u),)*2,brow=(on(.15+.35*u,6),on(.45+.25*u,6)),mood=on(-.15-.25*v,8),tear=on(.10+.12*v,20)); e=s.eyes(); s.cam.look((.10,-.98,e.z+.05),(0,0,e.z-.045),24,2.2,tuple(e)); s.G.head.eyelight((.10,-.98,e.z+.05))
 class tang(Her):
     """she wants to stay a judge. Chin, one tear, a hammer made of breath: she says it with her whole mouth, and her head strikes once. Then the mouth lets go together with the lids; the torch clicks off: only the cold edge from below goes out, the warm light stays half a second on her closed eyes. The court is switched off, not the home"""
-    WARM=.55; LASH=(.42,.30); lights=lambda s:(proof.lights(s),edge(s)); wipe=lambda s:None; grade=dict(exposure=.12,bloom=.18)
+    WARM=.55; LASH=(.42,.30); CLEAN=False; lights=lambda s:(proof.lights(s),edge(s)); wipe=lambda s:None; grade=dict(exposure=.12,bloom=.18)
     def act(s,t):
         e=s.eyes(); off=t>=s.M['black']-.01; click=t>=s.M['click']-.01
         if off and not hasattr(s,'_lit'): s._lit=[(o,o.hide_render) for o in bpy.data.objects if o.type=='LIGHT']

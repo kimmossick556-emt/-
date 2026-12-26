@@ -212,7 +212,8 @@ class Girl(Puppet):
         V=np.array([np.stack([x+ox,-h,z+oz],1) for x,h,z in X]); m=len(V); i=(np.arange(m-1)[:,None]*NL+np.arange(NL-1)[None]).ravel(); return V.reshape(-1,3),(np.stack([i,i+NL,i+NL+1,i+1],1) if not low else np.stack([i,i+1,i+NL+1,i+NL],1))
     def _lidcol(s,e,V,blush,low): P=V@e['M'].T+e['c']; t=np.clip(np.arange(len(V))//NL/16.,0,1); return blendc(s._tone(P,blush),np.array(lin('#b5695f')),(.10+.18*blush+.16*low)*t)
     def _lash(s,e,close,slant=0.,flat=EF,off=(0.,0.)):
-        mu=np.radians(np.linspace(-72,72,24)); E=np.radians(s._edge(mu,close,slant,e['sx'],False))-.055; r=ER+.0024; return thread(None,np.stack([r*np.sin(mu)+off[0],-r*np.cos(mu)*np.cos(E)*(flat+.02),r*np.cos(mu)*np.sin(E)+off[1]],1),.00074,None,ply=2,seg=5,n=40)
+        w=float(step(.90,.99,close)); mu=np.radians(np.linspace(-72,72,24)*(1-.08*w)); E=np.radians(s._edge(mu,close,slant,e['sx'],False))-.055*(1-w); r=ER+.0024+.0016*w; k=np.cos(mu)*np.cos(E); y=r*k*(flat+.02)      # w: the eye is shut; the lashes no longer sink into the felt, they lie on it as one clear dark line
+        return thread(None,np.stack([r*np.sin(mu)+off[0],-y-w*((ER*EF-.0058+.0040)*k+.0006-y),r*np.cos(mu)*np.sin(E)+off[1]],1),.00074+.00056*w,None,ply=2,seg=5,n=40)
     def _brow(s,sx,up,ang):
         t=np.linspace(-1,1,15); x=t*.0135; z=.0026*(1-t*t)*(1+.35*up)-.0004*t; a=math.radians(-20*ang-3); X,Z=x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a); h=.0010-.0024*np.abs(t)**8; return thread(None,s._on(sx*(EX+.0015+X),EZ+.0285+.0070*up+Z,h),.00132,None,ply=2,seg=6,n=52)
     # ---- tears
@@ -320,7 +321,7 @@ class Girl(Puppet):
         for i,f in enumerate(s.fuzz): f.move(V,N,np.clip(sum(e['way'][i][0]*(e['way'][i][1]<run(t)) for t,e in zip(tr,s.eye.values())),0,1)); f.paint(col)      # the down lies flat where the tear has run
         br=brow if hasattr(brow[0],'__len__') else (brow,brow); gx,gz=gaze
         for i,k in enumerate('LR'):
-            e=s.eye[k]; up,an=br[i]; c=min(1,lids[i]); c+=(-.10*max(0,gz)+.16*max(0,-gz))*(1-c); sl=.55*an+.25*max(0,-mood); lo=.35*max(0,c)+.45*max(0,mood)+.35*max(0,-mood); sink=.0058*np.clip(c,0,1)**1.5; flat=(ER*EF-sink+.0005)/(ER+.0006); off=(gx*.0020,gz*.0017); s.shift(**{'bead'+k:(gx*.0028,sink,gz*.0024)})
+            e=s.eye[k]; up,an=br[i]; c=min(1,lids[i]); c+=(-.10*max(0,gz)+.16*max(0,-gz))*(1-c); sl=.55*an+.25*max(0,-mood); lo=.35*max(0,c)+.45*max(0,mood)+.35*max(0,-mood); sink=.0058*np.clip(c,0,1)**1.5; flat=(ER*EF-sink+.0005)/(ER+.0006); off=(gx*.0020,gz*.0017); s.shift(**{'bead'+k:(gx*.0028,sink,gz*.0024)}); s.p['shade'+k].location.y=.0020+.0045*float(step(.90,.99,c))      # shut: the body that throws the shadow of the bead stays below the lid, too
             for key,a in (('lid',(c,sl)),('low',(lo,0.))): o,T,f=e[key]; low=key=='low'; v,_=s._lid(e,*a,flat=flat,off=off,low=low); move(o,v); C=s._lidcol(e,v,blush+1.1*tr[i],low); paint(o,C); f.move(v,normals(v,T)); f.paint(C)
             for o,v,t0 in zip((e['rim'],e['drop'],e['trail']),s._tear(e,tr[i],lo,flat,off),(.02,.19,.635)): move(o,v); o.hide_render=bool(tr[i]<t0)
             move(e['lash'],s._lash(e,c,sl,flat,off)[0]); move(e['brow'],s._brow(e['sx'],up,an)[0])

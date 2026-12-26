@@ -28,6 +28,9 @@ def throat(F,rows=30,n=30):
         X=b.carried(M).reshape(rows,n,3); C=c.x[I]; C=C[:,i0%N]*(1-f)+C[:,(i0+1)%N]*f; q=unit(C.mean((0,1))-C); T=C[3]+q[3]*THROAT[1]; A=X[up]; d=unit(X[up]-X[up-3]); u=np.linspace(0,1,15)[1:,None,None]; H=A+d*np.clip(((T-A)*d).sum(1,keepdims=True)*THROAT[0],.004,.06)
         L=(1-u)**2*A+2*u*(1-u)*H+u**2*T; v=np.linspace(0,1,rows-up-1-14+1)[1:,None,None]; E=C[0]+(C[0]-C[3])*.5+q[0]*.018; X[up+1:]=np.concatenate([L,T+(E-T)*v]); b.x=X.reshape(-1,3); b.fine(); b.redress()
     b.follow=follow; F._key=None; return F
+def tidy(F):
+    """the two ends of the drawstring of his trousers stay inside: when he kneels they hung between his thighs like loose threads"""
+    [setattr(o,'hide_render',True) for o in F.root.children_recursive if 'string' in o.name]
 class Home(Shot):
     """common stage: the little tent with open blankets, warm light from the living room, father and mother facing the girl (+Y); the camera stands where she (or her empty judge's seat) is"""
     grade=dict(exposure=.35,bloom=.16); cut=dict(vignette=.3); SLIT=(.75,.50); mum=True; k_room=1.; LAMP=(.0,-1.95,0.)
@@ -48,7 +51,7 @@ class enter(Home):
     grade=dict(exposure=.45,bloom=.18); k_room=1.2; LAMP=(-.60,-1.75,0.); HER=(.0,1.05,.70); HER2=(.0,1.20,.80); PLACE=(.255,-.03); KNEEL=(.215,-.12); IN=(.035,-.52); HEAD=-3.
     cut=dict(vignette=.3,dust=.5,labels=[dict(name='e4',t0=.50,t1=1.75,x=.20,y=.12,w=.22,rot=-4),dict(name='seat2',t0=4.35,t1=5.9,x=.32,y=.46,w=.47,rot=-1.5)])
     def build(s):
-        import props; super().build(); T=s.W; F,M=s.F,s.D; T.lay(*T.REST,k=.4); T.stool.scale=(1,1,1); T.saucer.location=(0,0,-9); T.C.hide('crate',solid=True); s.block=Vector((*s.PLACE,0))
+        import props; super().build(); T=s.W; F,M=s.F,s.D; T.lay(*T.REST,k=.4); T.stool.scale=(1,1,1); T.saucer.location=(0,0,-9); T.C.hide('crate',solid=True); s.block=Vector((*s.PLACE,0)); tidy(F)
         s.B=b=bear(loc=(-.185,.10,0),rot=(0,0,-10),**FUR); b.pose(**SUNK)
         M.root.location=(-.20,-1.24,0); M.root.rotation_euler=(0,0,math.pi-.25)
         s.back=hidden(lamp('AREA',(-.22,-2.55,1.50),(0,-.5,.25),120.,'#ffb869',.16)); s.key=hidden(lamp('AREA',(.52,.80,.85),(.05,-.35,.40),7.,'#ffe3c4',.45)); s.km=hidden(lamp('SPOT',(.10,.30,1.15),(-.235,-1.24,.84),26.,'#ffdcb0',.05,13,.7))
@@ -62,7 +65,7 @@ class enter(Home):
         if r>0: C=F.now(); F.kneel(sit=k(t,(3.25,.0),(3.62,1.06,'out'),(3.75,1.)),lean=k(t,(3.25,34.),(3.62,14.),(3.8,17.))); F.pose(**pose_mix(C,F.now(),r)); [F.hand(q_,'floor' if t>3.5 else 'relaxed') for q_ in 'LR']
         # the block: he takes it from above, lifts it so that everybody sees it, and puts it aside
         b=k(t,(0,0.),(3.04,0.),(3.33,1.,'io')); T.stool.location=s.block+Vector((.115*b,.02*b,.075*math.sin(math.pi*b))); q=k(t,(2.83,0.),(3.0,1.,'io'),(3.36,1.),(3.5,0.))
-        if q>0: P=F.fk()['handR'][:3,3]; to=Vector(F.here(T.stool.location+Vector((0,-.045,.135)))); F.reach('R',tuple(Vector(P).lerp(to,q)),kind='relaxed'); F.aim('handR',sdf.euler_matrix((22,0,0)))
+        if q>0: P=Vector(F.fk()['handR'][:3,3]); F.grasp('R',F.here(T.stool.location+Vector((.004,.012,.094))),fingers=(0,-1,-.62),thumb=(1,0,0),kind='relaxed'); m=F.fk()['handR']; F.reach('R',tuple(P.lerp(Vector(m[:3,3]),q)+Vector((0,0,.06*math.sin(math.pi*q)))),kind='relaxed'); F.aim('handR',m[:3,:3])      # palm on top, the fingers over the front edge
         up=s.HER; low=tuple(T.stool.location+Vector((0,0,.05))); look=k(t,(0,(.05,-.50,.0)),(.67,(.05,-.50,.0)),(.92,up,'over'),(2.58,up),(2.72,(-.25,.15,.20)),(2.80,(-.25,.15,.20)),(2.92,low),(3.36,low),(3.62,s.HER2),(4.45,s.HER2),(4.58,(.17,.62,.62)),(4.92,(.17,.62,.62)),(5.06,s.HER2)); F.look(F.here(look),roll=k(t,(0,0.),(.83,0.),(1.0,6.),(2.58,6.),(2.72,0.)))
         dn=1. if 4.49<t<4.99 else 0.; shut=1. if .57<t<.90 or .99<t<1.10 or 2.41<t<2.51 or 3.40<t<3.52 or 5.06<t<5.18 else 0.; s.talk(F,'f2',t,lids=(shut,)*2,brow=(k(t,(0,0.),(.95,.0),(1.0,.7,'out'),(2.0,.4),(2.25,.4),(2.33,.9,'out'),(2.7,.2),(3.6,.3)),k(t,(0,.1),(3.4,.1),(3.7,.5))),gaze=(0.,-.85*dn)); F.head.glasses(k(t,(0,13.),(3.4,13.),(3.62,9.)),k(t,(0,.55),(3.4,.55),(3.62,.75)))
         M.root.location.x=-.62+.385*k(t,(3.3,0.),(3.58,0.),(3.83,1.)); M.kneel(sit=.80); M.look(M.here((-.05,.9,.80)),roll=-7); M.head.face('M',brow=(.2,.4),lids=(-.22,-.22)); M.show(t>3.3)

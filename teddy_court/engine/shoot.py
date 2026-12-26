@@ -10,7 +10,7 @@
    python shoot.py SHOT lo                  the whole shot, 234x416 (animatic); then look at it with post.py lo strip
    python shoot.py SHOT hi [part/parts]     the film, 1080x1920. Uses the lo pictures to find out which part of the picture moves: only that part is photographed again
    Shots live in the modules scenes_*.py."""
-import os,sys,json,hashlib,glob,importlib,time,functools,zlib
+import os,sys,json,hashlib,glob,importlib,time,functools,zlib,contextlib
 from felt import *; import develop as D, timeline
 FPS=12; OUT=CACHE+'/shots'; START,END=timeline.starts(); DUR={n:d for n,d,_ in timeline.TL}; CUE={n:dict(c) for n,_,c in timeline.TL}; LINES=json.load(open(ROOT+'/audio/voice/lines.json'))
 DEV=dict(exposure=0.,bloom=.10,look='AgX - Medium High Contrast',warm=0.,sat=1.,only=None)
@@ -133,9 +133,53 @@ def find(name):
     raise SystemExit('no shot '+name)
 def setup(name,w,h,half,threads):
     C=find(name); s=C(); half=half or s.half; scene(w,h,half,bounces=s.bounces,threads=threads); raw_setup(half); bpy.context.scene.cycles.use_light_tree=s.tree; s.cam=Cam(); t0=time.time(); s.build(); print(f'{name}: stage up in {time.time()-t0:.1f} s',flush=True); return s
-def photo(tmp,seed=7,box=None):
+def photo(tmp,seed=7,box=None,key=None):
+    """two independent halves of a picture (files). key: this lamp gets an exposure of its own, all other light a second one (each with half the samples); each half is then a pair of files that belong added together (see `choose`)"""
     from look import slot
-    with slot(): return raw(tmp,seed,box)
+    with slot():
+        if key is None or key not in lamps(): return raw(tmp,seed,box)
+        c=bpy.context.scene.cycles; n=c.samples; rest=[o for o in lamps() if o is not key]; out=[]; border(box)
+        try:
+            for h in (0,1):
+                ready(); c.samples=max(1,n//2)
+                with only([key],glow=False): a=shot(f'{tmp}_{h}.exr',seed*2+h)
+                c.samples=n-n//2
+                with only(rest): b=shot(f'{tmp}_{h}r.exr',seed*2+h+500)
+                out.append((a,b))
+        finally: c.samples=n
+        return out
+# The renderer draws by lot which lamp a ray asks. Where one strong torch meets many weak lamps this lottery makes most of the grain: black and white pepper on a lit face. Photographed apart and added, the same number of rays is two to three times calmer
+def border(box=None):
+    r=bpy.context.scene.render; r.use_border=r.use_crop_to_border=box is not None
+    if box is not None: r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=box
+def shot(p,seed): s=bpy.context.scene; s.cycles.seed=seed; s.render.filepath=p; bpy.ops.render.render(write_still=True); return p
+def lamps(): return [o for o in bpy.context.scene.objects if o.type=='LIGHT' and not o.hide_render and o.data.energy>0]
+@contextlib.contextmanager
+def only(L,glow=True):
+    """only the lamps L shine. glow=False: the world and all that glows by itself stay dark. Clothes and ears, which move a little before every exposure, stand still"""
+    off=[o for o in lamps() if o not in L]; E=[] if glow else [n for m in bpy.data.materials if m.node_tree for n in m.node_tree.nodes if n.type=='EMISSION' and not n.mute]; w=bpy.context.scene.world.node_tree.nodes['Background'].inputs[1]; v=w.default_value; P=bpy.app.handlers.render_pre; H=list(P)
+    for o in off: o.hide_render=True
+    for n in E: n.mute=True
+    if not glow: w.default_value=0.
+    for h in H: P.remove(h)
+    try: yield
+    finally:
+        for o in off: o.hide_render=False
+        for n in E: n.mute=False
+        w.default_value=v
+        for h in H: P.append(h)
+def choose(tmp,least=1.25):
+    """does it pay to photograph a lamp apart? Measured on small pictures of the present pose: the difference between two exposures with all lamps against the same with one lamp alone plus the rest, at the same price. Returns the lamp or None"""
+    sc=bpy.context.scene; c=sc.cycles; n=c.samples; pc=sc.render.resolution_percentage; L=lamps(); border(None); t0=time.time()
+    if len(L)<2: return None
+    def pair(k,L_,glow,m=2):
+        c.samples=k
+        with only(L_,glow): return [D.load(shot(f'{tmp}_c{i}.exr',900+i))['rgb'] for i in range(m)]
+    try:
+        sc.render.resolution_percentage=25; A=pair(n,L,True); w=1/(2*np.sqrt(np.maximum(cv2.GaussianBlur((A[0]+A[1])/2,(0,0),2.),0))+.05); v=lambda P:float(np.minimum(((P[0]-P[1])*w)**2/2,9).mean()); all_=v(A)
+        big=sorted(L,key=lambda o:-float((pair(1,[o],False,1)[0]*w).mean()))[:2]; T=[(v(pair(max(1,n//2),[o],False))+v(pair(n-n//2,[q for q in L if q is not o],True)),o) for o in big]; best,o=min(T,key=lambda q:q[0])
+    finally: c.samples=n; sc.render.resolution_percentage=pc
+    pays=all_>least*best; print(f'   {len(L)} lamps, grain {all_:.4f} together, {best:.4f} with {o.name} apart: '+('apart' if pays else 'together')+f' ({time.time()-t0:.0f} s)',flush=True); return o if pays else None
 def save(p,im,q=96): t=p[:-4]+f'.{os.getpid()}.jpg'; cv2.imwrite(t,im,[cv2.IMWRITE_JPEG_QUALITY,q]); os.replace(t,p)
 def sheet(name,ts=None,w=360,h=640,half=3,cols=6,out=None):
     s=setup(name,w,h,half,2); ts=ts or [s.T*(i+.5)/6 for i in range(6)]; P=[]; tmp=f'{CACHE}/sh{os.getpid()}'; t0=time.time()
@@ -212,6 +256,11 @@ def hi(name,part='0/1',W=1080,H=1920):
     if old.get('poses')==Q: plan=[(q,p,b) for q,p,b in old['plan']]      # a shot that was interrupted goes on with the plan it was begun with
     else: json.dump(dict(poses=Q,plan=plan),open(f,'w'))
     how={q:(p,b) for q,p,b in plan}; t0=time.time(); done=0; parts=0.; odd=[]
+    apart={}
+    def key():
+        q=tuple(sorted(o.name for o in lamps()))
+        if q not in apart: apart[q]=(choose(tmp) or 0) if len(apart)<5 else next((o for o in apart.values() if o and o.name in q),0)
+        return apart[q] or None
     ok=lambda q:os.path.exists(f'{d}/{q}.jpg') or os.path.exists(f'{d}/{q}.npy')
     for i,want in enumerate(K):
         s.act(i/FPS); new=when[want]==i
@@ -221,7 +270,7 @@ def hi(name,part='0/1',W=1080,H=1920):
         if Q.index(want)%N!=I or ok(want) or same:
             if same and not ok(want): np.save(f'{d}/{want}.npy',np.zeros((0,0,3),np.float16))
             ready(); ready(); continue      # what the two exposures would have done to the clothes
-        x=photo(tmp,box=b if p is not None else None); np.save(f'{tmp}.npy',np.clip(D.clean(D.load(x[0]),D.load(x[1])),0,6e4).astype(np.float16)); os.replace(f'{tmp}.npy',f'{d}/{want}.npy'); done+=1; parts+=1 if p is None else (b[1]-b[0])*(b[3]-b[2])
+        x=photo(tmp,box=b if p is not None else None,key=key()); np.save(f'{tmp}.npy',np.clip(D.clean(D.load(x[0]),D.load(x[1])),0,6e4).astype(np.float16)); os.replace(f'{tmp}.npy',f'{d}/{want}.npy'); done+=1; parts+=1 if p is None else (b[1]-b[0])*(b[3]-b[2])
         if done%10==0: print(f'{name} {part}: {done} pictures, {(time.time()-t0)/done:.1f} s each',flush=True)
     [os.remove(q) for q in glob.glob(tmp+'*')]
     if all(ok(q) for q in Q):

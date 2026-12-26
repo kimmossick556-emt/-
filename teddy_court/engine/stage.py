@@ -49,6 +49,19 @@ class Night:
         C=s.C; C._aimed=(tuple(hand or s.hand),tuple(at or (0,.015*s.small,.17*s.small)),r or .205*s.small); C._t=None; C.air=(air,haze); C._spot(*C._aimed); a,b=Vector(C._aimed[0]),Vector(C._aimed[1]); q=C._aimed[2]; L=(b-a).length; d=L-min(free,L*.3)
         for n,f,e in(('spot',1.,59.),('spill',3.1,1.5)): o=C.L[n][0]; o.location=b+(a-b)*(d/L); o.data.spot_size=2*math.atan(q*f/d); C.L[n][1]=e*d*d
         C.w['noir']=k; C._update(); return s
+    def ears(s,wide=1.9,soft=.55):
+        """the ears of the accused have their own lamp: same hand, colour and strength as the beam, but wide and soft, and it touches nothing else, while the beam no longer touches them. So they never leave the light when he looks up or jumps. Call it after beam()"""
+        m=s.C.L['spot'][0]; L=m.data; E=[o for q in 'LR' for o in s.bear.j['ear'+q].children_recursive if o.type!='EMPTY']; o=lamp('SPOT',tuple(m.location),(0,0,0),L.energy,WHITE,L.shadow_soft_size,1.,soft); o.rotation_euler=m.rotation_euler; o.data.color=L.color; o.data.spot_size=2*math.atan(math.tan(L.spot_size/2)*wide); o.visible_camera=False; s.earlamp=o
+        c=bpy.data.collections.new('ears'); [c.objects.link(q) for q in E]; o.light_linking.receiver_collection=c; n=bpy.data.collections.new('not the ears')
+        for q in E: n.objects.link(q); n.collection_objects[-1].light_linking.link_state='EXCLUDE'
+        m.light_linking.receiver_collection=n; return s
+    def feet(s,up=0.):
+        """puts the accused down so that both soles touch the saucer: lowers him until the lowest wool of his feet is pressed .0015 into the plate. Call it after pose(); up: height of a jump; returns the height of his root"""
+        B=s.bear; r=B.root; bpy.context.view_layer.update(); I=s.saucer.matrix_world.inverted(); q=[]
+        for k in 'LR':
+            for o in B.j['leg'+k].children_recursive:
+                if o.type=='MESH': M=np.array(I@o.matrix_world); V=np.empty(len(o.data.vertices)*3,np.float32); o.data.vertices.foreach_get('co',V); V=V.reshape(-1,3)@M[:3,:3].T+M[:3,3]; q.append((V[:,2]-np.interp(np.hypot(V[:,0],V[:,1]),(0,.078,.098,.118,.149),(.0135,.0140,.0145,.0165,.0240))).min())
+        r.location.z+=up-min(q)-.0015; return r.location.z
     def hold(s,G,**k):
         """the beam starts in the torch that the judge G holds"""
         a,d=G.torch.lens(); return s.beam(hand=tuple(a+d*.035),**k)

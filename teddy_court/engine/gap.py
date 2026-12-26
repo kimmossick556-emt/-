@@ -1,6 +1,6 @@
 """gap.py - the heart of the film: a dark children's room, the door ajar, and in the bright strip the huge shadows of two parents who quarrel. Below them, on the floor, the bear.
     G=gap()                     builds room, lamps, bear, sock. The bear sits at (0,0,0) in the strip and faces the camera (-Y); door leaf and post stand at y=-.75; the wall with the shadows at y=1.90
-    G.quarrel(t)                t in seconds of the shot `gap`: 0 .. 1.75 they quarrel, 1.75 she throws the sock down, 2.35 it lands on the bear's head
+    G.quarrel(t)                t in seconds of the shot `gap`: 0 .. 1.5 they quarrel, 1.58 the sock flies out of their hands and both freeze, 2.33 it lands on the bear's head, only then their arms and heads sink
     G.again(t)                  the same quarrel, but her hands are empty and the sock is already on the bear's head
     G.apart()                   the second state: back to back, far apart, motionless; the bear between them with the sock on his head
     G.camera(cam)               the picture: low, from the place where the child hides
@@ -73,14 +73,18 @@ class Shade:
 class Shine:
     """the sock on the wall: the one coloured thing in the quarrel. put(cuff, turn in degrees, stretch) in wall coordinates; None: gone"""
     U=.455
-    def __init__(s): s.o=None
+    def __init__(s,cut=None): s.o=None; s.cut=cut or _sock2()
     def put(s,at=None,rot=0.,long=1.,face=-1):
         if at is None: 
             if s.o: s.o.hide_render=True
             return
-        P=_ring(af.translate(af.rotate(af.scale(_sock2(),face*s.U/long**.5,s.U*long,origin=(0,0)),rot,origin=(0,0)),*at),90); V=np.stack([P[:,0],np.full(90,WALL-.004),P[:,1]],1).astype(np.float32)
+        P=_ring(af.translate(af.rotate(af.scale(s.cut,face*s.U/long**.5,s.U*long,origin=(0,0)),rot,origin=(0,0)),*at),90); V=np.stack([P[:,0],np.full(90,WALL-.004),P[:,1]],1).astype(np.float32)
         if s.o is None: s.o=mesh('shine',V,[tuple(range(90))],mat('wool','#e8a913',scale=9.,bump=.6,tone=.35),smooth=False); s.o.visible_shadow=False
         d=s.o.data; d.vertices.foreach_set('co',V.ravel()); d.update(); s.o.hide_render=False
+NEAR=2.055      # the wall is this many times as far from the camera as the bear: as large as life there, this much larger here
+def _print(Z):
+    """outline of the real sock (its rough grid Z, lying flat), as the pattern for the flat one on the wall: cuff at the origin, hanging toward -y, toe +x"""
+    A=Z[...,:2]; n,m=A.shape[:2]; g=shapely.union_all([Polygon([A[i,j],A[(i+1)%n,j],A[(i+1)%n,j+1],A[i,j+1]]).buffer(2e-4) for i in range(n) for j in range(m-1)]).buffer(.004).buffer(-.003); c=A[:,1].mean(0); return af.scale(af.translate(Polygon(g.exterior),-c[0],-c[1]),NEAR/Shine.U,NEAR/Shine.U,origin=(0,0))
 def _wallpaper(w=3.4,h=3.3,cell=.0105):
     n,m=int(w/cell),int(h/cell); x=np.linspace(-w/2,w/2,n); z=np.linspace(0,h,m); X,Z=np.meshgrid(x,z,indexing='ij'); P=np.zeros_like(X); a,b=.150,.170
     for ox,oz in((0,0),(a/2,b/2)):      # small sprigs, staggered
@@ -89,6 +93,7 @@ def _wallpaper(w=3.4,h=3.3,cell=.0105):
     from court import grid
     return mesh('wall',np.stack([X,np.full_like(X,WALL),Z],-1).reshape(-1,3),grid(n,m),mat('cloth','#dcd5c8',scale=5.,bump=.12,tone=.10,color2='#b9afa3'),attrs=dict(paint=P.ravel()*.75))
 class Gap: pass
+SITS=dict(legL=(1,0,10),legR=(1,0,-8),armL=(2,-20,0),armR=(4,19,0),foreL=(-10,4,0),foreR=(-8,-4,0))      # how the bear sits on a floor: legs forward and a little apart, the soles toward us, the arms hang beside him
 def _plank(name,a,b,material,e=.005,parent=None):
     """box with small bevels"""
     from scipy.spatial import ConvexHull
@@ -116,10 +121,12 @@ def gap(at=(0,0,0),fluffy=1.):
     _boards('floor',-1.7,1.7,-.80,WALL,'#b9ab9c',seed=1); _boards('floor2',-1.4,1.4,-2.6,-.80,'#6e6761',seed=2); mesh('ground',[(-2,-3,-.02),(2,-3,-.02),(2,2,-.02),(-2,2,-.02)],[(0,1,2,3)],mat('wood','#2a2019'))
     dark=mat('wood','#575350',scale=.6,bump=.08,tone=.3); box=lambda n,x0,x1,y0,y1,z0,z1,m:_plank(n,(x0,y0,z0),(x1,y1,z1),m)
     G.leaf=box('leaf',-GAPW-.80,-GAPW,-.80,-.76,.006,2.35,dark); G.post=box('post',GAPW,GAPW+.085,-.83,-.70,0,2.5,dark); box('wall_dark',GAPW+.085,GAPW+1.2,-.80,-.74,0,2.6,mat('cloth','#39404f',scale=4.,bump=.1)); box('wall_dark2',-GAPW-1.8,-GAPW-.79,-.80,-.74,0,2.6,mat('cloth','#39404f',scale=4.,bump=.1)); mesh('sill',[(-GAPW,-.83,.001),(GAPW,-.83,.001),(GAPW,-.72,.001),(-GAPW,-.72,.001)],[(0,1,2,3)],dark)
-    black=mat('cloth','#000000',bump=0.,sheen=0.,key='shade'); G.he=Shade('he',2.42,.62,black); G.she=Shade('she',2.26,.74,black); G.shine=Shine()
+    black=mat('cloth','#000000',bump=0.,sheen=0.,key='shade'); G.he=Shade('he',2.42,.62,black); G.she=Shade('she',2.26,.74,black); 
     G.lamp=lamp('SPOT',LAMP,(.10,WALL,1.15),205,'#e9eef2',.019,92,.55); G.key=lamp('SPOT',(-.66,-.60,.92),(0,.0,.30),58,'#eef2f6',.05,56,.5); G.floor=lamp('SPOT',(.22,1.45,2.35),(0,-1.0,0),190,'#e9eef2',.05,46,.4); G.night=lamp('AREA',(.5,-2.4,1.9),(0,-.8,.6),2.2,'#6f8ad8',1.2); [setattr(l,'visible_camera',False) for l in(G.lamp,G.key,G.floor,G.night)]
-    G.B=B=bear(rot=(0,0,0),color='#a99684',light='#e0dbd1'); B.pose(armL=(0,-12,0),armR=(0,12,0)); G.hat=sock('hat',parent=B.j['head']); G.fly=sock('flat'); G.fly.root.rotation_mode='XYZ'; G.on=None
-    sit=dict(legL=(-84,10,0),legR=(-84,-10,0),armL=(-14,-8,0),armR=(-14,8,0)); B.pose(**{k_:v for k_,v in sit.items() if k_ in B.j}); bpy.context.view_layer.update()
+    G.B=B=bear(rot=(0,0,0),color='#a99684',light='#e0dbd1'); B.pose(armL=(0,-12,0),armR=(0,12,0)); G.hat=sock('hat',parent=B.j['head']); G.fly=sock('flat'); G.shine=Shine(_print(G.fly.Z)); G.on=None; q=G.fly.Z.reshape(-1,3); G.mid=Vector((q.min(0)+q.max(0))/2)
+    c=bpy.data.collections.new('flying'); [c.objects.link(o) for o in G.fly.root.children_recursive]; G.own=lamp('AREA',(-.7,1.,2.),(0,1.9,1.5),9.5,'#fff3dc',.35); G.own.visible_camera=False; G.own.hide_render=True; G.own.light_linking.receiver_collection=G.own.light_linking.blocker_collection=c      # the flying sock has a lamp of its own that goes with it: it keeps the yellow it had on the wall
+    c=bpy.data.collections.new('not_flying'); [c.objects.link(o) for o in G.fly.root.children_recursive]; [setattr(q.light_linking,'link_state','EXCLUDE') for q in c.collection_objects]; [setattr(l.light_linking,'receiver_collection',c) for l in(G.lamp,G.key,G.floor,G.night)]
+    B.pose(**SITS); bpy.context.view_layer.update()
     def cap(on):
         if G.on!=on: G.hat.show(on); G.hat.tuck(B,on); G.on=on
     G.CHILD=CHILD
@@ -133,19 +140,18 @@ def gap(at=(0,0,0),fluffy=1.):
     def shades(a,b,face=(1,-1),kinds=('open','open','open'),grab=(None,None)):
         G.he.pose(x=a['x'],face=face[0],lean=a['lean'],spine=a['spine'],neck=a['neck'],head=a['head'],jaw=a['jaw'],armR=(a['R0'],a['R1'],a['R2'],kinds[0]),armL=(a['L0'],a['L1'],a['L2'],'down'),legs=(7,-7),grab=grab[0]); G.she.pose(x=b['x'],face=face[1],lean=b['lean'],spine=b['spine'],neck=b['neck'],head=b['head'],jaw=b['jaw'],armR=(b['R0'],b['R1'],b['R2'],kinds[1]),armL=(b['L0'],b['L1'],b['L2'],kinds[2]),legs=(6,-6),grab=grab[1])
     # the end of the quarrel: both have the sock, both pull, both let go. Nobody will ever know who has thrown it
-    HEQ=[p for p in HEP if p[0]<.6]+[(.67,dict(lean=0,spine=-2,neck=0,head=-7,jaw=0,R0=14,R1=60,R2=0)),(1.0,dict(lean=0,spine=-3,neck=-3,head=-10,jaw=0,R0=10,R1=46))]+[(1.33,dict(lean=9,spine=6,neck=8,head=0,jaw=1.,R0=60,R1=70,R2=0,L0=8,L1=40,L2=0)),(1.42,dict(lean=1,spine=2,jaw=1.)),(1.5,dict(lean=-4,spine=-3,jaw=.9)),(1.58,dict(lean=-1,spine=-2,neck=0,head=-6,jaw=.3,R0=34,R1=26,L0=4,L1=12)),(1.67,dict(lean=0,spine=0,jaw=0,R0=6,R1=10,R2=0,L0=3,L1=8)),(1.92,dict(neck=2,head=-4)),(2.33,dict(lean=0,spine=2,neck=12,head=14)),(2.75,dict(neck=15,head=18))]
-    SHQ=[p for p in SHP if p[0]<1.1]+[(1.33,dict(lean=-2,spine=-3,neck=2,head=-4,jaw=1.,R0=60,R1=70,R2=0,L0=16,L1=44)),(1.42,dict(lean=8,spine=6,jaw=1.)),(1.5,dict(lean=-4,spine=-4,jaw=.9)),(1.58,dict(lean=0,spine=-2,neck=0,head=-8,jaw=.3,R0=34,R1=26,L0=4,L1=12)),(1.67,dict(lean=2,spine=0,jaw=0,R0=6,R1=10,R2=0,L0=3,L1=8)),(1.92,dict(neck=2,head=-6)),(2.33,dict(lean=2,spine=3,neck=13,head=14)),(2.75,dict(lean=3,spine=4,neck=15,head=18))]
+    HEQ=[p for p in HEP if p[0]<.6]+[(.67,dict(lean=0,spine=-2,neck=0,head=-7,jaw=0,R0=14,R1=60,R2=0)),(1.0,dict(lean=0,spine=-3,neck=-3,head=-10,jaw=0,R0=10,R1=46))]+[(1.33,dict(lean=9,spine=6,neck=8,head=0,jaw=1.,R0=60,R1=70,R2=0,L0=8,L1=40,L2=0)),(1.42,dict(lean=1,spine=2,jaw=1.)),(1.5,dict(lean=-4,spine=-3,jaw=.9,L0=2,L1=30)),(2.33,dict(jaw=.9)),(2.5,dict(lean=-2,spine=-1,jaw=.25,neck=8,head=4,R0=8,R1=34,R2=0,L0=5,L1=20)),(2.58,dict(lean=0,spine=1,jaw=0,neck=11,head=12,R0=6,R1=10,L0=3,L1=8)),(2.67,dict(spine=2,neck=15,head=18))]
+    SHQ=[p for p in SHP if p[0]<1.1]+[(1.33,dict(lean=-2,spine=-3,neck=2,head=-4,jaw=1.,R0=60,R1=70,R2=0,L0=16,L1=44)),(1.42,dict(lean=8,spine=6,jaw=1.)),(1.5,dict(lean=-4,spine=-4,jaw=.9,L0=6,L1=34)),(2.33,dict(jaw=.9)),(2.5,dict(lean=0,spine=0,jaw=.25,neck=8,head=4,R0=8,R1=34,R2=0,L0=6,L1=22)),(2.58,dict(lean=2,spine=3,jaw=0,neck=12,head=12,R0=6,R1=10,L0=3,L1=8)),(2.67,dict(lean=3,spine=4,neck=15,head=18))]
     HEQ[0]=(0.,{**HEQ[0][1],'x':-.61}); SHQ[0]=(0.,{**SHQ[0][1],'x':.55})      # her bun stays in the light
     def quarrel(t):
-        t=round(t*12)/12; a,b=key(HEQ,t),key(SHQ,t); free=t>1.54; land=t>=2.33; w=k(t,(1.08,0.),(1.33,1.,'io'),(1.5,1.),(1.51,0.)); c=k(t,(1.33,.03),(1.42,-.09),(1.5,.04)); half=k(t,(1.17,.13),(1.33,.165),(1.5,.185)); z=1.50
-        shades(a,b,kinds=('open' if .15<t<1.2 else 'fist' if .9<t<1.54 else 'down','fist' if not free else 'down','down'),grab=((c-half,z,w),(c+half,z,w)))
-        up=1.54<t<1.8      # it hangs in the empty light, nobody's
-        if up: G.shine.put((.05,k(t,(1.58,1.74),(1.67,1.86,'out'),(1.75,1.86))),k(t,(1.58,-62.),(1.67,-40.),(1.75,-28.)))
-        elif free: G.shine.put(None)
+        t=round(t*12)/12; a,b=key(HEQ,t),key(SHQ,t); free=t>1.54; land=t>=2.33; w=k(t,(1.08,0.),(1.33,1.,'io'),(2.5,1.),(2.51,0.)); c=k(t,(1.33,.03),(1.42,-.09),(1.5,.04)); half=k(t,(1.17,.13),(1.33,.165),(1.5,.185),(1.51,.235),(2.33,.235),(2.42,.27),(2.5,.33)); z=k(t,(2.33,1.50),(2.42,1.22),(2.5,.95)); hand='down' if t>2.45 else 'open' if free else None
+        shades(a,b,kinds=(hand or ('open' if .15<t<1.2 else 'fist' if .9<t else 'down'),hand or 'fist','down'),grab=((c-half,z,w),(c+half,z,w)))
+        if free: G.shine.put(None)
         else: f=G.she.fist; G.shine.put(tuple(f),k(t,(1.08,24.),(1.33,-84.,'io'),(1.5,-84.)) if t>1.08 else -b['sock'],1.+.12*w)
-        cap(land); G.fly.show(free and not land and not up); [setattr(o,'visible_shadow',False) for o in [G.fly.root,*G.fly.root.children_recursive] if hasattr(o,'visible_shadow')]
-        if free and not land and not up:      # it falls
-            e_=Vector((0,-1.80,.40)); w_=Vector((.0,WALL,1.66)); p0=e_+(w_-e_)*.70; p1=Vector((.0,-.01,.40)); u=k(t,(1.75,0.),(2.35,1.,'lin')); p=p0.lerp(p1,u*(.6+.4*u)); p.z=p0.z+k(t,(1.58,-.05),(1.67,.0,'out'),(1.75,.0))+(p1.z-p0.z)*u*u; G.fly.root.location=p; r_=k(t,(1.58,-60.),(1.75,-20.,'out'),(2.35,200.,'lin')); G.fly.root.rotation_euler=[math.radians(q) for q in(84-14*u,r_,12*math.sin(u*6))]; G.fly.root.scale=(1.2,)*3
+        cap(land); G.fly.show(free and not land); G.own.hide_render=not free or land; [setattr(o,'visible_shadow',False) for o in [G.fly.root,*G.fly.root.children_recursive] if hasattr(o,'visible_shadow')]
+        if free and not land:      # nobody has it any more. It starts as the flat one lay on the wall, rises a little, turns over once more and comes down cuff first. x, z: its middle as if on the wall; on its way it comes toward us without growing in the picture
+            u=max(0.,(t-1.667)/.667); x,z=k(t,(1.58,.028),(2.33,.02,'lin')),k(t,(1.58,1.54),(1.667,1.57,'out'))-1.24*u*u; d=k(t,(1.58,1.),(1.667,.97),(2.33,1/NEAR,'lin')); e_=Vector((0,-1.80,.40)); G.fly.root.matrix_world=Matrix.Translation(e_+(Vector((x,WALL-.03,z))-e_)*d)@Matrix.Rotation(-math.radians(k(t,(1.58,-88.),(1.667,-96.),(2.33,-178.,'lin'))),4,'Y')@Matrix.Rotation(.38*math.sin(3.1*u),4,'Z')@Matrix(((-1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))@Matrix.Diagonal((NEAR*d,)*3+(1,))@Matrix.Translation(-G.mid)
+            p=G.fly.root.matrix_world@G.mid; G.own.location=p+Vector((-.55,-.80,.62)); aim(G.own,p)
         nod=k(t,(0,-4.),(1.58,-4.),(1.83,-12.),(2.25,-12.),(2.42,20.,'out'),(2.67,6.,'over')); B.pose(head=(nod,0,k(t,(0,0.),(2.33,0.),(2.5,5.),(2.75,2.)))); bpy.context.view_layer.update(); return G
     def again(t):
         """they go on quarrelling with empty hands, the sock is already on the bear's head (t 0 .. 1.7)"""
