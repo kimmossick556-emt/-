@@ -26,6 +26,7 @@
 | `quick.py`, `quick.cpp` | 연기와 구도를 빨리 확인하는 미리보기 |
 | `shoot.py`, `clean.cpp`, `develop.py` | 최종 촬영: Blender Cycles로 빛을 계산하고, 직접 만든 거름망으로 잡티를 없애고, 필름처럼 현상 |
 | `score.py`, `mix.py`, `sounds.py`, `voices.py`, `eleven.py` | 음악과 소리 |
+| `retouch.py` | 다 찍은 사진의 작은 흠을 어둡게 하거나 바로 옆 천으로 덮기 |
 | `letters.py`, `labels.py`, `post.py`, `making.py` | 자막, 바느질 이름표, 이어 붙이기, 제작 과정 그림 |
 
 ## 다시 만들기
@@ -38,6 +39,7 @@ python shoot.py bear quick                # 한 장면을 빨리 보기
 python shoot.py bear lo                   # 작은 그림으로 모든 자세를 찍기 (어디가 움직이는지 알아낸다)
 python shoot.py bear hi                   # 1080×1920으로 촬영
 python shoot.py bear regrade              # 다시 찍지 않고 밝기와 색만 바꾸기
+python retouch.py                         # 다 찍은 뒤 작은 흠 덮기 (장면마다 한 번만 적용된다)
 python score.py && python mix.py          # 음악과 소리
 python post.py hi ../build/film.mp4       # 전체 이어 붙이기
 ```
