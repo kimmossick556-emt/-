@@ -567,10 +567,15 @@ def haze(parent,loc,size,color):
     return _only_camera(mesh('haze',[(-1,0,-1),(1,0,-1),(1,0,1),(-1,0,1)],[(0,1,2,3)],_air('haze',color,0.,f),parent,loc=loc,scale=(size[0],1,size[1])))
 def smoothstep(m,x,a,b): t=m('MINIMUM',m('MAXIMUM',m('DIVIDE',m('SUBTRACT',x,a),b-a),0.),1.); return m('MULTIPLY',m('MULTIPLY',t,t),m('SUBTRACT',3.,m('MULTIPLY',t,2.)))
 def beam(parent,color):
-    """the visible cone of a spotlight: tip at the origin, radius 1 at z=-1; scale it (r,r,length). Brighter near the lamp and through its middle, as in real haze"""
+    """the visible cone of a spotlight: it starts at the origin as wide as the lens of the torch (see `cone`) and is 1 wide at z=-1; scale it (r,r,length). Brighter near the lamp and through its middle, as in real haze"""
     def f(T,m):
-        n,l=T.nodes,T.links; g=n.new('ShaderNodeNewGeometry'); w=n.new('ShaderNodeLayerWeight'); w.inputs[0].default_value=.5; c=n.new('ShaderNodeTexCoord'); s=n.new('ShaderNodeSeparateXYZ'); l.new(c.outputs['Object'],s.inputs[0]); z=m('ABSOLUTE',s.outputs[2]); a=m('POWER',m('SUBTRACT',1.,w.outputs[1]),2.1); q=n.new('ShaderNodeTexNoise'); q.inputs['Scale'].default_value=2.3; q.inputs['Detail'].default_value=2; l.new(g.outputs['Position'],q.inputs['Vector']); return m('MULTIPLY',m('MULTIPLY',m('MULTIPLY',a,1.25),m('SUBTRACT',1.,g.outputs['Backfacing'])),m('MULTIPLY',m('MULTIPLY',m('DIVIDE',.35,m('MAXIMUM',z,.16)),smoothstep(m,z,.10,.55)),m('MULTIPLY_ADD',q.outputs[0],1.,.5)))
-    k=48; a=np.arange(k)*2*np.pi/k; Z=np.array([.02,.25,.5,.75,.995]); V=np.concatenate([np.stack([np.cos(a)*z,np.sin(a)*z,np.full(k,-z)],1) for z in Z]); return _only_camera(mesh('beam',V,grid(len(Z),k,close=True),_air('beam',color,0.,f),parent))
+        n,l=T.nodes,T.links; g=n.new('ShaderNodeNewGeometry'); w=n.new('ShaderNodeLayerWeight'); w.inputs[0].default_value=.5; c=n.new('ShaderNodeTexCoord'); s=n.new('ShaderNodeSeparateXYZ'); l.new(c.outputs['Object'],s.inputs[0]); z=m('ABSOLUTE',s.outputs[2]); a=m('POWER',m('SUBTRACT',1.,w.outputs[1]),2.1); q=n.new('ShaderNodeTexNoise'); q.inputs['Scale'].default_value=2.3; q.inputs['Detail'].default_value=2; l.new(g.outputs['Position'],q.inputs['Vector']); return m('MULTIPLY',m('MULTIPLY',m('MULTIPLY',a,1.25),m('SUBTRACT',1.,g.outputs['Backfacing'])),m('MULTIPLY',m('MULTIPLY',m('DIVIDE',.35,m('MAXIMUM',z,.50)),m('SUBTRACT',1.,smoothstep(m,z,.93,.995))),m('MULTIPLY_ADD',q.outputs[0],1.,.5)))
+    return _only_camera(mesh('beam',_cone(.1),grid(len(CONE),48,close=True),_air('beam',color,0.,f),parent))
+CONE=(0,.03,.06,.1,.15,.2,.3,.4,.5,.75,.995)
+def _cone(lens): a=np.arange(48)*2*np.pi/48; return np.concatenate([np.stack([np.cos(a)*r,np.sin(a)*r,np.full(48,-z)],1) for z in CONE for r in [(z**3+lens**3)**(1/3)]])
+def cone(o,lens):
+    """how wide the beam is where it leaves the torch, as a share of its width at the end"""
+    if abs(o.get('lens',-1)-lens)>1e-3: o['lens']=float(lens); o.data.vertices.foreach_set('co',_cone(lens).astype(np.float32).ravel()); o.data.update()
 def _bars_of_shadow(L,angle,gap,width):
     """turn a spot lamp into a projector of stripes, as if it shone through the bars of the clothes rack"""
     L.use_nodes=True; T=L.node_tree; n,l=T.nodes,T.links; m=_ops(T)[0]; e=next(x for x in n if x.type=='EMISSION'); c=n.new('ShaderNodeTexCoord'); s=n.new('ShaderNodeSeparateXYZ'); l.new(c.outputs['Normal'],s.inputs[0]); z=m('ABSOLUTE',s.outputs[2]); u,v=m('DIVIDE',s.outputs[0],z),m('DIVIDE',s.outputs[1],z); a=math.radians(angle); w=m('ADD',m('MULTIPLY',u,math.cos(a)),m('MULTIPLY',v,math.sin(a))); g=m('FRACT',m('DIVIDE',m('ADD',w,10.),gap)); d=m('ABSOLUTE',m('SUBTRACT',g,.5)); q=m('DIVIDE',m('SUBTRACT',d,width/2),.045); l.new(m('MINIMUM',m('MAXIMUM',q,0.),1.),e.inputs['Strength'])
@@ -674,7 +679,7 @@ class Court:
         """light plate of radius r at b, lamp at a (None: high in the front of the tent)"""
         a=a or s._lamp()
         for k,f in (('spot',1.),('spill',3.1)): o,e,_=s.L[k]; o.location=a; aim(o,b); d=(Vector(b)-Vector(a)).length; o.data.spot_size=2*math.atan(r*f/d); s.L[k][1]=(74. if k=='spot' else 1.9)*d*d
-        s.beam.location=a; s.beam.rotation_euler=o.rotation_euler; s.beam.scale=(r,r,d); return s
+        s.beam.location=a; s.beam.rotation_euler=o.rotation_euler; s.beam.scale=(r,r,d); cone(s.beam,min(.6,s.lensr/r)); return s
     def _lamp(s): """usual place of the spotlight: high in the front, right of the middle, above the blankets (they let it through)"""; g=s._g; return (.42+.85*g,-1.20-.15*g,2.45+1.75*g)
     def _place(s):
         """put the noir lamps where the height of the tower needs them"""
@@ -686,6 +691,7 @@ class Court:
         else: s.climb(t,*s._climb)
         s._update()
     _aimed=(None,(0,0,0),.19); _climb=(None,None,.19)
+    lensr=.021      # radius of the lens of the torch in metres: there the visible beam begins
     def _follow(s,*_):
         """what a good gaffer does before every picture: the light on the far curtain lies right behind the judge's head as the camera sees it, and the lamps behind the judge go out when the camera itself stands behind him or at the tower"""
         try: o=s.L['veil'][0]; c=bpy.context.scene.camera
