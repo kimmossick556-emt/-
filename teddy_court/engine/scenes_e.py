@@ -1,6 +1,7 @@
 """scenes_e.py - the curtain falls: everything becomes small and real: open, free, plate, leave"""
 from stage import *
 from scenes_d import child,under,hidden
+from flow import flow
 SUNK=dict(legL=(4,0,6),legR=(-2,0,-9),armL=(-6,-10,0),armR=(-14,16,0),foreL=(-24,14,0),foreR=(-14,-10,0),head=(26,9,5),lidL=(-38,14,0),lidR=(-38,-14,0))      # only a toy: he sits where he was put, the head has sunk
 RABBIT=(.470,.159,.18)      # so near to the front edge of his crate that both shins hang before the boards
 BESIDE=(-.285,.135,.0,-8)      # where she puts him after the verdict: next to the saucer, looking the same way as she (x,y,z,turn)
@@ -58,6 +59,7 @@ NEAR=((-.075,.545),(-.12,.505),(-.17,.485),(-.200,.462),(-.212,.425),(-.214,.400
 def calm(on=True,k=.35):
     """no single glowing specks on dark cloth: light that comes over bear, wood or lens is cut at k instead of 4"""
     bpy.context.scene.cycles.sample_clamp_indirect=k if on else 4.
+@flow
 class open(Shot):
     """she lets go of the torch. It lands on the quilts before her and points up: on the blankets behind her stands the giant judge of the first picture. It rolls toward us, and in seven poses the giant shrinks to a child, the court to a tent of blankets.
     Where it comes to rest its light finds the dinosaur; at 3.35 he tips over in it, stiff"""
@@ -91,6 +93,7 @@ class open(Shot):
     ROLL=((0,(-.03,.335),95),(.32,(-.25,.25),135),(.48,(-.350,.0),180),(.64,(-.30,-.16),195),(.80,(-.17,-.30),165),(1.,None,None))      # u, place of the lens, where it points (degrees, 90 = to the tower): it rolls round the saucer on her right side, never through him
     WAVE=(-.274,-.080,.932)      # her raised hand stands a little further out than in `hand`, so that it stands free beside the hood in the shadow too
     LIES=((.0,-.45,.0278),(-.42,.22,.27))      # where the torch comes to rest: the dinosaur stands in its light
+@flow
 class free(Shot):
     """not guilty. She sits the accused beside the empty plate, lifts his chin so that he hears it; when she lets go, the head sinks: he nods"""
     grade=dict(exposure=.60,bloom=.14); cut=dict(vignette=.3)
@@ -137,6 +140,7 @@ def bunch(G):
     for m,sd in ((1,'L'),(-1,'R')):
         w=1+f[:,None]*(np.cos(4*a+.9*m)+.55*np.cos(7*a+1.7+20*y[:,None]))/1.3; X=r[:,None]*w*np.cos(a); Z=r[:,None]*w*np.sin(a)-.010*np.clip((-.022-y)/.018,0,1)[:,None]**2; Y=y[:,None]+.0035*np.clip((-y-.03)/.01,0,1)[:,None]*np.cos(4*a+.9*m); n,c=X.shape; i=np.arange(n-1)[:,None]*c+np.arange(c)[None]; j=np.arange(n-1)[:,None]*c+(np.arange(c)[None]+1)%c
         o=mesh('bunch',np.stack([X,Y,Z],-1).reshape(-1,3),(np.stack([i,j,j+c,i+c],-1).reshape(-1,4),),m_,G.j['grip'+sd]); fluff(o,900,.0040,.00014,'#2f2f35',5,spread=.6,curl=.8,lift=.5)
+@flow
 class plate(Shot):
     """the empty place is taken. She lifts the hem of the coat, two bare feet step on the plate"""
     grade=dict(exposure=.60,bloom=.14); cut=dict(vignette=.3)
@@ -149,6 +153,7 @@ class plate(Shot):
         f=lambda q,x:(x*(.06 if q<1 else .058),.20-.20*q,.048+SAUCER*(1. if q>.6 else q/.6)+.075*math.sin(math.pi*q)); G.tread('R',f(a,-1.),toes=(0,-1,-.75*math.sin(math.pi*a) if a<.9 else 0),sole=None); G.tread('L',f(b,1.),toes=(0,-1,-.75*math.sin(math.pi*b) if b<.9 else 0),sole=None)
         c=k(t,(0,0.),(1.75,0.),(1.92,1.),(2.25,1.),(2.42,.4)); G.toes('R',on(max(c,.5*(0<a<1)),2)); G.toes('L',on(max(c,.5*(0<b<1)),2))
         s.cam.look((.08,-.94,.17),(-.045,.0,.160),28.5,3.2,(0,-.05,.05))
+@flow
 class leave(Shot):
     """(a) her backpack comes out of the dark (b) outside, from the hips down: slipper, slipper, a mustard sock, a bare foot in the light that falls out under the blankets. Her foot takes one step toward the tent; his hand comes over and closes round hers; they stay"""
     grade=dict(exposure=.60,bloom=.16); cut=dict(vignette=.3)

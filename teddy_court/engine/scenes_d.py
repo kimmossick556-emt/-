@@ -1,5 +1,6 @@
 """scenes_d.py - the dinosaur's hour and what comes of it: dino, bag, whose, case, whom, hand"""
 from stage import *
+from flow import flow
 from court import floor
 from dino import dino as saur
 def hidden(*L): [setattr(o,'visible_camera',False) for o in L]; return L if len(L)>1 else L[0]
@@ -44,9 +45,9 @@ class bag(Shot):
             i_=min(i,8); r=(2.4,2.4,2.4,1.,.62,.32,.10,-.03,0.)[i_]; c=k(t,(0,0.),(1.60,0.),(1.95,1.,'io'),(3.05,1.)); e=k(t,(0,0.),(2.68,0.),(2.75,.55),(2.83,1.08),(2.92,1.),(3.05,1.))      # r: he rises behind the bag, c: he brings his eye close, e: "양말": he looks round the corner of the bag
             m=lambda a,b,d:a+(b-a)*c*(1-e)+(d-a)*e; D.floor=min(0.,-.34*r); D.place(loc=(m(.045,.030,.062),m(.285,.250,.262),.030-.34*r+.012*e),rot=(0,0,0)); D.pose(spine=(6*c*(1-e),0,0),neck=(4-2*c*(1-e),m(0,0,4),m(0,-2,-4)),head=(m(4,-1,2),m(0,6,10),m(0,-7,-22)),jaw=(on(k(t,(0,14.),(2.7,12.),(2.8,26.))*o,3),0,0)); B.pose(swing=(on(sw,2),2.6*e,0))
             D.face(lids=on(k(t,(0,.3),(1.6,.3),(1.95,.50),(2.68,.50),(2.75,.1),(2.83,-.14,'out'),(3.05,-.12)),24),low=k(t,(0,.1),(1.6,.1),(1.95,.4),(2.68,.4),(2.8,0.)),frown=k(t,(0,.5),(1.95,.8),(2.7,.8),(2.8,-.2)),lift=k(t,(0,0.),(2.7,-.1),(2.8,1.,'out')),liftL=k(t,(0,0.),(1.6,0.),(1.95,-.35),(2.7,-.35),(2.8,1.,'out')),tilt=5); D.j['browL'].location.z+=.020*e; D.j['browL'].location.y-=.016*e; D.look((.03,.0,.36) if e<.5 else (.02,-.5,.25)); z=1+.25*c+.75*e; D.j['eyeL'].scale=(z,z,z)
-            s.cam.look((.0,-.86,.330),(.0,0,.330),19.8,4.5,(0,.04,.37))
+            s.cam.look((.0,-.86,.330),(.0,0,.330),19.8,10.,(0,.055,.37))      # the sock and the face behind it, both sharp
         else:
-            S.use('gallery'); v=t-f; Q=s.Q; Q['duck'].faint(k(v,(0,.10),(.08,.22),(.45,.86,'lin'),(.70,1.,'lin')),side=1); Q['duck'].root.location.x=-.085-.050*k(v,(0,0.),(.28,0.),(.37,1.,'lin'),(.70,1.)); Q['duck'].root.location.z=-.007*k(v,(0,0.),(.28,0.),(.42,1.,'lin'),(.70,1.)); v>.25 and Q['duck'].look(turn=k(v,(.25,0.),(.42,-70.,'over'),(.70,-66.)),up=0,tilt=k(v,(.25,0.),(.36,8.),(.45,38.,'over'))); [setattr(o,'scale',(float(v>.25),)*3) for o in s.shut]; Q['octopus'].look(turn=6,up=k(v,(0,0.),(.10,0.),(.25,9.)),tilt=0); Q['octopus'].cover(k(v,(0,0.),(.08,-.05),(.33,1.,'over'),(.70,1.)),side=1); Q['robot'].look(turn=k(v,(0,0.),(.25,0.),(.36,16.,'over')),up=k(v,(0,0.),(.25,0.),(.36,-14.)),tilt=0); s.cam.look((.03,-.92,.20),(.0,.02,.105),24,3.2,(0,-.02,.1))
+            S.use('gallery'); v=t-f; Q=s.Q; Q['duck'].faint(k(v,(0,.10),(.08,.22),(.45,.86,'lin'),(.70,1.,'lin')),side=1); Q['duck'].root.location.x=-.085-.050*k(v,(0,0.),(.28,0.),(.37,1.,'lin'),(.70,1.)); Q['duck'].root.location.z=-.007*k(v,(0,0.),(.28,0.),(.42,1.,'lin'),(.70,1.)); v>.25 and Q['duck'].look(turn=k(v,(.25,0.),(.42,-70.,'over'),(.70,-66.)),up=0,tilt=k(v,(.25,0.),(.36,8.),(.45,38.,'over'))); [setattr(o,'scale',(float(v>.25),)*3) for o in s.shut]; Q['octopus'].look(turn=6,up=k(v,(0,0.),(.10,0.),(.25,9.)),tilt=0); Q['octopus'].cover(k(v,(0,0.),(.08,-.05),(.33,1.,'over'),(.70,1.)),side=1); Q['robot'].look(turn=k(v,(0,0.),(.25,0.),(.36,16.,'over')),up=k(v,(0,0.),(.25,0.),(.36,-14.)),tilt=0); s.cam.look((.03,-.92,.20),(.0,.02,.105),24,8.,(0,-.075,.1))      # sharp where the duck's head comes to lie
 class whose(Shot):
     """by the ears? noir: bars of light on his face, the lids sink, he looks at us"""
     grade=dict(exposure=.35,bloom=.16); cut=dict(vignette=.4)
@@ -78,7 +79,7 @@ class case(Shot):
         Q['duck'].look(turn=f(1.62,(0,0.),(.0,0.),(.17,60.),(.66,60.),(.84,-55.),(1.5,-55.)),up=5,tilt=0); Q['octopus'].look(turn=f(1.80,(0,0.),(.0,0.),(.2,-42.),(.75,-42.),(.95,46.)),up=0,tilt=f(1.80,(0,0.),(.0,0.),(.2,-8.),(.75,-8.),(.95,8.))); Q['robot'].look(turn=f(1.70,(0,0.),(.0,0.),(.25,-70.),(.6,-70.),(.85,75.),(1.35,75.),(1.6,0.)),up=0,tilt=0); Q['whale'].look(turn=f(1.92,(0,0.),(.0,0.),(.25,24.),(.8,24.),(1.05,-24.)),up=0,tilt=0)
 def child(pose='chin',**k):
     """the judge as she really is: a girl of seven with her father's coat, her mother's scarf over her head and a torch under her chin. The origin is .395 under her seat"""
-    from girl_body import girl; G=girl(lambda p:girl_head(p,flat=True),**k); G.take(pose); hold_torch(G,down=False); j=joint(name='bench'); solid('bench',sdf.rounded_box((.34,.19,.013),.006,(0,-.215,.6)),mat('wood','#4a3626',scale=2.,tone=.4),.006,j); solid('bench',sdf.rounded_box((.325,.010,.235),.005,(0,-.385,.355)),mat('wood','#4a3626',scale=2.,tone=.4),.005,j); G.around(('table',(-.34,-.405,.587),(.34,-.025,.613),.012)); return G
+    from girl_body import girl; G=girl(lambda p:girl_head(p,flat=True),**k); G.take(pose); hold_torch(G,down=False); j=joint(name='bench'); solid('bench',sdf.rounded_box((.34,.19,.013),.006,(0,-.215,.6)),mat('wood','#4a3626',scale=2.,tone=.4),.006,j); solid('bench',sdf.rounded_box((.325,.010,.235),.005,(0,-.385,.355)),mat('wood','#4a3626',scale=2.,tone=.4),.005,j); G.around(('table',(-.34,-.405,.587),(.34,-.025,.613),.012)); [setattr(G.head.p[q],'hide_render',True) for q in('neck','neckfuzz')]; return G      # the neck of the body is enough: under her chin the second one looked like a tube in a tube
 class whom(Shot):
     """for whom do you take the blame? (a) the long look (b) the light leaves the bear and climbs the tower (c) a small mouth"""
     grade=dict(exposure=.45,bloom=.18); cut=dict(vignette=.35,dust=.5)
@@ -110,6 +111,7 @@ def under(G,k=1.):
     return hidden(lamp('SPOT',tuple(a+d*.02),p(0,-.05,.16),.80*k,WHITE,.03,110,.9),lamp('POINT',tuple(a+d*.03+Vector((0,-.05,.0))),(0,0,0),.55*k,WHITE,.04),lamp('AREA',p(.62,.50,.42),p(.05,0,-.02),26.*k,'#a9bdff',.16),lamp('AREA',p(-.62,.50,.42),p(-.05,0,-.02),26.*k,'#a9bdff',.16),lamp('AREA',p(.1,-1.3,-.25),p(0,0,-.1),2.4*k,'#e6ebff',.5),lamp('SPOT',p(-.42,-1.05,.05),p(-.21,-.03,.22),7.*k,WHITE,.04,15,.7))
 def mouth(s,line,u,G,**k):
     o,w=lips(line,u); G.head.say(on(o,5),on(w,3),**k)
+@flow
 class hand(Shot):
     """the judge is a child. Her hand goes up as in school"""
     grade=dict(exposure=.45,bloom=.18); cut=dict(vignette=.35)

@@ -2,6 +2,7 @@
 from stage import *
 from scenes_f import Home,hidden,steps
 from turn import Turning
+from flow import flow
 def tuck(H):
     """the loose locks at the mother's temples and forehead are tucked away behind her ears: seen from behind, one of them lay across her cheek like a scar"""
     i=np.flatnonzero(H.loose==1); H.strand[i]=np.array([0,.02,.15])+(H.strand[i]-H.strand[i].mean((0,1)))*.05; return H.sway(0,0)
@@ -12,6 +13,7 @@ def under(G,thick=.0085):
         if o.type=='MESH' and o.name.startswith('scarf') and not o.hide_render: a=np.empty(len(o.data.vertices)*3,np.float32); o.data.vertices.foreach_get('co',a); M=I@np.array(o.matrix_world); S.append(a.reshape(-1,3)@M[:3,:3].T+M[:3,3])
     S=np.vstack(S)-c; l=np.linalg.norm(S,axis=1); j=l<.24; S,l=S[j],l[j]; P=H.bare-c; q=np.linalg.norm(P,axis=2); d,n=cKDTree(S/l[:,None]).query((P/q[...,None]).reshape(-1,3),k=12,distance_upper_bound=.045); low=np.where(np.isfinite(d),np.append(l,9.)[n],9.).min(1).reshape(q.shape)-thick
     H.strand=c+P*np.minimum(1.,np.maximum(low,.06)/q)[...,None]; H._comb()
+@flow(cuts=(2.45,4.05,5.05,6.50))
 class turn(Home):
     """(a) between the dark shoulders of her parents the girl gives the evidence out of her hand: for half a second all three hold it. (b) his hand in the sock, her hands at the cuff: `because of you`
     (c) her face: `still` (d) `we are together` (e) the sock is a sock: four arms from four corners, behind it a pair of eyes, her whole face under the hood. Only now it shows what it is: outside there are cream dots"""

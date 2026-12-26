@@ -71,6 +71,14 @@ def wave(F,k=1.):
     N+=[C(A(.014,.012),A(.040,.042),.0150,.0118),C(A(.040,.042),A(.072,.066),.0115,.0095)]; o=solid('wave',sdf.blend(*N,k=.005*k),mat('wool','#c98f6c',scale=8.),.0022,F.j['handR'])
     def show(on): o.hide_render=not on; [setattr(q,'hide_render',True) for q in (F.p['handR_flat'],*F.p['handR_flat'].children_recursive)]
     return show
+def aside(G):
+    """the left end of her scarf can be laid over her left forearm, out of the way of what stands before her. returns set(u): 0 it hangs as the cloth wants .. 1 aside"""
+    S=G.g['scarf']['S']; C=S.C; g=C.grid['scarf']; ids=np.unique(np.r_[g[len(g)//2+1:].ravel(),C.loose['fringeB'].ravel()]); old=S.update; now=[0.]
+    def update(L,tag='1'):
+        x=C.x; y=x.copy(); w=np.clip((.42-y[ids,2])/.26,0,1); w=w*w*(3-2*w)*now[0]; y[ids]+=w[:,None]*[.112,-.035,.012]; C.x=y; old(L,f'{tag}/{now[0]:.2f}'); C.x=x
+    def put_(u):
+        if u!=now[0]: now[0]=u; G.last=None
+    S.update=update; return put_
 class Her(Shot):
     """common stage: the little tent, the girl on the saucer in coat, scarf and backpack; the torch on the floor lights her from low on her right side. From `proof` on warm light falls in from the open blankets before her"""
     grade=dict(exposure=.90,bloom=.14); cut=dict(vignette=.32); UPTO=(.03,.0,.84); POSE='together'; WARM=0.; TURN=0.; LASH=(.9,-.85); CLEAN=True      # CLEAN: see straps(); LASH: brow and mood of the closed eyes
@@ -92,17 +100,17 @@ class any(Her):
         s.nod(4 if y<-.1 else 1.,z-s.TURN); s.talk('g5',t,gaze=(on(g,10),on(y,10)),lids=(max(b,.12),)*2,brow=(0,.12)); e=s.eyes(); s.cam.look((.0,-1.14,e.z-.20),(-.035,0,e.z-.050),26.5,2.6,tuple(e)); s.G.head.eyelight((.0,-1.14,e.z-.20))
 class silence(Her):
     """nobody answers. (a) her hands stand the dinosaur on his feet again, hold him and shake him softly, twice: say something. They let go; he nods loosely and tips over. Her face is not in the picture: nobody has seen her cry (b) the rabbit (c) the bear. The longest five seconds of the film"""
-    POSE='crouch'; cut=dict(vignette=.32,zoom=(1.,1.09,.46,.42)); CUT1,CUT2=3.13,4.08; D0=(-.030,-.282,0); LEAN=12.
+    CLEAN=False; POSE='crouch'; cut=dict(vignette=.32,zoom=(1.,1.09,.46,.42)); CUT1,CUT2=3.13,4.08; D0=(-.030,-.282,0); LEAN=12.
     def ready(s,G): G.reach('R',(-.165,-.190,.262),elbow=(1,.3,-.2),fingers=(.35,-1,-.35),palm=(.2,.1,-1),at='root'); G.reach('L',(.165,-.190,.262),elbow=(1,.3,-.2),fingers=(.35,-1,-.35),palm=(.2,.1,-1),at='root'); G.sleeve('R',.8).sleeve('L',.8)
     def build(s):
-        from dino import dino; from rabbit import rabbit; s.D=dino(); s.D.pose(jaw=(9,0,0),spine=(3,0,0)); s.D.face(lids=.35,frown=.2); s.D._hull=s.D.hull(); bpy.context.view_layer.update(); s.s0=s.D.j['spine'].matrix_world.inverted()@s.D.root.matrix_world; s.arms={q:s.D.deg(q) for q in ('armL','armR')}; super().build()
+        from dino import dino; from rabbit import rabbit; s.D=dino(); s.D.pose(jaw=(9,0,0),spine=(3,0,0)); s.D.face(lids=.35,frown=.2); s.D._hull=s.D.hull(); bpy.context.view_layer.update(); s.s0=s.D.j['spine'].matrix_world.inverted()@s.D.root.matrix_world; s.arms={q:s.D.deg(q) for q in ('armL','armR')}; super().build(); s.aside=aside(s.G)
         s.R=r=rabbit(loc=RABBIT,rot=(0,0,-34)); r.limp('sit',edge=True); s.B=b=bear(rot=(0,0,BESIDE[3]),**FUR); b.pose(**SUNK); b.root.location=BESIDE[:3]
         s.a=hidden(lamp('SPOT',(-.34,-.74,.50),(-.03,-.27,.16),13.,'#e6edff',.07,48,.85),lamp('AREA',(.62,.10,.62),(0,-.24,.15),9.,'#8fa8ff',.18),lamp('AREA',(.50,-.76,.42),(.07,-.29,.16),2.4,'#dfe6ff',.16)); c=bpy.data.collections.new('hands'); [c.objects.link(q) for a in 'LR' for o in (s.G.p['hand'+a+'_relaxed'],) for q in (o,*o.children_recursive)]; s.a[2].light_linking.receiver_collection=c; s.b=hidden(lamp('SPOT',(-.20,-.62,.60),(.50,.20,.34),34.,'#e6edff',.05,24,.9)); s.c=hidden(lamp('SPOT',(-.75,-.75,.42),(-.285,.10,.16),11.,'#e6edff',.05,20,.9),lamp('AREA',(.15,-.55,.35),(-.285,.10,.16),.35,'#dfe8ff',.06))
     def lights(s): pass
     def act(s,t):
         a=t<s.CUT1; b=not a and t<s.CUT2; [setattr(l,'hide_render',not a) for l in s.a]; s.b.hide_render=not b; [setattr(l,'hide_render',a or b) for l in s.c]; s.W.fill(.7); s.D.show(a); s.G.show(a)
         if a:
-            G,D=s.G,s.D; u=k(t,(0,1.),(.33,1.),(.92,-.03,'io'),(1.0,.02),(1.08,0.)); f=k(t,(0,0.),(2.17,0.),(2.33,.05,'in'),(2.83,1.,'in'),(2.92,.985),(3.0,1.)); G.set(s.p)
+            G,D=s.G,s.D; u=k(t,(0,1.),(.33,1.),(.92,-.03,'io'),(1.0,.02),(1.08,0.)); f=k(t,(0,0.),(2.17,0.),(2.33,.05,'in'),(2.83,1.,'in'),(2.92,.985),(3.0,1.)); G.set(s.p); s.aside(on(k(t,(.08,0.),(.42,1.),(2.58,1.),(2.92,0.)),6))      # otherwise the end of her scarf hangs through his belly
             nd=k(t,(1.92,0.),(2.0,9.,'lin'),(2.08,21.,'lin'),(2.17,14.,'lin'),(2.25,7.,'lin'),(2.33,10.,'lin'))      # she lets go: the head nods once, loosely, like dead matter
             i=int(t*12+.01); a=next((g*(1.,-1.)[i-n] for n,g in ((13,1.),(19,1.35)) if 0<=i-n<2),0.); h=next((g*(-.7,1.2,-.6,.25)[i-n] for n,g in ((13,1.),(19,1.35)) if 0<=i-n<4),0.)      # two small shakes, two poses each; head and arms come after, like cloth
             D.pose(spine=(3+3*abs(a),5*a,8*a),neck=(nd*.4,5*h,4*h),head=(nd*.6+5*abs(h),11*h,.35*nd+8*h),**{q:tuple(np.add(s.arms[q],(26*h*g,0,0))) for q,g in (('armL',1),('armR',-1))})
