@@ -27,6 +27,18 @@ def strands(x,cx,cy,r):
     X0,Y0,X1,Y1,p=area(x,(int(cx-r),int(cy-r),int(cx+r),int(cy+r)),12); yy,xx=np.mgrid[Y0:Y1,X0:X1].astype(np.float32); R=np.hypot(xx-cx,yy-cy)
     w=((p[...,0]>1.35*p[...,2]+.002)&(p[...,0]>.008)&(R<r)).astype(np.uint8); w=cv2.dilate(w,El(5)); ok=((w==0)&(R<r)&(p.max(-1)<.10)).astype(np.float32); f=G(p*ok[...,None],5.)/np.maximum(G(ok,5.),1e-3)[...,None]
     m=(G(w.astype(np.float32),.8)*np.clip((.90*r-R)/4.,0,1))[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-m)+np.minimum(p,f)*m; return x
+def lashes(x,P,dots=(),lights=()):
+    """the same for an eye that is half closed (outline P of the glass): hairs at the edge of the lid stay. dots: (x,y,radius) of second points of light that go out, lights: of points of light that hairs had cut into"""
+    X,Y=zip(*P); X0,Y0,X1,Y1,p=area(x,(int(min(X)),int(min(Y)),int(max(X)),int(max(Y))),14); I=np.zeros(p.shape[:2],np.uint8); cv2.fillPoly(I,[np.round(np.array(P)-[X0,Y0]).astype(np.int32)],1); yy,xx=np.mgrid[Y0:Y1,X0:X1].astype(np.float32)
+    w=((p[...,0]>1.2*p[...,2]+.0012)&(p[...,0]>.004)&(p[...,2]<.25)).astype(np.uint8)*I; w=cv2.dilate(w,El(5))*I
+    d=np.zeros_like(w)
+    for cx,cy,r in dots: d|=(np.hypot(xx-cx,yy-cy)<r).astype(np.uint8)
+    w|=d
+    ok=((w==0)&(I>0)&(p.max(-1)<.05)).astype(np.float32); u=v=0.
+    for sg,k in ((4.,1.),(14.,.01)): u=u+k*np.stack([G(p[...,c]*ok,sg) for c in range(3)],-1); v=v+k*G(ok,sg)
+    m=(G(w.astype(np.float32),.8)*np.maximum(G(I.astype(np.float32),1.5),G(d.astype(np.float32),.6)*1.2).clip(0,1))[...,None]; q=p*(1-m)+np.minimum(p,u/np.maximum(v,1e-6)[...,None])*m
+    for cx,cy,r in lights: e=np.clip((r-np.hypot(xx-cx,yy-cy))/1.4+.5,0,1)[...,None]; i=p.min(-1)[e[...,0]>.9]; c=p[e[...,0]>.9][i>=np.percentile(i,60)].mean(0); q=q*(1-e)+c*e
+    x=x.copy(); x[Y0:Y1,X0:X1]=q; return x
 def night(x,box,k,s=8.,lo=.009,hi=.024):
     """what is nearly black becomes black (times k); everything brighter in the box stays"""
     m=soft(x.shape,*box,s); q=np.minimum(G(x.max(-1),6.),4*G(x.max(-1),1.5)); w=1-np.clip((q-lo)/(hi-lo),0,1); return x*(1-(1-k)*m*w)[...,None]
