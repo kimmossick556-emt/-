@@ -52,6 +52,8 @@ def vocode(i,curve):
     for j in range(n):
         q=m[j]; v=ga[j] if q<.5 else gb[j]; f[j]=ia[j]**(1-q)*ib[j]**q if v else 0; e[j]=np.exp((1-q)*np.interp(k/R**q,k,np.log(ea[j]))+q*np.interp(k*R**(1-q),k,np.log(eb[j]))); ap[j]=(1-q)*np.interp(k/R**q,k,aa[j])+q*np.interp(k*R**(1-q),k,ab[j])
     y=pw.synthesize(f,e,np.clip(ap,0,1),SR,P); y=np.pad(y,(0,max(0,len(a)-len(y))))[:len(a)]; ts=np.arange(len(a))/SR; c=np.interp(ts,*zip(*curve)); u=np.clip(1-c/.06,0,1); w=np.clip((c-.94)/.06,0,1); return (a*np.sqrt(u)+b[:len(a)]*np.sqrt(w)+y*np.sqrt(np.clip(1-u-w,0,1))).astype(np.float32)
+LIFT=dict(j2=4.5,f4=3.)      # measured word by word against the noises and the music: `silence!` drowned in the thunder of the hammer, `still together` in the piano
+SWELL=dict(m5=(-1,7.))
 COURT=[n for n,_,_ in timeline.TL][:22]      # the shots of the imagined court
 def voices():
     dry=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}; key=np.zeros(NT,np.float32)
@@ -66,6 +68,8 @@ def voices():
             x=bp(x,60 if r=='j' else 80)
             if i=='f1': g,send,p=1.5,.0,0.      # dry, close, without any echo
             if i in('g8',): g=-7.
+            g+=LIFT.get(i,0.); send=.38 if i=='j2' else send
+            if i in SWELL: w,v=SWELL[i]; u0=L[i]['words'][w][1]; u=np.arange(len(x))/SR; x=x*db(np.interp(u,[u0-.10,u0],[0.,v]))      # the last word falls off, and the joke with it
             y=pan(x,p)*db(g); put(dry,y,t); put(wet[room],y*send,t)
             a=int(t*SR); q=np.abs(x[:max(0,min(len(x),NT-a))])*db(g); key[a:a+len(q)]=np.maximum(key[a:a+len(q)],q)
             if r in 'jpbr' and i not in('p7','j3'):      # the secret: she speaks everything herself
