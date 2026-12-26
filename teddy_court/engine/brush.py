@@ -121,6 +121,11 @@ def crumbs(x,poly,ratio=1.10,grow=7,s=6.):
     o=o.astype(np.float32); a=b=0.
     for g,k in ((s,1.),(3*s,.02),(8*s,.0005)): a=a+k*G(p*o[...,None],g); b=b+k*G(o,g)
     f=a/np.maximum(b,1e-7)[...,None]*(1+.13*np.random.default_rng(5).normal(size=I.shape+(1,)).astype(np.float32)); w=G(w.astype(np.float32),1.5)[...,None]*G(I.astype(np.float32),1.)[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-w)+f*w; return x
+def stain(x,box,dx,dy):
+    """a small orange spot on her cheek, at the edge of the scarf: found by its colour inside the box; skin from (dx,dy) further closes it, the red wool stays"""
+    X0,Y0,X1,Y1=box; p=np.stack([G(x[Y0:Y1,X0:X1,c],1.5) for c in range(3)],-1); r=np.maximum(p[...,0],1e-4); g,b=p[...,1]/r,p[...,2]/r; s=(r>.3)&(g>.26); w=(r>.4)&(b<.58*np.median(b[s]))&(b>.045)&(g>.15)&(g<.86*np.median(g[s])); n,L,S,_=cv2.connectedComponentsWithStats(cv2.morphologyEx(w.astype(np.uint8),cv2.MORPH_OPEN,El(7)))
+    if n<2: return x
+    wool=cv2.morphologyEx(cv2.copyMakeBorder((g<.13).astype(np.uint8),20,20,20,20,cv2.BORDER_REPLICATE),cv2.MORPH_CLOSE,El(13))[20:-20,20:-20]; w=cv2.dilate((L==1+int(np.argmax(S[1:,4]))).astype(np.uint8),El(11))*(1-wool); P=max(cv2.findContours(w,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0],key=cv2.contourArea)[:,0]+[X0,Y0]; return heal(x,(*P.min(0).tolist(),*P.max(0).tolist()),dx,dy,1.6,12,.45,None,0.,.05,P.tolist())
 def eyes(x,box,least=8,dark=.05):
     """her two eyes inside the box: dark, entirely surrounded by skin, the two highest ones (the open mouth lies lower). For each: left border, width, and the upper and lower border at a third of the width"""
     X0,Y0,X1,Y1,p=area(x,box,0); y=np.stack([G(p[...,c],.8) for c in range(3)],-1); l=y.max(-1); D=(l<dark).astype(np.uint8); O=cv2.morphologyEx(D,cv2.MORPH_OPEN,El(least-1)); n,L,S,_=cv2.connectedComponentsWithStats(O); skin=((y[...,0]>.09)&(y[...,0]>1.12*y[...,2])&(y[...,1]>.33*y[...,0])); out=[]
