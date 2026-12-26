@@ -11,8 +11,8 @@ def shot_at(t):
         if S[q]<=t+1e-6: n=q
     return n,t-S[n]
 BEST=dict(quick=('quick',),lo=('lo','quick'),hi=('hi','lo','quick'))
-# pose: the pose that is shown in its place. free: when her hands let go the bear stood in the air for four pictures; open: the scarf jumps between the two shots, so the last picture of `hand` stays until the torch falls and nobody looks at the scarf
-KEEP=dict(free={22:21,23:22,24:23,25:23,26:25},open={i:('hand',-1) for i in range(5)})
+# pose: the pose that is shown in its place. free: when her hands let go the bear stood in the air for four pictures; open: the scarf jumps between the two shots, so the last picture of `hand` stays until the torch falls and nobody looks at the scarf; leave: her hand hung empty for five pictures and then held the strap all at once, now it holds it from the first picture
+KEEP=dict(free={22:21,23:22,24:23,25:23,26:25},open={i:('hand',-1) for i in range(5)},leave={0:5,1:5,2:6,3:6,4:5})
 @functools.lru_cache(256)
 def info(q,n):
     J=known(q,n); K=KEEP.get(n)

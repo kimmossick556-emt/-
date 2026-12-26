@@ -53,6 +53,14 @@ def heal(x,box,dx,dy,s=3.,ring=9,far=.50,only=None,v=0.,least=.004,poly=None):
     l=lambda v:np.log(np.stack([G(v[...,c],3. if not only else 1.) for c in range(3)],-1)+2e-3); D=l(p)-l(q); o=((cv2.dilate(I,np.ones((2*ring+1,)*2,np.uint8))>0)&(I==0)&(np.abs(D).max(-1)<far)&(p.max(-1)>least)).astype(np.float32); a=b=0.
     for sg,w in ((5.,1.),(15.,.05),(60.,.001)): a=a+w*np.stack([G(D[...,c]*o,sg) for c in range(3)],-1); b=b+w*G(o,sg)
     f=(q+2e-3)*np.exp(a/np.maximum(b,1e-7)[...,None])-2e-3; m=G(I.astype(np.float32),s if not only else 1.2)[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-m)+np.maximum(f,0)*m; return x
+def mote(x,box,v,dx,dy=0,grow=2,s=.8):
+    """a small dark thing on the border of two materials goes: only the largest dark spot (darker than v) inside the box, grown by `grow` pixels, takes what lies (dx,dy) further; skin (much more red than green) stays skin"""
+    X0,Y0,X1,Y1,p=area(x,box,10); I=np.zeros(p.shape[:2],bool); I[box[1]-Y0:box[3]-Y0,box[0]-X0:box[2]-X0]=True; g=np.stack([G(p[...,c],.7) for c in range(3)],-1); w=((g.max(-1)<v)&I).astype(np.uint8); n,l,S,_=cv2.connectedComponentsWithStats(cv2.dilate(w,El(3)))
+    if n<2: return x
+    m=cv2.dilate((l==1+int(np.argmax(S[1:,4]))).astype(np.uint8),El(2*grow+1)); m=G((m*(cv2.morphologyEx((g[...,0]>1.95*g[...,1]).astype(np.uint8),cv2.MORPH_OPEN,El(5))==0)).astype(np.float32),s)[...,None]; x=x.copy(); q=np.roll(x,(-dy,-dx),(0,1))[Y0:Y1,X0:X1]; x[Y0:Y1,X0:X1]=p*(1-m)+q*m; return x
+def damp(x,box,v,to,k=.02,tint=(.87,.86,1.),s=3.):
+    """something pale that shines through a gap in the box shines no more: what is lighter than v takes on the light `to` and the colour `tint` of the shaded cloth around it and keeps k of its own; coloured things (red wool, blue cloth) stay"""
+    g=np.stack([G(x[...,c],.6) for c in range(3)],-1); l=g.max(-1); w=(np.clip((g.min(-1)/np.maximum(l,1e-5)-.34)/.12,0,1)*np.clip(l/v-1,0,1)*soft(x.shape,*box,s))[...,None]; n=np.random.default_rng(5).normal(size=l.shape).astype(np.float32); return x*(1-w)+w*((to*(1+.16*G(n,.7)*2)+l*k))[...,None]*np.float32(tint)
 def claw(x,box,y=None):
     """a cream-coloured claw that pierced the blue tie goes: blue cloth from around it (white stripes do not count) closes the gap; if y is given, the whole claw is taken from there, the photograph beside this one"""
     X0,Y0,X1,Y1,p=area(x,box,30); I=np.zeros(p.shape[:2],np.uint8); I[box[1]-Y0:box[3]-Y0,box[0]-X0:box[2]-X0]=1; cream=lambda q:(lambda g:((g[...,0]>1.10*g[...,2])&(g.mean(-1)>.03)).astype(np.uint8)*I)(np.stack([G(q[...,c],1.) for c in range(3)],-1))
