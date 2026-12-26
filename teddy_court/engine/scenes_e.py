@@ -153,17 +153,17 @@ class plate(Shot):
         f=lambda q,x:(x*(.06 if q<1 else .058),.20-.20*q,.048+SAUCER*(1. if q>.6 else q/.6)+.075*math.sin(math.pi*q)); G.tread('R',f(a,-1.),toes=(0,-1,-.75*math.sin(math.pi*a) if a<.9 else 0),sole=None); G.tread('L',f(b,1.),toes=(0,-1,-.75*math.sin(math.pi*b) if b<.9 else 0),sole=None)
         c=k(t,(0,0.),(1.75,0.),(1.92,1.),(2.25,1.),(2.42,.4)); G.toes('R',on(max(c,.5*(0<a<1)),2)); G.toes('L',on(max(c,.5*(0<b<1)),2))
         s.cam.look((.08,-.94,.17),(-.045,.0,.160),28.5,3.2,(0,-.05,.05))
-def turned_hand(fingers,thumb):
-    """how a left hand has to be turned (in the coordinates of the body): fingers = where they point, thumb = where the side of the thumb points"""
-    f=np.asarray(fingers,float); f/=np.linalg.norm(f); t=np.asarray(thumb,float); t=t-f*(t@f); t/=np.linalg.norm(t); n=np.cross(f,t); return np.stack([-n,-t,-f],1)
+def turned_hand(fingers,back):
+    """how a left hand has to be turned (in the coordinates of the body): fingers = where they point, back = where the back of the hand looks"""
+    f=np.asarray(fingers,float); f/=np.linalg.norm(f); n=-np.asarray(back,float); n=n-f*(n@f); n/=np.linalg.norm(n); return np.stack([-n,-np.cross(n,f),-f],1)
 @flow
 class leave(Shot):
     """(a) her backpack comes out of the dark (b) outside, from the hips down: slipper, slipper, a mustard sock, a bare foot in the light that falls out under the blankets. The toes in the sock curl; her foot takes one step toward the tent; when the sentence is over his hand comes over to hers, opens and stops a finger's width before it: they do not touch (the first thing they hold together is the bag, in `turn`)"""
-    grade=dict(exposure=.60,bloom=.16); cut=dict(vignette=.3)
+    grade=dict(exposure=.60,bloom=.16); cut=dict(vignette=.3,push=(3.85,4.85,1.06,.5,.25))
     def build(s):
         import props; from parents_body import father,mother; from heads_parents import father_head,mother_head; s.S=S=Sets(); s.t=T=Tent(); s.G=G=her('stand',(.14,.06,SAUCER)); G.pose(spine=(15,0,-6),chest=(14,0,-6),neck=(10,0,-8)); s.P=P=props.backpack('standing',loc=(.58,-.17,0),rot=(0,0,-24)); G.settle(); s.p=G.state(); s.l=hidden(lamp('SPOT',(-.02,-.77,.55),(.36,-.18,.17),22.,'#e6edff',.05,22,.9),lamp('AREA',(.95,.25,.70),(.4,-.1,.2),4.,'#8fa8ff',.14)); S.keep('tent')
-        s.F=F=father(father_head,loc=(.262,-1.36,0),rot=(0,0,180)); s.M_=M=mother(mother_head,loc=(-.262,-1.36,0),rot=(0,0,180)); s.hm=M.j['hips'].location[2]; s.zm=M.fk()['footR'][2,3]; s.w0=Vector(F.fk()['handL'][:3,3]); s.kf=hidden(lamp('SPOT',(-.62,-2.55,.34),(.0,-1.36,.03),34.,'#dfe8ff',.05,26,.8),lamp('SPOT',(-.45,-2.60,1.05),(.0,-1.40,.74),44.,'#dfe8ff',.05,13,.9)); S.keep('out')
-    OPEN=(.105,-.020,.030)      # where his wrist stops, seen from her wrist
+        s.F=F=father(father_head,loc=(.315,-1.36,0),rot=(0,0,180)); s.M_=M=mother(mother_head,loc=(-.315,-1.36,0),rot=(0,0,180)); s.hm=M.j['hips'].location[2]; s.zm=M.fk()['footR'][2,3]; s.w0=Vector(F.fk()['handL'][:3,3]); s.kf=hidden(lamp('SPOT',(-.62,-2.55,.34),(.0,-1.36,.03),50.,'#dfe8ff',.05,32,.8),lamp('SPOT',(-.45,-2.60,1.05),(.0,-1.40,.72),62.,'#dfe8ff',.05,16,.9)); S.keep('out')
+    OPEN=(.132,-.020,-.002)      # where his wrist stops, seen from her wrist
     def pack(s,t):
         """she takes the backpack: the pose of part (a) at the time t"""
         G=s.G; T=s.t; r=k(t,(0,0.),(.08,0.),(.40,1.,'io')); u=k(t,(0,0.),(.45,0.),(1.05,1.,'io'),(1.33,1.06)); G.set(s.p); G.pose(spine=(15-5*u,0,-6+9*u),chest=(14-5*u,0,-6+9*u)); P=s.P; P.root.location=(.58-.21*u,-.17-.02*u,.0); P.root.rotation_euler=(0,math.radians(-9*math.sin(math.pi*min(1,u))),math.radians(-24+14*u))
@@ -179,6 +179,6 @@ class leave(Shot):
             a=k(t,(0,0.),(3.25,0.),(3.50,1.,'io')); b=k(t,(0,0.),(4.08,0.),(4.42,1.,'io')); c=k(t,(0,0.),(2.72,0.),(2.75,-.5,'hold'),(2.83,.6,'hold'),(2.92,1.,'hold')); M.j['hips'].location=(0,-.055*a,s.hm-.006*a); lift=.045*math.sin(math.pi*a); M.step('R',(-.062-.02*a,-.17*a,s.zm+lift),yaw=6,pitch=10*math.sin(math.pi*a)); M.step('L',(.066,0.,s.zm+.022*a),yaw=10,pitch=20*a); M.pose(armR=(-3-7*a,13,0),foreR=(-10,0,0),armL=(-2+5*a,-4,0),foreL=(-10,0,0)); M.hand('R','relaxed')
             F.step('L',(.080,.0),yaw=40); F.step('R',(-.085,.03),yaw=16); F.pose(toesL=(30*c,0,0)); bpy.context.view_layer.update(); H=M.root.matrix_world@Vector(M.fk()['handR'][:3,3])
             F.pose(handL=(0,0,0))
-            w=Vector(F.here(H+Vector(s.OPEN))); F.reach('L',tuple(s.w0.lerp(w,b)),kind='relaxed'); q=k(b,(0,0.),(.45,.25),(1,1.))
-            if b>0: f=Vector((.05,0,-1)).lerp(Vector((.80,-.10,-.52)),q); F.aim('handL',turned_hand(f,Vector((.15,-1,0)).lerp(Vector((.42,-.35,.84)),q)))      # the wrist turns up, the fingers come to rest opposite hers
-            s.cam.look((.0,-3.75,.40),(0,-1.2,.315),18.6,11.,(0,-1.36,.3))
+            w=Vector(F.here(H+Vector(s.OPEN))); F.reach('L',tuple(s.w0.lerp(w,b)),kind='flat' if b>.6 else 'relaxed'); q=k(b,(0,0.),(.45,.25),(1,1.))
+            if b>0: F.aim('handL',turned_hand(Vector((.05,0,-1)).lerp(Vector((.45,0,-.89)),q),Vector((-1,0,0)).lerp(Vector((-.60,.80,0)),q)))      # the hand opens and turns to hers
+            s.cam.look((.0,-3.75,.40),(0,-1.2,.285),21.,11.,(0,-1.36,.3))

@@ -90,6 +90,8 @@ def frame(q,f):
     if N.get('beam'): m=beam(N['beam'],t)
     if m is not None: M=cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)[...,None]; x=im.astype(np.float32)/255; im=((1-(1-x)*(1-np.clip(M*np.array([1.,.97,.90],np.float32),0,.96)))*255).astype(np.uint8)
     if C.get('dust'): im=np.clip(dust(im,t,C['dust'],m),0,255).astype(np.uint8)
+    if C.get('dusk') and u>=C['dusk'][0]:      # only the lower part of a face is lit: (from when, dark down to y0, bright from y1, middle of the light, its radius, end of the light, tint)
+        _,y0,y1,cy,r0,r1,tint=C['dusk']; Y,X=np.mgrid[0:H,0:W].astype(np.float32); r=np.hypot(X/W-.5,(Y/H-cy)*H/W); im=np.clip(im*(io((Y/H-y0)/(y1-y0))*(1-.75*io((r-r0)/(r1-r0))))[...,None]*np.float32(tint),0,255).astype(np.uint8)
     # the push of the camera and the shock of the hammer
     z0,z1,cx,cy=C.get('zoom',(1,1,.5,.5)); z=z0+(z1-z0)*(io(u/D[n]) if C.get('ease') else u/D[n]); dx=dy=0.
     if C.get('push'): a,b,z1,cx,cy=C['push']; z=1+(z1-1)*io((u-a)/(b-a))      # a push that begins in the middle of the shot: from, to, how close, centre

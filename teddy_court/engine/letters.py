@@ -17,7 +17,7 @@ WHO=dict(j='판사',p='검사 공룡',b='곰돌이',r='증인 토끼',g='아이'
 HOLD=.42      # a line stays a little longer than it sounds
 LEAVE=dict(m5=-.16)      # line: other hold (the toy hammer has the picture to itself)
 AWAY=dict(foot=((3.29,3.97),))      # shot: moments without writing, although the sentence goes on (she compares the two socks)
-Y=dict(tower=.795,bag=.795,order2=.795,me=.815)      # shot: other height of the letters (fraction of the picture), where something important is in the way: the sock, the plate
+Y=dict(tower=.795,bag=.795,order2=.795,me=.815,leave=.775)      # shot: other height of the letters (fraction of the picture), where something important is in the way: the sock, the plate
 def style(i): return dict(j='judge',p='court',b='court',r='court',g='girl',f='old',m='old')[i[0]]
 def parse(i):
     """-> [(char, row, time inside the line)] and the number of rows"""
