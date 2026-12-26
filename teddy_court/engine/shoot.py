@@ -64,7 +64,7 @@ def word(shot,i,n):
     return CUE[shot][i]+LINES[i]['words'][n][1]
 # ---------------------------------------------------------------- a shot
 class Shot:
-    grade={}; half=4; fast=3; bounces=3
+    grade={}; half=4; fast=3; bounces=3; tree=True      # tree=False: the renderer picks the lamps evenly. Calmer where it takes a hidden lamp for the most important one
     cut={}      # for the cutting room, see post.py: zoom=(z0,z1,cx,cy) shake=[(t,pixels,seconds)] dust=.5 label=dict(...) fade=(in,out) vignette=.3
     def __init__(s): s.name=type(s).__name__; s.T=DUR[s.name]; s.M=timeline.MARK.get(s.name,{}); s.cue=CUE[s.name]; s.note={}
     def build(s): ...
@@ -132,7 +132,7 @@ def find(name):
         if f'class {name}(' in src: return getattr(importlib.import_module(os.path.basename(f)[:-3]),name)
     raise SystemExit('no shot '+name)
 def setup(name,w,h,half,threads):
-    C=find(name); s=C(); half=half or s.half; scene(w,h,half,bounces=s.bounces,threads=threads); raw_setup(half); s.cam=Cam(); t0=time.time(); s.build(); print(f'{name}: stage up in {time.time()-t0:.1f} s',flush=True); return s
+    C=find(name); s=C(); half=half or s.half; scene(w,h,half,bounces=s.bounces,threads=threads); raw_setup(half); bpy.context.scene.cycles.use_light_tree=s.tree; s.cam=Cam(); t0=time.time(); s.build(); print(f'{name}: stage up in {time.time()-t0:.1f} s',flush=True); return s
 def photo(tmp,seed=7,box=None):
     from look import slot
     with slot(): return raw(tmp,seed,box)
