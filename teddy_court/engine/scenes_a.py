@@ -6,7 +6,7 @@ def fit(eye,top,bottom,ytop,ybot,side=0.):
     return (side,eye[1]+math.cos(c),eye[2]+math.sin(c)),math.degrees(2*math.atan(.5*1080/1920/F))
 class tower(Shot):
     """bang: a teddy bear blinks into a hard white light. bang: far above him a judge as big as a house. Then the giant leans down over the edge of the table, toward him"""
-    grade=dict(exposure=.55,bloom=.18); cut=dict(shake=[(0.,20,.30),(.50,18,.45)],dust=.7,labels=[dict(name='bear',t0=-3.,t1=9.,off=.50,x=.5,y=.105,w=.54,rot=-1.5)]); SMALL,GROW,NEAR,BIG=.70,.41,1.50,1.60
+    grade=dict(exposure=.55,bloom=.18); cut=dict(shake=[(0.,20,.30),(.50,18,.45)],dust=.7,lift=(.42,2.85,.36,.62,.80),dolly=[(.42,1.,.5,.64),(2.25,1.13,.5,.64),(2.75,1.,.5,.64)],labels=[dict(name='bear',t0=-3.,t1=9.,off=.50,x=.5,y=.105,w=.54,rot=-1.5)]); SMALL,GROW,NEAR,BIG=.70,.41,1.50,1.60
     BOW=-25.      # how the neck bends when the giant leans down: the face stays turned to the bear, the wig frames it
     LEAN={11:-.05,12:.24,13:.56,14:.86,15:1.05,16:1.05}      # pose -> how far the giant has leaned down (from .92; the overshoot is held for two poses, from 1.42 it stands)
     DUCK={19:(-.03,-6,4),20:(.22,22,38),21:(.22,22,38),22:(.15,10,30),23:(0.,-26,8),24:(-.03,-36,0)}      # "곰돌이": squashed, head, ears back; then he looks up

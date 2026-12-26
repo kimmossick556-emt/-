@@ -104,9 +104,13 @@ def frame(q,f):
     if C.get('dust'): im=np.clip(dust(im,t,C['dust'],m),0,255).astype(np.uint8)
     if C.get('dusk') and u>=C['dusk'][0]:      # only the lower part of a face is lit: (from when, dark down to y0, bright from y1, middle of the light, its radius, end of the light, tint)
         _,y0,y1,cy,r0,r1,tint=C['dusk']; Y,X=np.mgrid[0:H,0:W].astype(np.float32); r=np.hypot(X/W-.5,(Y/H-cy)*H/W); im=np.clip(im*(io((Y/H-y0)/(y1-y0))*(1-.75*io((r-r0)/(r1-r0))))[...,None]*np.float32(tint),0,255).astype(np.uint8)
+    if C.get('lift') and C['lift'][0]<=u<C['lift'][1]:      # more light on the upper part of a dark picture: (from, to (it fades during the last .5 s), full down to y0, nothing from y1, how much)
+        _,b,y0,y1,k=C['lift']; k*=io((b-u)/.5); x=im.astype(np.float32)/255; m=(k*io((y1-np.arange(H,dtype=np.float32)/H)/(y1-y0)))[:,None,None]; im=((1-(1-x)**(1+m))*255+.5).clip(0,255).astype(np.uint8)      # the blacks stay black
     # the push of the camera and the shock of the hammer
     z0,z1,cx,cy=C.get('zoom',(1,1,.5,.5)); z=z0+(z1-z0)*(io(u/D[n]) if C.get('ease') else u/D[n]); dx=dy=0.
     if C.get('push'): a,b,z1,cx,cy=C['push']; z=1+(z1-1)*io((u-a)/(b-a))      # a push that begins in the middle of the shot: from, to, how close, centre
+    if C.get('dolly'):      # a camera with several stations: [(second, how close, centre x, centre y), ...], soft between them
+        Q=C['dolly']; j=max(0,min(len(Q)-2,sum(u>=q[0] for q in Q)-1)); a,b=Q[j],Q[j+1]; e=io((u-a[0])/(b[0]-a[0])); z,cx,cy=[a[i]+(b[i]-a[i])*e for i in (1,2,3)]
     for a,k,d in C.get('shake',()):
         if a<=u<a+d: e=(1-(u-a)/d)**2; r=np.random.default_rng(int(u*24)*7+3); dx+=k*e*float(r.uniform(-.6,.6)); dy+=k*e*(1 if int((u-a)*24)%2==0 else -1); z=max(z,1+2.2*k/W)
     if z!=1 or dx or dy: im=cv2.warpAffine(im,np.float32([[z,0,cx*W*(1-z)+dx],[0,z,cy*H*(1-z)+dy]]),(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)

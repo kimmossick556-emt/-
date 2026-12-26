@@ -50,7 +50,7 @@ class bag(Shot):
             S.use('gallery'); v=t-f; Q=s.Q; Q['duck'].faint(k(v,(0,.10),(.08,.22),(.45,.86,'lin'),(.70,1.,'lin')),side=1); Q['duck'].root.location.x=-.085-.050*k(v,(0,0.),(.28,0.),(.37,1.,'lin'),(.70,1.)); Q['duck'].root.location.z=-.007*k(v,(0,0.),(.28,0.),(.42,1.,'lin'),(.70,1.)); v>.25 and Q['duck'].look(turn=k(v,(.25,0.),(.42,-70.,'over'),(.70,-66.)),up=0,tilt=k(v,(.25,0.),(.36,8.),(.45,38.,'over'))); [setattr(o,'scale',(float(v>.25),)*3) for o in s.shut]; Q['octopus'].look(turn=6,up=k(v,(0,0.),(.10,0.),(.25,9.)),tilt=0); Q['octopus'].cover(k(v,(0,0.),(.08,-.05),(.33,1.,'over'),(.70,1.)),side=1); Q['robot'].look(turn=k(v,(0,0.),(.25,0.),(.36,16.,'over')),up=k(v,(0,0.),(.25,0.),(.36,-14.)),tilt=0); s.cam.look((.03,-.92,.20),(.0,.02,.105),24,8.,(0,-.075,.1))      # sharp where the duck's head comes to lie
 class whose(Shot):
     """by the ears? noir: bars of light on his face, the lids sink, he looks at us"""
-    grade=dict(exposure=.35,bloom=.16); cut=dict(vignette=.4)
+    grade=dict(exposure=.35,bloom=.16); cut=dict(vignette=.4,push=(.20,1.30,1.20,.74,.50))
     def build(s):
         world('#0a1022',.02); s.D=D=saur(rot=(0,0,16)); D.pose(neck=(-4,0,-8),head=(-2,0,-10))
         h=Vector((0,-.06,.40)); a=h+Vector((-.20,-.72,.42)); d=(h-a).normalized(); e=d.cross(Vector((.20,0,1))).normalized(); f=e.cross(d); s.key=hidden(lamp('SPOT',tuple(a),tuple(h),44.,WHITE,.004,34,.2)); m=plastic('#050505',.9)
