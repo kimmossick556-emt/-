@@ -1,16 +1,18 @@
 """scenes_h.py - her face: any, silence, object, proof, andme, tang. The girl stands on the saucer of the accused, her backpack on her back, and faces the opening of the tent (-Y)."""
 from stage import *
 from scenes_e import her,hidden,SUNK,BESIDE,RABBIT
+from flow import flow
 STRAP=((.150,-.185,.655),(1,.2,-1.),(-1,-.1,.5),(0,1,.15))      # her fists close round the straps in front of the shoulders: wrist, elbow, fingers, palm (seen from the root)
 def straps(G,over=.186,chest=.155,wide=.024,low=-.105,half=.056,top=.098,color='#7fc4ea',clean=True):
     """the sky-blue backpack seen from the front: two bands, sewn on to the coat, come over her shoulders beside the scarf and run down her chest. Call it once, after G.satchel(...) and before settle(): straps(G).
-    Where a fist lies at the place of STRAP (see fists), the band runs taut from the shoulder into the fist and a short end hangs out below; this happens by itself in every pose. over, chest: distance from the middle on the shoulder and on the chest. clean: while the fist holds the band, the piece sewn on below it is not there (otherwise its edges come through)"""
+    Where a fist lies at the place of STRAP (see fists), the band runs taut from the shoulder into the fist and a short end hangs out below; this happens by itself in every pose. over, chest: distance from the middle on the shoulder and on the chest, or (left, right): a strap that no fist holds lies nearer to the neck and disappears under the scarf. clean: while the fist holds the band, the piece sewn on below it is not there (otherwise its edges come through)"""
     from girl_body import SIDES,put,fabric,bez,unit,step
     k='coat' if 'coat' in G.g and G.g['coat']['on'] else 'top'; g=G.g[k]; S,C=g['S'],g['C']; X=C.X
     if [x for x in S.things[-3:] if x[1].name.startswith('strap')]: [bpy.data.objects.remove(S.things.pop()[1]) for _ in range(3)]      # those of satchel() disappear under the scarf
     zp=put(G.MB['pack'],(0,0,0))[2]; B=C.grid['back']; nB=B.shape[1]-1; q=np.linspace(-1,1,7); cloth=fabric('cloth',color,7.,bump=.6,tone=.35,sheen=.35); row=lambda P,z,c:float(np.interp(z,X[P[:,int(c)],2],np.arange(len(P)))); out=[]
+    two=lambda v:v if isinstance(v,tuple) else (v,v); over,chest=two(over),two(chest); OC=list(zip(over,chest))
     for m,a in SIDES:
-        F=C.grid['front'+a]; R=len(F)-1; b=B if m>0 else B[:,::-1]
+        over,chest=OC[0 if m>0 else 1]; F=C.grid['front'+a]; R=len(F)-1; b=B if m>0 else B[:,::-1]
         def col(P,r,x): i=P[int(round(r)),:P.shape[1] if P is F else nB//2+1]; return float(np.interp(-x,-np.abs(X[i,0]),np.arange(len(i))))
         r0,lo=row(b,zp+top,8),row(F,zp+low,2); t=np.linspace(0,1,9); rb=r0+(R-r0)*t; cb=np.array([col(b,r,half+(over-half)*float(step(-.2,1.1,u))) for r,u in zip(rb,t)]); t=np.linspace(0,1,24); rf=R+(lo-R)*t; cf=np.array([col(F,r,over+(chest-over)*float(step(0,.45,u))) for r,u in zip(rf,t)])*(1-step(.72,1.02,t)); rl=row(b,zp-.050,16); un=np.array([(lo+(rl-lo)*u,col(b,rl,.090)*u) for u in np.linspace(0,1,14)]); I=[];W=[]
         sm=lambda r,c,n:bez(np.stack([r,c,0*r],1)[np.linspace(0,len(r)-1,n).astype(int)],len(r))[:,:2]; back=lambda L:np.stack([L[:,0],L[:,1] if m>0 else nB-L[:,1]],1)
@@ -39,7 +41,7 @@ def straps(G,over=.186,chest=.155,wide=.024,low=-.105,half=.056,top=.098,color='
             elif near: v=ring(m,L,np.interp(np.linspace(0,1,n),[0,.45,.60,.70,.78,1],[1,1,.55,.55,.8,.8]))
             else: v=np.repeat(np.repeat(e[:1]-[0,-.02,.02],n,0)[:,None],8,1)
             h.data.vertices.foreach_set('co',np.asarray(v,np.float32).ravel()); h.data.update()
-            if clean: o.modifiers['held'].vertex_group='held' if near else 'free'      # and without a fist: the piece that is crumpled under the raised arm
+            if clean: o.modifiers['held'].vertex_group='held' if near else 'free'; o.modifiers['held'].show_render=o.modifiers['held'].show_viewport=bool(near or g[2]>e[0,2]-.02)      # and with the fist above the shoulder: the piece that is crumpled under the raised arm. A hanging arm leaves the strap as it is
     bpy.app.handlers.render_pre.append(taut); return out
 def fists(G,sides='LR',dz=0.):
     """hands at the straps of the backpack, like a child on the way to school"""
@@ -81,9 +83,9 @@ def aside(G):
     S.update=update; return put_
 class Her(Shot):
     """common stage: the little tent, the girl on the saucer in coat, scarf and backpack; the torch on the floor lights her from low on her right side. From `proof` on warm light falls in from the open blankets before her"""
-    grade=dict(exposure=.90,bloom=.14); cut=dict(vignette=.32); UPTO=(.03,.0,.84); POSE='together'; WARM=0.; TURN=0.; LASH=(.9,-.85); CLEAN=True      # CLEAN: see straps(); LASH: brow and mood of the closed eyes
+    grade=dict(exposure=.90,bloom=.14); cut=dict(vignette=.32); UPTO=(.03,.0,.84); POSE='together'; WARM=0.; TURN=0.; LASH=(.9,-.85); BANDS={}; CLEAN=True      # CLEAN: see straps(); LASH: brow and mood of the closed eyes
     def build(s):
-        s.W=T=Tent(slit=(.75,.50) if s.WARM else (0.,0.)); T.warm(s.WARM); T.C.hide('front'); s.G=G=her(s.POSE,(0,0,SAUCER),rot=(0,0,s.TURN),pack=True); straps(G,color='#3f9fe6' if s.WARM else '#7fc4ea',clean=s.CLEAN); bpy.context.view_layer.update(); tuck(G); s.lash=lashes(G,*s.LASH); s.ready(G); G.settle(); s.p=G.state(); T.lay(T.REST[0],s.UPTO); bpy.context.view_layer.update(); s.h=G.head.root.matrix_world.translation.copy(); s.n0=math.degrees(G.j['neck'].rotation_euler[0]); s.lights()
+        s.W=T=Tent(slit=(.75,.50) if s.WARM else (0.,0.)); T.warm(s.WARM); T.C.hide('front'); s.G=G=her(s.POSE,(0,0,SAUCER),rot=(0,0,s.TURN),pack=True); straps(G,color='#3f9fe6' if s.WARM else '#7fc4ea',clean=s.CLEAN,**s.BANDS); bpy.context.view_layer.update(); tuck(G); s.lash=lashes(G,*s.LASH); s.ready(G); G.settle(); s.p=G.state(); T.lay(T.REST[0],s.UPTO); bpy.context.view_layer.update(); s.h=G.head.root.matrix_world.translation.copy(); s.n0=math.degrees(G.j['neck'].rotation_euler[0]); s.lights()
     def ready(s,G): fists(G)
     def lights(s):
         h=tuple(s.eyes()); s.l=hidden(lamp('SPOT',(-.36,-.75,.46),h,15.,'#eaf0ff',.10,36,.9),lamp('AREA',(.75,.35,1.15),(0,-.02,.85),4.2,'#8fa8ff',.25)); s.W.fill(1.1)
@@ -92,12 +94,14 @@ class Her(Shot):
     def talk(s,line,t,**k):
         shut=min(k.get('lids',(0,0)))>=.9; k['lids']=tuple(min(.9,v) for v in k.get('lids',(0,0))); k['gaze']=(0,.05) if shut else k.get('gaze',(0,0)); [setattr(o,'hide_render',not shut) for o in s.lash]; o,w=(s.word or lips(line,t-s.cue[line])) if line else (0.,0.); s.G.head.say(on(o,5) if not s.word else o,on(w,3),**k)
     def nod(s,x=0.,z=0.,y=0.): s.G.set(s.p); s.G.pose(neck=(s.n0+on(x,1),on(y,1),on(z,1)))
+@flow
 class any(Her):
     """any objections? very calm. She looks from one toy to the other: the dinosaur on her right, the rabbit on her left, the bear at her feet. She stands half turned, so that one sees what she carries on her back"""
     TURN=13.
     def act(s,t):
         z=k(t,(0,-19.),(.50,-19.),(.75,0.,'io'),(1.17,0.),(1.42,17.,'io'),(2.45,17.)); g=k(t,(0,-.6),(.42,-.6),(.5,.3),(.75,0.),(1.08,0.),(1.17,.7),(1.42,.45),(1.92,.45),(2.0,-.5),(2.45,-.5)); y=k(t,(0,-.45),(.42,-.45),(.5,0.),(1.08,0.),(1.17,-.4),(2.0,-.75),(2.45,-.75)); b=1. if 1.99<t<2.09 or .41<t<.51 else 0.
         s.nod(4 if y<-.1 else 1.,z-s.TURN); s.talk('g5',t,gaze=(on(g,10),on(y,10)),lids=(max(b,.12),)*2,brow=(0,.12)); e=s.eyes(); s.cam.look((.0,-1.14,e.z-.20),(-.035,0,e.z-.050),26.5,2.6,tuple(e)); s.G.head.eyelight((.0,-1.14,e.z-.20))
+@flow
 class silence(Her):
     """nobody answers. (a) her hands stand the dinosaur on his feet again, hold him and shake him softly, twice: say something. They let go; he nods loosely and tips over. Her face is not in the picture: nobody has seen her cry (b) the rabbit (c) the bear. The longest five seconds of the film"""
     CLEAN=False; POSE='crouch'; cut=dict(vignette=.32,zoom=(1.,1.09,.46,.42)); CUT1,CUT2=3.13,4.08; D0=(-.030,-.282,0); LEAN=12.
@@ -121,6 +125,7 @@ class silence(Her):
             s.cam.look((.05,-1.256,.388),(-.020,-.280,.125),23.5,3.2,(0,-.30,.16))
         elif b: s.cam.look((.10,-.50,.34),(.462,.170,.292),26,3.2,(.44,.12,.34))
         else: s.cam.look((-.235,-.60,.095),(-.283,.10,.150),21.,3.2,(-.285,.03,.18))
+@flow
 class object(Her):
     """the turning point. From behind: a small girl with a backpack before the closed tent, one black line from roof to floor. Then a voice that is not hers: her shoulders jump, nothing else. A switch is heard; on one single frame the blankets glow,
     and on them stands, huge above the child, the shadow of a man with messy hair, one hand raised as in school. She turns her head: a cheek, lashes, a nose with a warm edge.
@@ -136,6 +141,7 @@ class object(Her):
         j=k(t,(0,0.),(.62,0.),(.67,1.,'hold'),(.75,1.),(.83,.55),(.92,.55),(1.0,.35),(1.17,.35),(1.33,.2)); i=int(t*12+.01)-29; w,c=(0.,0.) if i<0 else ((.38,0.),(.80,.55),(1.05,1.06))[i] if i<3 else (1.,1.)      # the start: up in one pose, down slowly. The turn: the head begins, the shoulders follow, she stands (and settles by a hair)
         G.set(s.p); G.root.location=s.AT[:2]+(s.AT[2]+(.012 if .66<t<.74 else 0.),); G.shift(armL=(.004*j,0,.024*j),armR=(-.004*j,0,.024*j),padL=(0,0,.020*j),padR=(0,0,.020*j)); G.j['pack'].location=G.j['pack'].location+Vector((0,0,(0,.030,.012)[1 if .66<t<.74 else 2 if .74<t<.83 else 0]))
         G.pose(neck=(15-18*max(w,.3*(j>0))-6*w,0,-10+64*w),chest=(0,0,10*c),spine=(0,0,4*c)); s.talk(None,t,tear=1.,lids=(.12,.12),brow=(.4,.5),gaze=(-.25*w,.35*w-.3*(1-w))); s.cam.look((.60,2.2,1.20),(-.115,-.35,1.02),24.6,3.2,(-.30,-.15,1.))
+@flow(cuts=(.40,))
 class proof(Her):
     """she is the judge again: wipes her nose with the sleeve that is too long, then strict"""
     WARM=.55; grade=dict(exposure=.25,bloom=.14)
@@ -146,9 +152,13 @@ class proof(Her):
         if w: G.set(s.q); G.hand('R','relaxed').sleeve('R',0.); x=(0,-9,-2,7,0)[min(4,int(t*12+.01))]; G.pose(neck=(12,0,-8+x)); G.head.face('M',lids=(1.,1.),brow=(-.2,-.2),mood=-.2)
         else: r=k(t,(.40,0.),(.60,1.,'out')); G.tween(s.q,s.p,on(r,12)); G.hand('R','hold' if r>.6 else 'relaxed').sleeve('R',.8*r); G.pose(neck=(s.n0+8-9*r,0,0)); s.talk('g6',t,lids=(.14,.14),brow=(-.1,-.55*r))
         s.cam.look((.10,-1.10,e.z-.04),(0,0,e.z-.05),25.5,2.6,tuple(e)); G.head.eyelight((.10,-1.10,e.z-.04))
+@flow
 class andme(Her):
     """and I? She looks at the sock, then up at them. No judge any more"""
-    WARM=.55; grade=dict(exposure=.12,bloom=.14); lights=lambda s:(proof.lights(s),edge(s)); wipe=lambda s:None
+    WARM=.55; grade=dict(exposure=.12,bloom=.14); wipe=lambda s:None
+    def lights(s):
+        """as in `proof`, with the cold edge; it passes close to her fist: hand and strap are left out of it, they shone brighter than her face"""
+        import re; proof.lights(s); edge(s); c=bpy.data.collections.new('fist'); [c.objects.link(o) for o in s.G.root.children_recursive if o.type!='EMPTY' and re.search('hand|strap|fist',o.name)]; s.cold[0].light_linking.receiver_collection=c; [setattr(o.light_linking,'link_state','EXCLUDE') for o in c.collection_objects]
     def act(s,t):
         u=k(t,(0,0.),(.67,0.),(1.0,1.,'io')); v=k(t,(0,0.),(1.67,0.),(1.92,1.,'io')); b=1. if .74<t<.84 or 2.57<t<2.68 else 0.; s.nod(15-15*u+2*v,-6*(1-u)+7*u-12*v); s.talk('g9',t,gaze=(on(.15*(1-u)+.35*u*(1-v)-.35*v,10),on(-.85*(1-u)+.30*u,10)),lids=(max(b,.22-.14*u),)*2,brow=(on(.15+.35*u,6),on(.45+.25*u,6)),mood=on(-.15-.25*v,8),tear=on(.10+.12*v,20)); e=s.eyes(); s.cam.look((.10,-.98,e.z+.05),(0,0,e.z-.045),24,2.2,tuple(e)); s.G.head.eyelight((.10,-.98,e.z+.05))
 class tang(Her):

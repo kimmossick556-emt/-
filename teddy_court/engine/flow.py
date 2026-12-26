@@ -34,7 +34,7 @@ def flow(cls=None,cuts=()):
     if cls is None: return functools.partial(flow,cuts=cuts)
     old=cls.act
     def act(s,t):
-        i=int(round(t*12)); L=s.__dict__.setdefault('_flow',{}); GG=_girls(s); C=[int(round(c*12)) for c in cuts]
+        i=int(round(t*12)); L=s.__dict__.setdefault('_flow',{}); GG=_girls(s); C=[math.ceil(c*12-.1) for c in cuts]
         for G in GG: G.busy=True      # nothing falls while the pose is only half finished
         try: r=old(s,t)
         finally:
