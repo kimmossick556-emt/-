@@ -10,6 +10,9 @@ def area(x,box,far): X0,Y0,X1,Y1=max(0,box[0]-far),max(0,box[1]-far),min(x.shape
 def dim(x,box,k,s):
     """the box gets k times its light, soft edge"""
     return x*(1+(k-1)*soft(x.shape,*box,s))[...,None]
+def crown(x,file):
+    """her own hair, photographed by itself, lies over the picture (the roof of the tent had cut the head to a point). file: the hair, its cover (0..1) and its place"""
+    q=np.load(file); X0,Y0,X1,Y1=q['box']; c=q['a'][...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=x[Y0:Y1,X0:X1]*(1-c)+q['rgb']; return x
 def crescent(x,cx,cy,a,b,turn,k):
     """a soft dark line, e.g. of a closed eye"""
     return x*(1-(1-k)*oval(x.shape,cx,cy,a,b,turn,b*.9))[...,None]
@@ -126,6 +129,15 @@ def stain(x,box,dx,dy):
     X0,Y0,X1,Y1=box; p=np.stack([G(x[Y0:Y1,X0:X1,c],1.5) for c in range(3)],-1); r=np.maximum(p[...,0],1e-4); g,b=p[...,1]/r,p[...,2]/r; s=(r>.3)&(g>.26); w=(r>.4)&(b<.58*np.median(b[s]))&(b>.045)&(g>.15)&(g<.86*np.median(g[s])); n,L,S,_=cv2.connectedComponentsWithStats(cv2.morphologyEx(w.astype(np.uint8),cv2.MORPH_OPEN,El(7)))
     if n<2: return x
     wool=cv2.morphologyEx(cv2.copyMakeBorder((g<.13).astype(np.uint8),20,20,20,20,cv2.BORDER_REPLICATE),cv2.MORPH_CLOSE,El(13))[20:-20,20:-20]; w=cv2.dilate((L==1+int(np.argmax(S[1:,4]))).astype(np.uint8),El(11))*(1-wool); P=max(cv2.findContours(w,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0],key=cv2.contourArea)[:,0]+[X0,Y0]; return heal(x,(*P.min(0).tolist(),*P.max(0).tolist()),dx,dy,1.6,12,.45,None,0.,.05,P.tolist())
+def knob(x,cx,cy,r=34):
+    """a brown button of a toy that came through her hand (centre, radius of the search): found by its colour, closed with the skin around it; the green paw in front stays"""
+    X0,Y0,X1,Y1,p=area(x,(cx-r,cy-r,cx+r,cy+r),30); g=np.stack([G(p[...,c],1.) for c in range(3)],-1); R=np.maximum(g[...,0],1e-4); a,b=g[...,1]/R,g[...,2]/R; yy,xx=np.mgrid[Y0:Y1,X0:X1].astype(np.float32); d=np.hypot(xx-cx,yy-cy)
+    w=((R>.02)&(R<.42)&(a>.42)&(a<.76)&(b<.53)&(d<r)).astype(np.uint8); w=cv2.morphologyEx(w,cv2.MORPH_CLOSE,El(9)); n,L,S,_=cv2.connectedComponentsWithStats(cv2.morphologyEx(w,cv2.MORPH_OPEN,El(3)))
+    if n<2: return x
+    i=max(range(1,n),key=lambda i:S[i,4]*np.exp(-d[L==i].min()/6.)); w=np.zeros_like(w); cv2.drawContours(w,cv2.findContours((L==i).astype(np.uint8),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0],-1,1,-1)
+    w=cv2.dilate(w,El(9))*(1-cv2.dilate(((a>.95)&(R<.3)).astype(np.uint8),El(3))); o=((w==0)&(R>.28)&(a>.60)&(a<.78)&(b>.50)).astype(np.float32); u=v=0.
+    for sg,k in ((4.,1.),(12.,.02),(30.,.0005)): u=u+k*np.stack([G(p[...,c]*o,sg) for c in range(3)],-1); v=v+k*G(o,sg)
+    f=u/np.maximum(v,1e-7)[...,None]*(1+.10*G(np.random.default_rng(5).normal(size=w.shape).astype(np.float32),.7))[...,None]; m=G(w.astype(np.float32),1.1)[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-m)+f*m; return x
 def eyes(x,box,least=8,dark=.05):
     """her two eyes inside the box: dark, entirely surrounded by skin, the two highest ones (the open mouth lies lower). For each: left border, width, and the upper and lower border at a third of the width"""
     X0,Y0,X1,Y1,p=area(x,box,0); y=np.stack([G(p[...,c],.8) for c in range(3)],-1); l=y.max(-1); D=(l<dark).astype(np.uint8); O=cv2.morphologyEx(D,cv2.MORPH_OPEN,El(least-1)); n,L,S,_=cv2.connectedComponentsWithStats(O); skin=((y[...,0]>.09)&(y[...,0]>1.12*y[...,2])&(y[...,1]>.33*y[...,0])); out=[]
