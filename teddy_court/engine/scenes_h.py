@@ -4,7 +4,7 @@ from scenes_e import her,hidden,SUNK,BESIDE,RABBIT
 STRAP=((.150,-.185,.655),(1,.2,-1.),(-1,-.1,.5),(0,1,.15))      # her fists close round the straps in front of the shoulders: wrist, elbow, fingers, palm (seen from the root)
 def straps(G,over=.186,chest=.155,wide=.024,low=-.105,half=.056,top=.098,color='#7fc4ea',clean=True):
     """the sky-blue backpack seen from the front: two bands, sewn on to the coat, come over her shoulders beside the scarf and run down her chest. Call it once, after G.satchel(...) and before settle(): straps(G).
-    Where a fist lies at the place of STRAP (see fists), the band runs taut from the shoulder into the fist and a short end hangs out below; this happens by itself in every pose. over, chest: distance from the middle on the shoulder and on the chest. clean: while the fist holds the band, the piece sewn on below it is not there (otherwise its edges come through), and the band goes on from the fist to the bag"""
+    Where a fist lies at the place of STRAP (see fists), the band runs taut from the shoulder into the fist and a short end hangs out below; this happens by itself in every pose. over, chest: distance from the middle on the shoulder and on the chest. clean: while the fist holds the band, the piece sewn on below it is not there (otherwise its edges come through)"""
     from girl_body import SIDES,put,fabric,bez,unit,step
     k='coat' if 'coat' in G.g and G.g['coat']['on'] else 'top'; g=G.g[k]; S,C=g['S'],g['C']; X=C.X
     if [x for x in S.things[-3:] if x[1].name.startswith('strap')]: [bpy.data.objects.remove(S.things.pop()[1]) for _ in range(3)]      # those of satchel() disappear under the scarf
@@ -17,7 +17,7 @@ def straps(G,over=.186,chest=.155,wide=.024,low=-.105,half=.056,top=.098,color='
         for n,L in (('back',back(sm(rb,cb,6))),('front'+a,sm(rf,cf,8)),('back',back(un))):
             P=C.grid[n]; T=np.gradient(L,axis=0); ri,ci=np.clip(L[:,0].astype(int),0,len(P)-2),np.clip(L[:,1].astype(int),0,P.shape[1]-2); hr=np.linalg.norm(X[P[ri+1,ci]]-X[P[ri,ci]],axis=1); hc=np.linalg.norm(X[P[ri,ci+1]]-X[P[ri,ci]],axis=1)+1e-6; t=unit(np.stack([T[:,0]*hr,T[:,1]*hc],1)); sd=m if n=='back' else -1; w_=q[None]*wide/2; i,w=S.spots(n,L[:,:1]-t[:,1:]*w_/hr[:,None]*sd,L[:,1:]+t[:,:1]*w_/hc[:,None]*sd); I.append(i); W.append(w)
         I,W=np.concatenate(I),np.concatenate(W); out.append(S.cover('strap',I,W,cloth,np.where(np.abs(q)==1,-.0008,.0078-.0018*q**2)[None]*np.ones((len(I),1)),flip=m<0)); z=9 if clean else len(I)//3*3
-        if clean: o=out[-1]; o.vertex_groups.new(name='held').add([int(v) for v in range(7*7,30*7)],1.,'REPLACE'); M=o.modifiers.new('held','MASK'); M.vertex_group='held'; M.invert_vertex_group=True
+        if clean: o=out[-1]; [o.vertex_groups.new(name=q_).add(list(range(a_*7,b_*7)),1.,'REPLACE') for q_,a_,b_ in (('held',7,30),('free',19,38))]; M=o.modifiers.new('held','MASK'); M.vertex_group='held'; M.invert_vertex_group=True
         for j in (1,5): S._sew((mix(color,'#ffffff',.35),.0008,5),I[:z,j].reshape(-1,3,4),W[:z,j].reshape(-1,3,4),np.tile(np.array([.0056,.0078,.0056]),(z//3,1)),1)
     S.finish(); G.last=None
     # the taut piece between shoulder and fist: 40 rows, 8 points round
@@ -35,11 +35,11 @@ def straps(G,over=.186,chest=.155,wide=.024,low=-.105,half=.056,top=.098,color='
         for m,a,o,h in H:
             g=put(I,np.array(G.j['grip'+a].matrix_world.translation)); p=np.empty(len(o.data.vertices)*3,np.float32); o.data.vertices.foreach_get('co',p); p=p.reshape(-1,7,3); e=put(I,p[[9,12],3]@np.array(o.matrix_world)[:3,:3].T+np.array(o.matrix_world)[:3,3]); near=abs(g[0]*m-.15)<.075 and -.32<g[1]<-.10 and e[0,2]-.24<g[2]<e[0,2]-.03
             if near and not clean: L=bez(np.array([e[0]+[0,-.002,.003],e[1]+[0,-.012,.006],e[1]*.45+g*.55+[m*.004,-.020,.006],g+[0,-.004,.012],g+[0,-.002,-.014],g+[m*.004,-.006,-.050],g+[m*.008,.004,-.092]]),120); x=np.linspace(0,len(L)-1,n); L=np.stack([np.interp(x,np.arange(len(L)),L[:,c]) for c in range(3)],1)
-            if near and clean: c=put(I@np.array(o.matrix_world),p[[4,6,8,10,12,32],1:6].mean(1)); L=bez(np.array([c[0],c[1]+[0,0,.004],c[2]+[m*.002,-.003,.010],c[3]+[m*.002,-.012,.011],c[4]*.45+g*.55+[m*.004,-.020,.006],g+[0,-.004,.012],g+[0,-.002,-.014],g+[m*.006,.004,-.052],(g+c[5])/2+[m*.014,0,-.046],c[5]]),180); v=ring(m,L,np.interp(np.linspace(0,1,len(L)),[0,.38,.50,.58,.66,1],[1.02,1.02,.55,.55,.85,1.]))
+            if near and clean: c=put(I@np.array(o.matrix_world),p[[4,6,8,10,12],1:6].mean(1)); L=bez(np.array([c[0],c[1]+[0,0,.004],c[2]+[m*.002,-.003,.010],c[3]+[m*.002,-.012,.011],c[4]*.45+g*.55+[m*.004,-.020,.006],g+[0,-.004,.012],g+[0,-.002,-.014],g+[m*.004,-.006,-.050],g+[m*.008,.004,-.092]]),180); v=ring(m,L,np.interp(np.linspace(0,1,len(L)),[0,.42,.56,.66,.76,1],[1.02,1.02,.55,.55,.85,.85]))
             elif near: v=ring(m,L,np.interp(np.linspace(0,1,n),[0,.45,.60,.70,.78,1],[1,1,.55,.55,.8,.8]))
             else: v=np.repeat(np.repeat(e[:1]-[0,-.02,.02],n,0)[:,None],8,1)
             h.data.vertices.foreach_set('co',np.asarray(v,np.float32).ravel()); h.data.update()
-            if clean: M=o.modifiers['held']; M.show_render=M.show_viewport=bool(near)
+            if clean: o.modifiers['held'].vertex_group='held' if near else 'free'      # and without a fist: the piece that is crumpled under the raised arm
     bpy.app.handlers.render_pre.append(taut); return out
 def fists(G,sides='LR',dz=0.):
     """hands at the straps of the backpack, like a child on the way to school"""
@@ -132,10 +132,10 @@ class proof(Her):
     """she is the judge again: wipes her nose with the sleeve that is too long, then strict"""
     WARM=.55; grade=dict(exposure=.25,bloom=.14)
     def lights(s): s.l=hidden(lamp('AREA',(.27,-1.15,1.02),(0,0,.85),4.,'#ffcf98',.30),lamp('AREA',(-.75,.35,1.15),(0,-.02,.85),3.,'#8fa8ff',.25)); s.W.fill(.35); s.wipe()
-    def wipe(s): G=s.G; G.take('wipe'); G.sleeve('R',0.); fists(G,'L'); s.q=G.state(); G.set(s.p); fists(G)
+    def wipe(s): G=s.G; [setattr(o,'hide_render',True) for n_,o in G.head.p.items() if n_.startswith('ear')]; G.take('wipe'); G.sleeve('R',0.); fists(G,'L'); s.q=G.state(); G.set(s.p); fists(G)
     def act(s,t):
         G=s.G; e=s.eyes(); w=t<.40
-        if w: G.set(s.q); G.hand('R','relaxed').sleeve('R',0.); x=(0,-9,-2,7,0)[min(4,int(t*12+.01))]; G.pose(neck=(12,0,-8+x)); G.head.face('M',lids=(.75,.75),brow=(-.2,-.2),mood=-.2)
+        if w: G.set(s.q); G.hand('R','relaxed').sleeve('R',0.); x=(0,-9,-2,7,0)[min(4,int(t*12+.01))]; G.pose(neck=(12,0,-8+x)); G.head.face('M',lids=(1.,1.),brow=(-.2,-.2),mood=-.2)
         else: r=k(t,(.40,0.),(.60,1.,'out')); G.tween(s.q,s.p,on(r,12)); G.hand('R','hold' if r>.6 else 'relaxed').sleeve('R',.8*r); G.pose(neck=(s.n0+8-9*r,0,0)); s.talk('g6',t,lids=(.14,.14),brow=(-.1,-.55*r))
         s.cam.look((.10,-1.10,e.z-.04),(0,0,e.z-.05),25.5,2.6,tuple(e)); G.head.eyelight((.10,-1.10,e.z-.04))
 class andme(Her):

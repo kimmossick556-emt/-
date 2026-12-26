@@ -26,11 +26,14 @@ def throat(F,rows=30,n=30):
     b,c=(next(o for o in F.soft if o.name==q) for q in ('bust','shirt')); F.soft.remove(b); F.soft.append(b); I=c.patch['collar']['ids'][:,:-1]; W=c.X[I[0]]; m=W.mean(0); a=np.unwrap(np.arctan2(W[:,0]-m[0],-(W[:,1]-m[1]))); N=len(a); j=np.interp(np.arange(n)/n*2*np.pi,np.r_[a-2*np.pi,a,a+2*np.pi],np.arange(-N,2*N)); i0=np.floor(j).astype(int); f=(j-i0)[None,:,None]; up=8; unit=lambda v:v/np.linalg.norm(v,axis=-1,keepdims=True)
     def follow(M,B,down,fl):
         X=b.carried(M).reshape(rows,n,3); C=c.x[I]; C=C[:,i0%N]*(1-f)+C[:,(i0+1)%N]*f; q=unit(C.mean((0,1))-C); T=C[3]+q[3]*THROAT[1]; A=X[up]; d=unit(X[up]-X[up-3]); u=np.linspace(0,1,15)[1:,None,None]; H=A+d*np.clip(((T-A)*d).sum(1,keepdims=True)*THROAT[0],.004,.06)
-        L=(1-u)**2*A+2*u*(1-u)*H+u**2*T; v=np.linspace(0,1,rows-up-1-14+1)[1:,None,None]; E=C[0]+(C[0]-C[3])*.5+q[0]*.018; X[up+1:]=np.concatenate([L,T+(E-T)*v]); b.x=X.reshape(-1,3); b.fine(); b.redress()
+        L=(1-u)**2*A+2*u*(1-u)*H+u**2*T; v=np.linspace(0,1,rows-up-1-14+1)[1:,None,None]; E=C[0]+(C[0]-C[3])*.5+q[0]*.018; X[up+1:]=np.concatenate([L,T+(E-T)*v+q[3][None]*(getattr(F,'deep',0.)*np.clip(v*5,0,1))])
+        if getattr(F,'calm',0):      # on all fours with the head up the throat hung there like a second chin: one calm surface from the chin to the collar
+            for _ in range(F.calm): X[up-3:up+14]=(X[up-4:up+13]+X[up-2:up+15]+np.roll(X[up-3:up+14],1,1)+np.roll(X[up-3:up+14],-1,1))/4
+        b.x=X.reshape(-1,3); b.fine(); b.redress()
     b.follow=follow; F._key=None; return F
 def tidy(F):
-    """the two ends of the drawstring of his trousers stay inside: when he kneels they hung between his thighs like loose threads"""
-    [setattr(o,'hide_render',True) for o in F.root.children_recursive if 'string' in o.name]
+    """the two ends of the drawstring of his trousers stay inside: when he kneels they hung between his thighs like loose threads; and below the collar the skin stays further inside, it came through the ribbing as a spot"""
+    F.deep=.012; [setattr(o,'hide_render',True) for o in F.root.children_recursive if 'string' in o.name]
 class Home(Shot):
     """common stage: the little tent with open blankets, warm light from the living room, father and mother facing the girl (+Y); the camera stands where she (or her empty judge's seat) is"""
     grade=dict(exposure=.35,bloom=.16); cut=dict(vignette=.3); SLIT=(.75,.50); mum=True; k_room=1.; LAMP=(.0,-1.95,0.)
@@ -51,7 +54,7 @@ class enter(Home):
     grade=dict(exposure=.45,bloom=.18); k_room=1.2; LAMP=(-.60,-1.75,0.); HER=(.0,1.05,.70); HER2=(.0,1.20,.80); PLACE=(.255,-.03); KNEEL=(.215,-.12); IN=(.035,-.52); HEAD=-3.
     cut=dict(vignette=.3,dust=.5,labels=[dict(name='e4',t0=.50,t1=1.75,x=.20,y=.12,w=.22,rot=-4),dict(name='seat2',t0=4.35,t1=5.9,x=.32,y=.46,w=.47,rot=-1.5)])
     def build(s):
-        import props; super().build(); T=s.W; F,M=s.F,s.D; T.lay(*T.REST,k=.4); T.stool.scale=(1,1,1); T.saucer.location=(0,0,-9); T.C.hide('crate',solid=True); s.block=Vector((*s.PLACE,0)); tidy(F)
+        import props; super().build(); T=s.W; F,M=s.F,s.D; T.lay(*T.REST,k=.4); T.stool.scale=(1,1,1); T.saucer.location=(0,0,-9); T.C.hide('crate',solid=True); s.block=Vector((*s.PLACE,0)); tidy(F); F.calm=120
         s.B=b=bear(loc=(-.185,.10,0),rot=(0,0,-10),**FUR); b.pose(**SUNK)
         M.root.location=(-.20,-1.24,0); M.root.rotation_euler=(0,0,math.pi-.25)
         s.back=hidden(lamp('AREA',(-.22,-2.55,1.50),(0,-.5,.25),120.,'#ffb869',.16)); s.key=hidden(lamp('AREA',(.52,.80,.85),(.05,-.35,.40),7.,'#ffe3c4',.45)); s.km=hidden(lamp('SPOT',(.10,.30,1.15),(-.235,-1.24,.84),26.,'#ffdcb0',.05,13,.7))
@@ -62,7 +65,7 @@ class enter(Home):
         F.crawl(d,stride=.40,trunk=(97,-4,-6),low=k(t,(0,.15),(.54,.15),(.92,.085),(1.33,.085),(1.95,.05))); h=t<.70
         if h:      # his right hand comes first: it lands flat on the quilt, big beside the toys, and wipes the blanket aside with the forearm
             y=k(t,(0,-1.0),(.08,-.92),(.21,-.63,'out')); F.reach('R',F.here((k(t,(0,.02),(.33,.02),(.54,.165,'out')),y,.040+k(t,(0,.07),(.12,.07),(.21,0.,'in')))),kind='floor',yaw=k(t,(.33,8.),(.54,-24.,'out')))
-        if r>0: C=F.now(); F.kneel(sit=k(t,(3.25,.0),(3.62,1.06,'out'),(3.75,1.)),lean=k(t,(3.25,34.),(3.62,14.),(3.8,17.))); F.pose(**pose_mix(C,F.now(),r)); [F.hand(q_,'floor' if t>3.5 else 'relaxed') for q_ in 'LR']
+        if r>0: C=F.now(); F.kneel(sit=k(t,(3.25,.0),(3.62,1.06,'out'),(3.75,1.)),lean=k(t,(3.25,34.),(3.62,14.),(3.8,17.))); N=F.now(); F.pose(**{**pose_mix(C,N,r),**({q_:v_ for q_,v_ in N.items() if q_[:-1] in('arm','fore','hand')} if t>3.45 else {})}); [F.hand(q_,'floor' if t>3.45 else 'relaxed') for q_ in 'LR']      # the hands are on his thighs first
         # the block: he takes it from above, lifts it so that everybody sees it, and puts it aside
         b=k(t,(0,0.),(3.04,0.),(3.33,1.,'io')); T.stool.location=s.block+Vector((.115*b,.02*b,.075*math.sin(math.pi*b))); q=k(t,(2.83,0.),(3.0,1.,'io'),(3.36,1.),(3.5,0.))
         if q>0: P=Vector(F.fk()['handR'][:3,3]); F.grasp('R',F.here(T.stool.location+Vector((.004,.012,.094))),fingers=(0,-1,-.62),thumb=(1,0,0),kind='relaxed'); m=F.fk()['handR']; F.reach('R',tuple(P.lerp(Vector(m[:3,3]),q)+Vector((0,0,.06*math.sin(math.pi*q)))),kind='relaxed'); F.aim('handR',m[:3,:3])      # palm on top, the fingers over the front edge
@@ -93,7 +96,7 @@ APART=(.66,-1.95,0.),(.95,.85)      # place of the lamp and opening of the blank
 class mother(Home):
     """the words we turned inside out together. She has come down beside him. He looks at her, she does not look at him. The lamp stands behind his outer shoulder, between the two of them it is dark: for the first time one sees the distance"""
     LAMP,SLIT=APART
-    def build(s): super().build(); s.F.root.location=(.205,-.42,0); s.D.root.location=(-.205,-.40,0); s.pair()
+    def build(s): super().build(); tidy(s.F); s.F.root.location=(.205,-.42,0); s.D.root.location=(-.205,-.40,0); s.pair()
     def act(s,t):      # `둘이 같이` she says past him, then she stands by it before the child
         F,M=s.F,s.D; F.kneel(sit=.85); M.kneel(sit=k(t,(0,.12),(.33,.72,'io'),(.5,.70)),lean=k(t,(0,10.),(.4,3.),(.6,5.))); a=k(t,(0,0.),(1.33,0.),(1.67,1.,'io'),(3.75,1.),(4.1,.0)); F.look(F.here(k(a,(0,(.05,.6,.80)),(1,(-.2,-.3,.93))))); M.look(M.here(k(t,(0,(-.05,.6,.70)),(.45,(-.05,.6,.70)),(.62,(-.05,.6,.80)),(1.17,(-.05,.6,.80)),(1.42,(-.34,.45,.72)),(2.67,(-.34,.45,.72)),(2.92,(0,.8,.93)),(4.0,(0,.8,.93)),(4.25,(-.05,.6,.72)))));  s.talk(M,'m1',t,gaze=(0,k(t,(0,-.5),(2.67,-.4),(2.75,.0),(3.95,0.),(4.05,-.6))),brow=(k(t,(2.6,0.),(2.9,.3)),k(t,(0,0.),(1.2,.0),(1.4,.4))),lids=(k(t,(0,.1),(2.5,.1),(2.58,1.),(2.67,.1)),)*2); s.talk(F,None,t,brow=(.2*a,.5*a),gaze=(k(t,(0,0.),(1.2,0.),(1.25,.9),(1.67,.2),(3.67,.2),(4.1,0.)),-.2),lids=(k(t,(0,0.),(2.58,0.),(2.67,1.),(2.75,0.)),)*2); F.head.glasses(9,.5)
         s.cam.look((.0,.80,.93),(.0,-.40,.80),33,3.,(0,-.36,.9))
@@ -101,7 +104,7 @@ class order2(Home):
     """(a) the bag at the end of a straight arm (b) the two of them, the sock hangs between them: they look at it, then at each other"""
     LAMP,SLIT=APART; CUT=2.17; SIDE=(-.415,-.01,-.02,100)      # where she stands for (b): beside the picture, only the arm reaches in
     def build(s):
-        import props; from girl_body import girl; from scenes_h import straps,fists; super().build(); s.F.root.location=(.21,-.42,0); s.D.root.location=(-.205,-.40,0); s.pair(); s.kg=hidden(lamp('AREA',(-.75,-.95,1.2),(0,0,.85),2.5,'#ffd2a0',.4))
+        import props; from girl_body import girl; from scenes_h import straps,fists; super().build(); tidy(s.F); s.F.root.location=(.21,-.42,0); s.D.root.location=(-.205,-.40,0); s.pair(); s.kg=hidden(lamp('AREA',(-.75,-.95,1.2),(0,0,.85),2.5,'#ffd2a0',.4))
         s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,0,SAUCER)); G.satchel(props.backpack('worn')); straps(G,over=.200,chest=.190); G.around(('floor',0.)); G.take('give'); fists(G,'L'); s.out(1.); G.settle(); s.p1=G.state(); G.reach('R',(-.05,-.51,.735),elbow=(.6,.1,-1),fingers=(0,-1,.4),palm=(0,-.3,-1),at='root'); s.p2=G.state(); s.out(0.); s.p0=G.state(); s.b=props.bag(drop=.035,with_peg=False)
     def out(s,h): G=s.G; G.reach('R',k(h,(0,(-.065,-.325,.62)),(1,(-.07,-.40,.86))),elbow=(1,.3,-.4),fingers=(0,-1,.05),palm=(0,0,-1),at='root'); G.hand('R','hold'); G.sleeve('R',.75)
     def act(s,t):
@@ -114,7 +117,7 @@ class order2(Home):
 class free2(Home):
     """not guilty. The camera of `mother`, the same two people, and no distance: the shoulders lean on each other, temple touches temple, the lamp behind draws one common edge round both. The same word, he with his lips a trace earlier, she with her eyes"""
     LAMP=(.0,-1.95,0.); SLIT=APART[1]
-    def build(s): super().build(); s.F.root.location=(.152,-.45,0); s.D.root.location=(-.150,-.40,0); s.pair(); s.edge.data.energy*=4.5; s.cold.data.energy*=.6
+    def build(s): super().build(); tidy(s.F); s.F.root.location=(.152,-.45,0); s.D.root.location=(-.150,-.40,0); s.pair(); s.edge.data.energy*=4.5; s.cold.data.energy*=.6
     def act(s,t):
         F,M=s.F,s.D; n=k(t,(0,0.),(.5,0.),(.67,1.,'io'),(.95,1.),(1.2,0.)); F.kneel(sit=.92); M.kneel(sit=.74); [P.pose(spine=(2,g*5,0),chest=(2,g*4,0)) for P,g in ((F,1),(M,-1))]; e=(0,.60,.92); F.look(F.here((0,.60,.92-.05*n)),roll=-9); M.look(M.here(e),roll=9); y=k(t,(0,0.),(.25,0.),(.38,1.,'out'),(1.8,1.))
         s.talk(F,'f6',t,lids=(k(t,(0,.05),(1.3,.05),(1.38,1.),(1.5,.05)),)*2,brow=(.1,.35)); s.talk(M,'m3',t,lids=(.22-.24*y,)*2,brow=(-.1+.35*y,.25),mood=k(t,(0,0.),(1.0,0.),(1.25,.55))); F.head.glasses(8,.35); s.cam.look((.0,.80,.93),(.0,-.40,.80),33,3.,(0,-.36,.9))
