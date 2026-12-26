@@ -6,7 +6,6 @@ from shoot import OUT,find,tone,stow,unstow,save
 #   shot: [(first pose, last pose, x0, y0, x1, y1 in pixels of 1080x1920, factor for the light or 'cloth', 'specks', 'dots', 'glint', 'glow', 'horn', softness of the edge (dots: how much brighter than the cloth; glow: radius and light; horn: where the cloth is taken from))]
 SPOTS=dict(
     stop=[(11,20,379,785,429,941,.03,3.),(0,5,790,837,800,847,'glow',(4.5,16.))],      # inside the wig of the faceless judge: an ear and a hair-slide caught the light; the lens of the torch, seen from the side, is as bright as a moment later
-    open=[(12,60,0,1640,1080,1920,'specks',4.)],      # single rays from the string of lamps on the dark floor boards
     dino=[(16,16,238,1144,258,1167,'cloth',1.5),(15,43,15,1030,330,1230,'dots',.20),(15,43,15,1030,330,1230,'dots',.12)],      # glints of the lamp on hairs of the tower far behind him
     case=[(40,40,722,1560,776,1636,'horn',(-46,-4)),(42,46,514,630,540,664,'cloth',2.)],      # a claw came through the sleeping bag; a tooth behind the cheek looked like a crumb
     stitch=[(27,32,880,0,1040,240,'glint',5.)],      # the glint in his eye, far out of focus, was broken into specks by the fur
@@ -30,6 +29,7 @@ MORE=dict(
     whom=[(0,15,'brown',((560,0,1200,1920),.33)),(38,52,'disc',((384,696,430,700),((262,525,384,632,24,78),(698,525,812,632,-24,78)))),(33,33,'heal',((221,1306,281,1395),64,0)),(34,34,'heal',((211,1528,271,1618),64,0)),(35,37,'heal',((201,1638,267,1752),68,0))],
     stop=[(0,20,'heal',((80,1640,140,1748),66,0))],
     tang=[(21,21,'fleck',((846,1018,866,1040),.08,5)),(24,24,'fleck',((895,970,914,988),.08,5)),(31,32,'fleck',((211,790,232,808),.08,5))],
+    **{n:[(0,99,'eye',lambda i:('R',i)),(0,99,'eye',lambda i:('L',i))] for n in ('bear','lawyer','me')},      # hairs in front of the glass eyes
     case=[(33,34,'claw',((652,1562,700,1632),35)),(16,16,'claw',((740,1566,782,1626),)),(0,3,'heal',((726,970,812,1064),64,0,3.,9,.9,'blue',1.8,.012))],
 )
 _M={}
@@ -40,8 +40,20 @@ def glass(x,e,i):
         if (j,e) not in _M: f=f'{old}/{K[j]}.exr'; _M[j,e]=brush.dark(unstow(f if os.path.exists(f) else f'{OUT}/hi/stitch/{K[j]}.exr').astype(np.float32),B[str(j)][e])
         return _M[j,e]
     J=range(max(0,i-2),min(15,i+2)+1) if i<16 else range(15,22); return brush.glass(x,B[str(i)][e],brush.mean([P(j) for j in J if P(j) is not None]),2*i+(e=='L'))
+EYES=dict(bear=[((0,5),6.),((6,7,14),0.),((15,16,17,18,19,20,27,28,29,30),6.)],lawyer=[((0,3),6.),((4,5,6),0.),((19,20,21),6.)],me=[((0,1,2,3),6.),(tuple(range(4,32)),6.)])      # poses with the same look of the eyes; how bright the lamp is mirrored in them (0: the lid is in its way)
+def eye(x,n,e,i):
+    """one eye of the bear farther away: the glass without the hairs that grew through it, the lamp mirrored in it as one calm point"""
+    B=_B[n]; K=json.load(open(f'{OUT}/lo/{n}.json'))['keys']; old=f'{OUT}/hi_old/before_retouch/{n}'; J,light=next(g for g in EYES[n] if i in g[0]); a=J.index(i)
+    def P(j):
+        if (n,j,e) not in _M: f=f'{old}/{K[j]}.exr'; _M[n,j,e]=brush.dark(unstow(f if os.path.exists(f) else f'{OUT}/hi/{n}/{K[j]}.exr').astype(np.float32),B[str(j)][e])
+        return _M[n,j,e]
+    M=[P(j) for j in J[max(0,a-2):a+3]]; M=[m for m in M if m is not None]; b=dict(B[str(i)][e])
+    if not M: return x
+    M,c=brush.mean(M); d=[(b['spot'][0]-b['x'])*.88,(b['spot'][1]-b['y'])*.88]; b['spot']=[b['x']+d[0],b['y']+d[1]]      # always at the same place of the glass
+    if light: g=np.linspace(-brush.L,brush.L,brush.N); u,v=np.meshgrid(g,g); M=np.maximum(M,np.clip((.34-np.hypot(u-d[0]/b['r'],v-d[1]/b['r']))/.08+.5,0,1)).astype(np.float32)
+    return brush.glass(x,b,(M,c),2*i+(e=='L'),light=light,size=.115,deep=0.)
 def other(n,i): K=json.load(open(f'{OUT}/lo/{n}.json'))['keys']; return unstow(f'{OUT}/hi/{n}/{K[i]}.exr').astype(np.float32)
-def more(x,b,a,n=''): return glass(x,*a) if b=='glass' else brush.claw(x,a[0],other(n,a[1])) if b=='claw' and len(a)>1 else getattr(brush,b)(x,*a)
+def more(x,b,a,n=''): return glass(x,*a) if b=='glass' else eye(x,n,*a) if b=='eye' else brush.claw(x,a[0],other(n,a[1])) if b=='claw' and len(a)>1 else getattr(brush,b)(x,*a)
 def lists(v): return [lists(q) for q in v] if isinstance(v,(tuple,list)) else (float(v) if isinstance(v,np.floating) else v)
 def cloth(x,x0,y0,x1,y1,far=70):
     """the piece of the same size nearby whose surroundings resemble those of the spot most"""
