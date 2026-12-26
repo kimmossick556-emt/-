@@ -164,6 +164,7 @@ class leave(Shot):
         import props; from parents_body import father,mother; from heads_parents import father_head,mother_head; s.S=S=Sets(); s.t=T=Tent(); s.G=G=her('stand',(.14,.06,SAUCER)); G.pose(spine=(15,0,-6),chest=(14,0,-6),neck=(10,0,-8)); s.P=P=props.backpack('standing',loc=(.58,-.17,0),rot=(0,0,-24)); G.settle(); s.p=G.state(); s.l=hidden(lamp('SPOT',(-.02,-.77,.55),(.36,-.18,.17),22.,'#e6edff',.05,22,.9),lamp('AREA',(.95,.25,.70),(.4,-.1,.2),9.,'#8fa8ff',.14)); S.keep('tent')
         s.F=F=father(father_head,loc=(.315,-1.36,0),rot=(0,0,180)); s.M_=M=mother(mother_head,loc=(-.315,-1.36,0),rot=(0,0,180)); s.hm=M.j['hips'].location[2]; s.zm=M.fk()['footR'][2,3]; s.w0=Vector(F.fk()['handL'][:3,3]); s.kf=hidden(lamp('SPOT',(-.50,-2.62,.36),(.13,-1.36,.03),66.,'#dfe8ff',.05,42,.8),lamp('SPOT',(-.45,-2.60,1.05),(.0,-1.40,.72),62.,'#dfe8ff',.05,16,.9)); S.keep('out')
     OPEN=(.132,-.020,-.002)      # where his wrist stops, seen from her wrist
+    ASIDE=(.12,.0)     # outside: how far the child stands aside behind the blankets, so that no red scarf hangs in the gap below his hand
     def pack(s,t):
         """she takes the backpack: the pose of part (a) at the time t"""
         G=s.G; T=s.t; r=k(t,(0,0.),(.08,0.),(.40,1.,'io')); u=k(t,(0,0.),(.45,0.),(1.05,1.,'io'),(1.33,1.06)); G.set(s.p); G.pose(spine=(15-5*u,0,-6+9*u),chest=(14-5*u,0,-6+9*u)); P=s.P; P.root.location=(.58-.21*u,-.17-.02*u,.0); P.root.rotation_euler=(0,math.radians(-9*math.sin(math.pi*min(1,u))),math.radians(-24+14*u))
@@ -171,10 +172,10 @@ class leave(Shot):
     def act(s,t):
         G=s.G; T=s.t; S=s.S
         if t<s.M['cut']-.01:
-            S.use('tent'); [setattr(o,'hide_render',True) for o,_ in S.o['out']]; s.P.show(True); [setattr(l,'hide_render',False) for l in s.l]; T.C.hide('front'); T.C.slit(0.,0.); [setattr(T.C.tent.o[o].location,'z',0.) for o in ('frontL','frontR')]; T.outside(0.); T.fill(1.); s.pack(t)
+            S.use('tent'); [setattr(o,'hide_render',True) for o,_ in S.o['out']]; s.P.show(True); [setattr(l,'hide_render',False) for l in s.l]; T.C.hide('front'); T.C.slit(0.,0.); [setattr(T.C.tent.o[o].location,'z',0.) for o in ('frontL','frontR')]; T.outside(0.); T.fill(1.); s.G.root.location=(.14,.06,SAUCER); s.pack(t)
             s.cam.look((.35,-1.22,.32),(.335,-.17,.225),25,4.,(.33,-.2,.2))
         else:
-            S.use('tent'); [setattr(o,'hide_render',h) for o,h in S.o['out']]; [setattr(l,'hide_render',True) for l in s.l]; s.P.show(False); C=T.C; C.show('front'); C.hide('torch',solid=True); C.slit(.05,0.); [setattr(C.tent.o[o].location,'z',.055) for o in ('frontL','frontR')]; T.outside(1.5); s.pack(s.M['cut']-1/12); s.P.show(False); F,M=s.F,s.M_      # light falls out under the blankets
+            S.use('tent'); [setattr(o,'hide_render',h) for o,h in S.o['out']]; [setattr(l,'hide_render',True) for l in s.l]; s.P.show(False); C=T.C; C.show('front'); C.hide('torch',solid=True); C.slit(.05,0.); [setattr(C.tent.o[o].location,'z',.055) for o in ('frontL','frontR')]; T.outside(1.5); s.G.root.location=(.14+s.ASIDE[0],.06+s.ASIDE[1],SAUCER); s.pack(s.M['cut']-1/12); s.P.show(False); F,M=s.F,s.M_      # light falls out under the blankets
             # `집을`: the toes in the sock curl. `나가겠습니다`: her foot goes toward the tent, she stops. After the last syllable his hand comes over, opens, and stays open before hers
             a=k(t,(0,0.),(3.25,0.),(3.50,1.,'io')); b=k(t,(0,0.),(4.08,0.),(4.42,1.,'io')); c=k(t,(0,0.),(2.72,0.),(2.75,-.5,'hold'),(2.83,.6,'hold'),(2.92,1.,'hold')); M.j['hips'].location=(0,-.055*a,s.hm-.006*a); lift=.045*math.sin(math.pi*a); M.step('R',(-.062-.02*a,-.17*a,s.zm+lift),yaw=6,pitch=10*math.sin(math.pi*a)); M.step('L',(.066,0.,s.zm+.022*a),yaw=10,pitch=20*a); M.pose(armR=(-3-7*a,13,0),foreR=(-10,0,0),armL=(-2+5*a,-4,0),foreL=(-10,0,0)); M.hand('R','relaxed')
             F.step('L',(.080,.0),yaw=40); F.step('R',(-.085,.03),yaw=16); F.pose(toesL=(30*c,0,0)); bpy.context.view_layer.update(); H=M.root.matrix_world@Vector(M.fk()['handR'][:3,3])
