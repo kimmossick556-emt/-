@@ -165,3 +165,6 @@ def bare(x,b,M,seed):
     if X1-X0<4 or Y1-Y0<4: return x
     yy,xx=np.mgrid[Y0:Y1,X0:X1].astype(np.float32); s=(N-1)/2/L; u,v=((xx-cx)/r*s+(N-1)/2),((yy-cy)/r*s+(N-1)/2); m=G(cv2.remap(M[0],u,v,cv2.INTER_LINEAR,borderValue=0),.8); c=cv2.remap(M[1],u,v,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)*(1+.22*np.random.default_rng(seed).normal(size=m.shape+(1,)).astype(np.float32))
     p=x[Y0:Y1,X0:X1]; g=np.stack([G(p[...,k],.7) for k in range(3)],-1); a=G(cv2.dilate(np.clip((g[...,0]/np.maximum(g[...,2],1e-4)-1.15)/.30,0,1).astype(np.float32),El(3)),.6)*m; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-a[...,None])+np.minimum(np.maximum(p,0),c)*a[...,None]; return x
+def calm(x,poly,t=.06,top=.16,s=10.,edge=12.):
+    """a patch of light that is brighter than the face it stands beside: what lies above t inside the outline is pressed together below `top`; folds, threads and grain stay (the measure is the light spread over s pixels)"""
+    m=np.zeros(x.shape[:2],np.float32); cv2.fillPoly(m,[np.array(poly,np.int32)],1.); m=G(m,edge); y=G(x.mean(-1),s); z=np.where(y>t,t+(top-t)*(1-np.exp(-(y-t)/(top-t))),y); return x*(1+(z/np.maximum(y,1e-5)-1)*m)[...,None]
