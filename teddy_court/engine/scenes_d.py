@@ -33,7 +33,7 @@ def shutters(D):
     return O
 class bag(Shot):
     """exhibit one: a sock, inside out. The gallery cannot look"""
-    grade=dict(exposure=.35,bloom=.18); cut=dict(vignette=.35,dust=.5)
+    grade=dict(exposure=.35,bloom=.18); cut=dict(vignette=.35,dust=.5,labels=[dict(name='e1',t0=.12,t1=2.10,x=.27,y=.115,w=.44,rot=-3)])
     def build(s):
         import props; s.S=S=Sets(); world('#0a1022',.03); s.D=saur(loc=(0,.30,0),rot=(0,0,0)); s.B=props.bag(loc=(0,0,1.),drop=.45,clear=True,tag=(-.076,-.009,-.010)); s.B.peg.root.scale=(0,0,0); h=(0,.12,.38)
         s.la=hidden(lamp('SPOT',(-.35,-.75,1.05),(0,0,.40),24.,WHITE,.02,20,.8),lamp('SPOT',(.55,.10,.75),(0,.03,.40),14.,'#dfe8ff',.05,34,.9),lamp('SPOT',(-.55,.45,.75),(0,.12,.42),16.,'#a9bdff',.05,34,.9),lamp('AREA',(.12,-.55,.12),(0,.1,.38),.6,'#b9c6f0',.3)); film_=hidden(*[lamp('AREA',(x,-.80,.42),(0,0,.36),e,'#e6ecff',.05,sizey=.55) for x,e in((-.42,2.2),(.40,3.4))]); c=bpy.data.collections.new('film'); [c.objects.link(s.B.p[q]) for q in('front','back')]; [setattr(o.light_linking,'receiver_collection',c) for o in film_]; S.keep('bag')      # the last two: long soft reflections in the film, they touch nothing else
@@ -82,7 +82,7 @@ def child(pose='chin',**k):
     from girl_body import girl; G=girl(lambda p:girl_head(p,flat=True),**k); G.take(pose); hold_torch(G,down=False); j=joint(name='bench'); solid('bench',sdf.rounded_box((.34,.19,.013),.006,(0,-.215,.6)),mat('wood','#4a3626',scale=2.,tone=.4),.006,j); solid('bench',sdf.rounded_box((.325,.010,.235),.005,(0,-.385,.355)),mat('wood','#4a3626',scale=2.,tone=.4),.005,j); G.around(('table',(-.34,-.405,.587),(.34,-.025,.613),.012)); [setattr(G.head.p[q],'hide_render',True) for q in('neck','neckfuzz')]; return G      # the neck of the body is enough: under her chin the second one looked like a tube in a tube
 class whom(Shot):
     """for whom do you take the blame? (a) the long look (b) the light leaves the bear and climbs the tower (c) a small mouth"""
-    grade=dict(exposure=.45,bloom=.18); cut=dict(vignette=.35,dust=.5)
+    grade=dict(exposure=.45,bloom=.18); cut=dict(vignette=.35,dust=.5,push=(3.15,4.35,1.08,.5,.41))
     def build(s):
         s.S=S=Sets(); world('#0a1022',.02); s.D=saur(loc=(-.45,.15,0),rot=(0,0,66)); s.b0=bear(rot=(0,0,180),**FUR); s.b0.pose(**{**STAND,**s.UP}); s.b0.root.location=(0,0,STANDZ+SAUCER); h=Vector((-.42,.13,.38))
         s.l0=hidden(lamp('AREA',(-.13,.02,.10),tuple(h),1.5,'#fff4e6',.14),lamp('SPOT',(.16,.30,1.0),tuple(h+Vector((0,0,.03))),46.,WHITE,.03,30,.6),lamp('AREA',(-.95,.30,.72),tuple(h),7.,'#a9bdff',.14),lamp('SPOT',(-.25,.80,1.2),(.03,0,.30),34.,WHITE,.03,20,.4)); S.keep('look')

@@ -11,8 +11,18 @@ def shot_at(t):
         if S[q]<=t+1e-6: n=q
     return n,t-S[n]
 BEST=dict(quick=('quick',),lo=('lo','quick'),hi=('hi','lo','quick'))
+# pose: the pose that is shown in its place. free: when her hands let go the bear stood in the air for four pictures; open: the scarf jumps between the two shots, so the last picture of `hand` stays until the torch falls and nobody looks at the scarf
+KEEP=dict(free={22:21,23:22,24:23,25:23,26:25},open={i:('hand',-1) for i in range(5)})
 @functools.lru_cache(256)
 def info(q,n):
+    J=known(q,n); K=KEEP.get(n)
+    if J is None or not K or len(J['keys'])<=max(K): return J
+    k,o=list(J['keys']),list(J['note'])
+    for i,j in K.items():
+        if type(j) is tuple: A=known(q,j[0]); J['keys'][i],J['note'][i]=(j[0]+'/'+A['keys'][j[1]],A['note'][j[1]]) if A else (k[i],o[i])
+        else: J['keys'][i],J['note'][i]=k[j],o[j]
+    return J
+def known(q,n):
     """what is known about a shot in quality q (a shot that does not exist yet in this quality is shown in the next lower one)"""
     for d in BEST[q]:
         f=f'{B}/shots/{"lo" if d=="hi" else d}/{n}.json'
@@ -23,6 +33,7 @@ def info(q,n):
 @functools.lru_cache(6)
 def pic(q,n,key):
     im=None
+    if '/' in key: n,key=key.split('/')      # a picture of another shot
     for d in BEST[q]:
         f=f'{B}/shots/{d}/{n}/{key}.jpg'; im=cv2.imread(f) if os.path.exists(f) else None
         if im is not None: break
@@ -56,10 +67,13 @@ def dust(im,t,amount,mask=None):
 @functools.lru_cache(8)
 def sprite(n): f=f'{B}/labels/{n}.png'; return cv2.imread(f,cv2.IMREAD_UNCHANGED)[...,[2,1,0,3]].astype(np.float32)/255 if os.path.exists(f) else None
 def label(im,L,t):
-    """L: name, t0, t1, x, y (0..1, middle of the label), w (0..1 of the width)"""
+    """L: name, t0, t1, x, y (0..1, middle of the label), w (0..1 of the width); fall: how high above its place it appears; off: the picture changes, the label is gone at once;
+    into=(name, a, d, x0, x1): a seconds after it has appeared something is written on it, from x0 to x1 (0..1 of the label) in d seconds"""
     a,b=L['t0'],L['t1']; g=sprite(L['name'])
-    if g is None or not a<=t<b: return im
-    t=np.floor(t*12)/12; u=t-a; drop=np.exp(-u*7)*np.cos(u*13); up=io((t-(b-.25))/.25); y=(L['y']-.25*drop*(1 if L.get('drop',1) else 0)-.4*up*(1 if L.get('drop',1) else 0))*H; ang=L.get('rot',-2.)+7*np.exp(-u*2.2)*np.sin(u*8.5)
+    if g is None or not a<=t<min(b,L.get('off',9e9)): return im
+    t=np.floor(t*12+1e-6)/12; u=t-a
+    if L.get('into') and u>=L['into'][1]: _,c,d,x0,x1=L['into']; g2=sprite(L['into'][0]); h_,w_=g.shape[:2]; e=int(w_*(x0+(x1-x0)*min(1,(np.floor((u-c)*12+1e-6)+1)/(d*12)))) if u<c+d else w_; g=np.concatenate([g2[:h_,:e],g[:,e:]],1) if g2.shape==g.shape else g2
+    drop=np.exp(-u*7)*np.cos(u*13); up=io((t-(b-.25))/.25); y=(L['y']-L.get('fall',.25)*drop*(1 if L.get('drop',1) else 0)-.4*up*(1 if L.get('drop',1) else 0))*H; ang=L.get('rot',-2.)+7*np.exp(-u*2.2)*np.sin(u*8.5)
     w=L['w']*W; k=w/g.shape[1]; h2,w2=g.shape[0]/2,g.shape[1]/2; pv=np.array([w2,-g.shape[0]*.8]); c,s=np.cos(np.radians(ang))*k,np.sin(np.radians(ang))*k; tx,ty=L['x']*W,y; M=np.array([[c,-s,tx-(c*w2-s*h2)],[s,c,ty-(s*w2+c*h2)]],np.float32); z=cv2.warpAffine(g,M,(W,H),flags=cv2.INTER_AREA if k<1 else cv2.INTER_LINEAR,borderValue=(0,0,0,0)); al=z[...,3:]; sh=cv2.warpAffine(cv2.GaussianBlur(cv2.resize(z[...,3],(W//4,H//4),interpolation=cv2.INTER_AREA),(0,0),4),np.float32([[4,0,10],[0,4,22]]),(W,H)); x=im.astype(np.float32)/255; x*=(1-.55*sh)[...,None]; x=x*(1-al)+z[...,:3]*al; return np.clip(x*255+.5,0,255).astype(np.uint8)
 _g=None
 def finish(x,f,vig=.22,grain=2.1):
@@ -78,6 +92,7 @@ def frame(q,f):
     if C.get('dust'): im=np.clip(dust(im,t,C['dust'],m),0,255).astype(np.uint8)
     # the push of the camera and the shock of the hammer
     z0,z1,cx,cy=C.get('zoom',(1,1,.5,.5)); z=z0+(z1-z0)*(io(u/D[n]) if C.get('ease') else u/D[n]); dx=dy=0.
+    if C.get('push'): a,b,z1,cx,cy=C['push']; z=1+(z1-1)*io((u-a)/(b-a))      # a push that begins in the middle of the shot: from, to, how close, centre
     for a,k,d in C.get('shake',()):
         if a<=u<a+d: e=(1-(u-a)/d)**2; r=np.random.default_rng(int(u*24)*7+3); dx+=k*e*float(r.uniform(-.6,.6)); dy+=k*e*(1 if int((u-a)*24)%2==0 else -1); z=max(z,1+2.2*k/W)
     if z!=1 or dx or dy: im=cv2.warpAffine(im,np.float32([[z,0,cx*W*(1-z)+dx],[0,z,cy*H*(1-z)+dy]]),(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)

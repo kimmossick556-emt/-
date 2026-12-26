@@ -168,3 +168,9 @@ def bare(x,b,M,seed):
 def calm(x,poly,t=.06,top=.16,s=10.,edge=12.):
     """a patch of light that is brighter than the face it stands beside: what lies above t inside the outline is pressed together below `top`; folds, threads and grain stay (the measure is the light spread over s pixels)"""
     m=np.zeros(x.shape[:2],np.float32); cv2.fillPoly(m,[np.array(poly,np.int32)],1.); m=G(m,edge); y=G(x.mean(-1),s); z=np.where(y>t,t+(top-t)*(1-np.exp(-(y-t)/(top-t))),y); return x*(1+(z/np.maximum(y,1e-5)-1)*m)[...,None]
+def rim(x,edges,A=(1.42,1.08,.72),h=14.,s=1.4,ends=9.):
+    """a band of stray light lies on a cloth, sharp above and fading out below: along every edge (list of points from left to right) the light that was added (A times the light of the cloth, fading over h pixels) is taken away again; pattern and folds stay. ends: the correction fades in and out over that many pixels at the ends of an edge"""
+    m=np.zeros(x.shape[:2],np.float32); Y=np.arange(x.shape[0],dtype=np.float32)[:,None]
+    for e in edges:
+        X=np.array([p[0] for p in e],np.float32); c=np.arange(int(X[0]),int(X[-1])+1); r=np.interp(c,X,[p[1] for p in e]).astype(np.float32)[None]; d=Y-r; w=np.minimum(np.clip((c-X[0])/ends,0,1) if X[0]>1 else 1.,np.clip((X[-1]-c)/ends,0,1))[None]; m[:,c]=np.maximum(m[:,c],np.where(d>=0,np.exp(-np.maximum(d,0)/h),np.clip(1+d/2.5,0,1))*w)
+    m=G(m.astype(np.float32),s)[...,None]; return x/(1+np.array(A,np.float32)*m)

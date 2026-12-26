@@ -55,7 +55,7 @@ class enter(Home):
     """the picture of `lawyer` once more: the bear on the right, on the left the empty place. Low down a big hand pushes the blanket aside, a wedge of warm light runs over the quilts; then his head comes through, no higher than the bear, a clothes-peg in the hair.
     He looks up at her (she stands behind the camera), is asked who he is, lifts the block out of the way and kneels in exactly its place: a man far too big for it. The label drops beside him once more, with a name on it"""
     grade=dict(exposure=.45,bloom=.18); k_room=1.2; LAMP=(-.60,-1.75,0.); HER=(.0,1.05,.70); HER2=(.0,1.20,.80); PLACE=(.255,-.03); KNEEL=(.215,-.12); IN=(.035,-.52); HEAD=-3.; RISE={41:.74}      # RISE: share of the way up, set by hand for single steps (half way the trouser legs were empty)
-    cut=dict(vignette=.3,dust=.5,labels=[dict(name='e4',t0=.50,t1=1.75,x=.20,y=.12,w=.22,rot=-4),dict(name='seat2',t0=4.35,t1=5.9,x=.32,y=.46,w=.47,rot=-1.5)])
+    cut=dict(vignette=.3,dust=.5,labels=[dict(name='e4',t0=.25,t1=2.20,x=.27,y=.115,w=.44,rot=-3),dict(name='seat',t0=4.18,t1=6.2,x=.32,y=.46,w=.47,rot=-1.5,fall=.07,into=('seat2',.42,.5,.58,.90))])
     def build(s):
         import props; super().build(); T=s.W; F,M=s.F,s.D; T.lay(*T.REST,k=.4); T.stool.scale=(1,1,1); T.saucer.location=(0,0,-9); T.C.hide('crate',solid=True); s.block=Vector((*s.PLACE,0)); tidy(F); F.calm=120
         s.B=b=bear(loc=(-.185,.10,0),rot=(0,0,-10),**FUR); b.pose(**SUNK)
@@ -78,7 +78,7 @@ class enter(Home):
         z=on(k(t,(3.12,0.),(3.52,.92,'io'),(3.75,1.)),24); s.cam.look(k(z,(0,(.13,1.16,.36)),(1,(.12,1.35,.57)),ease='lin'),k(z,(0,(.055,0,.245)),(1,(.075,-.1,.545)),ease='lin'),29,None)
 class foot(Home):
     """exhibit two rises by itself behind the lawyer. Neither of them finds that funny. In the pause after `양말은…` one look at the judge: only her eyes move, up to the foot, down to the bag, and the strict brows let go. The mouth stays shut: the next word is his"""
-    GIRL=(3.29,3.97)
+    GIRL=(3.29,3.97); cut=dict(vignette=.3,labels=[dict(name='ev2',t0=1.92,t1=9.,off=3.29,x=.26,y=.135,w=.40,rot=-3)])
     LAMP=(.95,-1.95,0.); k_room=.5
     def build(s): s.S=S=Sets(); s.home(); S.keep('him'); s.child(); S.keep('her'); S.use('him')
     def home(s): super().build(); tidy(s.F); s.F.calm=120; T=s.W; s.key=hidden(lamp('AREA',(.62,.62,1.05),(.0,-.3,.6),7.,'#ffe3c4',.4)); s.kf=hidden(lamp('SPOT',(-.25,1.1,1.55),(.0,-1.05,.80),7.,'#ffe0b8',.05,22,.8)); s.F.root.location=(0,-.40,0); s.D.root.location=(-.475,-1.32,0); s.D.root.rotation_euler=(0,0,math.pi-.2); apart(s.key,s.D); apart(s.kf,s.D); T.saucer.location=(0,0,-9)
@@ -98,7 +98,7 @@ class foot(Home):
 APART=(.66,-1.95,0.),(.95,.85)      # place of the lamp and opening of the blankets in `mother` and `order2`
 class mother(Home):
     """the words we turned inside out together. She has come down beside him. He looks at her, she does not look at him. The lamp stands behind his outer shoulder, between the two of them it is dark: for the first time one sees the distance"""
-    LAMP,SLIT=APART
+    LAMP,SLIT=APART; cut=dict(vignette=.3,push=(1.5,4.3,1.08,.60,.36))
     def build(s): super().build(); tidy(s.F); s.F.root.location=(.205,-.42,0); s.D.root.location=(-.205,-.40,0); s.pair()
     def act(s,t):      # `둘이 같이` she says past him, then she stands by it before the child
         F,M=s.F,s.D; F.kneel(sit=.85); M.kneel(sit=k(t,(0,.12),(.33,.72,'io'),(.5,.70)),lean=k(t,(0,10.),(.4,3.),(.6,5.))); a=k(t,(0,0.),(1.33,0.),(1.67,1.,'io'),(3.75,1.),(4.1,.0)); F.look(F.here(k(a,(0,(.05,.6,.80)),(1,(-.2,-.3,.93))))); M.look(M.here(k(t,(0,(-.05,.6,.70)),(.45,(-.05,.6,.70)),(.62,(-.05,.6,.80)),(1.17,(-.05,.6,.80)),(1.42,(-.34,.45,.72)),(2.67,(-.34,.45,.72)),(2.92,(0,.8,.93)),(4.0,(0,.8,.93)),(4.25,(-.05,.6,.72)))));  s.talk(M,'m1',t,gaze=(0,k(t,(0,-.5),(2.67,-.4),(2.75,.0),(3.95,0.),(4.05,-.6))),brow=(k(t,(2.6,0.),(2.9,.3)),k(t,(0,0.),(1.2,.0),(1.4,.4))),lids=(k(t,(0,.1),(2.5,.1),(2.58,1.),(2.67,.1)),)*2); s.talk(F,None,t,brow=(.2*a,.5*a),gaze=(k(t,(0,0.),(1.2,0.),(1.25,.9),(1.67,.2),(3.67,.2),(4.1,0.)),-.2),lids=(k(t,(0,0.),(2.58,0.),(2.67,1.),(2.75,0.)),)*2); F.head.glasses(9,.5)

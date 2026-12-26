@@ -18,7 +18,7 @@ def fall(G,n=230,seed=5):
     return o
 class press(Shot):
     """in the dark next to the gap, seen from behind: a child with the rabbit as a cap. Both long ears are pulled down over hers, a small hand on each: headphones against the shouting"""
-    grade=dict(exposure=.30,bloom=.16); cut=dict(zoom=(1.,1.05,.5,.42),dust=.25,vignette=.3); UP,FACE,EAR,HB=72,-20,.08,.065; tree=False
+    grade=dict(exposure=.30,bloom=.16); cut=dict(zoom=(1.,1.10,.5,.48),dust=.25,vignette=.3); UP,FACE,EAR,HB=72,-20,.08,.065; tree=False
     def build(s):
         from gap import gap as room,CHILD; from rabbit import rabbit; from girl_body import girl; from heads_a import girl_head
         s.G=G=room(); G.again(.5); s.K=K=girl(girl_head,loc=(CHILD[0],CHILD[1],CHILD[2]-.98),rot=(0,0,180),coat=False,scarf=False); K.take('ears'); K.settle(); s.wool=[fall(K),K.head.p['hair']]; nk=mat('wool','#141317',scale=30.,bump=.4); [o.data.materials.__setitem__(i,nk) for o in K.root.children_recursive if o.name.startswith('neck') and hasattr(o.data,'materials') for i in range(len(o.data.materials))]; s.R=rabbit(parent=K.j['neck']); neck={s.R.j['neck'],*s.R.j['neck'].children_recursive}; [setattr(o,'hide_render',True) for o in s.R.j['hips'].children_recursive if o not in neck and o.type!='EMPTY']      # he lies on her head, his body is in front of it

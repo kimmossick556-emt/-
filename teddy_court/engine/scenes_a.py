@@ -6,7 +6,7 @@ def fit(eye,top,bottom,ytop,ybot,side=0.):
     return (side,eye[1]+math.cos(c),eye[2]+math.sin(c)),math.degrees(2*math.atan(.5*1080/1920/F))
 class tower(Shot):
     """bang: a teddy bear blinks into a hard white light. bang: far above him a judge as big as a house. Then the giant leans down over the edge of the table, toward him"""
-    grade=dict(exposure=.55,bloom=.18); cut=dict(shake=[(0.,20,.30),(.50,18,.45)],dust=.7); SMALL,GROW,NEAR,BIG=.70,.41,1.50,1.60
+    grade=dict(exposure=.55,bloom=.18); cut=dict(shake=[(0.,20,.30),(.50,18,.45)],dust=.7,labels=[dict(name='bear',t0=-3.,t1=9.,off=.50,x=.5,y=.105,w=.54,rot=-1.5)]); SMALL,GROW,NEAR,BIG=.70,.41,1.50,1.60
     BOW=-25.      # how the neck bends when the giant leans down: the face stays turned to the bear, the wig frames it
     LEAN={11:-.05,12:.24,13:.56,14:.86,15:1.05,16:1.05}      # pose -> how far the giant has leaned down (from .92; the overshoot is held for two poses, from 1.42 it stands)
     DUCK={19:(-.03,-6,4),20:(.22,22,38),21:(.22,22,38),22:(.15,10,30),23:(0.,-26,8),24:(-.03,-36,0)}      # "곰돌이": squashed, head, ears back; then he looks up
@@ -55,7 +55,7 @@ class tower(Shot):
         z=k(t,(0,0.),(s.M['drop'],0.),(s.M['drop']+.62,1.,'io')); e,to,f=s.K; g=lambda a:k(z,(0,a[0]),(1,a[1]),ease='lin'); s.cam.look(g(e),g(to),g(f),5.,k(z,(0,(0,0,.2*q)),(1,(0,-.058*q,.31*q)),ease='lin'))
 class bear(Shot):
     """he looks down at his short legs. Then he stands up properly: two centimetres"""
-    grade=dict(exposure=.35,bloom=.14); cut=dict(zoom=(1.,1.04,.5,.4),dust=.5,labels=[dict(name='bear',t0=0.,t1=2.80,x=.27,y=.17,w=.40,drop=0)])
+    grade=dict(exposure=.35,bloom=.14); cut=dict(zoom=(1.,1.04,.5,.4),dust=.5,labels=[dict(name='charge',t0=.08,t1=3.2,x=.27,y=.17,w=.42)])
     def build(s): s.N=N=Night(1); N.front(); N.ears(); s.B=N.bear; s.cam.look((.06,1.35,.34),(0,0,.235),25,3.2,(0,.08,.3))
     def act(s,t):
         B=s.B; i=int(round(t*12)); up=on(k(t,(0,0.),(1.08,0.),(1.25,-.25),(1.42,1.05,'out'),(1.50,1.),(2.17,1.),(2.25,-.35,'in'),(2.33,-.35),(2.42,0.)),20); w={18:1.,19:-1.}.get(i,0.) if up>.9 else 0.; q=max(0.,-up); u=max(0.,up)
@@ -63,14 +63,14 @@ class bear(Shot):
         B.root.location=(.0015*w,0,STANDZ+SAUCER+.030*u-.016*q); B.root.scale=(1+.05*q,1+.05*q,1-.07*q); B.shift(legL=(0,0,-.024*u),legR=(0,0,-.024*u)); B.pose(head=h,hips=(0,1.6*w,0),legL=(89+20*u,0,0),legR=(89+20*u,0,0),armL=(0,-6-20*u-4*w,0),armR=(0,6+20*u-4*w,0)); s.N.feet()      # on tiptoe: the heels are up, the front edge of the soles stays on the plate
 class lawyer(Shot):
     """and my lawyer? The place beside him is empty, and now it even has a label"""
-    grade=dict(exposure=.35,bloom=.14); cut=dict(dust=.5,labels=[dict(name='seat',t0=1.12,t1=2.05,x=.275,y=.40,w=.47,rot=-1.5)])
+    grade=dict(exposure=.35,bloom=.14); cut=dict(dust=.5,labels=[dict(name='seat',t0=1.00,t1=2.40,x=.275,y=.40,w=.47,rot=-1.5)])
     def build(s): s.N=N=Night(1); N.front(); s.B=N.bear; N.beam(at=(.065,.015,.10),r=.255,hand=(.24,.92,1.62)); N.ears(); s.l=lamp('SPOT',(.62,.62,.50),(.285,-.015,.05),5.5,WHITE,.03,17,.8); s.l.visible_camera=False; s.cam.look((.17,1.20,.37),(.120,0,.168),27.5,3.2,(.02,.07,.32))
     def act(s,t):
         i=int(round(t*12)); q=poses(t,(0,dict(h=(-12,0,0),b=(0,0,0))),(.25,dict(h=(-12,0,0))),(.42,dict(h=(5,-4,-46),b=(0,0,-7)),'over'),(1.50,dict(h=(5,-4,-46),b=(0,0,-7))),(1.67,dict(h=(-13,5,3),b=(0,0,0)),'over'))
         s.B.root.location=(0,0,STANDZ+SAUCER); s.B.pose(head=q['h'],hips=q['b'],legL=(89,0,0),legR=(89,0,0)); s.N.feet()
 class order(Shot):
     """the gallery whispers: four toys put their heads together, one after the other. TANG: from the judge's seat steeply down into the depth. The hammer is a toy: its bellows are flat, then they breathe in again"""
-    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=2.80,x=.5,y=.27,w=.80),dict(name='e1',t0=1.80,t1=2.80,x=.79,y=.463,w=.17,rot=-5)]); ROLL=80.
+    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=3.20,x=.5,y=.27,w=.80)]); ROLL=80.
     WHISPER=(('robot',(0,0,0),(-34,-8,-12),.08),('duck',(-40,6,0),(24,14,8),.25),('whale',(30,6,0),(6,16,-7),.42),('octopus',(26,0,6),(-6,-16,-15),.58))      # (turn, up, tilt)
     def build(s):
         s.S=S=Sets(); s.N=N=Night(1); s.G=G=judge(N,'gavel',head=girl_head); G.settle(); s.p0=G.state(); d=N.C.desk.matrix_world.translation; s.d=d.copy(); s.hit(0.); bpy.context.view_layer.update(); N.hold(G,k=1.5,air=2.4); s.B=N.bear; s.B.pose(head=(-30,0,0)); H=[o for o in G.hammer.root.children_recursive if o.type!='EMPTY']; c=bpy.data.collections.new('hammer'); [c.objects.link(o) for o in H]
