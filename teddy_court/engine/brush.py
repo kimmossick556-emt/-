@@ -150,6 +150,42 @@ def knob(x,cx,cy,r=34):
     w=cv2.dilate(w,El(9))*(1-cv2.dilate(((a>.95)&(R<.3)).astype(np.uint8),El(3))); o=((w==0)&(R>.28)&(a>.60)&(a<.78)&(b>.50)).astype(np.float32); u=v=0.
     for sg,k in ((4.,1.),(12.,.02),(30.,.0005)): u=u+k*np.stack([G(p[...,c]*o,sg) for c in range(3)],-1); v=v+k*G(o,sg)
     f=u/np.maximum(v,1e-7)[...,None]*(1+.10*G(np.random.default_rng(5).normal(size=w.shape).astype(np.float32),.7))[...,None]; m=G(w.astype(np.float32),1.1)[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-m)+f*m; return x
+def skin(x,poly):
+    """her hand inside the outline: 1 where there is skin, holes closed"""
+    m=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],1); g=np.stack([G(x[...,c],1.2) for c in range(3)],-1); r=np.maximum(g[...,0],1e-4); w=((r>.055)&(g[...,1]>.42*r)&(g[...,1]<.86*r)&(g[...,2]>.28*r)&(g[...,2]<.82*r)).astype(np.uint8)*m; w=cv2.morphologyEx(cv2.morphologyEx(w,cv2.MORPH_CLOSE,El(9)),cv2.MORPH_OPEN,El(7)); n,L,S,_=cv2.connectedComponentsWithStats(w); return (L==1+int(np.argmax(S[1:,4]))).astype(np.uint8) if n>1 else w
+def graft(x,there,y,dx,dy,turn,also=(),s=1.1):
+    """the hand of the photograph y (inside the outline `there`), moved by (dx,dy) and turned, lies over the hand of the picture, through which a paw had come. What it leaves open of the old hand (its hull inside the box around the new one, and the outlines `also`) takes on the dark cloth around it"""
+    a=skin(y,there); c=np.array(there,float).mean(0); M=cv2.getRotationMatrix2D((float(c[0]),float(c[1])),turn,1.); M[:,2]+=(dx,dy); w=lambda v,k=cv2.INTER_CUBIC:cv2.warpAffine(v,M,(x.shape[1],x.shape[0]),flags=k); A=(w(a.astype(np.float32),cv2.INTER_LINEAR)>.5).astype(np.uint8)
+    X0,Y0,X1,Y1=(lambda b:(b[0]-10,b[1]-22,b[0]+b[2]+26,b[1]+b[3]+14))(cv2.boundingRect(A)); g=np.stack([G(x[...,k],1.2) for k in range(3)],-1); r=np.maximum(g[...,0],1e-4); b=np.zeros_like(A); b[Y0:Y1,X0:X1]=1
+    f=((r>.05)&(g[...,1]>.42*r)&(g[...,1]<.86*r)&(g[...,2]>.28*r)&(g[...,2]<.80*r)).astype(np.uint8)*b; f=cv2.morphologyEx(f,cv2.MORPH_OPEN,El(5)); n,L,S,_=cv2.connectedComponentsWithStats(f); H=np.isin(L,[k for k in range(1,n) if S[k,4]>250]).astype(np.uint8); H=cv2.morphologyEx(cv2.copyMakeBorder(H,60,60,60,60,cv2.BORDER_CONSTANT),cv2.MORPH_CLOSE,El(45))[60:-60,60:-60]; cv2.drawContours(H,cv2.findContours(H,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0],-1,1,-1)
+    for q in also: cv2.fillPoly(H,[np.array(q,np.int32)],1)
+    H=cv2.dilate(H,El(9)); free=((H==0)&~((g[...,0]>.012)&(g[...,1]<.35*g[...,0]))).astype(np.float32); u=v=0.
+    for k,z in ((4.,1.),(14.,.01),(45.,.0002)): u=u+z*G(x*free[...,None],k); v=v+z*G(free,k)
+    d=u/np.maximum(v,1e-7)[...,None]*(1+.16*G(np.random.default_rng(3).normal(size=H.shape).astype(np.float32),.7))[...,None]; h=G(H.astype(np.float32),s*1.4)[...,None]; m=G(cv2.erode(A,El(3)).astype(np.float32),s)[...,None]; x=x*(1-h)+d*h; return np.maximum(x*(1-m)+w(y)*m,0)
+def darn(x,cx,cy,a,b,period=6.5,k=.34,turn=4.,seed=2):
+    """a mended place looked like a smooth grey disc: it gets its threads back, over and under each other, as in the other pictures (centre, half axes, width of a thread)"""
+    yy,xx=np.mgrid[0:x.shape[0],0:x.shape[1]].astype(np.float32); t=math.radians(turn); R=np.random.default_rng(seed); n=lambda q:(lambda v:v/v.std())(G(R.normal(size=x.shape[:2]).astype(np.float32),q)); X0,Y0,X1,Y1=int(cx-a-12),int(cy-b-12),int(cx+a+12),int(cy+b+12); z=np.s_[Y0:Y1,X0:X1]
+    u=((xx-cx)*math.cos(t)+(yy-cy)*math.sin(t)+.9*n(9.))[z]; v=(-(xx-cx)*math.sin(t)+(yy-cy)*math.cos(t)+.9*n(9.))[z]; p=np.pi/period; h,w=np.cos(p*v)**2,np.cos(p*u)**2; o=(np.cos(p*u*.5+.8)*np.cos(p*v*.5+.8)>0); c=np.where(o,h*(.55+.45*w),w*(.55+.45*h)); c=G(c.astype(np.float32),.9); c=(c-c.mean())*(1+.25*n(3.)[z])
+    m=np.clip((1-((np.abs(u/a))**3.2+(np.abs(v/b))**3.2)**(1/3.2))*min(a,b)/3.5+.5,0,1); x=x.copy(); x[z]=x[z]*(1+k*c*m*2.)[...,None]; return x
+def slide(x,poly,shift,back=0.):
+    """a long ear leapt outwards in one picture: it is cut out along poly and lies again up to dx pixels further in (shift: (y,dx) from top to bottom); behind its old place there is only the dark"""
+    m=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],1); m=G(m.astype(np.float32),.8); Y,D=zip(*shift); d=np.interp(np.arange(x.shape[0]),Y,D).astype(np.float32); d=G(d[:,None],14.)[:,0]; yy,xx=np.mgrid[0:x.shape[0],0:x.shape[1]].astype(np.float32); u=xx-d[:,None]; w=lambda v,k:cv2.remap(v.astype(np.float32),u,yy,k,borderMode=cv2.BORDER_CONSTANT)
+    e=w(m,cv2.INTER_LINEAR)[...,None]; b=x*(1-m[...,None])+back*m[...,None]; return np.maximum(b*(1-e)+w(x,cv2.INTER_CUBIC)*e,0)
+def cap(x,box,v):
+    """a mirror point of the lamp, a hundred times brighter than all around it, shines no brighter than v: its halo goes"""
+    X0,Y0,X1,Y1=box; p=x[Y0:Y1,X0:X1]; m=p.max(-1,keepdims=True); x=x.copy(); x[Y0:Y1,X0:X1]=np.where(m>v,p*v/np.maximum(m,1e-6),p); return x
+def dust(x,box,k=4.,least=.012,deep=.02):
+    """single bright pixels in what is nearly black take on the light of their neighbours"""
+    X0,Y0,X1,Y1=box; p=x[Y0:Y1,X0:X1].astype(np.float32); m=np.stack([cv2.medianBlur(p[...,c],5) for c in range(3)],-1); l,n=p.max(-1),m.max(-1); w=(l>k*n+least)&(n<deep); x=x.copy(); x[Y0:Y1,X0:X1]=np.where(w[...,None],m,p); return x
+def weave(x,poly,lo=1.7,hi=5.,k=.35,most=.16,s=10.):
+    """rings like a fingerprint: the weave of the cloth and the raster of the picture beat against each other. Inside the outline the faint detail between two blurs (lo, hi pixels) keeps k of its strength; seams, hairs and outlines are stronger than `most` and stay"""
+    P=np.array(poly,np.int32); X0,Y0,X1,Y1,p=area(x,(*P.min(0).tolist(),*P.max(0).tolist()),40); I=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(I,[P],1); I=G(I[Y0:Y1,X0:X1].astype(np.float32),s); l=np.log(p.astype(np.float32)+2e-3); a,b=(np.stack([G(l[...,c],q) for c in range(3)],-1) for q in (lo,hi)); d=a-b; w=np.clip((most-G(np.abs(d).max(-1),1.2))/(most*.4),0,1)*I*(1-k); x=x.copy(); x[Y0:Y1,X0:X1]=np.maximum(np.exp(l-d*w[...,None])-2e-3,0); return x
+def dusk(x,poly,k,s):
+    """the inside of the outline gets k times its light, soft edge"""
+    m=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],1); return x*(1+(k-1)*G(m.astype(np.float32),s))[...,None]
+def crease(x,poly,s=5.,grain=.10):
+    """a jagged line between two pieces of the same cloth becomes a soft fold"""
+    P=np.array(poly,np.int32); X0,Y0,X1,Y1,p=area(x,(*P.min(0).tolist(),*P.max(0).tolist()),40); I=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(I,[P],1); m=G(I[Y0:Y1,X0:X1].astype(np.float32),s*.5)[...,None]; g=np.stack([G(p[...,c],s) for c in range(3)],-1); q=G(p,1.)-0; f=g*(1+grain*G(np.random.default_rng(7).normal(size=p.shape[:2]).astype(np.float32),.8))[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-m)+f*m; return x
 def eyes(x,box,least=8,dark=.05):
     """her two eyes inside the box: dark, entirely surrounded by skin, the two highest ones (the open mouth lies lower). For each: left border, width, and the upper and lower border at a third of the width"""
     X0,Y0,X1,Y1,p=area(x,box,0); y=np.stack([G(p[...,c],.8) for c in range(3)],-1); l=y.max(-1); D=(l<dark).astype(np.uint8); O=cv2.morphologyEx(D,cv2.MORPH_OPEN,El(least-1)); n,L,S,_=cv2.connectedComponentsWithStats(O); skin=((y[...,0]>.09)&(y[...,0]>1.12*y[...,2])&(y[...,1]>.33*y[...,0])); out=[]
