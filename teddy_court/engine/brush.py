@@ -71,6 +71,16 @@ def disc(x,span,holes,level=.10,wide=11.):
     yy,xx=np.mgrid[0:x.shape[0],0:x.shape[1]].astype(np.float32); m=np.clip((R-np.hypot(xx-u,yy-v))/wide+.62,0,1); m=(m*m*(3-2*m)).astype(np.float32)[...,None]
     for *h,dx,dy in holes: k=soft(x.shape,*h,4.)[...,None]; q=np.roll(x,(-dy,-dx),(0,1)); x=x*(1-k)+(q*m+np.minimum(x,.004)*(1-m))*k
     return x
+def loan(x,box,y,s=2.):
+    """the box is taken from the photograph y of another pose of the same shot, in which nothing else has moved there"""
+    m=soft(x.shape,*box,s)[...,None]; return x*(1-m)+y*m
+def lend(x,poly,y,top,keep,wide=13,s=1.3):
+    """what a stray piece of cloth hides inside the polygon is taken from the photograph y of another pose, in which it can be seen; rows above `top`, which are hidden there as well, are mirrored at `top`. The grey cloth around the point `keep` stays in front (threads narrower than `wide` do not belong to it)"""
+    m=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],1); kx,ky=(int(v) for v in keep); g=np.stack([G(x[...,c],1.) for c in range(3)],-1); l=g.max(-1); b=((l>.35*np.median(l[ky-8:ky+9,kx-8:kx+9]))&(g[...,0]<1.35*g[...,2])).astype(np.uint8)
+    b=cv2.morphologyEx(b,cv2.MORPH_OPEN,El(wide)); K=cv2.connectedComponents(b)[1]; m=m*(1-cv2.dilate((K==K[ky,kx]).astype(np.uint8),El(3))) if K[ky,kx] else m; q=y.copy(); r=np.arange(0,int(top)); q[r]=y[np.minimum((top+(top-r)*.8).astype(int),y.shape[0]-1)]; m=G(m.astype(np.float32),s)[...,None]; return x*(1-m)+q*m
+def shade(x,box,k,s=2.):
+    """something light blue in the box gets k times its light"""
+    w=np.clip((x[...,2]/np.maximum(x[...,0],1e-4)-1.2)/.25,0,1)*np.clip((x[...,2]-.015)/.02,0,1); w=G(cv2.dilate(cv2.morphologyEx(w.astype(np.float32),cv2.MORPH_CLOSE,El(5)),El(3)),.8)*soft(x.shape,*box,s); return x*(1-(1-k)*w)[...,None]
 # ---- the bear's glass eyes in a close-up: the outline of the dark glass is measured in the sharp pictures, in units of the radius of the bead, so that it moves with him and stays calm from picture to picture
 N,L=221,1.35
 def pull(x,b): g=np.linspace(-L,L,N,dtype=np.float32); u,v=np.meshgrid(g,g); return cv2.remap(x,u*b['r']+b['x'],v*b['r']+b['y'],cv2.INTER_AREA if b['r']>N/2/L else cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)

@@ -12,6 +12,8 @@ SPOTS=dict(
     object=[(0,7,738,1079,800,1101,'cloth',2.),(8,8,738,1067,800,1090,'cloth',2.)],      # a hair came through the scarf at the back of the head
 )
 _B=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'beads.json')))      # where the bear's glass eyes are
+HEM={13:(284,781),14:(264,777),15:(244,768),16:(233,762),17:(233,756),18:(232,756),22:(229,756),23:(233,757)}      # plate: the lowest point of the lining of the coat
+def hem(i): X,Y=HEM[i]; return ((X-6,Y+2),(X-6,Y-40),(300,652),(338,652),(338,800),(326,864),(318,893),(300,1000),(196,1000),(196,Y+12)),12,790,(X,Y-30),31
 #   shot: [(first pose, last pose, brush of brush.py, what it needs - or a function of the pose that gives it)]
 MORE=dict(
     tower=[(0,0,'strands',(375,675,53.5)),(0,0,'strands',(715.5,675,53.5)),(1,1,'strands',(385.5,776,54)),(1,1,'strands',(728,776,54)),      # hairs that grew through the glass of his eyes
@@ -29,6 +31,8 @@ MORE=dict(
     whom=[(0,15,'brown',((560,0,1200,1920),.33)),(38,52,'disc',((384,696,430,700),((262,525,384,632,24,78),(698,525,812,632,-24,78)))),(33,33,'heal',((221,1306,281,1395),64,0)),(34,34,'heal',((211,1528,271,1618),64,0)),(35,37,'heal',((201,1638,267,1752),68,0))],
     stop=[(0,20,'heal',((80,1640,140,1748),66,0))],
     tang=[(21,21,'fleck',((846,1018,866,1040),.08,5)),(24,24,'fleck',((895,970,914,988),.08,5)),(31,32,'fleck',((211,790,232,808),.08,5))],
+    any=[(15,29,'loan',((392,1478,456,1576),14,2.)),(15,29,'loan',((394,1576,442,1666),14,2.)),(16,29,'shade',((210,1684,284,1730),.10))],      # the strap of the satchel inside the sleeve was cut to pieces by a fold
+    plate=[(13,25,'lend',lambda i:hem(i))],      # the hem of the coat hung in front of the bear like a stick
     **{n:[(0,99,'eye',lambda i:('R',i)),(0,99,'eye',lambda i:('L',i))] for n in ('bear','lawyer','me')},      # hairs in front of the glass eyes
     case=[(33,34,'claw',((652,1562,700,1632),35)),(16,16,'claw',((740,1566,782,1626),)),(0,3,'heal',((726,970,812,1064),64,0,3.,9,.9,'blue',1.8,.012))],
 )
@@ -53,7 +57,7 @@ def eye(x,n,e,i):
     if light: g=np.linspace(-brush.L,brush.L,brush.N); u,v=np.meshgrid(g,g); M=np.maximum(M,np.clip((.34-np.hypot(u-d[0]/b['r'],v-d[1]/b['r']))/.08+.5,0,1)).astype(np.float32)
     return brush.glass(x,b,(M,c),2*i+(e=='L'),light=light,size=.115,deep=0.)
 def other(n,i): K=json.load(open(f'{OUT}/lo/{n}.json'))['keys']; return unstow(f'{OUT}/hi/{n}/{K[i]}.exr').astype(np.float32)
-def more(x,b,a,n=''): return glass(x,*a) if b=='glass' else eye(x,n,*a) if b=='eye' else brush.claw(x,a[0],other(n,a[1])) if b=='claw' and len(a)>1 else getattr(brush,b)(x,*a)
+def more(x,b,a,n=''): return glass(x,*a) if b=='glass' else eye(x,n,*a) if b=='eye' else getattr(brush,b)(x,a[0],other(n,int(a[1])),*a[2:]) if b in ('claw','loan','lend') and len(a)>1 else getattr(brush,b)(x,*a)
 def lists(v): return [lists(q) for q in v] if isinstance(v,(tuple,list)) else (float(v) if isinstance(v,np.floating) else v)
 def cloth(x,x0,y0,x1,y1,far=70):
     """the piece of the same size nearby whose surroundings resemble those of the spot most"""
