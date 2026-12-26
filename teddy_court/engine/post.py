@@ -104,8 +104,11 @@ def frame(q,f):
     if C.get('dust'): im=np.clip(dust(im,t,C['dust'],m),0,255).astype(np.uint8)
     if C.get('dusk') and u>=C['dusk'][0]:      # only the lower part of a face is lit: (from when, dark down to y0, bright from y1, middle of the light, its radius, end of the light, tint)
         _,y0,y1,cy,r0,r1,tint=C['dusk']; Y,X=np.mgrid[0:H,0:W].astype(np.float32); r=np.hypot(X/W-.5,(Y/H-cy)*H/W); im=np.clip(im*(io((Y/H-y0)/(y1-y0))*(1-.75*io((r-r0)/(r1-r0))))[...,None]*np.float32(tint),0,255).astype(np.uint8)
-    if C.get('lift') and C['lift'][0]<=u<C['lift'][1]:      # more light on the upper part of a dark picture: (from, to (it fades during the last .5 s), full down to y0, nothing from y1, how much)
-        _,b,y0,y1,k=C['lift']; k*=io((b-u)/.5); x=im.astype(np.float32)/255; m=(k*io((y1-np.arange(H,dtype=np.float32)/H)/(y1-y0)))[:,None,None]; im=((1-(1-x)**(1+m))*255+.5).clip(0,255).astype(np.uint8)      # the blacks stay black
+    l_=C.get('lift') or []
+    for l in l_ if not l_ or isinstance(l_[0],(list,tuple)) else [l_]:      # one or several times more light on the upper part of a dark picture: (from, to (it fades during the last .5 s), full down to y0, nothing from y1, how much[, fades during these seconds instead])
+        a,b,y0,y1,k,*e=l
+        if not a<=u<b: continue
+        k*=io((b-u)/(e[0] if e else .5)); x=im.astype(np.float32)/255; m=(k*io((y1-np.arange(H,dtype=np.float32)/H)/(y1-y0)))[:,None,None]; im=((1-(1-x)**(1+m))*255+.5).clip(0,255).astype(np.uint8)      # the blacks stay black
     # the push of the camera and the shock of the hammer
     z0,z1,cx,cy=C.get('zoom',(1,1,.5,.5)); z=z0+(z1-z0)*(io(u/D[n]) if C.get('ease') else u/D[n]); dx=dy=0.
     if C.get('push'): a,b,z1,cx,cy=C['push']; z=1+(z1-1)*io((u-a)/(b-a))      # a push that begins in the middle of the shot: from, to, how close, centre

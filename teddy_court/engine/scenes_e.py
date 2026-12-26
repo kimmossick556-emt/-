@@ -159,7 +159,7 @@ def turned_hand(fingers,back):
 @flow
 class leave(Shot):
     """(a) her backpack comes out of the dark (b) outside, from the hips down: slipper, slipper, a mustard sock, a bare foot in the light that falls out under the blankets. The toes in the sock curl; her foot takes one step toward the tent; when the sentence is over his hand comes over to hers, opens and stops a finger's width before it: they do not touch (the first thing they hold together is the bag, in `turn`)"""
-    grade=dict(exposure=.60,bloom=.16); cut=dict(vignette=.3,push=(3.70,4.75,1.25,.5,.08))
+    grade=dict(exposure=.60,bloom=.16); cut=dict(vignette=.3,lift=[(0.,1.41,2.,3.,.9,.01),(1.41,9.,.30,.55,.7)],push=(3.70,4.75,1.25,.5,.08))
     def build(s):
         import props; from parents_body import father,mother; from heads_parents import father_head,mother_head; s.S=S=Sets(); s.t=T=Tent(); s.G=G=her('stand',(.14,.06,SAUCER)); G.pose(spine=(15,0,-6),chest=(14,0,-6),neck=(10,0,-8)); s.P=P=props.backpack('standing',loc=(.58,-.17,0),rot=(0,0,-24)); G.settle(); s.p=G.state(); s.l=hidden(lamp('SPOT',(-.02,-.77,.55),(.36,-.18,.17),22.,'#e6edff',.05,22,.9),lamp('AREA',(.95,.25,.70),(.4,-.1,.2),9.,'#8fa8ff',.14)); S.keep('tent')
         s.F=F=father(father_head,loc=(.315,-1.36,0),rot=(0,0,180)); s.M_=M=mother(mother_head,loc=(-.315,-1.36,0),rot=(0,0,180)); s.hm=M.j['hips'].location[2]; s.zm=M.fk()['footR'][2,3]; s.w0=Vector(F.fk()['handL'][:3,3]); s.kf=hidden(lamp('SPOT',(-.50,-2.62,.36),(.13,-1.36,.03),66.,'#dfe8ff',.05,42,.8),lamp('SPOT',(-.45,-2.60,1.05),(.0,-1.40,.72),62.,'#dfe8ff',.05,16,.9)); S.keep('out')
