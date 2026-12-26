@@ -117,7 +117,7 @@ def strip(q,n,out,rate=4.,w=200):
     while len(P)%c: P.append(P[0]*0)
     cv2.imwrite(out,np.vstack([np.hstack(P[i:i+c]) for i in range(0,len(P),c)]),[cv2.IMWRITE_JPEG_QUALITY,92]); print(out,len(T),'pictures')
 def part(q,a,b,out):
-    p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-an','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','medium' if q=='hi' else 'veryfast','-crf','15' if q=='hi' else '21','-threads','2','-g','48','-bf','2','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',out],stdin=subprocess.PIPE)
+    p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-an','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','medium' if q=='hi' else 'veryfast','-crf','17' if q=='hi' else '21','-threads','2','-g','48','-bf','2','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',out],stdin=subprocess.PIPE)
     for f in range(a,b): p.stdin.write(frame(q,f).tobytes())
     p.stdin.close(); assert p.wait()==0; return out
 def film(q,out,t0=0.,t1=None,audio=None):
