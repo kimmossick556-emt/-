@@ -9,7 +9,6 @@ SPOTS=dict(
     dino=[(16,16,238,1144,258,1167,'cloth',1.5),(15,43,15,1030,330,1230,'dots',.20),(15,43,15,1030,330,1230,'dots',.12)],      # glints of the lamp on hairs of the tower far behind him
     case=[(40,40,722,1560,776,1636,'horn',(-46,-4)),(42,46,514,630,540,664,'cloth',2.)],      # a claw came through the sleeping bag; a tooth behind the cheek looked like a crumb
     stitch=[(27,32,880,0,1040,240,'glint',5.)],      # the glint in his eye, far out of focus, was broken into specks by the fur
-    object=[(0,7,738,1079,800,1101,'cloth',2.),(8,8,738,1067,800,1090,'cloth',2.)],      # a hair came through the scarf at the back of the head
 )
 _B=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'beads.json')))      # where the bear's glass eyes are
 HEM={13:(284,781),14:(264,777),15:(244,768),16:(233,762),17:(233,756),18:(232,756),22:(229,756),23:(233,757)}      # plate: the lowest point of the lining of the coat
