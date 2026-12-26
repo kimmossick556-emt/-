@@ -164,11 +164,15 @@ def lo(name,w=234,h=416):
         if q not in seen: seen[q]=i; save(f'{d}/{q}.jpg',develop_(photo(tmp),s.grade),95)
     json.dump(dict(keys=K,note=N,T=s.T,cut=s.cut),open(f'{OUT}/lo/{name}.json','w')); [os.remove(q) for q in glob.glob(tmp+'_*.exr')]; print(f'{name}: {n} steps, {len(seen)} pictures, {time.time()-t0:.0f} s',flush=True)
 def s_fast(name): return find(name).fast
-def moving(a,b,thr=5):
-    """box (x0,x1,y0,y1 from the bottom left, 0..1) of everything that differs between two small pictures, or None"""
-    h,w=a.shape[:2]; d=np.abs(a.astype(np.int16)-b).max(2).astype(np.float32); d=cv2.GaussianBlur(d,(0,0),1.6)>thr*.45; ys,xs=np.where(d)
+def moving(a,b,hard=4.,soft=1.6):
+    """box (x0,x1,y0,y1 from the bottom left, 0..1) of everything that differs between two small pictures, or None. Their grain is not taken for movement: what counts is a clear difference, or a faint one that has the same sign over a whole patch (light, shadow)"""
+    h,w=a.shape[:2]; s=a.astype(np.float32)-b.astype(np.float32); d=((cv2.GaussianBlur(np.abs(s).max(2),(0,0),1.6)>hard)|(np.abs(cv2.GaussianBlur(s,(0,0),3.2)).max(2)>soft)).astype(np.uint8)
+    _,I,S,_=cv2.connectedComponentsWithStats(d,connectivity=8); ys,xs=np.where((I>0)&(S[I,4]>=7))
     if not len(ys): return None
-    m=8; x0,x1,y0,y1=max(0,xs.min()-m),min(w,xs.max()+1+m),max(0,ys.min()-m),min(h,ys.max()+1+m); return x0/w,x1/w,1-y1/h,1-y0/h
+    m=8; x0,x1,y0,y1=max(0,xs.min()-m),min(w,xs.max()+1+m),max(0,ys.min()-m),min(h,ys.max()+1+m); return float(x0/w),float(x1/w),float(1-y1/h),float(1-y0/h)
+def cut_at(b,W,H):
+    """where the renderer really cuts a box out of the picture (it drops the fractions, from the left and from the bottom): x, y of the upper left corner, width, height. Rounding here would lay the piece one pixel beside its place"""
+    f=np.float32; x0,x1,y0,y1=[int(f(v)*f(n)) for v,n in zip(b,(W,W,H,H))]; return x0,H-y1,x1-x0,y1-y0
 def stow(p,x):
     """keep the calm linear picture (half floats, about 2 MB), so that brightness and mood can still be changed without taking the photograph again"""
     import OpenEXR; t=f'{p}.{os.getpid()}'
@@ -204,7 +208,10 @@ def hi(name,part='0/1',W=1080,H=1920):
     """the film: of every pose only the part is photographed that differs from the most similar finished picture. The poses are taken in the order of time, exactly as in the animatic, so that clothes and arms that remember
     what they did before come to the same place; at the end the pieces are pasted together. An interrupted shot goes on where it stopped. part i/n: several processes for one shot, the last one pastes"""
     J=json.load(open(f'{OUT}/lo/{name}.json')); I,N=map(int,part.split('/')); s=setup(name,W,H,None,0 if N==1 else max(1,4//N)); d=f'{OUT}/hi/{name}'; os.makedirs(d,exist_ok=True); K=J['keys']; L={q:cv2.imread(f'{OUT}/lo/{name}/{q}.jpg') for q in set(K)}; when={}; [when.setdefault(q,i) for i,q in enumerate(K)]; tmp=f'{CACHE}/hi{os.getpid()}'
-    Q=list(when); area=lambda a,b:(lambda x:0 if x is None else (x[1]-x[0])*(x[3]-x[2]))(moving(L[a],L[b])); base=min([Q[0],Q[len(Q)//2],Q[-1]],key=lambda c:sum(area(c,q) for q in Q)); plan=tree(L,Q,base,3); how={q:(p,b) for q,p,b in plan}; t0=time.time(); done=0; parts=0.; odd=[]
+    Q=list(when); area=lambda a,b:(lambda x:0 if x is None else (x[1]-x[0])*(x[3]-x[2]))(moving(L[a],L[b])); base=min([Q[0],Q[len(Q)//2],Q[-1]],key=lambda c:sum(area(c,q) for q in Q)); plan=tree(L,Q,base,3); f=f'{d}/plan.json'; old=json.load(open(f)) if os.path.exists(f) else {}
+    if old.get('poses')==Q: plan=[(q,p,b) for q,p,b in old['plan']]      # a shot that was interrupted goes on with the plan it was begun with
+    else: json.dump(dict(poses=Q,plan=plan),open(f,'w'))
+    how={q:(p,b) for q,p,b in plan}; t0=time.time(); done=0; parts=0.; odd=[]
     ok=lambda q:os.path.exists(f'{d}/{q}.jpg') or os.path.exists(f'{d}/{q}.npy')
     for i,want in enumerate(K):
         s.act(i/FPS); new=when[want]==i
@@ -226,7 +233,7 @@ def hi(name,part='0/1',W=1080,H=1920):
             else:
                 x=unstow(f'{d}/{p}.exr')
                 if y.size:
-                    hh,ww=y.shape[:2]; X=int(round(b[0]*W)); Y=int(round((1-b[3])*H)); X=min(X,W-ww); Y=min(Y,H-hh); m=np.ones((hh,ww),np.float32); e=26; r=np.minimum(1,(np.arange(e)+.5)/e)
+                    hh,ww=y.shape[:2]; X,Y,*wh=cut_at(b,W,H); assert wh==[ww,hh],(name,q,b,wh,ww,hh); m=np.ones((hh,ww),np.float32); e=26; r=np.minimum(1,(np.arange(e)+.5)/e)
                     if X>0: m[:,:e]*=r
                     if X+ww<W: m[:,-e:]*=r[::-1]
                     if Y>0: m[:e]*=r[:,None]
