@@ -1,5 +1,5 @@
 """beads.py - where the bear's two glass eyes lie in the picture (centre, radius in pixels of 1080x1920), how far out of focus they are, and where the lamp of the scene mirrors itself in them; needed by retouch.py.
-   python beads.py SHOT LAST_POSE   writes the numbers into beads.json"""
+   python beads.py SHOT LAST_POSE [LAMP]   writes the numbers into beads.json (LAMP: the name of the lamp that is mirrored, 'spot' if left out)"""
 import sys,json
 from shoot import *
 from mathutils import Vector
@@ -17,6 +17,6 @@ def look(s,B,eyes='RL'):
         out[e]=dict(x=round(float(x),1),y=round(float(y),1),r=round(float(R),1),blur=round(float(coc),1),z=round(float(z),4),lamps=G)
     return out
 if __name__=='__main__':
-    n,last=sys.argv[1],int(sys.argv[2]); s=setup(n,108,192,None,1); o={}
-    for i in range(last+1): s.act(i/FPS); o[str(i)]={e:dict({k:v[k] for k in ('x','y','r','blur')},spot=v['lamps']['spot'][:2]) for e,v in look(s,getattr(s,'B',None) or s.N.bear).items()}
+    n,last=sys.argv[1],int(sys.argv[2]); lamp=sys.argv[3] if len(sys.argv)>3 else 'spot'; s=setup(n,108,192,None,1); o={}
+    for i in range(last+1): s.act(i/FPS); o[str(i)]={e:dict({k:v[k] for k in ('x','y','r','blur')},spot=v['lamps'][lamp][:2]) for e,v in look(s,getattr(s,'B',None) or s.N.bear).items()}
     f='beads.json'; J=json.load(open(f)) if os.path.exists(f) else {}; J[n]=o; json.dump(J,open(f,'w'),separators=(',',':')); print(n,len(o))

@@ -118,6 +118,23 @@ def crumbs(x,poly,ratio=1.10,grow=7,s=6.):
     o=o.astype(np.float32); a=b=0.
     for g,k in ((s,1.),(3*s,.02),(8*s,.0005)): a=a+k*G(p*o[...,None],g); b=b+k*G(o,g)
     f=a/np.maximum(b,1e-7)[...,None]*(1+.13*np.random.default_rng(5).normal(size=I.shape+(1,)).astype(np.float32)); w=G(w.astype(np.float32),1.5)[...,None]*G(I.astype(np.float32),1.)[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-w)+f*w; return x
+def eyes(x,box,least=8,dark=.05):
+    """her two eyes inside the box: dark, entirely surrounded by skin, the two highest ones (the open mouth lies lower). For each: left border, width, and the upper and lower border at a third of the width"""
+    X0,Y0,X1,Y1,p=area(x,box,0); y=np.stack([G(p[...,c],.8) for c in range(3)],-1); l=y.max(-1); D=(l<dark).astype(np.uint8); O=cv2.morphologyEx(D,cv2.MORPH_OPEN,El(least-1)); n,L,S,_=cv2.connectedComponentsWithStats(O); skin=((y[...,0]>.09)&(y[...,0]>1.12*y[...,2])&(y[...,1]>.33*y[...,0])); out=[]
+    for i in range(1,n):
+        X,Y,w,h,A=S[i]
+        if not(12<=w<=90 and least<=h<=80 and A>.4*w*least): continue
+        q=(L==i).astype(np.uint8); ring=(cv2.dilate(q,El(25))>0)&(cv2.dilate(q,El(15))==0)
+        if skin[ring].mean()<.80: continue
+        q=cv2.dilate(q,El(5))&D; xs=np.where(q.any(0))[0]; a,b=int(xs.min()),int(xs.max()); t=a+(b-a)*.36; c=np.where(q[:,int(round(t))])[0]; out.append((Y,X0+a,b-a,X0+t,Y0+int(c.min()),Y0+int(c.max())))
+    return sorted(out)[:2]
+def lively(x,box,r=1.7,v=1.3,deep=.55,least=8,far=26.,tint=(1.,.97,.92)):
+    """under half-closed lids the lamp was mirrored nowhere and her eyes were dead: a small point of light in each, at the same place of the eye in every picture. Eyes that have one already stay as they are"""
+    for _,a,w,X,t,b in eyes(x,box,least):
+        q=x[t:b+1,int(a):int(a+w)+1].min(-1)
+        if q.size and q[1:-1,3:-3].max(initial=0)>.35: continue
+        k=min(1.,(b-t)/14.); x=spark(x,X,t+(b-t)*deep,r*(.72+.28*k),v*(.55+.45*k),tint)
+    return x
 # ---- the bear's glass eyes in a close-up: the outline of the dark glass is measured in the sharp pictures, in units of the radius of the bead, so that it moves with him and stays calm from picture to picture
 N,L=221,1.35
 def pull(x,b): g=np.linspace(-L,L,N,dtype=np.float32); u,v=np.meshgrid(g,g); return cv2.remap(x,u*b['r']+b['x'],v*b['r']+b['y'],cv2.INTER_AREA if b['r']>N/2/L else cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
@@ -142,3 +159,9 @@ def glass(x,b,M,seed,light=6.,size=.105,wipe=.10,deep=1.9):
     w=((z.min(-1)>wipe)&(np.hypot(xx-cx,yy-cy)[k]<r*1.04)).astype(np.uint8)
     if w.any(): w=cv2.dilate(w,El(max(5,coc*.35))); o=(w==0).astype(np.float32); sg=max(3.,r*.10); f=G(z*o[...,None],sg)/np.maximum(G(o,sg),1e-3)[...,None]; w=G(w.astype(np.float32),max(.8,coc*.08))[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=z*(1-w)+np.minimum(z,f)*w
     m,c,e=m[k][...,None],c[k],e[k][...,None]; x=x.copy(); p=x[Y0:Y1,X0:X1]; x[Y0:Y1,X0:X1]=p*(1-m)+np.minimum(np.maximum(p,0),c)*m+e*light*a*np.array([1.,.96,.90],np.float32); return x
+def bare(x,b,M,seed):
+    """like glass(), but only the brown hairs in front of the glass go; whatever is mirrored in it stays as it was photographed"""
+    r,cx,cy,coc=b['r'],b['x'],b['y'],b['blur']; h,w=x.shape[:2]; q=int(r*1.3+coc+4); X0,Y0,X1,Y1=max(0,int(cx)-q),max(0,int(cy)-q),min(w,int(cx)+q),min(h,int(cy)+q)
+    if X1-X0<4 or Y1-Y0<4: return x
+    yy,xx=np.mgrid[Y0:Y1,X0:X1].astype(np.float32); s=(N-1)/2/L; u,v=((xx-cx)/r*s+(N-1)/2),((yy-cy)/r*s+(N-1)/2); m=G(cv2.remap(M[0],u,v,cv2.INTER_LINEAR,borderValue=0),.8); c=cv2.remap(M[1],u,v,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)*(1+.22*np.random.default_rng(seed).normal(size=m.shape+(1,)).astype(np.float32))
+    p=x[Y0:Y1,X0:X1]; g=np.stack([G(p[...,k],.7) for k in range(3)],-1); a=G(cv2.dilate(np.clip((g[...,0]/np.maximum(g[...,2],1e-4)-1.15)/.30,0,1).astype(np.float32),El(3)),.6)*m; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-a[...,None])+np.minimum(np.maximum(p,0),c)*a[...,None]; return x

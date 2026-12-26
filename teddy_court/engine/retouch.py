@@ -41,6 +41,7 @@ MORE=dict(
     stop=[(0,20,'heal',((80,1640,140,1748),66,0))],
     tang=[(0,99,'melt',((150,560,1000,1300),)),(0,31,'loan',((-40,1722,236,1980),33,7.)),(21,21,'fleck',((846,1018,866,1040),.08,5)),(24,24,'fleck',((895,970,914,988),.08,5)),(31,32,'fleck',((211,790,232,808),.08,5))],
     any=[(15,29,'loan',((392,1478,456,1576),14,2.)),(15,29,'loan',((394,1576,442,1666),14,2.)),(16,29,'shade',((210,1684,284,1730),.10))],      # the strap of the satchel inside the sleeve was cut to pieces by a fold
+    free=[(10,24,'lively',((420,640,880,1010),)),(24,62,'eye',lambda i:('R',i)),(24,62,'eye',lambda i:('L',i))],      # no light in her eyes while she tells him
     andme=[(11,21,'spike',lambda i:(THORN[i],30,4)),(0,99,'melt',((150,560,1000,1300),)),(0,99,'wane',((888,1690,1046,1850),(918,1742),(1012,1794),.10,'skin')),(0,99,'wane',((0,1640,110,1800),None,None,.42,'pale'))],      # the edge of the cold light on her face was hard as the edge of a mask; her bare forearm ended like a stump in the wide sleeve; the cuff at the border shone
     bag=[*((a,b,'pupil',((796.9,708.7,23.,24.6),15,(796.9,708.7,23.,24.6))) for a,b in ((8,12),(18,20))),(21,21,'pupil',((789.5,714.2,25.8,27.6),15,(796.9,708.7,23.,24.6))),(12,14,'pupil',((541.,708.,25.5,26.5),15,(541.,708.,25.5,26.5))),(34,36,'spike',(((858,592),(868,580),(884,577),(902,577),(916,582),(927,592),(928,602),(914,614),(894,619),(872,615),(860,604)),0,36,3.)),(0,36,'fade',(1640,1800))],      # the shine of the plastic on the pupils; a blot in the white of the eye; the feet hung in the black without a floor
     plate=[(13,25,'lend',lambda i:hem(i)),(0,99,'gloom',lambda i:(corner(i),)),(0,0,'patch',(((752,1245),(762,1245),(762,1255),(752,1255)),14,0)),(15,15,'gloom',(((990,704),(1000,706),(1022,722),(1022,775),(990,775)),)),(4,4,'heal',((560,1231,588,1252),32,-1)),(0,4,'patch',(((524,1217),(576,1215),(576,1222),(524,1224)),58,-3)),(0,4,'patch',(((524,1223),(576,1221),(576,1235),(524,1236)),0,15,1.8)),(0,7,'patch',(((750,1217),(800,1222),(800,1229),(750,1224)),48,5)),(0,7,'patch',(((750,1223),(800,1228),(800,1240),(750,1236)),0,15,1.8)),(8,11,'patch',(((740,1216),(812,1224),(812,1231),(740,1223)),70,8)),(8,11,'patch',(((742,1223),(808,1229),(800,1240),(748,1236)),0,17,3.)),*((a,b,'dim',((925,958,1010,1024),.04,3.)) for a,b in ((0,6),(14,16))),(5,5,'crumbs',(((256,600),(334,600),(334,716),(277,716),(269,690),(264,665),(259,640)),))],      # her heels went through the rim of the plate; fur came through the lining; the hem of the coat hung in front of the bear like a stick; bits of her clothes shone in the dark behind the leg of the table
@@ -57,15 +58,16 @@ def glass(x,e,i):
         if (j,e) not in _M: f=f'{old}/{K[j]}.exr'; _M[j,e]=brush.dark(unstow(f if os.path.exists(f) else f'{OUT}/hi/stitch/{K[j]}.exr').astype(np.float32),B[str(j)][e])
         return _M[j,e]
     J=range(max(0,i-2),min(15,i+2)+1) if i<16 else range(15,22); return brush.glass(x,B[str(i)][e],brush.mean([P(j) for j in J if P(j) is not None]),2*i+(e=='L'))
-EYES=dict(bear=[((0,5),6.),((6,7,14),0.),((15,16,17,18,19,20,27,28,29,30),6.)],lawyer=[((0,3),6.),((4,5,6),0.),((19,20,21),6.)],me=[((0,1,2,3),6.),(tuple(range(4,32)),6.)])      # poses with the same look of the eyes; how bright the lamp is mirrored in them (0: the lid is in its way)
+EYES=dict(bear=[((0,5),6.),((6,7,14),0.),((15,16,17,18,19,20,27,28,29,30),6.)],lawyer=[((0,3),6.),((4,5,6),0.),((19,20,21),6.)],me=[((0,1,2,3),6.),(tuple(range(4,32)),6.)],free=[((24,),None),((25,26,27),None),(tuple(range(28,37)),None),((37,),None),((38,),None),(tuple(range(39,59)),None),((59,),None),((60,61,62),None)])      # poses with the same look of the eyes; how bright the lamp is mirrored in them (0: the lid is in its way; None: only the hairs go, the light stays as photographed)
 def eye(x,n,e,i):
     """one eye of the bear farther away: the glass without the hairs that grew through it, the lamp mirrored in it as one calm point"""
     B=_B[n]; K=json.load(open(f'{OUT}/lo/{n}.json'))['keys']; old=f'{OUT}/hi_old/before_retouch/{n}'; J,light=next(g for g in EYES[n] if i in g[0]); a=J.index(i)
     def P(j):
-        if (n,j,e) not in _M: f=f'{old}/{K[j]}.exr'; _M[n,j,e]=brush.dark(unstow(f if os.path.exists(f) else f'{OUT}/hi/{n}/{K[j]}.exr').astype(np.float32),B[str(j)][e])
+        if (n,j,e) not in _M: f=f'{old}/{K[j]}.exr'; _M[n,j,e]=brush.dark(unstow(f if os.path.exists(f) else f'{OUT}/hi/{n}/{K[j]}.exr').astype(np.float32),B[str(j)][e],.030 if light is not None else .055)
         return _M[n,j,e]
     M=[P(j) for j in J[max(0,a-2):a+3]]; M=[m for m in M if m is not None]; b=dict(B[str(i)][e])
     if not M: return x
+    if light is None: return brush.bare(x,b,brush.mean(M),2*i+(e=='L'))
     M,c=brush.mean(M); d=[(b['spot'][0]-b['x'])*.88,(b['spot'][1]-b['y'])*.88]; b['spot']=[b['x']+d[0],b['y']+d[1]]      # always at the same place of the glass
     if light: g=np.linspace(-brush.L,brush.L,brush.N); u,v=np.meshgrid(g,g); M=np.maximum(M,np.clip((.34-np.hypot(u-d[0]/b['r'],v-d[1]/b['r']))/.08+.5,0,1)).astype(np.float32)
     return brush.glass(x,b,(M,c),2*i+(e=='L'),light=light,size=.115,deep=0.)
