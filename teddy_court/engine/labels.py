@@ -4,7 +4,7 @@
    title()                           the title of the film as a patch
    care_label(rows)                  the woven label in the last picture
    python labels.py                  photographs all of them with a transparent ground -> build/labels/*.png"""
-import sys
+import sys,json
 from felt import *; from court import strands,dashes,grid
 from PIL import Image,ImageDraw,ImageFont
 FD=HERE+'/fonts/'; SERIF=FD+'noto-serif-kr-900.ttf'; HAND=FD+'hi-melody-400.ttf'; PLAIN=FD+'gowun-dodum-400.ttf'
@@ -60,7 +60,7 @@ def episode(n,title,font=SERIF,h=27.,color='#f6ead0',tape_='#a5302a',first=None)
     """the mark of an episode: number and title in light thread on a red ribbon (all the other labels are light), a sewn line between them"""
     j=joint(None,name='tag'); L=joint(j,(0,-.0002,0),name='l'); f=waves_(); k=1.2 if font==HAND else 1.; b=.45 if font==HAND else 0.; size=lambda t:(lambda M:(M.shape[1]/14e3,M.shape[0]/14e3))(raster([t],font,h*k,14.,1.18,1.2,b)); first=first or f'{n}화'; (w1,h1),(w2,h2)=size(first),size(title); gap=.021; W,H=w1+gap+w2+.032,max(h1,h2)+.024; tape(W,H,tape_,j,hem='#e9cfa0')
     for t,x in ((first,-W/2+.016+w1/2),(title,W/2-.016-w2/2)): embroider([t],font,h*k,color,L,space=1.2,seed=n,bold=b,ground=lambda X,Z,x=x:f(X+x,Z))[0].location.x=x
-    zz=np.linspace(-H/2+.014,H/2-.014,60); xx=np.full(60,-W/2+.016+w1+gap/2); strands('line',dashes(np.stack([xx,f(xx,zz)-.0004,zz],1),np.tile([0,-1.,0],(60,1)),.0074,.0046,.0006,seed=5),.00045,silk('#e9cfa0'),j); return hung(j,W,H)
+    zz=np.linspace(-H/2+.014,H/2-.014,60); xx=np.full(60,-W/2+.016+w1+gap/2); strands('line',dashes(np.stack([xx,f(xx,zz)-.0004,zz],1),np.tile([0,-1.,0],(60,1)),.0074,.0046,.0006,seed=5),.00045,silk('#e9cfa0'),j); hung(j,W,H); j['top']=.24; return j
 def seat(name=None,color='#1d1712',tape_='#e6d9ba',h=27.,word='변호사',line=.066):
     """the name label of the empty chair: `lawyer`, and behind it nothing but a sewn line. Later a child writes a name on the line. word, line: other forms that have not been filled in yet"""
     j=joint(None,name='tag'); L=joint(j,(0,-.0002,0),name='l'); f=waves_(); size=lambda t,font,h,sp,bold=0.:(lambda M:(M.shape[1]/14e3,M.shape[0]/14e3))(raster([t],font,h,14.,1.18,sp,bold)); w,hh=size(word,SERIF,h,1.2); gap,wn=.013,line; W,H=w+gap+wn+.030,hh+.024; xc=-W/2+.015+w/2; xn=xc+w/2+gap+wn/2; tape(W,H,tape_,j)
@@ -78,7 +78,7 @@ def care_label(rows=('이 영상은','생성형 AI 기반으로','만들어졌�
     """the woven label that is sewn into the sock: the sentence that the contest demands"""
     j=joint(parent,name='care'); L=joint(j,(0,-.0002,0),name='l'); o,w,hh,_,_=embroider(list(rows),PLAIN,h,color,L,pitch=.27,r=.165,angle=64.,lift=.16,space=.35,bold=.30,lead=1.34,ground=waves_(.0007)); W,H=w+.020,hh+.022; tape(W,H,ribbon,j,wave=.0007,hem='#b9ab90',scale=40.,thick=.0008); j['w'],j['h']=W,H; return j
 def picture(build,name,W=1100,half=24,margin=1.06,power=1.):
-    """photograph something flat with transparent ground"""
+    """photograph something flat with transparent ground (middle.json: where the middle of the label lies in the photograph; above it a piece of its thread may belong to it)"""
     import develop as D; from look import slot
     scene(W,W,half,threads=2); raw_setup(half); s=bpy.context.scene; j=build(); w,h=j['w']*margin,j['h']*margin; top=j.get('top',0.); H=int(W*(h+top)/w); s.render.resolution_y=H; s.render.film_transparent=True; world('#8f9099',.35); lamp('AREA',(-.9,-1.1,1.3),(0,0,0),55*power,'#fff4e4',.35); lamp('AREA',(.9,-.8,-.2),(0,0,0),6*power,'#c9d6ff',.8); c=Cam(); c.look((0,-2.6,top/2),(0,0,top/2),2*math.degrees(math.atan(w/2/2.6)),None)
     with slot(): p=raw(f'{CACHE}/lab{os.getpid()}')
@@ -86,7 +86,7 @@ def picture(build,name,W=1100,half=24,margin=1.06,power=1.):
     for q in p:
         with OpenEXR.File(q,separate_channels=True) as f: ch={k_:np.array(v.pixels,np.float32) for P_ in f.parts for k_,v in P_.channels.items()}; al.append(next(v for k_,v in ch.items() if k_.endswith('Combined.A')))
         os.remove(q)
-    al=np.clip((al[0]+al[1])/2,0,1); x=D.film(D.clean(a,b,k=.35)/np.maximum(al,.02)[...,None].clip(0,1)); os.makedirs(CACHE+'/labels',exist_ok=True); out=np.concatenate([x[...,::-1],al[...,None]],-1); cv2.imwrite(f'{CACHE}/labels/{name}.png',(np.clip(out,0,1)*255+.5).astype(np.uint8)); print(name,out.shape,flush=True)
+    al=np.clip((al[0]+al[1])/2,0,1); x=D.film(D.clean(a,b,k=.35)/np.maximum(al,.02)[...,None].clip(0,1)); os.makedirs(CACHE+'/labels',exist_ok=True); out=np.concatenate([x[...,::-1],al[...,None]],-1); cv2.imwrite(f'{CACHE}/labels/{name}.png',(np.clip(out,0,1)*255+.5).astype(np.uint8)); f=f'{CACHE}/labels/middle.json'; A=json.load(open(f)) if os.path.exists(f) else {}; A[name]=[W/2,(top+h/2)*W/w]; json.dump(A,open(f,'w')); print(name,out.shape,flush=True)
 def tag_with_string(text):
     j=nametag(text); j['top']=.0; return j
 ALL=dict(charge=lambda:seat(word='죄명',line=.098),ev2=lambda:nametag('증거물 2호'),bear=lambda:nametag('피고인 곰돌이'),dino=lambda:nametag('검사 공룡'),rabbit=lambda:nametag('증인 토끼'),dad=lambda:nametag('피고인 아빠'),mom=lambda:nametag('검사 엄마'),seat=seat,seat2=lambda:seat('아빠'),title=title,care=care_label,e1=lambda:episode(1,'증거'),e2=lambda:episode(2,'증인'),e3=lambda:episode(3,'판결',HAND),e4=lambda:episode(4,'이의',HAND),e5=lambda:episode(5,'예고',HAND,first='다음 화'))      # e1..e4: the episodes; when the masks have fallen they are written by a child. e5: the morning is the preview of the next episode

@@ -72,9 +72,21 @@ def label(im,L,t):
     a,b=L['t0'],L['t1']; g=sprite(L['name'])
     if g is None or not a<=t<min(b,L.get('off',9e9)): return im
     t=np.floor(t*12+1e-6)/12; u=t-a
+    if L.get('big'): return ribbon(im,L,g,t,u)
     if L.get('into') and u>=L['into'][1]: _,c,d,x0,x1=L['into']; g2=sprite(L['into'][0]); h_,w_=g.shape[:2]; e=int(w_*(x0+(x1-x0)*min(1,(np.floor((u-c)*12+1e-6)+1)/(d*12)))) if u<c+d else w_; g=np.concatenate([g2[:h_,:e],g[:,e:]],1) if g2.shape==g.shape else g2
     drop=np.exp(-u*7)*np.cos(u*13); up=io((t-(b-.25))/.25); y=(L['y']-L.get('fall',.25)*drop*(1 if L.get('drop',1) else 0)-.4*up*(1 if L.get('drop',1) else 0))*H; ang=L.get('rot',-2.)+7*np.exp(-u*2.2)*np.sin(u*8.5)
-    w=L['w']*W; k=w/g.shape[1]; h2,w2=g.shape[0]/2,g.shape[1]/2; pv=np.array([w2,-g.shape[0]*.8]); c,s=np.cos(np.radians(ang))*k,np.sin(np.radians(ang))*k; tx,ty=L['x']*W,y; M=np.array([[c,-s,tx-(c*w2-s*h2)],[s,c,ty-(s*w2+c*h2)]],np.float32); z=cv2.warpAffine(g,M,(W,H),flags=cv2.INTER_AREA if k<1 else cv2.INTER_LINEAR,borderValue=(0,0,0,0)); al=z[...,3:]; sh=cv2.warpAffine(cv2.GaussianBlur(cv2.resize(z[...,3],(W//4,H//4),interpolation=cv2.INTER_AREA),(0,0),4),np.float32([[4,0,10],[0,4,22]]),(W,H)); x=im.astype(np.float32)/255; x*=(1-.55*sh)[...,None]; x=x*(1-al)+z[...,:3]*al; return np.clip(x*255+.5,0,255).astype(np.uint8)
+    w=L['w']*W; k=w/g.shape[1]; h2,w2=g.shape[0]/2,g.shape[1]/2; c,s=np.cos(np.radians(ang))*k,np.sin(np.radians(ang))*k; tx,ty=L['x']*W,y; M=np.array([[c,-s,tx-(c*w2-s*h2)],[s,c,ty-(s*w2+c*h2)]],np.float32); return hang(im,g,M)
+def hang(im,g,M):
+    """a label at its place, with its shadow on the picture"""
+    z=cv2.warpAffine(g,M,(W,H),flags=cv2.INTER_LINEAR,borderValue=(0,0,0,0)); al=z[...,3:]; sh=cv2.warpAffine(cv2.GaussianBlur(cv2.resize(z[...,3],(W//4,H//4),interpolation=cv2.INTER_AREA),(0,0),4),np.float32([[4,0,10],[0,4,22]]),(W,H)); x=im.astype(np.float32)/255; x*=(1-.55*sh)[...,None]; x=x*(1-al)+z[...,:3]*al; return np.clip(x*255+.5,0,255).astype(np.uint8)
+@functools.lru_cache(1)
+def middles(): f=f'{B}/labels/middle.json'; return json.load(open(f)) if os.path.exists(f) else {}
+def ribbon(im,L,g,t,u):
+    """the red ribbon of an episode, larger than all the names: it comes down from above the picture in two steps, its thread jerks (timeline.HIT), it swings on the long thread; go=(a,b,y): then it is pulled up to y and gives the picture free"""
+    k=int(round(u*12)); y=L['y']+((-.62,-.17,.028,-.012,.004)[k] if 0<=k<5 else 0.)
+    if 'go' in L: a,b,y1=L['go']; y+=(y1-L['y'])*io((t-a+1/12)/(b-a))
+    y=(y-.5*io((t-(L['t1']-.25))/.25))*H; x=L['x']*W; m=middles().get(L['name'],(g.shape[1]/2,g.shape[0]/2)); q=L['w']*W/g.shape[1]; r=np.radians(L.get('rot',0.)); c,s=np.cos(r)*q,np.sin(r)*q; A=np.array([[c,-s,x-(c*m[0]-s*m[1])],[s,c,y-(s*m[0]+c*m[1])],[0,0,1]])
+    r=np.radians(2.1*np.exp(-1.7*max(0.,u-.16))*np.sin(6.4*max(0.,u-.16))); c,s=np.cos(r),np.sin(r); px,py=x,-160.; B_=np.array([[c,-s,px-(c*px-s*py)],[s,c,py-(s*px+c*py)],[0,0,1]]); return hang(im,g,(B_@A)[:2].astype(np.float32))
 _g=None
 def finish(x,f,vig=.22,grain=2.1):
     """vignette, a little flicker between the poses, film grain"""

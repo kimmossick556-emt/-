@@ -70,7 +70,7 @@ class lawyer(Shot):
         s.B.root.location=(0,0,STANDZ+SAUCER); s.B.pose(head=q['h'],hips=q['b'],legL=(89,0,0),legR=(89,0,0)); s.N.feet()
 class order(Shot):
     """the gallery whispers: four toys put their heads together, one after the other. TANG: from the judge's seat steeply down into the depth. The hammer is a toy: its bellows are flat, then they breathe in again"""
-    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=3.20,x=.5,y=.27,w=.80)]); ROLL=80.
+    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=3.20,x=.5,y=.232,w=.80),dict(name='e1',t0=2.18,t1=9.,x=.5,y=.408,w=.52,rot=-2,big=True)]); ROLL=80.
     WHISPER=(('robot',(0,0,0),(-34,-8,-12),.08),('duck',(-40,6,0),(24,14,8),.25),('whale',(30,6,0),(6,16,-7),.42),('octopus',(26,0,6),(-6,-16,-15),.58))      # (turn, up, tilt)
     def build(s):
         s.S=S=Sets(); s.N=N=Night(1); s.G=G=judge(N,'gavel',head=girl_head); G.settle(); s.p0=G.state(); d=N.C.desk.matrix_world.translation; s.d=d.copy(); s.hit(0.); bpy.context.view_layer.update(); N.hold(G,k=1.5,air=2.4); s.B=N.bear; s.B.pose(head=(-30,0,0)); H=[o for o in G.hammer.root.children_recursive if o.type!='EMPTY']; c=bpy.data.collections.new('hammer'); [c.objects.link(o) for o in H]

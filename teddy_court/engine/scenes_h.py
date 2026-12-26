@@ -173,7 +173,7 @@ class andme(Her):
         u=k(t,(0,0.),(.67,0.),(1.0,1.,'io')); v=k(t,(0,0.),(1.67,0.),(1.92,1.,'io')); b=1. if .74<t<.84 or 2.57<t<2.68 else 0.; s.nod(15-15*u+2*v,-6*(1-u)+7*u-12*v); s.talk('g9',t,gaze=(on(.15*(1-u)+.35*u*(1-v)-.35*v,10),on(-.85*(1-u)+.30*u,10)),lids=(max(b,.22-.14*u),)*2,brow=(on(.15+.35*u,6),on(.45+.25*u,6)),mood=on(-.15-.25*v,8),tear=on(.10+.12*v,20)); e=s.eyes(); s.cam.look((.10,-.98,e.z+.05),(0,0,e.z-.045),24,2.2,tuple(e)); s.G.head.eyelight((.10,-.98,e.z+.05))
 class tang(Her):
     """she wants to stay a judge. Chin, one tear, a hammer made of breath: she says it with her whole mouth, and her head strikes once. Then the mouth lets go together with the lids; the torch clicks off: only the cold edge from below goes out, the warm light stays half a second on her closed eyes. The court is switched off, not the home"""
-    WARM=.55; LASH=(.42,.30); CLEAN=False; lights=lambda s:(proof.lights(s),edge(s)); wipe=lambda s:None; grade=dict(exposure=.12,bloom=.18)
+    WARM=.55; LASH=(.42,.30); CLEAN=False; lights=lambda s:(proof.lights(s),edge(s)); wipe=lambda s:None; grade=dict(exposure=.12,bloom=.18); cut=dict(vignette=.32,labels=[dict(name='e5',t0=3.25,t1=9.,x=.5,y=.42,w=.74,rot=-2,big=True)])
     def act(s,t):
         e=s.eyes(); off=t>=s.M['black']-.01; click=t>=s.M['click']-.01
         if off and not hasattr(s,'_lit'): s._lit=[(o,o.hide_render) for o in bpy.data.objects if o.type=='LIGHT']

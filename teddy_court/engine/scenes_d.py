@@ -33,7 +33,7 @@ def shutters(D):
     return O
 class bag(Shot):
     """exhibit one: a sock, inside out. The gallery cannot look"""
-    grade=dict(exposure=.35,bloom=.18); cut=dict(vignette=.35,dust=.5,labels=[dict(name='e1',t0=.12,t1=2.10,x=.27,y=.115,w=.44,rot=-3)])
+    grade=dict(exposure=.35,bloom=.18); cut=dict(vignette=.35,dust=.5,labels=[dict(name='e1',t0=-.57,t1=1.90,x=.5,y=.115,w=.62,rot=-2,big=True)])
     def build(s):
         import props; s.S=S=Sets(); world('#0a1022',.03); s.D=saur(loc=(0,.30,0),rot=(0,0,0)); s.B=props.bag(loc=(0,0,1.),drop=.45,clear=True,tag=(-.076,-.009,-.010)); s.B.peg.root.scale=(0,0,0); h=(0,.12,.38)
         s.la=hidden(lamp('SPOT',(-.35,-.75,1.05),(0,0,.40),24.,WHITE,.02,20,.8),lamp('SPOT',(.55,.10,.75),(0,.03,.40),14.,'#dfe8ff',.05,34,.9),lamp('SPOT',(-.55,.45,.75),(0,.12,.42),16.,'#a9bdff',.05,34,.9),lamp('AREA',(.12,-.55,.12),(0,.1,.38),.6,'#b9c6f0',.3)); film_=hidden(*[lamp('AREA',(x,-.80,.42),(0,0,.36),e,'#e6ecff',.05,sizey=.55) for x,e in((-.42,2.2),(.40,3.4))]); c=bpy.data.collections.new('film'); [c.objects.link(s.B.p[q]) for q in('front','back')]; [setattr(o.light_linking,'receiver_collection',c) for o in film_]; S.keep('bag')      # the last two: long soft reflections in the film, they touch nothing else

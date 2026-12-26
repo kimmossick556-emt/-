@@ -1,4 +1,4 @@
-"""score.py - the music, composed for the picture.   python score.py -> build/sound/music.wav
+"""score.py - the music, composed for the picture (the signature of the episodes, the first three notes of the tune, is in mix.py).   python score.py -> build/sound/music.wav
 One tune, as simple as a counting rhyme, on the rhythm of the words "pi-go-in gom-dol-i": A A F | G F D | E E C# | D.
 In the imagined court it wears a black coat (low strings, bassoon, horns, plucked bass, a ticking clock). When she climbs down it is left over as single notes of a toy piano, and it stops on C#: the answer is missing.
 From "...jeoyo" to the lawyer's foot there is no music at all. While the sock is turned, the tune is turned too, from minor to major, and the missing last note comes when the toe pops out. In the morning a toy band plays it, and the last note is the squeak.
@@ -112,15 +112,16 @@ def play(st):
     if not(os.path.exists(w) and os.path.exists(w+'.key') and open(w+'.key').read()==k):
         t=f'{B}/m_{st}_{os.getpid()}.wav'; subprocess.run(['fluidsynth','-ni','-q','-o','synth.dynamic-sample-loading=1','-R','0','-C','0','-g','.35','-r',str(SR),'-O','float','-F',t,SF,m],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); x,_=sf.read(t,dtype='float32'); os.remove(t); y=np.zeros((n,2),np.float32); q=min(n,len(x)); y[:q]=x[:q]; sf.write(w,np.clip(y,-1,1),SR,subtype='PCM_24'); open(w+'.key','w').write(k)
     return st,sf.read(w,dtype='float32')[0]*(.6/.35)
-def toypiano():
-    """little steel rods struck by plastic hammers in a wooden box"""
-    n=int((END+4)*SR); y=np.zeros(n,np.float32); r=np.random.default_rng(5)
-    for t,p,v in TOY:
+def rods(notes,seconds,seed=5):
+    """little steel rods struck by plastic hammers in a wooden box: [(time, pitch, how hard 0..1)] -> one track"""
+    n=int(seconds*SR); y=np.zeros(n,np.float32); r=np.random.default_rng(seed)
+    for t,p,v in notes:
         f=440*2**((p-69)/12)*(1+float(r.normal(0,.0016))); m=int(2.2*SR); u=np.arange(m)/SR; x=np.zeros(m)
         for q,a,d in ((1,1.,1.05),(1.004,.45,.8),(2.0,.16,.5),(2.756,.42,.30),(5.404,.20,.14),(8.933,.10,.07)):
             if f*q<15000: x+=a*np.sin(2*np.pi*f*q*u+r.uniform(0,6.28))*np.exp(-6.9*u/(d*(1.25-.35*(p-62)/24)))
         k=sosfilt(butter(2,[1400,5200],'bp',fs=SR,output='sos'),r.standard_normal(m))*np.exp(-u*420)*.8+np.sin(2*np.pi*310*u)*np.exp(-u*60)*.25; x=(x*np.minimum(1,u/.0007)+k)*v**1.3; i=int(t*SR); e=min(n,i+m); y[i:e]+=x[:e-i].astype(np.float32)
-    return 'toy',np.stack([y,y],1)*.30
+    return y
+def toypiano(): y=rods(TOY,END+4); return 'toy',np.stack([y,y],1)*.30
 def climb():
     """the light climbs the tower: sixteen strings slide from a low cluster to one single high note, thinner and thinner, and stop in front of her mouth"""
     a=T('whom','leave')+.05; b=T('whom','mouth')+.02; d=b-a; m=int((d+.02)*SR); u=np.arange(m)/SR; q=u/d; o=np.zeros((m,2)); r=np.random.default_rng(9); goal=P('A5')
