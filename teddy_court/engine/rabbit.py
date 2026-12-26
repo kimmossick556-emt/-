@@ -153,7 +153,7 @@ def ear_cloth(side,through=1.,core=.045):
 class Side(sdf.SDF):
     """the half of the world on his left (q=1) or right (q=-1), at least d away from his middle: keeps the two ears apart"""
     def __init__(s,q,d): s.q,s.d=q,d
-    def distance(s,p): return p[:,0]*s.q-s.d
+    def distance(s,p): return p[:,0]*s.q-(s.d(p[:,2]) if callable(s.d) else s.d)      # d: a distance, or a function of the height
 class Ground(sdf.SDF):
     """a floor at the height z as an obstacle for the ears"""
     def __init__(s,z=0.): s.z=z

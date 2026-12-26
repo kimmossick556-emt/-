@@ -1,6 +1,7 @@
 """retouch.py - small flaws are painted out of finished photographs: made darker or softer, covered with cloth from right beside them, or specks and discs of light taken off a plain; nothing is invented. Every spot is applied once; the list is written into the folder of the shot.
-   python retouch.py [SHOT ...]"""
-import os,sys,json,numpy as np,cv2
+   python retouch.py [SHOT ...]
+   python retouch.py try SHOT OUT.jpg [POSE,POSE ...]   only shows the places before and after"""
+import os,sys,json,shutil,numpy as np,cv2,brush
 from shoot import OUT,find,tone,stow,unstow,save
 #   shot: [(first pose, last pose, x0, y0, x1, y1 in pixels of 1080x1920, factor for the light or 'cloth', 'specks', 'dots', 'glint', 'glow', 'horn', softness of the edge (dots: how much brighter than the cloth; glow: radius and light; horn: where the cloth is taken from))]
 SPOTS=dict(
@@ -11,6 +12,37 @@ SPOTS=dict(
     stitch=[(27,32,880,0,1040,240,'glint',5.)],      # the glint in his eye, far out of focus, was broken into specks by the fur
     object=[(0,7,738,1079,800,1101,'cloth',2.),(8,8,738,1067,800,1090,'cloth',2.)],      # a hair came through the scarf at the back of the head
 )
+_B=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'beads.json')))      # where the bear's glass eyes are
+#   shot: [(first pose, last pose, brush of brush.py, what it needs - or a function of the pose that gives it)]
+MORE=dict(
+    tower=[(0,0,'strands',(375,675,53.5)),(0,0,'strands',(715.5,675,53.5)),(1,1,'strands',(385.5,776,54)),(1,1,'strands',(728,776,54)),      # hairs that grew through the glass of his eyes
+        (5,27,'torch',((640,60,800,420),661,360,1.07)),(28,28,'torch',((640,60,800,420),667,300,1.1)),(29,29,'torch',((640,60,800,420),689,135,1.17)),      # the lens of the torch shone beside its own beam
+        (14,14,'night',((482,490,600,690),.05)),(15,27,'night',((440,490,600,690),.05)),(28,28,'night',((430,430,610,650),.05)),(29,29,'night',((430,350,600,580),.05)),(30,30,'night',((410,130,600,365),.05))],      # nobody can be seen under the wig yet
+    stitch=[(0,32,'glass',lambda i:('R',i)),(0,32,'glass',lambda i:('L',i))],
+    photo=[(0,0,'cover',((205,112,335,142),12,34,3.)),(0,0,'cover',((664,188,682,208),-26,4,2.)),(0,0,'cover',((822,208,840,228),28,8,2.)),(0,0,'spark',(479,783,2.2,3.5,(1,1,1))),(0,0,'spark',(636,805,2.2,3.5,(1,1,1)))],
+    nose=[(11,22,'fleck',lambda i:((int(_B['nose'][str(i)]['R']['x'])-20,int(_B['nose'][str(i)]['R']['y'])-46,int(_B['nose'][str(i)]['R']['x'])+44,int(_B['nose'][str(i)]['R']['y'])+8),.12,7)),(11,22,'fleck',((360,735,420,780),.12,5)),(4,9,'fleck',((450,770,475,795),.12,5)),
+        (0,22,'spark',lambda i:(_B['nose'][str(i)]['R']['x']+5.,_B['nose'][str(i)]['R']['y']+.8,2.2,2.6,(1.,.95,.88)))],
+    order=[(0,3,'dim',((184,662,206,690),0.,1.5)),(0,10,'press',((676,1736,706,1766),9,1.25,3.))],
+    dino=[(0,13,'heal',((966,944,1020,1024),-62,0)),(0,13,'heal',((978,628,1014,702),-46,0)),(0,13,'heal',((92,364,138,442),58,0)),(14,14,'heal',((1006,726,1064,818),-66,0))],      # the corner of a sheet pierced the cloth above it
+    gap=[(0,40,'grey',((536,1290,602,1366),))],      # in the picture of the crime only the sock has a colour
+    words=[(30,65,'grey',((536,1290,602,1366),)),(30,65,'crescent',(580,1160,11,4,0,.30))],
+    press=[(0,10,'dim',((300,1252,366,1312),.10,7.)),(11,18,'dim',((308,1220,362,1268),.10,7.)),(11,18,'fleck',((300,1240,400,1300),.05,5)),(19,31,'heal',((388,1376,440,1420),4,46,2.,9,2.5,'dark',.030,.05)),(19,31,'heal',((634,1376,690,1424),4,46,2.,9,2.5,'dark',.012,.03)),(19,31,'heal',((495,1408,578,1448),0,44,2.,9,3.,'dark',.007,.012))],
+    whom=[(0,15,'brown',((560,0,1200,1920),.33)),(38,52,'disc',((384,696,430,700),((262,525,384,632,24,78),(698,525,812,632,-24,78)))),(33,33,'heal',((221,1306,281,1395),64,0)),(34,34,'heal',((211,1528,271,1618),64,0)),(35,37,'heal',((201,1638,267,1752),68,0))],
+    stop=[(0,20,'heal',((80,1640,140,1748),66,0))],
+    tang=[(21,21,'fleck',((846,1018,866,1040),.08,5)),(24,24,'fleck',((895,970,914,988),.08,5)),(31,32,'fleck',((211,790,232,808),.08,5))],
+    case=[(33,34,'claw',((652,1562,700,1632),35)),(16,16,'claw',((740,1566,782,1626),)),(0,3,'heal',((726,970,812,1064),64,0,3.,9,.9,'blue',1.8,.012))],
+)
+_M={}
+def glass(x,e,i):
+    """one eye of the bear in the close-up; the outline is the mean of the neighbouring pictures (the light changes at pose 16)"""
+    B=_B['stitch']; K=json.load(open(f'{OUT}/lo/stitch.json'))['keys']; old=f'{OUT}/hi_old/before_retouch/stitch'
+    def P(j):
+        if (j,e) not in _M: f=f'{old}/{K[j]}.exr'; _M[j,e]=brush.dark(unstow(f if os.path.exists(f) else f'{OUT}/hi/stitch/{K[j]}.exr').astype(np.float32),B[str(j)][e])
+        return _M[j,e]
+    J=range(max(0,i-2),min(15,i+2)+1) if i<16 else range(15,22); return brush.glass(x,B[str(i)][e],brush.mean([P(j) for j in J if P(j) is not None]),2*i+(e=='L'))
+def other(n,i): K=json.load(open(f'{OUT}/lo/{n}.json'))['keys']; return unstow(f'{OUT}/hi/{n}/{K[i]}.exr').astype(np.float32)
+def more(x,b,a,n=''): return glass(x,*a) if b=='glass' else brush.claw(x,a[0],other(n,a[1])) if b=='claw' and len(a)>1 else getattr(brush,b)(x,*a)
+def lists(v): return [lists(q) for q in v] if isinstance(v,(tuple,list)) else (float(v) if isinstance(v,np.floating) else v)
 def cloth(x,x0,y0,x1,y1,far=70):
     """the piece of the same size nearby whose surroundings resemble those of the spot most"""
     r=8; l=np.log1p(30*x); a=l[y0-r:y1+r,x0-r:x1+r]; ring=np.ones(a.shape[:2],bool); ring[r:-r,r:-r]=False; best=None
@@ -39,14 +71,21 @@ def dots(x,x0,y0,x1,y1,least=.20,most=330):
         o=(np.roll(M,(dy,dx),(0,1))==0)&(w==0)&(np.abs(np.roll(d,(dy,dx),(0,1)))<.18); f[o]=np.roll(a-s,(dy,dx),(0,1))[o]; w[o]=1
         if w[M>0].all(): break
     e=G(M.astype(np.float32),1.2)[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=np.exp(a*(1-e)+(b+f)*e)-1e-4; return x,k
-def paint(name):
+def paint(name,show=False):
     f=next(p for p in (f'{OUT}/{q}/{name}.json' for q in ('lo','quick')) if os.path.exists(p)); K=json.load(open(f))['keys']; d=f'{OUT}/hi/{name}'; log=d+'/retouched.json'; done=json.load(open(log)) if os.path.exists(log) else []; g=find(name).grade; todo={}
     for a,b,*spot in SPOTS.get(name,[]):
         for q in dict.fromkeys(K[a:b+1]):
             if [q,spot] not in done: todo.setdefault(q,[]).append(spot)
+    for a,b,*spot in MORE.get(name,[]):
+        for i in range(a,min(b,len(K)-1)+1):
+            s=lists([spot[0],spot[1](K.index(K[i],a)) if callable(spot[1]) else spot[1]])
+            if [K[i],s] not in done and s not in todo.get(K[i],[]): todo.setdefault(K[i],[]).append(s)
+    if show: return K,g,d,todo
+    if todo and not all(os.path.exists(f'{OUT}/hi_old/before_retouch/{name}/{q}.exr') for q in todo): keep=f'{OUT}/hi_old/before_retouch/{name}'; os.makedirs(keep,exist_ok=True); [shutil.copy2(f'{d}/{q}.{k}',keep) for q in todo for k in ('exr','jpg') if not os.path.exists(f'{keep}/{q}.{k}')]
     for q,L in todo.items():
         x=unstow(f'{d}/{q}.exr')
         for spot in L:
+            if len(spot)==2: x=more(x,*spot,name).astype(np.float32); done.append([q,spot]); continue
             x0,y0,x1,y1,k,e=spot; m=np.zeros(x.shape[:2],np.float32); m[y0:y1,x0:x1]=1; m=cv2.GaussianBlur(m,(0,0),e if type(e) is float else 1.)[...,None]
             if k=='cloth': c,dx,dy=cloth(x,x0,y0,x1,y1); x=x*(1-m)+np.roll(x,(-dy,-dx),(0,1))*m; print(f'   {q}: covered with cloth from {dx},{dy} (unlikeness {c:.3f})')
             elif k=='dots': x,c=dots(x,x0,y0,x1,y1,e); print(f'   {q}: {c} small discs of light covered')
@@ -58,4 +97,24 @@ def paint(name):
             done.append([q,spot])
         stow(f'{d}/{q}.exr',x); save(f'{d}/{q}.jpg',tone(x.astype(np.float32),g),97)
     json.dump(done,open(log,'w')); print(name,len(todo),'pictures retouched')
-if __name__=='__main__': [paint(n) for n in (sys.argv[1:] or SPOTS)]
+def attempt(name,out,poses=None):
+    """the places of the new brushes before and after, nothing is written into the photographs"""
+    K,g,d,todo=paint(name,True); rows=[]
+    for q,L in todo.items():
+        i=K.index(q)
+        if poses and i not in poses: continue
+        x=y=unstow(f'{d}/{q}.exr').astype(np.float32); L=[s for s in L if len(s)==2]
+        for s in L: y=more(y,*s,name).astype(np.float32)
+        a,b=tone(x,g),tone(y,g); D=np.abs(a.astype(int)-b.astype(int)).max(-1).astype(np.float32); D=cv2.dilate((D>6).astype(np.uint8),np.ones((61,61),np.uint8)); n,_,S,_=cv2.connectedComponentsWithStats(D)
+        for X,Y,w,h,A in S[1:]:
+            w,h=int(w),int(h); f=min(3.,460/w,460/h); c=[cv2.resize(v[Y:Y+h,X:X+w],None,fx=f,fy=f,interpolation=cv2.INTER_AREA if f<1 else cv2.INTER_CUBIC) for v in (a,b)]; c=np.hstack([c[0],np.full((c[0].shape[0],3,3),(0,255,255),np.uint8),c[1]]); cv2.putText(c,f'{name} {i} ({X},{Y})',(5,18),0,.5,(0,255,255),1,cv2.LINE_AA); rows.append(c)
+    R=[]; r=[]; w=0
+    for c in rows:
+        if w+c.shape[1]>1950 and r: R.append(r); r=[]; w=0
+        r.append(c); w+=c.shape[1]+8
+    if r: R.append(r)
+    if not R: return print(name,'nothing to show')
+    R=[np.hstack([cv2.copyMakeBorder(c,0,max(v.shape[0] for v in r)-c.shape[0]+8,0,8,cv2.BORDER_CONSTANT,value=(90,90,90)) for c in r]) for r in R]; W=max(r.shape[1] for r in R); cv2.imwrite(out,np.vstack([cv2.copyMakeBorder(r,0,0,0,W-r.shape[1],cv2.BORDER_CONSTANT,value=(90,90,90)) for r in R]),[1,93]); print(name,len(rows),'places shown')
+if __name__=='__main__':
+    if sys.argv[1:2]==['try']: attempt(sys.argv[2],sys.argv[3],[int(v) for v in sys.argv[4].split(',')] if len(sys.argv)>4 else None)
+    else: [paint(n) for n in (sys.argv[1:] or dict.fromkeys([*SPOTS,*MORE]))]
