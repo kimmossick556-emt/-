@@ -305,6 +305,13 @@ class R1(Room):
     def fine(s,name): return dict(client=1,room=8).get(name,2)
     def coarse(s,name): return dict(client=1,room=4).get(name,2)      # the wall is so blurred: small picture, many rays
     def stage(s): [setattr(o,'hide_render',True) for o in bpy.context.scene.objects if o.name.startswith(('exit','shade','arm','led'))]; s.o['green'].hide_render=True      # it would sit on her hair like a hat; the brass is out of focus, only its light counts
+_rider=NEW.Person.h_rider
+def _shows(s,a):
+    """the rider holds the bag up before the vest (show 0..1): a delivery, understood at once also on a telephone"""
+    _rider(s,a); k=a.get('show',0.)
+    if s.sitting or k<=0: return
+    t=a['t']; w=math.sin(2*math.pi*t/2.9); b=s.bag; C=(s.C@Vector((-.165,-.285,.150))).lerp(s.C@Vector((-.150,-.300,.490)),k)+Vector((0,.002*w,.003*w)); b.location=C; b.rotation_euler=(math.radians(2.0*math.sin(2*math.pi*t/1.45+.4)),math.radians(2.6*w),math.radians(4)); s.hold('R',C,(-1,.18,.0),(0,.10,1),.0100,0,(-.85,.05,-.55))
+NEW.Person.h_rider=_shows
 class R3(Room):
     """18-20.2 s, cold light of the ridge: the door opens, the rider has an idea"""
     name='R3'; world='ridge'; who=['client','perm','beanie','elder','director','friend','guard','granny','rider']; cam=dict(eye=(0,-3.,1.75),to=(0,9.6,1.12),fov=30.4); light=dict(power=1.,back=2.5,contrast=1.8,sat=2.2,tint=(.92,1.,1.12),side=-.6); ev=3.2; haze=(.006,8.,6.); dodge=dict(guard=1.5,perm=1.2,beanie=1.2,elder=1.2,rider=2.2,room=.7); dust=.25; sconce=[]; rim=4.; star=5.; empty=[(-1.12,3.30,4),(1.38,4.55,-3),(-.57,5.78,2),(.78,5.75,-4)]
@@ -316,7 +323,7 @@ class R3(Room):
     def pose(s,t):
         E=lambda *k:ease(t,*k); D_=(-1.9,9.4); out={}
         out['room']=dict(door=86*ease(t,(18.0,0.),(18.42,1.05),(18.66,.97),(18.9,1.)))
-        out['rider']=dict(look=(E((18.3,6),(18.7,3)),E((18.,0),(18.32,2),(18.62,15),(19.7,15),(19.95,8))),point=E((18.72,0),(19.02,1),(19.62,1),(19.92,.0)),tilt=E((18.6,0),(18.95,7),(19.6,5),(19.9,0)),lean=(E((18.,4),(18.5,0)),0),walk=E((18.0,0),(18.54,1)),nod=.35*bump(t,19.34,.34))
+        out['rider']=dict(look=(E((18.3,6),(18.7,3)),E((18.,0),(18.32,2),(18.62,15),(19.7,15),(19.95,8))),point=E((18.72,0),(19.02,1),(19.62,1),(19.92,.0)),tilt=E((18.6,0),(18.95,7),(19.6,5),(19.9,0)),lean=(E((18.,4),(18.5,0)),0),walk=E((18.0,0),(18.54,1)),nod=.35*bump(t,19.34,.34),show=1.)
         for n,(a,b,turn,m) in dict(perm=(18.52,19.26,-24,1.),client=(18.60,19.34,-20,1.),guard=(18.64,19.20,-34,1.),beanie=(18.78,19.42,-22,.9),friend=(18.70,19.30,-14,.9),granny=(18.86,19.50,-20,.9)).items():
             w=snap(t,a,.30,.07)*(1-snap(t,b,.34,.04)); g=-1 if n=='perm' else 1; out[n]=dict(look=(-86*m*w*g,4+3*w),turn=turn*w*g,lean=(-2*w,-5*w*g),brow=.7*w,blink=blinks(t,a+.02,b+.04))
         N=dict(client=(19.64,.9,2),perm=(19.58,1.,2),guard=(19.54,.8,2),beanie=(19.74,.9,1),granny=(19.82,.9,1),elder=(19.60,.8,2))
@@ -412,6 +419,14 @@ class R5(Room):
         out['director'].update(look=(-3,E((24.2,2),(24.92,2),(25.34,5),(26.6,4.6),(26.86,2),(27.3,3))),tilt=E((24.2,0),(24.96,0),(25.40,6),(26.62,6),(26.92,1.),(27.3,1.4)),nod=.34*bump(t,26.80,.40)+.16*bump(t,27.80,.36),brow=0.,lean=(E((26.7,0),(27.1,2.4),(27.74,2.4),(27.92,3.6)),0),press=E((27.78,0),(27.90,1)),blink=blinks(t,24.62,26.36)); return out
     def fine(s,name): return 1 if name=='director' else 2
     def coarse(s,name): return 1 if name=='director' else 2
+class R7(R5):
+    """31-33 s: she wanted to go further, and now the clouds run in her glasses. She lifts her face to them, the friend forgets to whisper"""
+    name='R7'; world='clouds'; ev=3.75; light=dict(power=1.,back=0.,contrast=2.0,sat=1.7,tint=(1.12,1.0,.76))
+    def pose(s,t):
+        t=min(33.,max(31.,t)); E=lambda *k:ease(t,*k); T=round(t*FPS)%48/FPS+30.; out={}
+        for n in s.who: a=.17*round(2*math.sin(math.pi*T))/2*(n not in('friend','director')); out[n]=dict(look=(0,6),sway=a,lean=(2*a,0.),brow=.35)
+        out['friend'].update(look=(-3,E((31.0,3),(31.7,8))),tilt=-2,lean=(E((31.0,2),(32.4,-1)),0),brow=.9,blink=blinks(t,32.62),hand=0.)
+        out['director'].update(look=(-3,E((31.0,1.),(31.25,1.),(32.35,8.5),(33.,9.))),tilt=E((31.0,1.),(32.5,3.)),lean=(E((31.1,0),(32.7,3.)),0),nod=0.,brow=0.,press=0.,blink=blinks(t,31.56)); return out
 class R6(Room):
     """41-48 s, gold: nobody moves. Then the client has another thought, and ten heads turn"""
     name='R6'; world='clouds'; ref=43.; light=dict(power=1.,back=2.5,contrast=1.8,sat=1.8,tint=(1.12,1.0,.72),side=-.65); cam=dict(eye=(0,-3.,1.75),to=(0,9.6,1.12),fov=30.4); ev=3.6; haze=(.006,8.,6.); dodge=dict(rider=1.6,guard=1.65,office=1.6,perm=1.3,beanie=1.2,elder=1.25,student=1.35,mop=.92,room=.45); window=dict(client=(.503,.59,.05,.38),director=(.878,.63,.05,.25)); dust=.32; sconce=[]; rim=4.; star=5.

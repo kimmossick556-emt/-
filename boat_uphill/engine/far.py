@@ -49,15 +49,15 @@ class ridge(World):
 class far(clouds):
     """the same boat, far away and tiny between dark summits"""
     cam=dict(eye=(-108.,-188.,17.),to=(8.,0.,10.4),fov=22.); hazed=1500.; half=8; shadow=0
-    air={**clouds.air,**dict(z0=.2,big=10.,bigs=300.,mid=2.6,mids=21.,fine=1.0,fines=3.4,calm=16.,calm2=150.,steps=300)}
+    air={**clouds.air,**dict(z0=-.17,big=10.,bigs=300.,mid=2.6,mids=21.,fine=1.0,fines=3.4,calm=16.,calm2=150.,steps=300)}
     def place(s,f,R): e=s.cam['eye']; to=s.cam['to']; a=math.atan2(to[1]-e[1],to[0]-e[0])-math.atan((2*f-1)*math.tan(math.radians(s.cam['fov']/2))); return e[0]+R*math.cos(a),e[1]+R*math.sin(a)
     def build(s):
         r=math.radians; near=rockmat('#0c1113','#20282a','#070c09'); mid=rockmat('#182024','#353e40','#121a15'); z0=s.cam['eye'][2]
         for m,P in ((near,((-.035,150,15.,13.,21,.95),(1.045,190,16.,14.,22,.95))),(mid,((.86,520,9.5,3.7,23,.95),(.135,700,10.,3.2,24,.9),(.60,1500,9.,3.0,25,.95),(.98,1300,9.,4.2,26,.95),(.30,1900,8.,2.2,27,.9),(.44,2700,14.,1.7,28,.95),(.74,3000,14.,3.3,29,.95)))): peaks([(*s.place(f,R),R*r(w),R*math.tan(r(h))+z0,q,c) for f,R,w,h,q,c in P],m,step=380)
         s.birds()
     def birds(s):
-        """seven wild geese in a V, far behind the boat"""
-        m=flat('#15181d',.9); s.flock=joint(name='flock'); s.wing=[]; s.goose=[]; k_=1.75
+        """seven wild geese in a V, close behind the boat and faster: they fly past above it, the eye finds the boat"""
+        m=flat('#15181d',.9); s.flock=joint(name='flock'); s.wing=[]; s.goose=[]; k_=1.2
         for i in range(7):
             k=(i+1)//2; g=1 if i%2 else -1; b=joint(s.flock,((-k*3.3+.5*math.sin(i*7))*k_,g*k*2.4*k_,(g*k*.98+.16*math.sin(i*3))*k_),name='goose'); b.scale=(k_,)*3; mesh('body',*tube(None,bez([(-.50,0,.0),(-.28,0,.0),(.02,0,-.01),(.26,0,.02),(.50,0,.05),(.70,0,.06),(.80,0,.05)],30),np.interp(np.linspace(0,1,31),[0,.12,.35,.55,.70,.85,.93,1.],[.015,.075,.125,.10,.038,.032,.045,.008]),seg=8),m,b); s.goose.append(b)
             for h in (1,-1): s.wing.append((mesh('wing',s.wingat(0.,h),s.wingF(),m,b,smooth=False),h,i))
@@ -66,7 +66,7 @@ class far(clouds):
         """a long narrow wing in two pieces: the hand follows the arm a little later. p: place in the beat"""
         u=np.linspace(0,1,15); a=math.radians(12+38*math.sin(p)); b=math.radians(-14+40*math.sin(p-1.05)); an=a+b*smooth(.38,.55,u); d=np.concatenate([[0],np.diff(u)])*1.18; y=np.cumsum(np.cos(an)*d); z=np.cumsum(np.sin(an)*d); ch=np.interp(u,[0,.15,.45,.8,1],[.30,.27,.24,.15,.03]); x=.17+.07*np.sin(np.pi*np.minimum(u/.85,1))-.20*smooth(.45,1,u); c=np.linspace(0,1,4); X=x[:,None]-ch[:,None]*c[None]; return np.stack([X,g*(y[:,None]+.05)+0*X,z[:,None]+.05+.018*np.sin(c*np.pi)[None]],-1).reshape(-1,3)
     def act(s,t):
-        x,y=s.place(.36,300); s.flock.location=(x+5.2*(t-33.),y-1.6*(t-33.),29.0+.35*(t-33.)); s.flock.rotation_euler=(0,0,math.radians(-17))
+        x,y=s.place(.315,245); s.flock.location=(x+5.2*(t-33.),y-1.6*(t-33.),9.6+.30*(t-33.)); s.flock.rotation_euler=(0,0,math.radians(-17))
         for w,h,i in s.wing: move(w,s.wingat(2*math.pi*(t*1.9+i*.23),h))
         for i,b in enumerate(s.goose): b.rotation_euler=(math.radians(9),0,0)
         u=(t-33.)/4.; e=clouds_cam(s.cam,u); s.c.look(e,s.cam['to'],s.cam['fov'])

@@ -20,9 +20,10 @@ PICK=[
  ('[flat, calm] 네. … 네. … 네.',1.,1,(2.21,2.80),[],1.,47.25),
  ('[small voice, honest] …아, 산이 낫네요.',1.,1,(.09,1.80),[],1.05,49.50),
  ('[flat, calm] 네. … 네. … 네.',1.,1,(3.05,3.50),[],1.,51.27),
- ('[close, quiet, warm, natural] 배가, 산으로 가도 됩니다.',.95,1,(.06,2.13),[],1.,53.0),
+ ('[close, quiet, warm, natural] 배가 산으로 가도… 정상입니다.',.95,1,(.05,2.62),[(1.16,1.88,.33)],.94,52.47),      # the word for summit (and for all right) falls on the dip of the oar at 54.0
  ('[old man, close to the microphone, dry, warm, sure] 뉴테이크.',1.,2,(.15,.96),[],1.,56.55)]
-PARTS={3:[('초록 좋다.',0.),('살짝만 더… 높은 느낌으로 안 될까요?',None)]}      # None: measured (first real dip after the word)
+# words that are read only when they are said: pieces of the line, and where (seconds after its start) the quiet before the piece lies
+PARTS={1:[('바다가 좀…',None),(' 너무 바다 같아서요.',(.70,1.45))],3:[('초록 좋다.',None),('살짝만 더… 높은 느낌으로 안 될까요?',(.55,1.25))],6:[('감독님,',None),(' 배가…',(.55,1.15)),(' 산으로 가는데요.',1.93)],10:[('근데…',None),(' 처음 게 나은 것 같기도 하고요.',(.45,1.30))],14:[('배가 산으로 가도,',None),(' 정상입니다.',(1.0,1.65))]}
 HUSH={6:(1.50,1.97,.35)}      # line: from, to in the finished line, gain: the breath between the words must not sound like one more syllable
 def pcm(p): return np.frombuffer(open(p,'rb').read(),np.int16).astype(np.float32)/32768
 def take(i): t,sp,s=PICK[i][:3]; return pcm(tts(t,VOICE[TL.LINES[i][0]],seed=s,speed=sp,fmt='pcm_48000'))
@@ -84,7 +85,12 @@ def export():
     for i,(who,_,text,_) in enumerate(TL.LINES):
         x=make(i); a,b=spoken(x); t=PICK[i][6]; n=f'{i+1:02d}_{who}'; sf.write(f'{OUT}/{n}.wav',x,SR,subtype='PCM_24'); q=dict(who=who,text=text,start=round(t,3),end=round(t+b-a,3),file=f'voice/{n}.wav',at=round(t-a,4)); L.append(q)
         if i in PARTS:
-            e=np.convolve(level(x),np.ones(5)/5,'same'); k0,k1=int((a+.55)/.005),int((a+1.25)/.005); m=(k0+int(np.argmin(e[k0:k1])))*.005; q['parts']=[[PARTS[i][0][0],round(t,3)],[PARTS[i][1][0],round(t+m-a+.03,3)]]
+            e=np.convolve(level(x),np.ones(5)/5,'same'); q['parts']=[]
+            for w,z in PARTS[i]:
+                if z is None or isinstance(z,float): q['parts'].append([w,round(t+(z or 0.),3)]); continue
+                k0,k1=int((a+z[0])/.005),int((a+z[1])/.005); m=k0+int(np.argmin(e[k0:k1])); lo=max(e[m]*3,.10*np.percentile(e,97))
+                while m<len(e)-1 and e[m]<lo: m+=1
+                q['parts'].append([w,round(float(t+m*.005-a-.01),3)])      # where the voice rises again
         print(f'{n:12s} {q["start"]:6.2f} - {q["end"]:6.2f}  {b-a:4.2f} s  peak {20*np.log10(np.abs(x).max()):5.1f} dB',text,q.get('parts',''))
     json.dump(L,open(ROOT+'/audio/lines.json','w'),ensure_ascii=False,indent=1); return L
 if __name__=='__main__': export()

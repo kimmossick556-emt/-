@@ -47,14 +47,17 @@ def clip(n,f):
 @functools.lru_cache(maxsize=9)
 def roomgrade(n): p=f'{BUILD}/lin/{n}/grade.json'; return {**(json.load(open(p)) if os.path.exists(p) else {}),**(GR.get(n) or {})}
 def _have(d,ext): return sorted(int(x[:-4]) for x in os.listdir(d) if x.endswith(ext) and x[:-4].isdigit()) if os.path.isdir(d) else []
+def behind(x,gain=1.8,wall=.90):
+    """R4: more light on the twelve people (they row, that is the joke), a little less on the wall they look at"""
+    y,X=np.mgrid[0:H,0:W].astype(np.float32); f=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1)); l=cv2.GaussianBlur(x@np.array([.2126,.7152,.0722],np.float32),(0,0),2.2); w=f(484,496,X)*f(1436,1424,X)*f(241,253,y)*f(783,771,y); k=f(560,700,y)*(1-w*f(.040,.085,l)); return x*((1+(gain-1)*k)*(1-(1-wall)*w*(1-k)))[...,None]
 @functools.lru_cache(maxsize=4)
 def room(n,f):
     d,e=f'{BUILD}/lin/{n}',f'{BUILD}/room/{n}'; p=f'{d}/{f:05d}.exr'
-    if os.path.exists(p): return D.tone(_exr(p),**roomgrade(n))
+    if os.path.exists(p): return D.tone(behind(_exr(p)) if n=='R4' else _exr(p),**roomgrade(n))
     if STRICT: raise SystemExit(f'missing picture {n} {f}')
     for q,k in ((d,'.exr'),(e,'.jpg')):      # not photographed yet: the nearest picture there is
         h=_have(q,k)
-        if h: f=min(h,key=lambda x:(abs(x-f),x)); return D.tone(_exr(f'{q}/{f:05d}.exr'),**roomgrade(n)) if k=='.exr' else cv2.resize(cv2.imread(f'{q}/{f:05d}.jpg'),(W,H),interpolation=cv2.INTER_CUBIC)
+        if h: f=min(h,key=lambda x:(abs(x-f),x)); return room(n,f) if k=='.exr' else cv2.resize(cv2.imread(f'{q}/{f:05d}.jpg'),(W,H),interpolation=cv2.INTER_CUBIC)
     im=np.full((H,W,3),30,np.uint8); cv2.putText(im,f'{n} {f}',(800,540),0,2,(120,120,120),3); return im
 # ================= the swap: a new world runs outward from the dip of the oar, the boat stays =================
 DIP=(312,892)      # where the blade meets the water when it dips (full size picture)
@@ -71,12 +74,14 @@ def swap(a,b,u,c=DIP):
     r=_far(*c); R=2350*(u**1.7*.92+.08*u); w=70+230*u; m=np.clip((R-r)/w+.5,0,1); m=(m*m*(3-2*m))[...,None]; e=np.exp(-((r-R)/(w*.62))**2)[...,None]*(1-u)**.8; x=a.astype(np.float32)*(1-m)+b.astype(np.float32)*m; return np.clip(x+e*(255-x)*.42,0,255).astype(np.uint8)
 @functools.lru_cache(maxsize=48)
 def boat(i): p=f'{BUILD}/solo/{i%48:02d}.png'; return cv2.imread(p,-1) if os.path.exists(p) else None
-@functools.lru_cache(maxsize=64)
+def under(i): return float(np.interp(i%48,[0,8,16,24,32,40,48],[906,892,880,881,899,896,906]))      # where the oar goes under water, line of the full size picture
+@functools.lru_cache(maxsize=400)
 def _line(i,w,h,th):
     """the outline of the boat as coverage 0..1 (size w x h, line th pixels)"""
     b=boat(i)
     if b is None: return None
-    k=2; a=cv2.resize(b[...,3],(w*k,h*k),interpolation=cv2.INTER_AREA if w*k<W else cv2.INTER_CUBIC); a=cv2.GaussianBlur(a,(0,0),1.2*k); r=int(max(3,5*k*w/W)); q=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); m=cv2.dilate((a>90).astype(np.uint8)*255,q); m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,q); C,_=cv2.findContours(m,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE); o=np.zeros((h*k,w*k),np.uint8); cv2.drawContours(o,[c for c in C if len(c)>60*k],-1,255,max(1,int(th*k)),cv2.LINE_AA); return cv2.resize(o,(w,h),interpolation=cv2.INTER_AREA).astype(np.float32)/255
+    A_=b[...,3].copy(); A_[int(under(i)):,:430]=0
+    k=2; a=cv2.resize(A_,(w*k,h*k),interpolation=cv2.INTER_AREA if w*k<W else cv2.INTER_CUBIC); a=cv2.GaussianBlur(a,(0,0),1.2*k); r=int(max(3,5*k*w/W)); q=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); m=cv2.dilate((a>90).astype(np.uint8)*255,q); m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,q); C,_=cv2.findContours(m,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE); o=np.zeros((h*k,w*k),np.uint8); cv2.drawContours(o,[c for c in C if len(c)>60*k],-1,255,max(1,int(th*k)),cv2.LINE_AA); return cv2.resize(o,(w,h),interpolation=cv2.INTER_AREA).astype(np.float32)/255
 def outline(im,f,k,th=3.2,col=VIOLET,glow=.5):
     """a thin violet line round the boat: this stays"""
     if k<=0: return im
@@ -102,27 +107,37 @@ def lines():
     p=ROOT+'/audio/lines.json'
     if os.path.exists(p): return [(q['who'],q['start'],q['end'],q['text'],q.get('parts')) for q in json.load(open(p))]
     return [(w,t,t+.45+.115*len(s.replace(' ','')),s,None) for w,t,s,_ in TL.LINES]
-def subtitle(im,t):
-    L=lines()
+CUTS=[q[1] for q in TL.SHOTS[1:]]
+def spans():
+    """what is read when: (who, from, to, words, [(piece, when)] or None, grows). A subtitle never hangs over a cut that comes after its last word, and never comes before the cut that belongs to it"""
+    L=lines(); R=[]
     for i,(who,a,b,s,parts) in enumerate(L):
-        nx=L[i+1][1] if i+1<len(L) else 1e9; e=min(max(b+.45,a+1.1),nx-.04,TL.TOTAL)
-        if who=='voice' and '뉴테이크' in s: continue
-        if who=='voice': nx=TL.SHOTS[-1][1]+.04; b=nx
-        if a-.04<=t<e:
-            k=min(1,(t-a+.09)/.09,(e-t)/.10); R=[s]
-            if parts: R=[[q for q,z in parts if z-.04<=t or z==parts[0][1]][-1]]      # said in two breaths: two subtitles
-            y=1000 if who!='voice' else 934
-            for j,r in enumerate(R): text(im,(W//2,y-(len(R)-1-j)*76),r,('Pretendard-Bold',62 if who!='voice' else 74),a=max(0,k),anchor='ms',shadow=.62)
+        if who=='voice' and i==len(L)-1: continue
+        nx=L[i+1][1] if i+1<len(L) else 1e9; e=min(max(b+.45,a+1.1),nx-.04) if who!='voice' else TL.PROOF[1]
+        for c in CUTS:
+            if b-.06<=c<e: e=c
+            if a<c<a+.12: a=c
+        R.append((who,a,e,s,parts,bool(parts) and ''.join(q for q,_ in parts).replace(' ','')==s.replace(' ','') and i!=3))
+    return R
+def subtitle(im,t):
+    for who,a,e,s,parts,grow in spans():
+        if not a-1e-6<=t<e-1e-6: continue
+        cut=any(abs(a-c)<1e-6 for c in CUTS); off=any(abs(e-c)<1e-6 for c in CUTS); v=who=='voice'; f=('Pretendard-Bold',62) if not v else ('Pretendard-ExtraBold',88); y=1000 if not v else 908; k=min(1. if cut else (t-a+.05)/.09,1. if off else (e-t)/.10); sh=.62 if not v else .85
+        if parts and grow:      # the line keeps its place, the words come when they are said: no joke is read before it is spoken
+            F=font(*f); L=F.getlength(s); x=W/2-L/2; q=''
+            for w,z in parts: u=1. if z==parts[0][1] else (t-z+.05)/.09; u>0 and text(im,(int(round(x+F.getlength(q+w[:len(w)-len(w.lstrip())]))),y),w.strip(),f,a=max(0,min(k,u,1)),shadow=sh); q+=w
+        else: text(im,(W//2,y),[q for q,z in parts if z-.04<=t or z==parts[0][1]][-1] if parts else s,f,a=max(0,k),anchor='ms',shadow=sh)
+    a,b,s=TL.PROOF
+    if a<=t<b: text(im,(W//2,1002),s,('Pretendard-SemiBold',56),a=min(1,(t-a+.03)/.16),anchor='ms',shadow=.8)
     return im
-def caption(im,t,n):
-    for s,a,b,en,ko in TL.CAPTIONS:
-        if s!=n or not a<=t<=b: continue
-        k=min(1,(t-a)/.18,(b-t)/.18) if b<TL.TOTAL else min(1,(t-a)/.18); dx=int((1-ease((t-a)/.35))*-26)
-        if en: x,y=104+dx,150; square(im,x,y-31,17,k); text(im,(x+36,y),en,(GSF if os.path.exists(GSF) else 'Pretendard-Bold',56),(255,255,255),k,shadow=.5); text(im,(x+38,y+56),ko,('Pretendard-SemiBold',38),(255,255,255),k,shadow=.5)
-        else: text(im,(W//2,1008),ko,('Pretendard-SemiBold',42),a=k,anchor='ms',shadow=.55)
+def caption(im,t):
+    """the name of the function, always at the same place; it stands still while the picture changes behind it"""
+    for a,b,en,ko in TL.CAPTIONS:
+        if not a<=t<b: continue
+        k=min(1,(t-a+.02)/.18,(b-t)/.18); x,y=104+int((1-ease((t-a+.02)/.35))*-26),112; g=en.isascii(); square(im,x,y-31,17,k); text(im,(x+36,y),en,(GSF if g and os.path.exists(GSF) else 'Pretendard-Bold',58 if g else 54),(255,255,255),k,shadow=.62); ko and text(im,(x+38,y+63),ko,('Pretendard-SemiBold',46),(255,255,255),k,shadow=.62)
     return im
 # ================= node canvas =================
-BG=(11,11,14); V_=(120,262,560,315); P_=(806,232,338,540); R_=(1270,372,560,315)      # x y w h of: the clip, the white card, the result
+BG=(11,11,14); V_=(96,318,470,264); P_=(664,210,500,566); R_=(1262,372,560,315)      # x y w h of: the clip, the white card, the result
 def rounded(w,h,r,k=3):
     m=Image.new('L',(w*k,h*k)); ImageDraw.Draw(m).rounded_rectangle((0,0,w*k-1,h*k-1),r*k,fill=255); return np.asarray(m.resize((w,h),Image.LANCZOS),np.float32)/255
 rounded=functools.lru_cache(maxsize=64)(rounded)
@@ -132,8 +147,8 @@ def paste(im,p,x,y,r=0,a=1.):
     if x1<=x0 or y1<=y0: return im
     q=m[y0-y:y1-y,x0-x:x1-x,None]; im[y0:y1,x0:x1]=(im[y0:y1,x0:x1]*(1-q)+p[y0-y:y1-y,x0-x:x1-x]*q).astype(np.uint8); return im
 def curve(a,b,n=60): u=np.linspace(0,1,n)[:,None]; c=(b[0]-a[0])*.5; p0,p1,p2,p3=[np.array(q,float) for q in (a,(a[0]+c,a[1]),(b[0]-c,b[1]),b)]; return (1-u)**3*p0+3*(1-u)**2*u*p1+3*(1-u)*u*u*p2+u**3*p3
-PROMPT='배는 그대로 두고, 바다만 바꿔 줘.'
-def typed(t,a=6.25,b=7.62):
+PROMPT='배는 그대로 두고, 바다만 논으로.'
+def typed(t,a=6.25,b=7.36):
     n=len(PROMPT); q=np.random.default_rng(4); g=q.uniform(.6,1.5,n); g[[2,5,9,12]]*=1.7; c=np.cumsum(g)/g.sum(); return int((c<=(t-a)/(b-a)).sum()) if t<b else n
 def board(t):
     """the canvas at time t, full size, without the camera"""
@@ -145,21 +160,50 @@ def board(t):
         if hot is not None and 0<=hot<=1.15: i0,i1=int(max(0,hot-.30)*59),int(min(1,hot)*59); 
         if hot is not None and 0<=hot<=1.15 and i1>i0: cv2.polylines(im,[np.int32(np.round(c[i0:i1+1]*16))],False,VIOLET[::-1],6,cv2.LINE_AA,4)
         for p in (a,b): cv2.circle(im,tuple(int(q*16) for q in p),7*16,(225,225,225),-1,cv2.LINE_AA,4)
-    x,y,w,h=V_; a=(x+w,y+h//2); px,py,pw,ph=P_; rx,ry,rw,rh=R_; wire(a,(px,py+170),0,sm(6.55,7.35,t)*1.3 if t>6.55 else None); wire((px+pw,py+ph-52),(rx,ry+rh//2),0,(t-7.96)/.20 if t>7.96 else None)
-    v=cv2.resize(sea,(w,h),interpolation=cv2.INTER_AREA); k=sm(6.45,6.95,t); v=outline(v,f,k*(.75+.25*math.sin((t-6.4)*9)),2.4); paste(im,v,x,y,18); text(im,(x+2,y-20),'영상',('Pretendard-SemiBold',30),(210,210,214))
-    c=np.full((ph,pw,3),(250,248,248),np.uint8); text(c,(26,54),'Newtake Switch',(GSF if os.path.exists(GSF) else 'Pretendard-Bold',31),(18,18,20)); th=cv2.resize(sea,(pw-52,(pw-52)*9//16),interpolation=cv2.INTER_AREA); th=outline(th,f,k,1.8); paste(c,th,26,78,12)
-    n=typed(t); s=PROMPT[:n]; y0=78+(pw-52)*9//16+44; bx=np.full((112,pw-52,3),(240,236,236),np.uint8); paste(c,bx,26,y0-26,12); R=['']; 
+    x,y,w,h=V_; a=(x+w,y+h//2); px,py,pw,ph=P_; rx,ry,rw,rh=R_; wire(a,(px,py+186),0,sm(6.55,7.35,t)*1.3 if t>6.55 else None); wire((px+pw,py+ph-52),(rx,ry+rh//2),0,(t-7.96)/.20 if t>7.96 else None)
+    v=cv2.resize(sea,(w,h),interpolation=cv2.INTER_AREA); k=sm(6.45,6.95,t); v=outline(v,f,k*(.75+.25*math.sin((t-6.4)*9)),2.4); paste(im,v,x,y,18); text(im,(x+2,y-20),'영상',('Pretendard-SemiBold',36),(210,210,214))
+    c=np.full((ph,pw,3),(250,248,248),np.uint8); iw=pw-52; text(c,(28,62),'Newtake Switch',(GSF if os.path.exists(GSF) else 'Pretendard-Bold',44),(18,18,20)); th=outline(cv2.resize(sea,(960,540),interpolation=cv2.INTER_AREA),f,k,4.2); th=cv2.resize(th[196:196+int(790*184/iw)+1,14:804],(iw,184),interpolation=cv2.INTER_AREA); paste(c,th,26,88,12)      # the card shows the boat closer: this stays
+    n=typed(t); s=PROMPT[:n]; y0=88+184+18; bx=np.full((152,iw,3),(240,236,236),np.uint8); paste(c,bx,26,y0,12); R=['']; pf=('Pretendard-SemiBold',47)
     for ch in s: R[-1]+=ch; R=R+[''] if ch==',' else R
     R=[r.lstrip() for r in R]
-    for i,r in enumerate(R[:2]): text(c,(42,y0+20+i*42),r,('Pretendard-SemiBold',29),(22,22,26))
-    if t<7.9 and int(t*3.2)%2==0: i=min(1,len(R)-1); cx=int(44+font('Pretendard-SemiBold',29).getlength(R[i])); cv2.rectangle(c,(cx,y0-6+i*42),(cx+2,y0+26+i*42),VIOLET[::-1],-1)
-    dn=max(0,1-abs(t-8.02)/.10) if t>7.9 else 0; bw,bh=pw-52,58; z=1-.05*dn; b_=np.full((int(bh*z),int(bw*z),3),(28,24,24) if not dn else tuple(int(lerp(28,q,dn)) for q in VIOLET[::-1]),np.uint8); text(b_,(b_.shape[1]//2,b_.shape[0]//2+11),'생성',('Pretendard-SemiBold',29),(255,255,255),anchor='ms'); paste(c,b_,26+(bw-b_.shape[1])//2,ph-26-bh+(bh-b_.shape[0])//2,14); paste(im,c,px,py,24)
-    new=swap(clip('C1',f%96),clip('C2',f),(t-8.)/SWAPLEN) if go else (sea*.35+np.array(BG[::-1])*.65).astype(np.uint8); q=cv2.resize(new,(rw,rh),interpolation=cv2.INTER_AREA); paste(im,q,rx,ry,18); text(im,(rx+2,ry-20),'결과',('Pretendard-SemiBold',30),(210,210,214)); return im,new
+    for i,r in enumerate(R[:2]): text(c,(46,y0+62+i*62),r,pf,(22,22,26))
+    if t<7.9 and (t<7.4 or int(t*3.2)%2==0): i=min(1,len(R)-1); cx=int(49+font(*pf).getlength(R[i])); cv2.rectangle(c,(cx,y0+22+i*62),(cx+3,y0+70+i*62),VIOLET[::-1],-1)
+    dn=max(0,1-abs(t-8.02)/.10) if t>7.9 else 0; bw,bh=iw,72; z=1-.05*dn; b_=np.full((int(bh*z),int(bw*z),3),(28,24,24) if not dn else tuple(int(lerp(28,q,dn)) for q in VIOLET[::-1]),np.uint8); text(b_,(b_.shape[1]//2,b_.shape[0]//2+14),'생성',('Pretendard-SemiBold',38),(255,255,255),anchor='ms'); paste(c,b_,26+(bw-b_.shape[1])//2,ph-26-bh+(bh-b_.shape[0])//2,14); paste(im,c,px,py,24)
+    new=swap(clip('C1',f%96),clip('C2',f),(t-8.)/SWAPLEN) if go else (sea*.35+np.array(BG[::-1])*.65).astype(np.uint8); q=cv2.resize(new,(rw,rh),interpolation=cv2.INTER_AREA); paste(im,q,rx,ry,18); text(im,(rx+2,ry-20),'결과',('Pretendard-SemiBold',36),(210,210,214)); return im,new
 def canvas(t):
     im,new=board(t); z=ease((t-8.02)/.80); d=(t-6)/2; rx,ry,rw,rh=R_
-    if t<8.02: k=1.0+.035*sm(0,1,d); cx,cy=lerp(900,985,sm(0,1,d)),540; M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); return cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
+    if t<8.02: k=1.0+.035*sm(0,1,d); cx,cy=lerp(925,985,sm(0,1,d)),540; M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); return cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
     k0=1.035; k1=W/rw; k=math.exp(lerp(math.log(k0),math.log(k1),z)); u=(k-k0)/(k1-k0)*k1/k; cx,cy=lerp(985,rx+rw/2,u),lerp(540,ry+rh/2,u); M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); o=cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=BG[::-1])
     w,h=int(round(rw*k)),int(round(rh*k)); paste(o,cv2.resize(new,(w,h),interpolation=cv2.INTER_AREA),W/2+(rx-cx)*k,H/2+(ry-cy)*k,int(18*k*(1-z)**.5) if z<.995 else 0); return o
+# ================= the last canvas: one boat, five worlds, the way up =================
+FIVE=(('C1',0),('C2',192),('C3',288),('ridge',480),('C5',672)); FW,FH=346,195; FX=lambda i:W/2+(i-2)*(FW+28.); FY=lambda i:430.-(i-2)*120.      # the picture of every world that belongs to 52.0 s (the blade dips in all of them at once); size and middle of the windows
+BACK=(52.70,53.80); CLIMB_=(53.40,54.0)      # the camera draws back from the clouds; the light climbs from boat to boat and is at the top when the word for summit is said
+def world(i,f):
+    n,k=FIVE[i]; q=f-1248+k
+    if n=='C3' and f>=1285:      # the forest begins its two seconds again (same stroke), so that the near trunk does not stand before the boatman
+        u=min(1.,(f-1284)/8); return clip(n,q-48) if u>=1 or q-48<288 and u>.5 else cv2.addWeighted(clip(n,q),1-u,clip(n,max(288,q-48)),u,0)
+    if n!='ridge': return clip(n,q)
+    d=f'{BUILD}/clip/ridge'; h=_have(d,'.jpg'); j=q if q in h else min(h,key=lambda x:abs(x-q))
+    if STRICT and j!=q: raise SystemExit(f'missing picture ridge {q}')
+    return cv2.imread(f'{d}/{j:05d}.jpg')
+def five(t):
+    f=int(round(t*FPS)); z=ease((t-BACK[0])/(BACK[1]-BACK[0])); k1=W/FW; k=math.exp(lerp(math.log(k1),math.log(1+.018*sm(BACK[1]-.3,55.6,t)),z)); u=(1/k-1/k1)/(1-1/k1); cx,cy=lerp(FX(4),W/2,u),lerp(FY(4),H/2,u); S=lambda x,y:(W/2+k*(x-cx),H/2+k*(y-cy)); im=np.full((H,W,3),BG[::-1],np.uint8)
+    g=48.*k
+    if g<200:
+        xs,ys=[np.arange(int(np.floor((0-o)/g)),int(np.ceil((m-o)/g))+1)*g+o for o,m in ((S(24,0)[0]%g,W),(S(0,24)[1]%g,H))]
+        for y in ys:
+            for x in xs: cv2.circle(im,(int(x*16),int(y*16)),int(1.0*16*min(k,2)),(38,34,34),-1,cv2.LINE_AA,4)
+    lit=lambda i:sm(0,.10,t-lerp(*CLIMB_,i/4)+.05); ks=lambda i:(FX(i)+FW/2,FY(i))
+    for i in range(4):      # from window to window, always upward
+        a,b=S(*ks(i)),S(FX(i+1)-FW/2,FY(i+1)); c=curve(a,b); cv2.polylines(im,[np.int32(np.round(c*16))],False,(92,88,88),max(2,int(round(3*k))),cv2.LINE_AA,4); e=np.clip((t-lerp(*CLIMB_,i/4))/((CLIMB_[1]-CLIMB_[0])/4),0,1); n=int(e*59)
+        if n>0: cv2.polylines(im,[np.int32(np.round(c[:n+1]*16))],False,VIOLET[::-1],max(3,int(round(5*k))),cv2.LINE_AA,4)
+        for p in (a,b): cv2.circle(im,(int(p[0]*16),int(p[1]*16)),int(6*k*16),(225,225,225),-1,cv2.LINE_AA,4)
+    for i in range(5):
+        x0,y0=S(FX(i)-FW/2,FY(i)-FH/2); w,h=FW*k,FH*k
+        if x0>W or y0>H or x0+w<0 or y0+h<0: continue
+        p=world(i,f); iw,ih=int(round(w)),int(round(h)); q=cv2.resize(p,(iw,ih),interpolation=cv2.INTER_AREA if iw<p.shape[1] else cv2.INTER_CUBIC); q=outline(q,f,lit(i)*(1-.35*sm(.25,.9,t-lerp(*CLIMB_,i/4))),max(1.5,1.6*k),glow=.28); r=int(14*k*min(1,(k1-k)/1.2)); m=(rounded(iw,ih,r) if r>0 else np.ones((ih,iw),np.float32)); M=np.float32([[w/iw,0,x0],[0,h/ih,y0]])      # laid at its true place, also between two pixels: the slow end of the move does not tremble
+        X0,Y0,X1,Y1=max(0,int(x0)-1),max(0,int(y0)-1),min(W,int(x0+w)+2),min(H,int(y0+h)+2); M[0,2]-=X0; M[1,2]-=Y0; qq=cv2.warpAffine(q,M,(X1-X0,Y1-Y0),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); mm=cv2.warpAffine(m,M,(X1-X0,Y1-Y0),flags=cv2.INTER_LINEAR,borderValue=0)[...,None]; im[Y0:Y1,X0:X1]=np.clip(im[Y0:Y1,X0:X1]*(1-mm)+qq*mm+.5,0,255).astype(np.uint8)
+    return im
 # ================= end card =================
 @functools.lru_cache(maxsize=1)
 def logo():
@@ -184,6 +228,7 @@ def grain(im,f,k=2.1):
 def picture(f):
     t=f/FPS; n,a,b,kind,w=TL.shot(t); i=[s[0] for s in TL.SHOTS].index(n); u=t-a
     if n=='N1' or (n=='C2' and u<.90): im=canvas(t)
+    elif n=='C9' and t>BACK[0]: im=five(t)
     elif kind=='clip':
         im=clip(n,f); old={'C3':'C2','C4':'C3','C5':'C4','C8':'C5','C9':'C8'}.get(n)
         if old and u<SWAPLEN: g=f if n in('C3','C4','C5') else f; im=swap(clip_at(old,f),im,u/SWAPLEN); im=outline(im,f,(1-sm(.22,.62,u))*min(1,(u+.05)/.05),3.4)
@@ -191,8 +236,13 @@ def picture(f):
     else: im=end(t)
     im=im.copy()
     if kind!='end': im=grain(im,f)
-    if n=='N1': text(im,(W-60,H-44),'이해를 돕기 위해 연출한 화면입니다.',('Pretendard-Medium',27),(255,255,255),.62*(1-sm(7.86,8.0,t)),anchor='rs')
-    im=caption(im,t,n); return subtitle(im,t)
+    if n=='C9': im=ground(im,.42*sm(52.40,52.62,t)*(1-sm(53.0,53.3,t)))
+    if n=='N1': text(im,(W-60,H-44),'연출한 영상이며, 생성 시간은 줄였습니다.',('Pretendard-Medium',27),(255,255,255),.62*(1-sm(7.86,8.0,t)),anchor='rs')
+    im=caption(im,t); return subtitle(im,t)
+def ground(im,k):
+    """a soft shade from below, so that the last sentence reads on the bright clouds"""
+    if k<=0: return im
+    g=np.clip((np.arange(H)-600.)/330.,0,1); return (im*(1-k*(g*g*(3-2*g)))[:,None,None]).astype(np.uint8)
 def clip_at(n,f):
     """the clip n carried on after its end (for the first moments of the next one)"""
     if n=='C5' and f>=48*FPS: f-=round(20*FPS)      # clouds before the grey sea comes back

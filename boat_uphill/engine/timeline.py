@@ -2,7 +2,7 @@
 FPS=24; TOTAL=59.6
 # name, start, end, kind (clip = the boat film full screen, room = screening room, canvas = node canvas, end = end card), world on the screen
 SHOTS=[('C1',0.,3.,'clip','sea'),('R1',3.,6.,'room','sea'),('N1',6.,8.,'canvas','sea'),('C2',8.,12.,'clip','paddy'),('C3',12.,16.,'clip','pines'),('C4',16.,18.,'clip','ridge'),
-       ('R3',18.,20.2,'room','ridge'),('R4',20.2,24.2,'room','ridge'),('R5',24.2,28.,'room','ridge'),('C5',28.,33.,'clip','clouds'),('C6',33.,37.,'clip','far'),('C7',37.,41.,'clip','above'),
+       ('R3',18.,20.2,'room','ridge'),('R4',20.2,24.2,'room','ridge'),('R5',24.2,28.,'room','ridge'),('C5',28.,31.,'clip','clouds'),('R7',31.,33.,'room','clouds'),('C6',33.,37.,'clip','far'),('C7',37.,41.,'clip','above'),
        ('R6',41.,48.,'room','clouds'),('C8',48.,52.,'clip','sea'),('C9',52.,55.6,'clip','clouds'),('E',55.6,59.6,'end',None)]
 SWAPS=[8.,12.,16.,28.,48.,52.]      # the key: "tok", a new world runs outward from the dip of the oar
 # who, start (about; the voice files decide the end), words, note for the voice
@@ -12,7 +12,7 @@ LINES=[('client',1.15,'좋은데요…','warm, polite, a little too long a pause
        ('perm',8.95,'초록 좋다. 살짝만 더… 높은 느낌으로 안 될까요?','cheerful, delighted, then a careful small wish'),
        ('elder',12.90,'왜, 그… 공기 좋은 데 있잖아요.','old man, slow, dreamy'),
        ('rider',18.45,'더 올라가도 될 것 같은데요?','young, friendly, voice inside a helmet'),
-       ('friend',21.35,'감독님. 배가… 산으로 가는데요.','whisper, worried'),
+       ('friend',21.35,'감독님, 배가… 산으로 가는데요.','whisper, worried'),
        ('director',25.10,'…좋은데?','quiet, surprised by herself'),
        ('friend',26.05,'네?','very short'),
        ('director',26.75,'더 가 보자.','quiet, firm, the first smile in the voice'),
@@ -20,9 +20,11 @@ LINES=[('client',1.15,'좋은데요…','warm, polite, a little too long a pause
        ('director',47.25,'네.','flat'),
        ('client',49.55,'…아, 산이 낫네요.','small, honest'),
        ('director',51.30,'네.','flat, half a breath faster'),
-       ('voice',53.0,'배가, 산으로 가도 됩니다.','narrator: dry and warm, a smile only at the end'),
+       ('voice',52.6,'배가 산으로 가도, 정상입니다.','narrator: dry and warm, a smile only at the end; the word for summit is also the word for all right'),
        ('voice',56.55,'뉴테이크.','narrator: simple, sure')]
-CAPTIONS=[('C2',8.9,11.7,'Newtake Switch','배경만 교체'),('C7',37.5,40.8,'World Camera','한 장면을 다른 각도로'),('C9',53.2,55.6,None,'움직임과 구도는 그대로, 바꾸고 싶은 것만.')]
+# names of the functions: they stand still while the picture behind them changes, that is the demonstration. start, end, name, what it does
+CAPTIONS=[(6.12,7.95,'노드 캔버스',None),(8.9,12.75,'Newtake Switch','움직임과 구도는 그대로, 배경만'),(33.4,39.4,'World Camera','이미지 한 장을 여러 앵글로'),(53.70,55.6,'노드 캔버스',None)]
+PROOF=(54.12,55.6,'움직임도 구도도 그대로니까요.')      # under the last sentence, while the same boat rows in five worlds
 def shot(t):
     for s in SHOTS:
         if s[1]<=t<s[2]-1e-9: return s
