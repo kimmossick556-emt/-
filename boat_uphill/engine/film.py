@@ -12,7 +12,7 @@ STRICT=bool(os.environ.get('STRICT'))      # the finished film: nothing may be m
 sm=lambda a,b,x:(lambda u:u*u*(3-2*u))(min(1.,max(0.,(x-a)/(b-a)))); lerp=lambda a,b,u:a+(b-a)*u
 def ease(u): u=min(1.,max(0.,u)); return u*u*u*(u*(6*u-15)+10)
 # ================= grades: linear light -> picture. The night shoot keeps the light, so this can be changed at any time =================
-GR=dict(C1=dict(exposure=.12,sat=.98,bloom=.06),C8=dict(exposure=.02,sat=.72,bloom=.04),C2=None,C3=None,C4=None,C5=dict(exposure=-.50,bloom=.24,sat=1.30),C6=dict(exposure=-.50,bloom=.24,sat=1.30),C7=dict(exposure=-.12,bloom=.18,sat=1.30),C9=dict(exposure=-.50,bloom=.24,sat=1.30))
+GR=dict(R7=dict(exposure=.12,sat=.84,tint=(.98,1.,1.12)),C1=dict(exposure=.12,sat=.98,bloom=.06),C8=dict(exposure=.02,sat=.72,bloom=.04),C2=None,C3=None,C4=None,C5=dict(exposure=-.50,bloom=.24,sat=1.30),C6=dict(exposure=-.50,bloom=.24,sat=1.30),C7=dict(exposure=-.12,bloom=.18,sat=1.30),C9=dict(exposure=-.50,bloom=.24,sat=1.30))
 WORLD={s[0]:s[4] for s in TL.SHOTS}; SRC=dict(C8=('C1',48.),C9=('C5',24.))      # the same film clip as before: shot, seconds to take off
 def _exr(p):
     import OpenEXR
