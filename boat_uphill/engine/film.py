@@ -7,6 +7,8 @@ from PIL import Image,ImageDraw,ImageFont
 import develop as D, timeline as TL
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); BUILD=ROOT+'/build'; FPS=TL.FPS; W,H=1920,1080; FD=HERE+'/fonts/'; BRAND=os.environ.get('NEWTAKE_BRAND',BUILD+'/brand'); GSF=BRAND+'/gsf/static/GoogleSansFlex_72pt-SemiBold.ttf'
 VIOLET=(108,76,255); STROKE=2.
+CLIMB=9.      # degrees, end card
+STRICT=bool(os.environ.get('STRICT'))      # the finished film: nothing may be missing
 sm=lambda a,b,x:(lambda u:u*u*(3-2*u))(min(1.,max(0.,(x-a)/(b-a)))); lerp=lambda a,b,u:a+(b-a)*u
 def ease(u): u=min(1.,max(0.,u)); return u*u*u*(u*(6*u-15)+10)
 # ================= grades: linear light -> picture. The night shoot keeps the light, so this can be changed at any time =================
@@ -34,16 +36,23 @@ def clip(n,f):
     for a,b in ((n,f),(s,q)):
         p=f'{BUILD}/lin/{a}/{b:05d}.exr'
         if os.path.exists(p): im=D.tone(_exr(p),**grade(n)); return crumbs(im) if n=='C6' else im
+    if STRICT: raise SystemExit(f'missing picture {n} {f}')
+    h=_have(f'{BUILD}/lin/{s}','.exr'); k=min(h,key=lambda x:(abs(x-q),x)) if h else -99
+    if abs(k-q)<=8: return clip(n,k+round(off*FPS))      # not photographed yet: the nearest picture there is
     d=f'{BUILD}/clip/{WORLD[n]}'; have=sorted(int(x[:-4]) for x in os.listdir(d) if x.endswith('.jpg') and x[0].isdigit()) if os.path.isdir(d) else []
     if have: k=min(have,key=lambda x:(abs(x-q),x)) ; return cv2.resize(cv2.imread(f'{d}/{k:05d}.jpg'),(W,H),interpolation=cv2.INTER_CUBIC)
     im=np.full((H,W,3),70,np.uint8); cv2.putText(im,f'{n} {WORLD[n]} {f}',(700,540),0,2,(200,200,200),3); return im
 @functools.lru_cache(maxsize=9)
 def roomgrade(n): p=f'{BUILD}/lin/{n}/grade.json'; return {**(json.load(open(p)) if os.path.exists(p) else {}),**(GR.get(n) or {})}
+def _have(d,ext): return sorted(int(x[:-4]) for x in os.listdir(d) if x.endswith(ext) and x[:-4].isdigit()) if os.path.isdir(d) else []
 @functools.lru_cache(maxsize=4)
 def room(n,f):
-    p=f'{BUILD}/lin/{n}/{f:05d}.exr'; j=f'{BUILD}/room/{n}/{f:05d}.jpg'
+    d,e=f'{BUILD}/lin/{n}',f'{BUILD}/room/{n}'; p=f'{d}/{f:05d}.exr'
     if os.path.exists(p): return D.tone(_exr(p),**roomgrade(n))
-    if os.path.exists(j): return cv2.resize(cv2.imread(j),(W,H),interpolation=cv2.INTER_CUBIC)
+    if STRICT: raise SystemExit(f'missing picture {n} {f}')
+    for q,k in ((d,'.exr'),(e,'.jpg')):      # not photographed yet: the nearest picture there is
+        h=_have(q,k)
+        if h: f=min(h,key=lambda x:(abs(x-f),x)); return D.tone(_exr(f'{q}/{f:05d}.exr'),**roomgrade(n)) if k=='.exr' else cv2.resize(cv2.imread(f'{q}/{f:05d}.jpg'),(W,H),interpolation=cv2.INTER_CUBIC)
     im=np.full((H,W,3),30,np.uint8); cv2.putText(im,f'{n} {f}',(800,540),0,2,(120,120,120),3); return im
 # ================= the swap: a new world runs outward from the dip of the oar, the boat stays =================
 DIP=(312,892)      # where the blade meets the water when it dips (full size picture)
@@ -160,7 +169,12 @@ def end(t):
     if m is not None: h,w=m.shape; x,y=(W-w)//2,322; X=np.arange(w)[None]; r=np.clip((ease(u/.55)*1.25*w-X)/(w*.25),0,1); q=(m*r)[...,None]; im[y:y+h,x:x+w]=(255*q).astype(np.uint8)
     else: text(im,(W//2,440),'Newtake',('Pretendard-ExtraBold',150),anchor='ms',a=min(1,u/.4))
     text(im,(W//2,612),'전문가급 영상제작을 위한 올인원 AI 크리에이티브 플랫폼',('Pretendard-SemiBold',42),a=sm(.45,.85,u),anchor='ms'); b=boat(int(round(t*FPS)))
-    if b is not None: a=sm(.7,1.3,u); s=.235; c=b[430:1010,150:1560]; c=cv2.resize(c,None,fx=s,fy=s,interpolation=cv2.INTER_AREA); h,w=c.shape[:2]; x,y=(W-w)//2-6,712; q=(c[...,3:]/255.*a); im[y:y+h,x:x+w]=(im[y:y+h,x:x+w]*(1-q)+c[...,:3]*q).astype(np.uint8)
+    if b is not None:      # the small boat still rows uphill; the line it leaves is the slope
+        a=sm(.55,1.1,u); s=.235; q=b[430:1010,150:1560].astype(np.float32); q[...,:3]=255*np.clip(q[...,:3]/255*1.12,0,1)**.62*(q[...,3:]/255); q=np.clip(cv2.resize(q,None,fx=s,fy=s,interpolation=cv2.INTER_AREA),0,255); h,w=q.shape[:2]
+        way=lambda v:max(0.,v)*46+(1-math.cos(2*math.pi*(max(0.,v)+.45)/STROKE))*5.; th=math.radians(CLIMB); X=W/2-118+way(u-.55); Y=808-(X-W/2)*math.tan(th); co,si=math.cos(th-.078),math.sin(th-.078); kx,ky=190.,109.5      # kx,ky: the place under the hull in the little picture
+        x0=W/2-470; x1=X+118; y=lambda x:808-(x-W/2)*math.tan(th)
+        m=np.zeros((H,W),np.uint8); cv2.line(m,(int(x0*16),int(y(x0)*16)),(int(x1*16),int(y(x1)*16)),255,3,cv2.LINE_AA,4); fade=np.clip((np.arange(W)-x0)/260.,0,1)[None]*np.clip((x1-np.arange(W))/60.,0,1)[None]; g=(m/255.*fade*a)[...,None]; im=(im*(1-g)+np.array(VIOLET[::-1],np.float32)*g).astype(np.uint8)
+        M=np.float32([[co,si,X-co*kx-si*ky],[-si,co,Y+si*kx-co*ky]]); r=cv2.warpAffine(q,M,(W,H),flags=cv2.INTER_LINEAR,borderValue=(0,0,0,0))*a; im=np.clip(im*(1-r[...,3:]/255.)+r[...,:3],0,255).astype(np.uint8)
     text(im,(W//2,985),'이 영상은 생성형 AI 기반으로 만들어졌습니다',('Pretendard-Medium',36),(214,214,218),sm(.15,.4,u),anchor='ms'); return im
 # ================= one picture of the film =================
 def grain(im,f,k=2.1):
