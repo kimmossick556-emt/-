@@ -1,0 +1,140 @@
+[
+ {
+  "who": "client",
+  "text": "좋은데요…",
+  "start": 1.1,
+  "end": 1.825,
+  "file": "voice/01_client.wav",
+  "at": 1.01
+ },
+ {
+  "who": "client",
+  "text": "바다가 좀… 너무 바다 같아서요.",
+  "start": 2.95,
+  "end": 5.44,
+  "file": "voice/02_client.wav",
+  "at": 2.925
+ },
+ {
+  "who": "director",
+  "text": "네. 배는 그대로 두고, 바다만.",
+  "start": 5.9,
+  "end": 7.675,
+  "file": "voice/03_director.wav",
+  "at": 5.87
+ },
+ {
+  "who": "perm",
+  "text": "초록 좋다. 살짝만 더… 높은 느낌으로 안 될까요?",
+  "start": 8.5,
+  "end": 11.675,
+  "file": "voice/04_perm.wav",
+  "at": 8.49,
+  "parts": [
+   [
+    "초록 좋다.",
+    8.5
+   ],
+   [
+    "살짝만 더… 높은 느낌으로 안 될까요?",
+    9.26
+   ]
+  ]
+ },
+ {
+  "who": "elder",
+  "text": "왜, 그… 공기 좋은 데 있잖아요.",
+  "start": 12.8,
+  "end": 15.625,
+  "file": "voice/05_elder.wav",
+  "at": 12.77
+ },
+ {
+  "who": "rider",
+  "text": "더 올라가도 될 것 같은데요?",
+  "start": 18.45,
+  "end": 19.93,
+  "file": "voice/06_rider.wav",
+  "at": 18.415
+ },
+ {
+  "who": "friend",
+  "text": "감독님. 배가… 산으로 가는데요.",
+  "start": 21.64,
+  "end": 24.51,
+  "file": "voice/07_friend.wav",
+  "at": 21.625
+ },
+ {
+  "who": "director",
+  "text": "…좋은데?",
+  "start": 25.18,
+  "end": 25.95,
+  "file": "voice/08_director.wav",
+  "at": 25.155
+ },
+ {
+  "who": "friend",
+  "text": "네?",
+  "start": 26.12,
+  "end": 26.43,
+  "file": "voice/09_friend.wav",
+  "at": 26.08
+ },
+ {
+  "who": "director",
+  "text": "더 가 보자.",
+  "start": 26.8,
+  "end": 27.445,
+  "file": "voice/10_director.wav",
+  "at": 26.77
+ },
+ {
+  "who": "client",
+  "text": "근데… 처음 게 나은 것 같기도 하고요.",
+  "start": 43.08,
+  "end": 45.645,
+  "file": "voice/11_client.wav",
+  "at": 43.055
+ },
+ {
+  "who": "director",
+  "text": "네.",
+  "start": 47.25,
+  "end": 47.71,
+  "file": "voice/12_director.wav",
+  "at": 47.21
+ },
+ {
+  "who": "client",
+  "text": "…아, 산이 낫네요.",
+  "start": 49.5,
+  "end": 50.945,
+  "file": "voice/13_client.wav",
+  "at": 49.395
+ },
+ {
+  "who": "director",
+  "text": "네.",
+  "start": 51.27,
+  "end": 51.62,
+  "file": "voice/14_director.wav",
+  "at": 51.235
+ },
+ {
+  "who": "voice",
+  "text": "배가, 산으로 가도 됩니다.",
+  "start": 53.0,
+  "end": 55.015,
+  "file": "voice/15_voice.wav",
+  "at": 52.965
+ },
+ {
+  "who": "voice",
+  "text": "뉴테이크.",
+  "start": 56.55,
+  "end": 57.295,
+  "file": "voice/16_voice.wav",
+  "at": 56.505
+ }
+]

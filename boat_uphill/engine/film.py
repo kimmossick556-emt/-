@@ -10,7 +10,7 @@ VIOLET=(108,76,255); STROKE=2.
 sm=lambda a,b,x:(lambda u:u*u*(3-2*u))(min(1.,max(0.,(x-a)/(b-a)))); lerp=lambda a,b,u:a+(b-a)*u
 def ease(u): u=min(1.,max(0.,u)); return u*u*u*(u*(6*u-15)+10)
 # ================= grades: linear light -> picture. The night shoot keeps the light, so this can be changed at any time =================
-GR=dict(C1=dict(exposure=.12,sat=.98,bloom=.06),C8=dict(exposure=.02,sat=.72,bloom=.04),C2=None,C3=None,C4=dict(exposure=.12,sat=.98,bloom=.06),C5=dict(exposure=-.50,bloom=.24,sat=1.30),C6=dict(exposure=-.50,bloom=.24,sat=1.30),C7=dict(exposure=-.12,bloom=.18,sat=1.30),C9=dict(exposure=-.50,bloom=.24,sat=1.30))
+GR=dict(C1=dict(exposure=.12,sat=.98,bloom=.06),C8=dict(exposure=.02,sat=.72,bloom=.04),C2=None,C3=None,C4=None,C5=dict(exposure=-.50,bloom=.24,sat=1.30),C6=dict(exposure=-.50,bloom=.24,sat=1.30),C7=dict(exposure=-.12,bloom=.18,sat=1.30),C9=dict(exposure=-.50,bloom=.24,sat=1.30))
 WORLD={s[0]:s[4] for s in TL.SHOTS}; SRC=dict(C8=('C1',48.),C9=('C5',24.))      # the same film clip as before: shot, seconds to take off
 def _exr(p):
     import OpenEXR
@@ -18,7 +18,7 @@ def _exr(p):
 def grade(n):
     g=GR.get(n)
     if g is None:
-        import importlib; w=WORLD[n]; m=importlib.import_module('worlds_land' if w in('paddy','pines') else 'worlds'); g=GR[n]=dict(getattr(m,w).grade)
+        import shoot; g=GR[n]=dict(shoot.maker(WORLD[n]).grade)
     return g
 @functools.lru_cache(maxsize=6)
 def clip(n,f):
@@ -82,18 +82,17 @@ def text(im,xy,s,f,col=(255,255,255),a=1.,anchor='ls',shadow=0.,track=0.):
 def square(im,x,y,s,a=1.,col=VIOLET): p=im[y:y+s,x:x+s].astype(np.float32); im[y:y+s,x:x+s]=(p*(1-a)+np.array(col[::-1],np.float32)*a).astype(np.uint8); return im
 def lines():
     p=ROOT+'/audio/lines.json'
-    if os.path.exists(p): return [(q['who'],q['start'],q['end'],q['text']) for q in json.load(open(p))]
-    return [(w,t,t+.45+.115*len(s.replace(' ','')),s) for w,t,s,_ in TL.LINES]
-BREAK={'초록 좋다. 살짝만 더… 높은 느낌으로 안 될까요?':['초록 좋다.','살짝만 더… 높은 느낌으로 안 될까요?']}
+    if os.path.exists(p): return [(q['who'],q['start'],q['end'],q['text'],q.get('parts')) for q in json.load(open(p))]
+    return [(w,t,t+.45+.115*len(s.replace(' ','')),s,None) for w,t,s,_ in TL.LINES]
 def subtitle(im,t):
     L=lines()
-    for i,(who,a,b,s) in enumerate(L):
+    for i,(who,a,b,s,parts) in enumerate(L):
         nx=L[i+1][1] if i+1<len(L) else 1e9; e=min(max(b+.45,a+1.1),nx-.04,TL.TOTAL)
         if who=='voice' and '뉴테이크' in s: continue
         if who=='voice': nx=TL.SHOTS[-1][1]+.04; b=nx
         if a-.04<=t<e:
             k=min(1,(t-a+.09)/.09,(e-t)/.10); R=[s]
-            if s in BREAK: R=BREAK[s]; R=[R[0]] if t<a+.38*(b-a) else [R[1]]
+            if parts: R=[[q for q,z in parts if z-.04<=t or z==parts[0][1]][-1]]      # said in two breaths: two subtitles
             y=1000 if who!='voice' else 934
             for j,r in enumerate(R): text(im,(W//2,y-(len(R)-1-j)*76),r,('Pretendard-Bold',62 if who!='voice' else 74),a=max(0,k),anchor='ms',shadow=.62)
     return im
@@ -169,6 +168,7 @@ def picture(f):
     else: im=end(t)
     im=im.copy()
     if kind!='end': im=grain(im,f)
+    if n=='N1': text(im,(W-60,H-44),'이해를 돕기 위해 연출한 화면입니다.',('Pretendard-Medium',27),(255,255,255),.62*(1-sm(7.86,8.0,t)),anchor='rs')
     im=caption(im,t,n); return subtitle(im,t)
 def clip_at(n,f):
     """the clip n carried on after its end (for the first moments of the next one)"""

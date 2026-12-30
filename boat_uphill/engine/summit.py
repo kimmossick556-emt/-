@@ -28,7 +28,7 @@ def rock(name,seed,material,n=60,flat_=.62,cut=.40,fine=.014):
     V,e=carve(V,F,cut,.95,seed,soft=.12); u=f3(7.,seed+20,4); w=f3(24.,seed+40,3); V=V*(1+fine*2.2*u+fine*w)[:,None]; N_=normals(V,tris(F)); return mesh(name,V,F,material,None,loc=(0,0,-500),attrs=dict(crack=np.zeros(len(V)),cav=np.clip(e*.22-.02+u*.55+w*.35,-1,1),tone=np.full(len(V),q.uniform(.45,1.)),up=np.clip(N_[:,2],0,1)))
 class ridge(World):
     """the bare top in fog: the boat rows over the rock, past a cairn and the summit stone"""
-    sun=(48,16); suncol='#e6ebf2'; sunk=.9; half=7; air=dict(z0=1.2,soft=8.,dens=.0125,big=7.,bigs=60.,mid=1.,mids=16.,haze=.0033,hz=90.,far_=900.,near=26.,sunc=(1.0,1.08,1.2),zen=(.36,.43,.52),hor=(.44,.50,.57),gnd=(.30,.35,.42),drift=(2.6,.5,.1),g=.6); grade=dict(exposure=.14,sat=1.02,bloom=.06)
+    sun=(48,16); suncol='#e6ebf2'; sunk=.9; half=7; air=dict(z0=1.2,soft=8.,dens=.0125,big=7.,bigs=60.,mid=1.,mids=16.,haze=.0033,hz=90.,far_=900.,near=26.,sunc=(1.0,1.08,1.2),zen=(.36,.43,.52),hor=(.44,.50,.57),gnd=(.30,.35,.42),drift=(2.6,.5,.1),g=.6); grade=dict(exposure=.42,sat=1.12,bloom=.06)
     span=(16.,28.7)      # the part of the film that is to be taken (seconds): only that piece of the land is built finely
     def __init__(s,*a,**k): k['clear']=True; super().__init__(*a,**k)
     def sky(s,D):

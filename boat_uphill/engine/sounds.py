@@ -12,10 +12,13 @@ FX={      # name: (words, seconds, how strictly the words are followed, how many
  'gulls':('Two seagulls call once or twice very far away over a calm foggy sea',7,.45,1),
  # paddy
  'paddy':('Green rice paddy on a summer morning, light breeze in the rice leaves, a skylark sings high above, a few frogs far away, shallow water',9,.45,1),
+ 'frogs':('A few small frogs croak gently in a rice paddy in the morning, some distance away, open air',6,.5,1),
  'rice':('A wooden boat glides slowly through tall wet rice plants, long leaves brush and swish along the wood, very close',4,.5,2),
  # pines
  'pines':('Wind sighs softly through the needles of tall pine trees on a mountain slope, one small bird, spacious',9,.45,1),
  'twigs':('A heavy wooden hull slides slowly over dry pine needles and thin twigs, soft crunching, a few small twigs snap, very close',4,.5,2),
+ 'needles':('Dry pine needles and thin dry twigs crunch and snap under a heavy sliding wooden boat, crisp, close, forest floor',4,.55,2),
+ 'pinewind':('Soft wind in the crowns of pine trees, airy high hiss of the needles slowly swelling and fading, no rumble, no birds',9,.5,1),
  'woodpecker':('A woodpecker drums on a hollow tree trunk in a forest, one short fast roll, some distance away',2.5,.55,1),
  # ridge
  'ridge':('Wind on a foggy rocky mountain ridge, low soft gusts, cold thin air, vast',8,.45,1),
@@ -29,6 +32,7 @@ FX={      # name: (words, seconds, how strictly the words are followed, how many
  'typing':('Quick quiet typing on a laptop keyboard, soft low keys, short confident bursts, very close, quiet room',3,.55,2),
  'chairopen':('A metal folding chair is unfolded with one quick clack, small room, close',1.4,.6,4),
  'chaircreak':('A folding chair creaks once while a person leans forward slowly, metal and plastic, close, quiet room',2,.55,4),
+ 'squeak':('An old folding chair squeaks once, one short dry squeak, somebody leans back, very close, quiet room',1.5,.55,5),
  'chairs':('Twelve people on folding chairs all lean forward and back together in a slow rhythm, all the chairs creak at the same time, small room',5,.5,2),
  'sit':('A person in a padded jacket sits down on a folding chair, cloth rustle and a small creak, quiet room',1.8,.5,2),
  'cup':('A paper coffee cup is lifted, tiny crinkle of paper and plastic lid, very close, quiet room',1.4,.55,2),

@@ -69,7 +69,8 @@ static float cloud(const Air&A,v3 p,bool cheap,float ex=0,float*gap=0){ // ex: h
   v3 q={(x+A.drift[0]*A.t*1.6f)/A.mids,(y+A.drift[1]*A.t*1.6f)/A.mids,(p.z*1.15f+A.drift[2]*A.t)/A.mids}; float m=tex(T0,q); H+=A.mid*(m-.5f)*2.4f*am; H+=push-dn; 
   if(A.oar[3]>0){ float ox=p.x-A.oar[0],oy=p.y-A.oar[1]; H-=A.oar[2]*expf(-(ox*ox+oy*oy)/(A.oar[3]*A.oar[3])); }
   h=H-p.z; float sf=A.soft+ex, fn=A.fine/(1+ex*1.3f); float d=h/sf; if(d<=-1){ if(gap)*gap=-(d+1)*sf*.45f; return 0; } if(gap)*gap=0; if(!cheap){ v3 f={(x+A.drift[0]*A.t*2.2f)/A.fines+m*.10f,(y+A.drift[1]*A.t*2.2f)/A.fines,(p.z-A.t*.10f)/A.fines}; float w=tex(T1,f); d-=fn*(1-w)*cl(1.4f-d*.35f); if(ex<.13f&&d>-.6f){ float k4=1/(A.fines*.21f); v3 f2={f.x*A.fines*k4+w*.35f,f.y*A.fines*k4,f.z*A.fines*k4*1.1f}; d-=.55f*(1-ex*7.5f)*(1-tex(T1,f2))*cl(1.1f-d*.5f); } } else d-=fn*.42f*cl(1.4f-d*.35f);
-  return A.dens*cl(d,0.f,1.f); }
+  float k=1; if(A.boat[5]>0&&A.boat[5]<.6f){ float u=(p.x-.05f)/3.5f,v=p.y/1.9f,w=1-u*u-v*v; if(w>0) k+=7.f*std::min(1.f,w*2.f)*ss(.12f,-.07f,p.z); }      // thick where the hull lies in it: its bottom edge must not show through
+  return A.dens*k*cl(d,0.f,1.f); }
 static float mist(const Air&A,v3 p){ float x=p.x+A.shift[0],y=p.y+A.shift[1]; v3 q={(x+A.drift[0]*A.t)/A.bigs,(y+A.drift[1]*A.t)/A.bigs,p.z/A.bigs*1.7f+A.drift[2]*A.t/A.bigs}; float m=tex(T0,q); v3 r={(x+A.drift[0]*A.t*1.5f)/A.mids,(y+A.drift[1]*A.t*1.5f)/A.mids,p.z/A.mids*1.5f}; m=m*.68f+tex(T0,r)*.32f;
   float top=A.z0+A.big*(m-.5f)*2; float h=ss(top+A.soft,top-A.soft,p.z); return A.dens*h*mixf(1.f,ss(.30f,.68f,m)*1.7f,A.mid)+A.haze*expf(-std::max(0.f,p.z)/A.hz); }
 struct Sh{ const float*d; int n; float o[3],r[3],u[3],f[3],half,bias; };   // depth seen from the sun (parallel rays)
