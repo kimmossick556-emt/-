@@ -1,6 +1,6 @@
 """pack.py - from the finished film to the things that are handed in.
     pack.py srt                 submit/자막.srt from audio/lines.json (speech in two breaths = two subtitles)
-    pack.py small FILM.mp4      submit/배가산으로_미리보기.mp4 (1920x1080, below 95 MB) without any tags of the programs that made it
+    pack.py small FILM.mp4      submit/배가산으로_작은파일.mp4 (1920x1080, below 95 MB) without any tags of the programs that made it
     pack.py clean FILM.mp4 OUT  the same film without tags (no new compression)
     pack.py cover FRAME         submit/썸네일.jpg from the full size picture FRAME of the mountain top (shot C4), title climbing with the boat"""
 import os,sys,json,subprocess
@@ -11,7 +11,8 @@ def srt():
     """the same words at the same times as in the picture; a line that grows in the picture is one subtitle here"""
     import film as F; R=[]
     for who,a,e,q,parts,grow in F.spans():
-        if who=='voice': z=F.TL.PROOF; R+=[(a,z[0],q),(z[0],z[1],q+'\n'+z[2])]
+        if who=='voice': z=F.TL.PROOF; p=parts[1][1]; R+=[(a,p-.04,parts[0][0].strip()),(p,z[1],q+'\n'+z[2])]
+        elif who=='friend' and grow: p=parts[-1][1]; R+=[(a,p-.04,''.join(w for w,_ in parts[:-1]).strip()),(p,e,q)]      # the joke is not read before it is said
         elif parts and not grow: R+=[(z if j else a,parts[j+1][1]-.04 if j+1<len(parts) else e,w.strip()) for j,(w,z) in enumerate(parts)]
         else: R.append((a,e,q))
     who,a,b,q,_=F.lines()[-1]; R.append((a,b+.6,q)); assert all(x[1]<=y[0]+1e-6 for x,y in zip(R,R[1:])) and all(b>a+.3 for a,b,_ in R)
@@ -19,7 +20,7 @@ def srt():
 def run(*c): subprocess.run(['ffmpeg','-y','-v','error',*map(str,c)],check=True)
 def clean(src,out): run('-i',src,'-map','0:v:0','-map','0:a:0','-c','copy',*CLEAN,out); print(out,round(os.path.getsize(out)/1e6,1),'MB')
 def small(src,mb=88.):
-    import film as F; k=int((mb*8e6/F.TL.TOTAL-256e3)); t=BUILD+'/two'; out=SUB+'/배가산으로_미리보기.mp4'
+    import film as F; k=int((mb*8e6/F.TL.TOTAL-256e3)); t=BUILD+'/two'; out=SUB+'/배가산으로_작은파일.mp4'
     for i in (1,2): run('-i',src,'-c:v','libx264','-preset','slow','-b:v',k,'-maxrate',int(k*1.8),'-bufsize',k*3,'-pass',i,'-passlogfile',t,'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',*(['-an','-f','null','/dev/null'] if i==1 else ['-c:a','aac','-b:a','256k',BUILD+'/two.mp4']))
     clean(BUILD+'/two.mp4',out)
 def cover(f):

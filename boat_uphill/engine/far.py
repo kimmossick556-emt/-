@@ -70,7 +70,7 @@ class far(clouds):
         for w,h,i in s.wing: move(w,s.wingat(2*math.pi*(t*1.9+i*.23),h))
         for i,b in enumerate(s.goose): b.rotation_euler=(math.radians(9),0,0)
         u=(t-33.)/4.; e=clouds_cam(s.cam,u); s.c.look(e,s.cam['to'],s.cam['fov'])
-    def breath(s,t): return {**super().breath(t),**dict(shift=(SPEED*t+float(os.environ.get('OFFX',0)),float(os.environ.get('OFFY',0))),vee=.95,veet=.46,veel=46.,veew=1.25,wake=.7,wlen=40.,boat=(.05,0,.1,3.6,1.9,.95))}
+    def breath(s,t): return {**super().breath(t),**dict(shift=(SPEED*t+float(os.environ.get('OFFX',0)),float(os.environ.get('OFFY',0))),vee=.55,veet=.46,veel=46.,veew=1.25,wake=.7,wlen=40.,boat=(.05,0,.1,3.6,1.9,.95))}
 def clouds_cam(c,u): e=c['eye']; return (e[0]+5.*u,e[1]+1.*u,e[2]+1.3*u)
 class above(clouds):
     """straight from above: the boat rows up the picture and its waves open like a mountain"""

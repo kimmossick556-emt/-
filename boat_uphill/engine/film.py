@@ -29,6 +29,12 @@ def crumbs(im):
     if k.any():
         e=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); w=cv2.GaussianBlur(cv2.dilate(k,e(15)),(0,0),3.)*(1-cv2.GaussianBlur(cv2.dilate(big,e(4)),(0,0),2.)); r=(l<63).astype(np.float32); q=cv2.GaussianBlur(c*r[...,None],(0,0),22)/np.maximum(cv2.GaussianBlur(r,(0,0),22)[...,None],1e-5); im=im.copy(); im[Y:1050,:X]=np.clip(c+(np.minimum(q,c)-c)*np.clip(w,0,1)[...,None]+.5,0,255).astype(np.uint8)
     return im
+STONE=((384,400,416,431,484,532,580,628,672,688),(1669,1607,1544,1483,1264,1046,812,562,313,219))      # film frame, left edge of the letters on the summit stone in the full size picture
+def paint(im,f,o=(0.,0.),k=1.):
+    """the two letters on the summit stone in fresh red: they must be read on a small screen, the last sentence plays on them. o, k: place and size of the clip inside the picture im"""
+    x=float(np.interp(f,*STONE)); x0,x1,y0,y1=[int(round(q)) for q in (o[0]+k*(x-18),o[0]+k*(x+118),o[1]+k*472,o[1]+k*696)]; x0,x1=max(0,x0),min(im.shape[1],x1); s=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1))
+    if x1-x0<8: return im
+    c=im[y0:y1,x0:x1].astype(np.float32); b=cv2.GaussianBlur(c,(0,0),max(.45,.8*k)); m=s(13,38,b[...,2]-b[...,1])*(1-s(14,26,np.abs(b[...,1]-b[...,0]))); r=max(1,int(round(3*k))); e=np.clip(cv2.GaussianBlur(cv2.dilate(m,np.ones((2*r+1,)*2,np.uint8)),(0,0),1.6*k)-m,0,1)[...,None]; m=m[...,None]; im=im.copy(); im[y0:y1,x0:x1]=np.clip(c*(1-.30*e)*(1-m)+c*np.array([.60,.74,1.66],np.float32)*m,0,255).astype(np.uint8); return im
 @functools.lru_cache(maxsize=6)
 def clip(n,f):
     """picture of a clip shot at film frame f, 8 bit BGR full size"""
@@ -37,7 +43,7 @@ def clip(n,f):
         p=f'{BUILD}/lin/{a}/{b:05d}.exr'
         if os.path.exists(p):
             if STRICT and a in smear.SHUTTER and not os.path.exists(smear.path(a,b)): raise SystemExit(f'missing distances {a} {b}')
-            im=D.tone(smear.smear(_exr(p),a,b),**grade(n)); return crumbs(im) if n=='C6' else im
+            im=D.tone(smear.smear(_exr(p),a,b),**grade(n)); return crumbs(im) if n=='C6' else paint(im,b) if n=='C4' else im
     if STRICT: raise SystemExit(f'missing picture {n} {f}')
     h=_have(f'{BUILD}/lin/{s}','.exr'); k=min(h,key=lambda x:(abs(x-q),x)) if h else -99
     if abs(k-q)<=8: return clip(n,k+round(off*FPS))      # not photographed yet: the nearest picture there is
@@ -53,7 +59,7 @@ def behind(x,gain=1.8,wall=.90):
 @functools.lru_cache(maxsize=4)
 def room(n,f):
     d,e=f'{BUILD}/lin/{n}',f'{BUILD}/room/{n}'; p=f'{d}/{f:05d}.exr'
-    if os.path.exists(p): return D.tone(behind(_exr(p)) if n=='R4' else _exr(p),**roomgrade(n))
+    if os.path.exists(p): return paint(D.tone(behind(_exr(p)),**roomgrade(n)),f,(490.,247.),.4900) if n=='R4' else D.tone(_exr(p),**roomgrade(n))
     if STRICT: raise SystemExit(f'missing picture {n} {f}')
     for q,k in ((d,'.exr'),(e,'.jpg')):      # not photographed yet: the nearest picture there is
         h=_have(q,k)
@@ -66,7 +72,7 @@ def _far(cx,cy):
     y,x=np.mgrid[0:H,0:W].astype(np.float32); dx,dy=x-cx,(y-cy)*1.55; r=np.hypot(dx,dy); a=np.arctan2(dy,dx); n=np.zeros_like(r)
     for k,(m,g) in enumerate(((3,.5),(5,.32),(9,.2),(17,.12),(31,.07))): n+=g*np.sin(a*m+k*1.7+r*.0016*(k+1))
     return r*(1+.055*n)
-SWAPLEN=.62      # seconds
+SWAPLEN=.62; LASTSWAP=.46      # seconds
 def swap(a,b,u,c=DIP):
     """u 0..1: from picture a to picture b. Same boat in both: only the light on it changes"""
     if u<=0: return a
@@ -119,13 +125,18 @@ def spans():
             if a<c<a+.12: a=c
         R.append((who,a,e,s,parts,bool(parts) and ''.join(q for q,_ in parts).replace(' ','')==s.replace(' ','') and i!=3))
     return R
+RED=(238,70,52)
+def word(im,x,y,s,f,a,sh,v):
+    """a piece of a subtitle; in the last sentence the word for summit has the red of the summit stone"""
+    if not (v and s.startswith('정상')): text(im,(x,y),s,f,a=a,shadow=sh); return
+    text(im,(x,y),s[:2],f,RED,a); text(im,(int(round(x+font(*f).getlength(s[:2]))),y),s[2:],f,a=a)
 def subtitle(im,t):
     for who,a,e,s,parts,grow in spans():
         if not a-1e-6<=t<e-1e-6: continue
         cut=any(abs(a-c)<1e-6 for c in CUTS); off=any(abs(e-c)<1e-6 for c in CUTS); v=who=='voice'; f=('Pretendard-Bold',62) if not v else ('Pretendard-ExtraBold',88); y=1000 if not v else 908; k=min(1. if cut else (t-a+.05)/.09,1. if off else (e-t)/.10); sh=.62 if not v else .85
         if parts and grow:      # the line keeps its place, the words come when they are said: no joke is read before it is spoken
             F=font(*f); L=F.getlength(s); x=W/2-L/2; q=''
-            for w,z in parts: u=1. if z==parts[0][1] else (t-z+.05)/.09; u>0 and text(im,(int(round(x+F.getlength(q+w[:len(w)-len(w.lstrip())]))),y),w.strip(),f,a=max(0,min(k,u,1)),shadow=sh); q+=w
+            for w,z in parts: u=1. if z==parts[0][1] else (t-z+.05)/.09; u>0 and word(im,int(round(x+F.getlength(q+w[:len(w)-len(w.lstrip())]))),y,w.strip(),f,max(0,min(k,u,1)),sh,v); q+=w
         else: text(im,(W//2,y),[q for q,z in parts if z-.04<=t or z==parts[0][1]][-1] if parts else s,f,a=max(0,k),anchor='ms',shadow=sh)
     a,b,s=TL.PROOF
     if a<=t<b: text(im,(W//2,1002),s,('Pretendard-SemiBold',56),a=min(1,(t-a+.03)/.16),anchor='ms',shadow=.8)
@@ -134,8 +145,14 @@ def caption(im,t):
     """the name of the function, always at the same place; it stands still while the picture changes behind it"""
     for a,b,en,ko in TL.CAPTIONS:
         if not a<=t<b: continue
-        k=min(1,(t-a+.02)/.18,(b-t)/.18); x,y=104+int((1-ease((t-a+.02)/.35))*-26),112; g=en.isascii(); square(im,x,y-31,17,k); text(im,(x+36,y),en,(GSF if g and os.path.exists(GSF) else 'Pretendard-Bold',58 if g else 54),(255,255,255),k,shadow=.62); ko and text(im,(x+38,y+63),ko,('Pretendard-SemiBold',46),(255,255,255),k,shadow=.62)
+        k=min(1,(t-a+.02)/.18,(b-t)/.18); x,y=104+int((1-ease((t-a+.02)/.35))*-26)*(t<50),112; g=en.isascii(); one=en=='World Camera'; ko and corner(im,k*.44,1.18 if one else 1.); square(im,x,y-31,17,k); text(im,(x+36,y),en,(GSF if g and os.path.exists(GSF) else 'Pretendard-Bold',58 if g else 54),(255,255,255),k,shadow=.62); ko and text(im,(x+37,y+69),ko,('Pretendard-Bold',51),(255,255,255),k,shadow=.62)
+        if one: p,e=single(); paste(im,e,x+37-5,y+100-5,19,k); paste(im,p,x+37,y+100,14,k)      # the one image that the other views come from
     return im
+@functools.lru_cache(maxsize=2)
+def _corner(z): y,x=np.mgrid[0:H,0:W].astype(np.float32); u=np.clip((np.hypot(x/(930.*z),y/(350.*z))-.30)/.70,0,1); return (1-u*u*(3-2*u))[...,None]
+def corner(im,k,z=1.): h,w=int(350*z)+2,int(930*z)+2; im[:h,:w]=(im[:h,:w]*(1-k*_corner(z)[:h,:w])).astype(np.uint8)      # a soft shade behind the name of the function: white letters on a bright sky
+@functools.lru_cache(maxsize=1)
+def single(): p=clip('C5',743); w,h=304,171; q=cv2.resize(p[70:70+930,120:120+1653],(w,h),interpolation=cv2.INTER_AREA); return q,np.full((h+10,w+10,3),VIOLET[::-1],np.uint8)
 # ================= node canvas =================
 BG=(11,11,14); V_=(96,318,470,264); P_=(664,210,500,566); R_=(1262,372,560,315)      # x y w h of: the clip, the white card, the result
 def rounded(w,h,r,k=3):
@@ -177,7 +194,7 @@ def canvas(t):
     w,h=int(round(rw*k)),int(round(rh*k)); paste(o,cv2.resize(new,(w,h),interpolation=cv2.INTER_AREA),W/2+(rx-cx)*k,H/2+(ry-cy)*k,int(18*k*(1-z)**.5) if z<.995 else 0); return o
 # ================= the last canvas: one boat, five worlds, the way up =================
 FIVE=(('C1',0),('C2',192),('C3',288),('ridge',480),('C5',672)); FW,FH=340,191; FX=lambda i:W/2+(i-2)*(FW+27.); FY=lambda i:430.-(i-2)*120.      # the picture of every world that belongs to 52.0 s (the blade dips in all of them at once); size and middle of the windows
-BACK=(52.70,53.78); CLIMB_=(53.333,54.0)      # the camera draws back from the clouds; the light climbs from boat to boat and is at the top when the word for summit is said
+BACK=(52.46,53.30); CLIMB_=(53.333,54.0); DARK=.36      # the camera draws back from the clouds; the five windows wait in the dark; the light climbs from boat to boat and is at the top when the word for summit is said
 def world(i,f):
     n,k=FIVE[i]; q=f-1248+k
     if n=='C3' and f>=1285:      # the forest begins its two seconds again (same stroke), so that the near trunk does not stand before the boatman
@@ -185,7 +202,7 @@ def world(i,f):
     if n!='ridge': return clip(n,q)
     d=f'{BUILD}/clip/ridge'; h=_have(d,'.jpg'); j=q if q in h else min(h,key=lambda x:abs(x-q))
     if STRICT and j!=q: raise SystemExit(f'missing picture ridge {q}')
-    return cv2.imread(f'{d}/{j:05d}.jpg')
+    return paint(cv2.imread(f'{d}/{j:05d}.jpg'),j,k=.5)
 def five(t):
     f=int(round(t*FPS)); z=ease((t-BACK[0])/(BACK[1]-BACK[0])); k1=W/FW; k=math.exp(lerp(math.log(k1),0.,z)); u=(1/k-1/k1)/(1-1/k1); k*=1+.014*sm(BACK[1]-.3,56.2,t); cx,cy=lerp(FX(4),W/2,u),lerp(FY(4),H/2,u); S=lambda x,y:(W/2+k*(x-cx),H/2+k*(y-cy)); im=np.full((H,W,3),BG[::-1],np.uint8)
     g=48.*k
@@ -193,17 +210,25 @@ def five(t):
         xs,ys=[np.arange(int(np.floor((0-o)/g)),int(np.ceil((m-o)/g))+1)*g+o for o,m in ((S(24,0)[0]%g,W),(S(0,24)[1]%g,H))]
         for y in ys:
             for x in xs: cv2.circle(im,(int(x*16),int(y*16)),int(1.0*16*min(k,2)),(38,34,34),-1,cv2.LINE_AA,4)
-    lit=lambda i:sm(0,.10,t-lerp(*CLIMB_,i/4)+.05); ks=lambda i:(FX(i)+FW/2,FY(i))
+    lit=lambda i:sm(0,.12,t-lerp(*CLIMB_,i/4)+.05); ks=lambda i:(FX(i)+FW/2,FY(i)); flash=lambda i:lit(i)*(1-sm(.02,.42,t-lerp(*CLIMB_,i/4)))
     for i in range(4):      # from window to window, always upward
         a,b=S(*ks(i)),S(FX(i+1)-FW/2,FY(i+1)); c=curve(a,b); cv2.polylines(im,[np.int32(np.round(c*16))],False,(92,88,88),max(2,int(round(3*k))),cv2.LINE_AA,4); e=np.clip((t-lerp(*CLIMB_,i/4))/((CLIMB_[1]-CLIMB_[0])/4),0,1); n=int(e*59)
-        if n>0: cv2.polylines(im,[np.int32(np.round(c[:n+1]*16))],False,VIOLET[::-1],max(3,int(round(5*k))),cv2.LINE_AA,4)
+        if n>0: cv2.polylines(im,[np.int32(np.round(c[:n+1]*16))],False,VIOLET[::-1],max(4,int(round(8*k))),cv2.LINE_AA,4)
         for p in (a,b): cv2.circle(im,(int(p[0]*16),int(p[1]*16)),int(6*k*16),(225,225,225),-1,cv2.LINE_AA,4)
     for i in range(5):
         x0,y0=S(FX(i)-FW/2,FY(i)-FH/2); w,h=FW*k,FH*k
         if x0>W or y0>H or x0+w<0 or y0+h<0: continue
-        p=world(i,f); iw,ih=int(round(w)),int(round(h)); q=cv2.resize(p,(iw,ih),interpolation=cv2.INTER_AREA if iw<p.shape[1] else cv2.INTER_CUBIC); q=outline(q,f,lit(i)*(1-.35*sm(.25,.9,t-lerp(*CLIMB_,i/4))),max(1.5,1.6*k),glow=.28); r=int(14*k*min(1,(k1-k)/1.2)); m=(rounded(iw,ih,r) if r>0 else np.ones((ih,iw),np.float32)); M=np.float32([[w/iw,0,x0],[0,h/ih,y0]])      # laid at its true place, also between two pixels: the slow end of the move does not tremble
+        p=world(i,f); iw,ih=int(round(w)),int(round(h)); q=cv2.resize(p,(iw,ih),interpolation=cv2.INTER_AREA if iw<p.shape[1] else cv2.INTER_CUBIC); z_=(sm(.35,.92,z) if i==4 else 1.)*(1-lit(i)); q=np.clip(q*(1-(1-DARK)*z_+.11*flash(i)),0,255).astype(np.uint8); q=outline(q,f,lit(i)*(1-.35*sm(.35,1.,t-lerp(*CLIMB_,i/4))),max(2.2,2.3*k),glow=.30); r=int(14*k*min(1,(k1-k)/1.2)); m=(rounded(iw,ih,r) if r>0 else np.ones((ih,iw),np.float32)); M=np.float32([[w/iw,0,x0],[0,h/ih,y0]])      # laid at its true place, also between two pixels: the slow end of the move does not tremble
         X0,Y0,X1,Y1=max(0,int(x0)-1),max(0,int(y0)-1),min(W,int(x0+w)+2),min(H,int(y0+h)+2); M[0,2]-=X0; M[1,2]-=Y0; qq=cv2.warpAffine(q,M,(X1-X0,Y1-Y0),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); mm=cv2.warpAffine(m,M,(X1-X0,Y1-Y0),flags=cv2.INTER_LINEAR,borderValue=0)[...,None]; im[Y0:Y1,X0:X1]=np.clip(im[Y0:Y1,X0:X1]*(1-mm)+qq*mm+.5,0,255).astype(np.uint8)
+        if i<4 and k<1.9:      # what was said about it
+            a=lit(i)*(1-.30*sm(54.40,54.75,t)); remark(im,TL.REMARKS[i],x0,y0,k,a)
     return im
+CARD=os.environ.get('CARD','card')
+def remark(im,s,x0,y0,k,a):
+    if a<=0: return
+    F=font('Pretendard-SemiBold',29)
+    if CARD=='text': text(im,(int(round(x0+4)),int(round(y0-15*k))),s,('Pretendard-SemiBold',29),(222,222,228),a); return
+    w,h=int(F.getlength(s))+30,48; c=np.full((h,w,3),(246,240,240),np.uint8); text(c,(15,34),s,('Pretendard-SemiBold',29),(22,22,26)); paste(im,c,x0,y0-h-11*k,12,a)
 # ================= end card =================
 @functools.lru_cache(maxsize=1)
 def logo():
@@ -214,14 +239,14 @@ def end(t):
     u=t-TL.SHOTS[-1][1]; im=np.zeros((H,W,3),np.uint8); m=logo()
     if m is not None: h,w=m.shape; x,y=(W-w)//2,322; X=np.arange(w)[None]; r=np.clip((ease(u/.55)*1.25*w-X)/(w*.25),0,1); q=(m*r)[...,None]; im[y:y+h,x:x+w]=(255*q).astype(np.uint8)
     else: text(im,(W//2,440),'Newtake',('Pretendard-ExtraBold',150),anchor='ms',a=min(1,u/.4))
-    text(im,(W//2,612),'전문가급 영상제작을 위한 올인원 AI 크리에이티브 플랫폼',('Pretendard-SemiBold',42),a=sm(.45,.85,u),anchor='ms'); b=boat(int(round(t*FPS)))
+    text(im,(W//2,612),'전문가급 영상제작을 위한 올인원 AI 크리에이티브 플랫폼',('Pretendard-SemiBold',47),a=sm(.45,.85,u),anchor='ms'); b=boat(int(round(t*FPS)))
     if b is not None:      # the small boat still rows uphill; the line it leaves is the slope
         a=sm(.55,1.1,u); s=.235; q=b[430:1010,150:1560].astype(np.float32); q[...,:3]=255*np.clip(q[...,:3]/255*1.12,0,1)**.62*(q[...,3:]/255); q=np.clip(cv2.resize(q,None,fx=s,fy=s,interpolation=cv2.INTER_AREA),0,255); h,w=q.shape[:2]
         way=lambda v:max(0.,v)*46+(1-math.cos(2*math.pi*(max(0.,v)+.45)/STROKE))*5.; th=math.radians(CLIMB); X=W/2-118+way(u-.55); Y=808-(X-W/2)*math.tan(th); co,si=math.cos(th-.078),math.sin(th-.078); kx,ky=190.,109.5      # kx,ky: the place under the hull in the little picture
         x0=W/2-470; x1=X+118; y=lambda x:808-(x-W/2)*math.tan(th)
         m=np.zeros((H,W),np.uint8); cv2.line(m,(int(x0*16),int(y(x0)*16)),(int(x1*16),int(y(x1)*16)),255,3,cv2.LINE_AA,4); fade=np.clip((np.arange(W)-x0)/260.,0,1)[None]*np.clip((x1-np.arange(W))/60.,0,1)[None]; g=(m/255.*fade*a)[...,None]; im=(im*(1-g)+np.array(VIOLET[::-1],np.float32)*g).astype(np.uint8)
         M=np.float32([[co,si,X-co*kx-si*ky],[-si,co,Y+si*kx-co*ky]]); r=cv2.warpAffine(q,M,(W,H),flags=cv2.INTER_LINEAR,borderValue=(0,0,0,0))*a; im=np.clip(im*(1-r[...,3:]/255.)+r[...,:3],0,255).astype(np.uint8)
-    text(im,(W//2,985),'이 영상은 생성형 AI 기반으로 만들어졌습니다',('Pretendard-Medium',36),(214,214,218),sm(.15,.4,u),anchor='ms'); return im
+    text(im,(W//2,985),'이 영상은 생성형 AI 기반으로 만들어졌습니다',('Pretendard-Medium',42),(232,232,236),sm(.15,.4,u),anchor='ms'); return im
 # ================= one picture of the film =================
 def grain(im,f,k=2.1):
     g=np.random.default_rng(f).normal(0,k,(H//2,W//2)).astype(np.float32); g=cv2.resize(g,(W,H),interpolation=cv2.INTER_LINEAR)*1.35; l=im.mean(-1)/255.; return np.clip(im.astype(np.float32)+(g*(.35+1.3*np.clip(l*(1.25-l),0,1)))[...,None]+.0,0,255).astype(np.uint8)
@@ -231,13 +256,14 @@ def picture(f):
     elif n=='C9' and t>BACK[0]: im=five(t)
     elif kind=='clip':
         im=clip(n,f); old={'C3':'C2','C4':'C3','C5':'C4','C8':'C5','C9':'C8'}.get(n)
-        if old and u<SWAPLEN: g=f if n in('C3','C4','C5') else f; im=swap(clip_at(old,f),im,u/SWAPLEN); im=outline(im,f,(1-sm(.22,.62,u))*min(1,(u+.05)/.05),3.4)
+        L=LASTSWAP if n=='C9' else SWAPLEN
+        if old and u<L: im=swap(clip_at(old,f),im,u/L); im=outline(im,f,(1-sm(.36*L,L,u))*min(1,(u+.05)/.05),3.4)
     elif kind=='room': im=room(n,f)
     else: im=end(t)
     im=im.copy()
     if kind!='end': im=grain(im,f)
-    if n=='C9': im=ground(im,.42*sm(52.40,52.62,t)*(1-sm(53.0,53.3,t)))
-    if n=='N1': text(im,(W-60,H-44),'연출한 영상이며, 생성 시간은 줄였습니다.',('Pretendard-Medium',27),(255,255,255),.62*(1-sm(7.86,8.0,t)),anchor='rs')
+    if n=='C9': im=ground(im,.42*sm(52.34,52.50,t)*(1-sm(52.72,52.98,t)))
+    if n=='N1': text(im,(W-104,110),'연출된 화면으로, 실제와 다를 수 있습니다.',('Pretendard-Medium',32),(255,255,255),.70*(1-sm(7.86,8.0,t)),anchor='rs')
     im=caption(im,t); return subtitle(im,t)
 def ground(im,k):
     """a soft shade from below, so that the last sentence reads on the bright clouds"""
