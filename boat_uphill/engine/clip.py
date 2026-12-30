@@ -1,5 +1,5 @@
 """clip.py - the boat film as it runs on the screen of the screening room.
-    picture(world,t) -> 8 bit RGB picture 960x540 at film time t       light(world,t) -> linear light of it: 2 rows x 3 columns x rgb (what lights the faces)
+    picture(world,t) -> RGB picture 960x540 (0..255, float) at film time t       light(world,t) -> linear light of it: 2 rows x 3 columns x rgb (what lights the faces)
     pictures: build/clip/<world>/<film frame %05d>.jpg (made by shoot.py). Not there yet: the nearest one that is (if possible with the same place of the oar), else a stand-in."""
 import os,time,functools,numpy as np,cv2
 HERE=os.path.dirname(os.path.abspath(__file__)); CLIP=os.path.dirname(HERE)+'/build/clip'; FPS=24; W,H=960,540
@@ -23,11 +23,19 @@ def painted():
     for i,(b,h,k) in enumerate(((.42,.22,.72),(.50,.20,.56),(.62,.16,.38))): r=b-h*land.ridged(x[0]*2.2+i*5,x[0]*0+i,5,i+3); m=(1/(1+np.exp((r[None]-y)*220)))[...,None]; f=np.clip((y-r[None])/.25,0,1)[...,None]; im=im*(1-m)+m*(np.array([.86,.94,1.02])*k*(1-f)+im*f)
     g=np.clip((y-(.70+.02*land.fbm(x*9,x*0,4,2)))*30,0,1)[...,None]; im=im*(1-g)+g*(np.array([.25,.28,.31])*(1+.5*land.fbm(x*30,y*60,4,5))[...,None]); im=(np.clip(im,0,1)*255).astype(np.uint8).copy(); P=lambda q:np.array([[int(a*W),int(b*H)] for a,b in q],np.int32)
     cv2.fillPoly(im,[P([(.24,.71),(.30,.835),(.62,.80),(.77,.65),(.60,.735),(.40,.745)])],(66,50,40),16); cv2.line(im,(int(.10*W),int(.85*H)),(int(.40*W),int(.62*H)),(120,96,66),4,16); cv2.fillPoly(im,[P([(.345,.72),(.35,.56),(.385,.53),(.405,.60),(.395,.72)])],(196,190,176),16); cv2.fillPoly(im,[P([(.355,.52),(.385,.485),(.42,.555)])],(190,158,96),16); return im
+def smooth_sky(im):
+    """8 bit picture -> float, without the steps in soft skies (where nothing but a slow slope is, the slope is drawn again; everything else stays)"""
+    x=im.astype(np.float32); k=np.ones((11,11),np.uint8); r=(cv2.dilate(im,k).astype(np.int16)-cv2.erode(im,k)).max(-1); w=cv2.GaussianBlur((r<=5).astype(np.float32),(0,0),2.5)[...,None]; w=np.clip(w*1.6-.6,0,1); q=x
+    for _ in range(2): q=cv2.bilateralFilter(q,0,2.6,6.)
+    h,W_=im.shape[:2]; g=cv2.resize(q,(W_//4,h//4),interpolation=cv2.INTER_AREA)
+    for _ in range(3): g=cv2.bilateralFilter(g,0,2.4,8.)
+    g=cv2.resize(g,(W_,h),interpolation=cv2.INTER_CUBIC); near=np.clip(1.6-np.abs(g-q).max(-1,keepdims=True)/2.2,0,1); q=q*(1-near)+g*near      # wide steps: the same again in a quarter of the size
+    return x*(1-w)+q*w
 @functools.lru_cache(24)
 def _load(world,n):
     if n is not None:
         im=cv2.imread(f'{CLIP}/{world}/{n:05d}.jpg')
-        if im is not None: return cv2.resize(im,(W,H),interpolation=cv2.INTER_AREA)[...,::-1].copy() if im.shape[:2]!=(H,W) else im[...,::-1].copy()
+        if im is not None: return smooth_sky(cv2.resize(im,(W,H),interpolation=cv2.INTER_AREA) if im.shape[:2]!=(H,W) else im)[...,::-1].copy()
     for f in STAND.get(world,[]):
         im=cv2.imread(TEST+f)
         if im is not None: return cv2.resize(im[:im.shape[1]*9//16],(W,H),interpolation=cv2.INTER_AREA)[...,::-1].copy()

@@ -40,6 +40,7 @@ def tone(x,**g):
     if g['sat']!=1: l=(y@np.array([.2126,.7152,.0722],np.float32))[...,None]; y=np.clip(l+(y-l)*g['sat'],0,1)
     if g['gamma']!=1: y=y**(1/g['gamma'])
     if g['lift']: y=g['lift']+(1-g['lift'])*y
+    if h<9: return (y[...,::-1]*255+.5).astype(np.uint8)      # tables of colours, no picture
     global _dots      # fine dots of one step in brightness, so that soft skies do not fall into stripes when they become 8 bit
     if _dots is None or _dots.shape[0]<h or _dots.shape[1]<w: r=np.random.default_rng(7); _dots=(r.random((max(h,1080),max(w,1920),3),np.float32)-r.random((max(h,1080),max(w,1920),3),np.float32))*.9
     return np.clip(y[...,::-1]*255+.5+_dots[:h,:w],0,255).astype(np.uint8)
