@@ -30,10 +30,12 @@ def clip(n,f):
     d=f'{BUILD}/clip/{WORLD[n]}'; have=sorted(int(x[:-4]) for x in os.listdir(d) if x.endswith('.jpg') and x[0].isdigit()) if os.path.isdir(d) else []
     if have: k=min(have,key=lambda x:(abs(x-q),x)) ; return cv2.resize(cv2.imread(f'{d}/{k:05d}.jpg'),(W,H),interpolation=cv2.INTER_CUBIC)
     im=np.full((H,W,3),70,np.uint8); cv2.putText(im,f'{n} {WORLD[n]} {f}',(700,540),0,2,(200,200,200),3); return im
+@functools.lru_cache(maxsize=9)
+def roomgrade(n): p=f'{BUILD}/lin/{n}/grade.json'; return {**(json.load(open(p)) if os.path.exists(p) else {}),**(GR.get(n) or {})}
 @functools.lru_cache(maxsize=4)
 def room(n,f):
     p=f'{BUILD}/lin/{n}/{f:05d}.exr'; j=f'{BUILD}/room/{n}/{f:05d}.jpg'
-    if os.path.exists(p): import importlib; m=importlib.import_module('room_grade') if os.path.exists(HERE+'/room_grade.py') else None; return D.tone(_exr(p),**(getattr(m,n) if m else {}))
+    if os.path.exists(p): return D.tone(_exr(p),**roomgrade(n))
     if os.path.exists(j): return cv2.resize(cv2.imread(j),(W,H),interpolation=cv2.INTER_CUBIC)
     im=np.full((H,W,3),30,np.uint8); cv2.putText(im,f'{n} {f}',(800,540),0,2,(120,120,120),3); return im
 # ================= the swap: a new world runs outward from the dip of the oar, the boat stays =================

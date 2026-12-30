@@ -86,7 +86,7 @@ extern "C" void air(const Air*Ap,const Sh*S,const float*depth,int W,int H,int y0
       float t=tmin; const float k0=.0085f; float near_=std::max(tmin,.6f); float dt0=(tmax-tmin)/n; 
       if(A.kind>.5f){ // clouds: long steps through empty air, short ones at the surface
         const float slope=std::max(.02f,-d.z)+.10f; float fine0=std::min(.16f,A.soft*.42f); t=std::max(tmin,.4f); bool first=true;
-        for(int q=0;q<900&&t<tmax;q++){ float dt=std::max(fine0,t*.0016f); float tt=t+(first?0.f:dt*jit); float gap=0; v3 p=e+d*tt; float s=cloud(A,p,false,dt*.7f,&gap);
+        for(int q=0;q<1700&&t<tmax;q++){ float dt=std::max(fine0,t*.0016f)*(q>420?1.f+(q-420)*.02f:1.f); float tt=t+(first?0.f:dt*jit); float gap=0; v3 p=e+d*tt; float s=cloud(A,p,false,dt*.7f,&gap);
           if(s<=1e-4f){ float st=gap>0?(gap>A.mid*.5f?gap/slope:gap*.8f):0; t+=std::max(dt,std::min(st,250.f)); first=st>dt*2; continue; } first=false;
           float od=0,ls=.13f+tt*.0022f,l=0; for(int m=0;m<ln;m++){ l+=ls*(m==0?jit:.5f); od+=cloud(A,p+su*l,m>1,dt*.7f)*ls; l+=ls*(m==0?1-jit:.5f); ls*=1.72f; if(od>9) break; }
           float vis=S&&S->d?lit(S,p):1.f; float se=0,at=1,co=1; for(int o=0;o<3;o++){ se+=co*expf(-od*at)*(o==0?mixf(ph2,ph1,1-A.back):o==1?mixf(ph1,ph3,.6f):ph3); at*=.38f; co*=A.mult; }
@@ -101,9 +101,9 @@ extern "C" void air(const Air*Ap,const Sh*S,const float*depth,int W,int H,int y0
         t+=dt; } }
     L[i*3]=r; L[i*3+1]=g; L[i*3+2]=bl; Tr[i]=T; if(Z) Z[i]=zw>0?zs/zw/len:1e9f; }
 }
-// takes the grain of the jitter out of the air: 5x5, never across an edge of the picture's depth
+// takes the grain of the jitter out of the air: 5x5, never across an edge of the picture's depth (what lies hidden in the cloud does not count)
 extern "C" void calm_air(float*L,float*T,const float*z,int W,int H,float s2){
   std::vector<float> A(size_t(W)*H*4); for(size_t i=0;i<size_t(W)*H;i++){ A[i*4]=L[i*3];A[i*4+1]=L[i*3+1];A[i*4+2]=L[i*3+2];A[i*4+3]=T[i]; }
   #pragma omp parallel for schedule(static)
-  for(int y=0;y<H;y++) for(int x=0;x<W;x++){ size_t i=size_t(y)*W+x; float v[4]={0,0,0,0},w=0,z0=z?std::min(z[i],2e4f):1.f; for(int b=-2;b<=2;b++)for(int a=-2;a<=2;a++){ int X=x+a,Y=y+b; if(X<0||Y<0||X>=W||Y>=H) continue; size_t j=size_t(Y)*W+X; float q=expf(-(a*a+b*b)*s2); if(z){ float e=(std::min(z[j],2e4f)-z0)/z0; q*=expf(-e*e*400.f); } w+=q; for(int c=0;c<4;c++) v[c]+=q*A[j*4+c]; } L[i*3]=v[0]/w;L[i*3+1]=v[1]/w;L[i*3+2]=v[2]/w;T[i]=v[3]/w; }
+  for(int y=0;y<H;y++) for(int x=0;x<W;x++){ size_t i=size_t(y)*W+x; float v[4]={0,0,0,0},w=0,z0=z?std::min(z[i],2e4f):1.f; for(int b=-2;b<=2;b++)for(int a=-2;a<=2;a++){ int X=x+a,Y=y+b; if(X<0||Y<0||X>=W||Y>=H) continue; size_t j=size_t(Y)*W+X; float q=expf(-(a*a+b*b)*s2); if(z&&(A[i*4+3]>.012f||A[j*4+3]>.012f)){ float e=(std::min(z[j],2e4f)-z0)/z0; q*=expf(-e*e*400.f); } w+=q; for(int c=0;c<4;c++) v[c]+=q*A[j*4+c]; } L[i*3]=v[0]/w;L[i*3+1]=v[1]/w;L[i*3+2]=v[2]/w;T[i]=v[3]/w; }
 }

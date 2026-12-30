@@ -57,21 +57,28 @@ class far(clouds):
         s.birds()
     def birds(s):
         """seven wild geese in a V, far behind the boat"""
-        m=flat('#15181d',.9); s.flock=joint(name='flock'); s.wing=[]
+        m=flat('#15181d',.9); s.flock=joint(name='flock'); s.wing=[]; s.goose=[]; k_=1.75
         for i in range(7):
-            k=(i+1)//2; g=1 if i%2 else -1; b=joint(s.flock,(-k*2.6+.4*math.sin(i*7),g*k*1.9+.3*math.sin(i*5),.35*math.sin(i*3)),name='goose'); mesh('body',*tube(None,[(-.62,0,0),(-.35,0,.03),(.1,0,.02),(.42,0,.06),(.92,0,.10)],[.02,.10,.13,.06,.025],seg=8),m,b)
-            for h in (1,-1): w=joint(b,(.05,h*.08,.05)); mesh('wing',[(-.22,0,0),(.24,0,0),(.20,h*.55,.02),(-.20,h*.55,0),(-.02,h*1.15,0),(-.22,h*1.02,0)],np.array([[0,1,2,3],[3,2,4,5]])if h>0 else np.array([[3,2,1,0],[5,4,2,3]]),m,w,smooth=False); s.wing.append((w,h,i))
+            k=(i+1)//2; g=1 if i%2 else -1; b=joint(s.flock,((-k*3.3+.5*math.sin(i*7))*k_,g*k*2.4*k_,(g*k*.98+.16*math.sin(i*3))*k_),name='goose'); b.scale=(k_,)*3; mesh('body',*tube(None,bez([(-.50,0,.0),(-.28,0,.0),(.02,0,-.01),(.26,0,.02),(.50,0,.05),(.70,0,.06),(.80,0,.05)],30),np.interp(np.linspace(0,1,31),[0,.12,.35,.55,.70,.85,.93,1.],[.015,.075,.125,.10,.038,.032,.045,.008]),seg=8),m,b); s.goose.append(b)
+            for h in (1,-1): s.wing.append((mesh('wing',s.wingat(0.,h),s.wingF(),m,b,smooth=False),h,i))
+    def wingF(s): I=np.arange(14)[:,None]*4+np.arange(3)[None]; return np.stack([I,I+1,I+5,I+4],-1).reshape(-1,4)
+    def wingat(s,p,g):
+        """a long narrow wing in two pieces: the hand follows the arm a little later. p: place in the beat"""
+        u=np.linspace(0,1,15); a=math.radians(12+38*math.sin(p)); b=math.radians(-14+40*math.sin(p-1.05)); an=a+b*smooth(.38,.55,u); d=np.concatenate([[0],np.diff(u)])*1.18; y=np.cumsum(np.cos(an)*d); z=np.cumsum(np.sin(an)*d); ch=np.interp(u,[0,.15,.45,.8,1],[.30,.27,.24,.15,.03]); x=.17+.07*np.sin(np.pi*np.minimum(u/.85,1))-.20*smooth(.45,1,u); c=np.linspace(0,1,4); X=x[:,None]-ch[:,None]*c[None]; return np.stack([X,g*(y[:,None]+.05)+0*X,z[:,None]+.05+.018*np.sin(c*np.pi)[None]],-1).reshape(-1,3)
     def act(s,t):
-        x,y=s.place(.36,300); s.flock.location=(x+5.2*(t-33.),y-1.0*(t-33.),29.5+.35*(t-33.)); s.flock.rotation_euler=(0,0,math.radians(-11))
-        for w,h,i in s.wing: turn(w,x=h*(8+30*math.sin(2*math.pi*(t*1.55+i*.21))))
+        x,y=s.place(.36,300); s.flock.location=(x+5.2*(t-33.),y-1.6*(t-33.),29.0+.35*(t-33.)); s.flock.rotation_euler=(0,0,math.radians(-17))
+        for w,h,i in s.wing: move(w,s.wingat(2*math.pi*(t*1.9+i*.23),h))
+        for i,b in enumerate(s.goose): b.rotation_euler=(math.radians(9),0,0)
         u=(t-33.)/4.; e=clouds_cam(s.cam,u); s.c.look(e,s.cam['to'],s.cam['fov'])
-    def breath(s,t): return {**super().breath(t),**dict(vee=.95,veet=.46,veel=46.,veew=1.25,wake=.7,wlen=40.,boat=(.05,0,.1,3.6,1.9,.95))}
+    def breath(s,t): return {**super().breath(t),**dict(shift=(SPEED*t+float(os.environ.get('OFFX',0)),float(os.environ.get('OFFY',0))),vee=.95,veet=.46,veel=46.,veew=1.25,wake=.7,wlen=40.,boat=(.05,0,.1,3.6,1.9,.95))}
 def clouds_cam(c,u): e=c['eye']; return (e[0]+5.*u,e[1]+1.*u,e[2]+1.3*u)
 class above(clouds):
     """straight from above: the boat rows up the picture and its waves open like a mountain"""
     H_=46.; cam=dict(eye=(-3.6,0.,46.),to=(-3.6,0.,0.),fov=39.); shadow=16.; sun=(80,12); hazed=9000.; half=8; grade=dict(exposure=-.12,bloom=.18,sat=1.30)
     air={**clouds.air,**dict(z0=.30,big=2.,bigs=120.,mid=1.0,mids=9.,fine=1.0,fines=2.0,calm=0.,calm2=0.,steps=260,lsteps=9)}
-    def build(s): ...
+    def build(s):
+        from boat import hull      # a dark board under the bottom of the boat: no light comes up between the planks
+        u=np.linspace(.004,.996,60); x,wb,wt,zb,zt=hull()(u); V=np.concatenate([np.stack([x,g*(wb+.012),zb-.045],1) for g in (1,-1)]); i=np.arange(59); mesh('under',V,np.stack([i,i+1,i+61,i+60],1),flat('#0b0a09',1.,0.),s.B.b); [mesh('cap',[(x[k],-wt[k]*.93,zb[k]-.05),(x[k],wt[k]*.93,zb[k]-.05),(x[k]+o,wt[k]*.93,zt[k]-.12),(x[k]+o,-wt[k]*.93,zt[k]-.12)],[(0,1,2,3)],flat('#0b0a09',1.,0.),s.B.b,smooth=False) for k,o in ((0,-.10),(59,.08))]
     def act(s,t): u=(t-37.)/4.; s.c.look((-3.9+.6*u,0,s.H_-5.*u),(-3.9+.6*u,0,0),39.,roll=-90.)
     def breath(s,t): return {**super().breath(t),**dict(vee=1.5,veet=.78,veel=30.,veew=.70,wake=.8,wlen=22.,wwid=.55,boat=(.05,0,.1,2.8,.75,.40))}
 def font(): return bpy.data.fonts.load(KFONT)
