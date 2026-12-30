@@ -190,10 +190,21 @@ def board(t):
     if t<7.9 and (t<7.4 or int(t*3.2)%2==0): i=min(1,len(R)-1); cx=int(49+font(*pf).getlength(R[i])); cv2.rectangle(c,(cx,y0+22+i*62),(cx+3,y0+70+i*62),VIOLET[::-1],-1)
     dn=max(0,1-abs(t-8.02)/.10) if t>7.9 else 0; bw,bh=iw,72; z=1-.05*dn; b_=np.full((int(bh*z),int(bw*z),3),(28,24,24) if not dn else tuple(int(lerp(28,q,dn)) for q in VIOLET[::-1]),np.uint8); text(b_,(b_.shape[1]//2,b_.shape[0]//2+14),'생성',('Pretendard-SemiBold',38),(255,255,255),anchor='ms'); paste(c,b_,26+(bw-b_.shape[1])//2,ph-26-bh+(bh-b_.shape[0])//2,14); paste(im,c,px,py,24)
     new=swap(clip('C1',f%96),clip('C2',f),(t-8.)/SWAPLEN) if go else (sea*.35+np.array(BG[::-1])*.65).astype(np.uint8); q=cv2.resize(new,(rw,rh),interpolation=cv2.INTER_AREA); paste(im,q,rx,ry,18); text(im,(rx+2,ry-20),'결과',('Pretendard-SemiBold',36),(210,210,214)); return im,new
+def cam_in(t):
+    k0=1.035; k1=W/R_[2]; k=math.exp(lerp(math.log(k0),math.log(k1),ease((t-8.02)/.80))); u=(k-k0)/(k1-k0)*k1/k; return k,lerp(985,R_[0]+R_[2]/2,u),lerp(540,R_[1]+R_[3]/2,u)
+def cam_out(t):
+    k1=W/FW; k=math.exp(lerp(math.log(k1),0.,ease((t-BACK[0])/(BACK[1]-BACK[0])))); u=(1/k-1/k1)/(1-1/k1); k*=1+.014*sm(BACK[1]-.3,56.2,t); return k,lerp(FX(4),W/2,u),lerp(FY(4),H/2,u)
+def swept(draw,cam,t,wide,n=25):
+    """the quick zooms with an open shutter (half a picture long), as a real camera has it. wide: which end of the shutter sees more (-1 its start, 1 its end)"""
+    h=.25/FPS; tb=t+wide*h; kb,xb,yb=cam(tb); k,x,y=cam(t-wide*h); far=max(abs((k/kb-1)*W/2)+abs(k*(xb-x)),abs((k/kb-1)*H/2)+abs(k*(yb-y)))
+    if far<1.2: return draw(t)
+    b=draw(tb).astype(np.float32); a=np.zeros_like(b)
+    for q in np.linspace(-h,h,n): k,x,y=cam(t+q); z=k/kb; a+=cv2.warpAffine(b,np.float32([[z,0,W/2*(1-z)+k*(xb-x)],[0,z,H/2*(1-z)+k*(yb-y)]]),(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+    return np.clip(a/n+.5,0,255).astype(np.uint8)
 def canvas(t):
     im,new=board(t); z=ease((t-8.02)/.80); d=(t-6)/2; rx,ry,rw,rh=R_
     if t<8.02: k=1.0+.035*sm(0,1,d); cx,cy=lerp(925,985,sm(0,1,d)),540; M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); return cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
-    k0=1.035; k1=W/rw; k=math.exp(lerp(math.log(k0),math.log(k1),z)); u=(k-k0)/(k1-k0)*k1/k; cx,cy=lerp(985,rx+rw/2,u),lerp(540,ry+rh/2,u); M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); o=cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=BG[::-1])
+    k,cx,cy=cam_in(t); M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); o=cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=BG[::-1])
     w,h=int(round(rw*k)),int(round(rh*k)); paste(o,cv2.resize(new,(w,h),interpolation=cv2.INTER_AREA),W/2+(rx-cx)*k,H/2+(ry-cy)*k,int(18*k*(1-z)**.5) if z<.995 else 0); return o
 # ================= the last canvas: one boat, five worlds, the way up =================
 FIVE=(('C1',0),('C2',192),('C3',288),('ridge',480),('C5',672)); FW,FH=340,191; FX=lambda i:W/2+(i-2)*(FW+27.); FY=lambda i:430.-(i-2)*120.      # the picture of every world that belongs to 52.0 s (the blade dips in all of them at once); size and middle of the windows
@@ -207,7 +218,7 @@ def world(i,f):
     if STRICT and j!=q: raise SystemExit(f'missing picture ridge {q}')
     return paint(cv2.imread(f'{d}/{j:05d}.jpg'),j,k=.5)
 def five(t):
-    f=int(round(t*FPS)); z=ease((t-BACK[0])/(BACK[1]-BACK[0])); k1=W/FW; k=math.exp(lerp(math.log(k1),0.,z)); u=(1/k-1/k1)/(1-1/k1); k*=1+.014*sm(BACK[1]-.3,56.2,t); cx,cy=lerp(FX(4),W/2,u),lerp(FY(4),H/2,u); S=lambda x,y:(W/2+k*(x-cx),H/2+k*(y-cy)); im=np.full((H,W,3),BG[::-1],np.uint8)
+    f=int(round(t*FPS)); z=ease((t-BACK[0])/(BACK[1]-BACK[0])); k1=W/FW; k,cx,cy=cam_out(t); S=lambda x,y:(W/2+k*(x-cx),H/2+k*(y-cy)); im=np.full((H,W,3),BG[::-1],np.uint8)
     g=48.*k
     if g<200:
         xs,ys=[np.arange(int(np.floor((0-o)/g)),int(np.ceil((m-o)/g))+1)*g+o for o,m in ((S(24,0)[0]%g,W),(S(0,24)[1]%g,H))]
@@ -255,8 +266,8 @@ def grain(im,f,k=2.1):
     g=np.random.default_rng(f).normal(0,k,(H//2,W//2)).astype(np.float32); g=cv2.resize(g,(W,H),interpolation=cv2.INTER_LINEAR)*1.35; l=im.mean(-1)/255.; return np.clip(im.astype(np.float32)+(g*(.35+1.3*np.clip(l*(1.25-l),0,1)))[...,None]+.0,0,255).astype(np.uint8)
 def picture(f):
     t=f/FPS; n,a,b,kind,w=TL.shot(t); i=[s[0] for s in TL.SHOTS].index(n); u=t-a
-    if n=='N1' or (n=='C2' and u<.90): im=canvas(t)
-    elif n=='C9' and t>BACK[0]: im=five(t)
+    if n=='N1' or (n=='C2' and u<.90): im=swept(canvas,cam_in,t,-1) if 8.03<t<8.83 else canvas(t)
+    elif n=='C9' and t>BACK[0]: im=swept(five,cam_out,t,1) if t<BACK[1]+.02 else five(t)
     elif kind=='clip':
         im=clip(n,f); old={'C3':'C2','C4':'C3','C5':'C4','C8':'C5','C9':'C8'}.get(n)
         L=LASTSWAP if n=='C9' else SWAPLEN
