@@ -199,6 +199,7 @@ def build(log=print):
     def give(x):      # under words the middle of the music steps back, its ground and its shine stay
         a=np.arange(-1023,1024); w=np.blackman(2047); f=lambda c:np.sinc(2*c/SR*a)*2*c/SR*w; lo,hi=[oaconvolve(x,f(c)[:,None],axes=0,mode='same').astype(np.float32) for c in(280.,4600.)]; return lo*10**(-say*4/20)+(hi-lo)*10**(-say*10/20)+(x-hi)*10**(-say*6/20)
     M=give(MW)+duck(MR,5.); F=duck(CW,8.)+duck(CR,7.); R=duck(R,9.); K=np.zeros((NT,2),np.float32); T=tok(); [put(K,T,s) for s in TL.SWAPS]
+    for i in range(4): k=1+.06*i; put(K,pan(np.interp(np.arange(int(len(T)/k))*k,np.arange(len(T)),T[:,0]).astype(np.float32),-.66+.40*i,.5),53.+(2+i)/6,-12.)      # the remarks light up on the last canvas: four light steps upward, from left to right
     bus=dict(voice=v,clip=F*H,room=R*H,music=M*np.where(np.arange(NT)<int(40*SR),1,H[:,0])[:,None].astype(np.float32),key=K,vent=vent*(1-.7*(1-H)))
     x=sum(bus.values()); x[:48]*=np.linspace(0,1,48)[:,None]; n=int(.30*SR); x[-n:]*=(np.cos(np.linspace(0,np.pi/2,n))**2)[:,None]; import pyloudnorm as pl; m=pl.Meter(SR); g=LUFS-m.integrated_loudness(x)
     for _ in range(4): y,gr=limiter(bp(x,24)*db(g)); g+=LUFS-m.integrated_loudness(y)

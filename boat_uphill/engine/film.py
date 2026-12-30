@@ -56,10 +56,13 @@ def _have(d,ext): return sorted(int(x[:-4]) for x in os.listdir(d) if x.endswith
 def behind(x,gain=1.8,wall=.90):
     """R4: more light on the twelve people (they row, that is the joke), a little less on the wall they look at"""
     y,X=np.mgrid[0:H,0:W].astype(np.float32); f=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1)); l=cv2.GaussianBlur(x@np.array([.2126,.7152,.0722],np.float32),(0,0),2.2); w=f(484,496,X)*f(1436,1424,X)*f(241,253,y)*f(783,771,y); k=f(560,700,y)*(1-w*f(.040,.085,l)); return x*((1+(gain-1)*k)*(1-(1-wall)*w*(1-k)))[...,None]
+def speck(im):
+    """R6: a bit of the light strip at the foot of the wall peeps out between two people, a white dash: away with it"""
+    c=im[844:850,530:556]; m=(c.min(-1)>75)&(c[...,2].astype(int)-c[...,0]<42); c[m]=im[840,540]; return im
 @functools.lru_cache(maxsize=4)
 def room(n,f):
     d,e=f'{BUILD}/lin/{n}',f'{BUILD}/room/{n}'; p=f'{d}/{f:05d}.exr'
-    if os.path.exists(p): return paint(D.tone(behind(_exr(p)),**roomgrade(n)),f,(490.,247.),.4900) if n=='R4' else D.tone(_exr(p),**roomgrade(n))
+    if os.path.exists(p): return paint(D.tone(behind(_exr(p)),**roomgrade(n)),f,(490.,247.),.4900) if n=='R4' else speck(D.tone(_exr(p),**roomgrade(n))) if n=='R6' else D.tone(_exr(p),**roomgrade(n))
     if STRICT: raise SystemExit(f'missing picture {n} {f}')
     for q,k in ((d,'.exr'),(e,'.jpg')):      # not photographed yet: the nearest picture there is
         h=_have(q,k)
