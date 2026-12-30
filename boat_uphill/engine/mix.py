@@ -185,9 +185,9 @@ def build(log=print):
     L=json.load(open(A+'/lines.json')); C=clip(); S=sf.read(B+'/score.wav',dtype='float32')[0]; S[int((STOP+.012)*SR):int(52*SR)]=0; S[:int(28*SR)]=0; q=int(.0015*SR); [S.__setitem__(slice(int(u*SR),int(u*SR)+q),S[int(u*SR):int(u*SR)+q]*np.linspace(0,1,q,dtype=np.float32)[:,None]) for u in(28,52)]
     v,key=voices(L); say=follow(key); R=roomsounds(L); H=hole()
     # the boat film: full screen or out of the small boxes
-    wide=steps((0,0),(3,-90),(8,0),(18,-90),(28,0),(33,-1),(37,-2),(41,-90),(48,0)); small=steps((0,-90),(3,-1.),(6,-6.),(8,-90),(18,-1.),(20.2,-2.),(24.2,-2.),(28,-90),(41,-6),(46,-90)); small*=lin((0,1),(24.0,1),(24.5,.05),(27.8,.05),(28,1),(59.6,1)); dead=np.ones(NT,np.float32); a,b=int(STOP*SR),int(48*SR); dead[a:b]=0; dead[a-240:a]=np.linspace(1,0,240)
+    wide=steps((0,0),(3,-90),(8,0),(18,-90),(28,0),(33,.5),(37,1.),(41,-90),(48,0)); small=steps((0,-90),(3,-1.),(6,-6.),(8,-90),(18,-1.),(20.2,-2.),(24.2,-2.),(28,-90),(41,-6),(46,-90)); small*=lin((0,1),(24.0,1),(24.5,.05),(27.8,.05),(28,1),(59.6,1)); dead=np.ones(NT,np.float32); a,b=int(STOP*SR),int(48*SR); dead[a:b]=0; dead[a-240:a]=np.linspace(1,0,240)
     CW=C*(wide*dead)[:,None]; CR=speakers(C*(small*dead)[:,None])
-    MW=S*(steps((0,0),(41,-90),(48,0))*10**(lin((28,2.),(33,1.5),(36,-.8),(37,-5.),(41,-5.),(52,-4.8),(55.,-4.2),(55.6,-4.2),(59.6,-.5))/20))[:,None]; MR=speakers(S*(steps((0,-90),(41,-9.),(46,-90))*lin((41,1),(43,1.2),(44,2.2),(45.5,2.4),(46,3.)))[:,None])*1.
+    MW=S*(steps((0,0),(41,-90),(48,0))*10**(lin((28,2.),(33,1.1),(36,-1.6),(37,-6.4),(41,-6.4),(52,-4.8),(55.,-4.2),(55.6,-4.2),(59.6,-.5))/20))[:,None]; MR=speakers(S*(steps((0,-90),(41,-9.),(46,-90))*lin((41,1),(43,1.2),(44,2.2),(45.5,2.4),(46,3.)))[:,None])*1.
     vent=bed('vent',1,TL.TOTAL,-66.,.3,None,45,4000)*steps((0,-9),(3,0),(8,-9),(18,0),(28,-12),(41,0),(48,-9),(52,-14),(55.6,-60))[:,None]
     duck=lambda x,d,pre=0.: x*10**(-say*d/20)
     def give(x):      # under words the middle of the music steps back, its ground and its shine stay
