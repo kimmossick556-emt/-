@@ -32,7 +32,7 @@ def crumbs(im):
 STONE=((384,400,416,431,484,532,580,628,672,688),(1669,1607,1544,1483,1264,1046,812,562,313,219))      # film frame, left edge of the letters on the summit stone in the full size picture
 def paint(im,f,o=(0.,0.),k=1.):
     """the two letters on the summit stone in fresh red: they must be read on a small screen, the last sentence plays on them. o, k: place and size of the clip inside the picture im"""
-    x=float(np.interp(f,*STONE)); x0,x1,y0,y1=[int(round(q)) for q in (o[0]+k*(x-18),o[0]+k*(x+118),o[1]+k*472,o[1]+k*696)]; x0,x1=max(0,x0),min(im.shape[1],x1); s=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1))
+    x=float(np.interp(f,*STONE)); x0,x1,y0,y1=[int(round(q)) for q in (o[0]+k*(x-18),o[0]+k*(x+118),o[1]+k*472,o[1]+k*float(np.interp(f,(384,431,484,600,672,688),(688,690,706,714,728,732))))]; x0,x1=max(0,x0),min(im.shape[1],x1); s=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1))
     if x1-x0<8: return im
     c=im[y0:y1,x0:x1].astype(np.float32); b=cv2.GaussianBlur(c,(0,0),max(.45,.8*k)); m=s(13,38,b[...,2]-b[...,1])*(1-s(14,26,np.abs(b[...,1]-b[...,0]))); r=max(1,int(round(3*k))); e=np.clip(cv2.GaussianBlur(cv2.dilate(m,np.ones((2*r+1,)*2,np.uint8)),(0,0),1.6*k)-m,0,1)[...,None]; m=m[...,None]; im=im.copy(); im[y0:y1,x0:x1]=np.clip(c*(1-.30*e)*(1-m)+c*np.array([.60,.74,1.66],np.float32)*m,0,255).astype(np.uint8); return im
 @functools.lru_cache(maxsize=6)
