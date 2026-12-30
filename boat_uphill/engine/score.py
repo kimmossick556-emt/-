@@ -1,7 +1,7 @@
 """score.py - the music, composed for this picture.   python score.py -> build/sound/score.wav (59.6 s, wide, not yet in the room; mix.py puts it into the film and writes audio/music.wav)
 One tune of one phrase, on the rhythm of the words "bae-ga sa-----n-eu-ro": two steps, a long note, two steps back. Every time it comes one step higher on the five-note scale (D E F# A B, the scale of the songs of Gyeonggi):
     A B E- D B | B D F#- E D | D E A- F# E | E F# B- A F# | F# A ...      the boat goes up the mountain step by step. At 46.0 everybody turns round, and the summit (D) is missing. In the last second the strings take a breath for it.
-At 52.0 the key lets the tune go on where it was stopped (A, over the sixth degree). At 53.33 five lights climb from boat to boat, five quick notes climb with them, and at 54.0, on the word "jeong-sang" (summit, and: all right), there is the high D at last, over the warm chord of the fourth degree; then down the scale, home at 55.6.
+At 52.0 the key lets the tune go on where it was stopped (A, over the sixth degree). At 53.33 five lights climb from boat to boat, five quick notes climb with them, and at 54.0, on the word "jeong-sang" (summit, and: all right), there is the high D at last, over the warm chord of the fourth degree; then down the scale, home at 56.0, on the next dip of the oar.
 60 beats a minute in twelve-eight, the time of boat songs: one wave of the piano = one stroke of the oar = 2 s. The long notes lie on the cuts (29, 33, 37, 41).
 Sound: felt piano (samples played softly + strings, felt and wood computed here), string orchestra (sampled sections + 49 computed players, each with a hand, a vibrato and a chair of his own), horns, a silk string that is pressed and shakes, a skin drum; a hall computed from its walls."""
 import os,sys,struct,subprocess,hashlib; import numpy as np,soundfile as sf; from numba import njit; from scipy.signal import butter,sosfilt,sosfiltfilt,oaconvolve,firwin2
@@ -22,28 +22,28 @@ def eq(x,*pts):
 # ================= the composition =================
 TUNE=[(28.,.667,'A4'),(28.667,.333,'B4'),(29.,1.667,'E5'),(30.667,.333,'D5'),(31.,1.,'B4'),  (32.,.667,'B4'),(32.667,.333,'D5'),(33.,1.667,'F#5'),(34.667,.333,'E5'),(35.,1.,'D5'),
       (36.,.667,'D5'),(36.667,.333,'E5'),(37.,1.667,'A5'),(38.667,.333,'F#5'),(39.,1.,'E5'),  (40.,.667,'E5'),(40.667,.333,'F#5'),(41.,1.667,'B5'),(42.667,.333,'A5'),(43.,1.,'F#5'),
-      (44.,1.,'F#5'),(45.,1.,'A5'),  (52.,1.333,'A5'),(53.333,.167,'E5'),(53.5,.167,'F#5'),(53.667,.167,'A5'),(53.833,.167,'B5'),(54.,.7,'D6'),(54.7,.3,'B5'),(55.,.3,'A5'),(55.3,.3,'E5'),(55.6,3.4,'D5')]
+      (44.,1.,'F#5'),(45.,1.,'A5'),  (52.,1.333,'A5'),(53.333,.167,'E5'),(53.5,.167,'F#5'),(53.667,.167,'A5'),(53.833,.167,'B5'),(54.,1.,'D6'),(55.,.333,'B5'),(55.333,.333,'A5'),(55.667,.333,'E5'),(56.,3.1,'D5')]
 STOP=46.
 # from, to, wave of the left hand (six notes for one stroke)
 WAVE=[(28.,'D3 - A3 - D4 A3'),(30.,'D3 A3 D4 E4 D4 A3'),(32.,'G2 D3 B3 D4 B3 D3'),(34.,'A2 E3 A3 D4 A3 E3'),(36.,'D3 A3 D4 F#4 D4 A3'),(38.,'B2 F#3 A3 D4 A3 F#3'),(40.,'G2 D3 B3 D4 B3 D3'),(42.,'F#2 D3 A3 D4 A3 D3'),(44.,'E2 B2 G3 - D4 -'),(45.,'A2 E3 -'),
-      (52.,'B2 F#3 A3 D4 A3 F#3'),(54.,'G2 D3 B3'),(55.,'A2 E3')]
+      (52.,'B2 F#3 A3 D4 A3 F#3'),(54.,'G2 D3 B3'),(55.,'A2 E3 A3')]
 CUES=(33.,36.4,52.)
 # the strings: lines of (start, end, note). v1 v2 violins, va violas, vc celli, cb basses, ho horns
 LINES=dict(
  v1=[(33.,34.667,'F#5'),(34.667,35.,'E5'),(35.,36.,'D5'),(36.,36.667,'D5'),(36.667,37.,'E5'),(37.,38.667,'A5'),(38.667,39.,'F#5'),(39.,40.,'E5'),(40.,40.667,'E5'),(40.667,41.,'F#5'),(41.,42.667,'B5'),(42.667,43.,'A5'),(43.,44.1,'F#5'),(45.,46.3,'A5'),
-     (52.,53.667,'A5'),(53.667,54.,'B5'),(54.,54.7,'D6'),(54.7,55.,'B5'),(55.,55.3,'A5'),(55.3,55.6,'E5'),(55.6,59.,'D5')],
+     (52.,53.667,'A5'),(53.667,54.,'B5'),(54.,55.,'D6'),(55.,55.333,'B5'),(55.333,55.667,'A5'),(55.667,56.,'E5'),(56.,59.2,'D5')],
  v2=[(33.,34.,'B4'),(34.,36.,'A4'),(36.,36.667,'D4'),(36.667,37.,'E4'),(37.,38.667,'A4'),(38.667,39.,'F#4'),(39.,40.,'E4'),(40.,40.667,'E4'),(40.667,41.,'F#4'),(41.,42.667,'B4'),(42.667,43.,'A4'),(43.,44.1,'F#4'),(45.,46.3,'D5'),
-     (52.,53.667,'A4'),(53.667,54.,'B4'),(54.,54.7,'D5'),(54.7,55.,'B4'),(55.,55.3,'A4'),(55.3,55.6,'E4'),(55.6,59.,'F#4')],
- v3=[(37.,38.,'D5'),(38.,40.,'D5'),(40.,42.,'D5'),(42.,43.6,'D5'),(52.,54.,'D5'),(54.,55.,'F#5'),(55.,55.6,'D5'),(55.6,59.,'A4')],
- v4=[(37.,38.667,'A6'),(38.667,39.,'F#6'),(39.,40.667,'E6'),(40.667,41.,'F#6'),(41.,42.667,'B6'),(42.667,43.3,'A6'),(52.,53.667,'A6'),(53.667,54.,'B6'),(54.,54.7,'D7'),(54.7,55.,'B6'),(55.,55.6,'A6'),(55.6,58.,'A6')],
- va=[(33.,34.,'D4'),(34.,35.,'D4'),(35.,36.,'E4'),(36.,37.,'F#4'),(37.,38.,'F#4'),(38.,39.,'A4'),(39.,40.,'F#4'),(40.,42.,'D4'),(42.,43.,'D4'),(43.,44.1,'A3'),(45.,46.3,'E4'),(52.,53.,'D4'),(53.,54.,'F#4'),(54.,54.5,'B4'),(54.5,55.,'A4'),(55.,55.3,'G4'),(55.3,55.6,'E4'),(55.6,59.,'D4')],
- vc=[(33.,34.,'D3'),(34.,35.,'E3'),(35.,36.,'A3'),(36.,37.,'D3'),(37.,37.667,'D3'),(37.667,38.,'A3'),(38.,39.,'B3'),(39.,40.,'A3'),(40.,41.,'G3'),(41.,42.,'B3'),(42.,43.,'A3'),(43.,43.8,'D3'),(45.,46.3,'A3'),(52.,53.,'B2'),(53.,54.,'F#3'),(54.,54.5,'D3'),(54.5,55.,'G3'),(55.,55.3,'E3'),(55.3,55.6,'A3'),(55.6,59.,'A3')],
- cb=[(33.,34.,'G2'),(34.,36.,'A2'),(36.,38.,'D2'),(38.,40.,'B1'),(40.,42.,'G1'),(42.,43.6,'F#1'),(52.,54.,'B1'),(54.,55.,'G1'),(55.,55.6,'A1'),(55.6,59.,'D2')],
- ho=[(36.,37.,'A3'),(37.,38.,'D4'),(38.,39.,'F#4'),(39.,40.,'D4'),(40.,41.,'B3'),(41.,42.,'D4'),(42.,43.2,'A3'),(52.,54.,'A3'),(54.,55.,'D4'),(55.,55.6,'A3'),(55.6,58.4,'A3')])
+     (52.,53.667,'A4'),(53.667,54.,'B4'),(54.,55.,'D5'),(55.,55.333,'B4'),(55.333,55.667,'A4'),(55.667,56.,'E4'),(56.,59.2,'F#4')],
+ v3=[(37.,38.,'D5'),(38.,40.,'D5'),(40.,42.,'D5'),(42.,43.6,'D5'),(52.,54.,'D5'),(54.,55.,'F#5'),(55.,56.,'D5'),(56.,59.2,'A4')],
+ v4=[(37.,38.667,'A6'),(38.667,39.,'F#6'),(39.,40.667,'E6'),(40.667,41.,'F#6'),(41.,42.667,'B6'),(42.667,43.3,'A6'),(52.,53.667,'A6'),(53.667,54.,'B6'),(54.,55.,'D7'),(55.,55.333,'B6'),(55.333,56.,'A6'),(56.,58.4,'A6')],
+ va=[(33.,34.,'D4'),(34.,35.,'D4'),(35.,36.,'E4'),(36.,37.,'F#4'),(37.,38.,'F#4'),(38.,39.,'A4'),(39.,40.,'F#4'),(40.,42.,'D4'),(42.,43.,'D4'),(43.,44.1,'A3'),(45.,46.3,'E4'),(52.,53.,'D4'),(53.,54.,'F#4'),(54.,54.5,'B4'),(54.5,55.,'A4'),(55.,55.5,'G4'),(55.5,56.,'E4'),(56.,59.2,'D4')],
+ vc=[(33.,34.,'D3'),(34.,35.,'E3'),(35.,36.,'A3'),(36.,37.,'D3'),(37.,37.667,'D3'),(37.667,38.,'A3'),(38.,39.,'B3'),(39.,40.,'A3'),(40.,41.,'G3'),(41.,42.,'B3'),(42.,43.,'A3'),(43.,43.8,'D3'),(45.,46.3,'A3'),(52.,53.,'B2'),(53.,54.,'F#3'),(54.,54.5,'D3'),(54.5,55.,'G3'),(55.,55.5,'E3'),(55.5,56.,'A3'),(56.,59.2,'A3')],
+ cb=[(33.,34.,'G2'),(34.,36.,'A2'),(36.,38.,'D2'),(38.,40.,'B1'),(40.,42.,'G1'),(42.,43.6,'F#1'),(52.,54.,'B1'),(54.,55.,'G1'),(55.,56.,'A1'),(56.,59.2,'D2')],
+ ho=[(36.,37.,'A3'),(37.,38.,'D4'),(38.,39.,'F#4'),(39.,40.,'D4'),(40.,41.,'B3'),(41.,42.,'D4'),(42.,43.2,'A3'),(52.,54.,'A3'),(54.,55.,'D4'),(55.,56.,'A3'),(56.,58.8,'A3')])
 # how loud a section is bowed (time, 0..1)
 DYN=dict(
- v1=[(32.8,0.),(33.,.12),(33.6,.34),(34.6,.40),(35.6,.34),(36.2,.38),(36.7,.60),(37.,.86),(38.2,.92),(39.,.78),(40.,.74),(41.,.86),(42.4,.74),(43.,.46),(44.,.12),(44.1,0),(44.99,0),(45.2,.10),(46.,.46),(46.3,.46),(46.31,0),(51.99,0),(52.,.42),(52.35,.62),(52.8,.48),(53.3,.50),(53.8,.80),(54.,.96),(54.35,1.),(54.8,.82),(55.2,.74),(55.6,.80),(56.3,.44),(57.4,.17),(58.8,.0)],
- lo=[(32.8,0.),(33.,.16),(33.8,.42),(35.4,.38),(36.2,.42),(36.7,.62),(37.,.88),(38.4,.86),(40.,.74),(41.,.80),(42.4,.62),(43.2,.28),(44.,.05),(44.1,0),(44.99,0),(45.2,.10),(46.,.42),(46.3,.42),(46.31,0),(51.99,0),(52.,.46),(52.35,.60),(52.8,.48),(53.3,.50),(53.8,.78),(54.,.94),(54.4,.96),(54.8,.82),(55.2,.74),(55.6,.80),(56.3,.44),(57.6,.17),(59.,.0)])
+ v1=[(32.8,0.),(33.,.12),(33.6,.34),(34.6,.40),(35.6,.34),(36.2,.38),(36.7,.60),(37.,.86),(38.2,.92),(39.,.78),(40.,.74),(41.,.86),(42.4,.74),(43.,.46),(44.,.12),(44.1,0),(44.99,0),(45.2,.10),(46.,.46),(46.3,.46),(46.31,0),(51.99,0),(52.,.42),(52.35,.62),(52.8,.48),(53.3,.50),(53.8,.80),(54.,.96),(54.4,1.),(55.,.86),(55.5,.80),(56.,.86),(56.7,.46),(57.8,.17),(59.1,.0)],
+ lo=[(32.8,0.),(33.,.16),(33.8,.42),(35.4,.38),(36.2,.42),(36.7,.62),(37.,.88),(38.4,.86),(40.,.74),(41.,.80),(42.4,.62),(43.2,.28),(44.,.05),(44.1,0),(44.99,0),(45.2,.10),(46.,.42),(46.3,.42),(46.31,0),(51.99,0),(52.,.46),(52.35,.60),(52.8,.48),(53.3,.50),(53.8,.78),(54.,.94),(54.4,.96),(55.,.86),(55.5,.80),(56.,.86),(56.7,.46),(57.9,.17),(59.2,.0)])
 # ================= the players =================
 def table():
     """one period of a bowed string (saw with the comb of the bowing point), one table per octave without aliasing"""
@@ -125,21 +125,20 @@ def press(x,th=-26.,ratio=1.55,at=14.,rel=420.):
 def pianopart():
     """tune and waves with human hands: (time, length, note, velocity)"""
     r=np.random.default_rng(11); o=[]; h=lambda s=.006:r.normal(0,s)
-    lift=[w[0] for w in WAVE]+[STOP,55.6]
+    lift=[w[0] for w in WAVE]+[STOP,56.]
     def pedal(t): return min([q for q in lift if q>t+.05]+[TOTAL+2])
     for t,d,n in TUNE:
-        v=np.interp(t,[28,29,31,33,36,37,39,41,43,44,45,52,53.33,53.83,54.,54.7,55.3,55.6],[46,60,47,62,50,72,62,64,48,46,52,66,52,66,80,58,52,66])+r.normal(0,2)+(3 if d>1 else -4 if d<.4 else 0); t2=t+(.003 if t in(28.,52.,54.,55.6) else h(.003 if 53<t<54 else .006)+.006); o.append((t2,max(.3,pedal(t)-t+.12),P(n),v))
-        if 37<=t<42 or 52<=t<55.6: o.append((t2+.008+abs(h(.004)),max(.3,pedal(t)-t+.12),P(n)-12,v-13))      # octave below in the wide part
+        v=np.interp(t,[28,29,31,33,36,37,39,41,43,44,45,52,53.33,53.83,54.,55.,55.667,56.],[46,60,47,62,50,72,62,64,48,46,52,66,52,66,80,60,52,66])+r.normal(0,2)+(3 if d>1 else -4 if d<.4 else 0); t2=t+(.003 if t in(28.,52.,54.,56.) else h(.003 if 53<t<54 else .006)+.006); o.append((t2,max(.3,pedal(t)-t+.12),P(n),v))
+        if 37<=t<42 or 52<=t<56.: o.append((t2+.008+abs(h(.004)),max(.3,pedal(t)-t+.12),P(n)-12,v-13))      # octave below in the wide part
     sh=np.array([46,31,36,41,33,29.])
     for t,w in WAVE:
         for i,n in enumerate(w.split()):
             if n=='-': continue
             q=t+i*S3+(.012*np.sin(np.pi*i/3) if i else 0); 
-            if t==55.: q=55.+i*.3
             v=sh[i]*np.interp(t,[28,30,32,36,40,42,44,45,52,54,55],[.92,.96,1.,1.02,1.12,.95,.82,.78,1.0,1.22,1.])+r.normal(0,2); o.append((q+(.002+abs(h(.003)) if i==0 else h()),max(.25,pedal(t)-q+.10),P(n),v))
             if i==0 and (38<=t<43 or t>=52): o.append((q+.006,max(.25,pedal(t)-q+.1),P(n)-12,v-4))
-    for i,(n,v) in enumerate((('D2',60),('D3',54),('A3',50),('D4',53),('F#4',56),('A4',54))): o.append((55.6+i*.016+h(.002),5.,P(n),v))      # the last chord, slowly opened from below
-    o.append((55.6+.10,5.,P('D6'),42)); return [(t,d,p,float(np.clip(v,16,86))) for t,d,p,v in o]
+    for i,(n,v) in enumerate((('D2',60),('D3',54),('A3',50),('D4',53),('F#4',56),('A4',54))): o.append((56.+i*.016+h(.002),5.,P(n),v))      # the last chord, slowly opened from below
+    o.append((56.+.10,5.,P('D6'),42)); return [(t,d,p,float(np.clip(v,16,86))) for t,d,p,v in o]
 # ================= sampled instruments (soft layers under and over the computed ones) =================
 def vlq(n):
     o=[n&127]; n>>=7
@@ -213,12 +212,12 @@ def render(log=print):
     r=np.random.default_rng(4); t=np.arange(T0,TOTAL,.04); h=fluid('horn',0,60,[(s+abs(r.normal(0,.012)),e-s+.05,P(p),52+r.normal(0,3)) for s,e,p in LINES['ho']],[(q,20+92*v) for q,v in zip(t,curve(DYN['lo'],t))]); h=eq(h,(20,-20),(90,0),(500,0),(1000,-3),(2000,-9),(4000,-20),(20000,-45)); M['horn']=h/rms(h,a,b)*.026; W['horn']=(-1.,11.,5.)
     # a harp under the piano in the wide places, rolled chords on the two great arrivals
     hp=[(t0+i*S3+.012+abs(r.normal(0,.008)),1.6,P(n)+(12 if i else 0),44+r.normal(0,4)) for t0,w in WAVE for i,n in enumerate(w.split()) if n!='-' and (37.9<t0<42 or t0>=52.)]
-    for t0,C in ((37.,'D3 A3 D4 F#4 A4 D5 F#5 A5'),(52.,'B2 F#3 B3 D4 F#4 A4 D5 A5'),(54.,'G3 D4 F#4 B4 D5 F#5 B5 D6'),(55.6,'D3 A3 D4 A4 D5 F#5 A5')): hp+=[(t0+.004+i*(.050 if t0>55 else .024 if t0==54. else .034),3.,P(n),50+i*2+r.normal(0,3)) for i,n in enumerate(C.split())]
+    for t0,C in ((37.,'D3 A3 D4 F#4 A4 D5 F#5 A5'),(52.,'B2 F#3 B3 D4 F#4 A4 D5 A5'),(54.,'G3 D4 F#4 B4 D5 F#5 B5 D6'),(56.,'D3 A3 D4 A4 D5 F#5 A5')): hp+=[(t0+.004+i*(.050 if t0>55 else .024 if t0==54. else .034),3.,P(n),50+i*2+r.normal(0,3)) for i,n in enumerate(C.split())]
     h=fluid('harp',0,46,hp,gain=.5); h=eq(h,(20,-20),(80,0),(1500,0),(4000,-5),(9000,-14),(20000,-30)); M['harp']=h*.026/rms(h,a,b); W['harp']=(-4.5,5.,3.)
     x=np.zeros((N,2),np.float32)      # the silk string an octave under the long notes
-    for i,(tt,n,st,sh,v) in enumerate(((29.,'E4',-200,34,.8),(31.,'B3',0,24,.55),(33.,'F#4',-200,36,.9),(35.,'D4',0,26,.6),(37.,'A4',-300,40,1.),(39.,'E4',0,28,.6),(41.,'B4',-200,36,.8),(45.,'A4',0,30,.6),(52.,'A4',0,34,.85),(54.,'D5',-200,34,1.),(55.62,'D4',0,18,.9),(55.70,'A4',0,16,.7),(55.80,'D5',-200,22,.7))): put(x,silk(tt,P(n),v,3.6 if tt>55 else 2.4,st,sh),tt+.010*(tt not in(52.,54.)),1.,.30)
+    for i,(tt,n,st,sh,v) in enumerate(((29.,'E4',-200,34,.8),(31.,'B3',0,24,.55),(33.,'F#4',-200,36,.9),(35.,'D4',0,26,.6),(37.,'A4',-300,40,1.),(39.,'E4',0,28,.6),(41.,'B4',-200,36,.8),(45.,'A4',0,30,.6),(52.,'A4',0,34,.85),(54.,'D5',-200,34,1.),(56.02,'D4',0,18,.9),(56.10,'A4',0,16,.7),(56.20,'D5',-200,22,.7))): put(x,silk(tt,P(n),v,3.6 if tt>55 else 2.4,st,sh),tt+.010*(tt not in(52.,54.)),1.,.30)
     x[int((STOP-T0)*SR):int((52-T0)*SR)]=0; M['silk']=x*.118; W['silk']=(3.,0.,-1.)
-    x=np.zeros((N,2),np.float32); [put(x,drum(v,i),t) for i,(t,v) in enumerate(((33.,.45),(37.,.9),(39.,.30),(41.,.5),(52.,.62),(54.,1.),(55.6,.55)))]; M['drum']=x*.16; W['drum']=(0.,9.,0.)
+    x=np.zeros((N,2),np.float32); [put(x,drum(v,i),t) for i,(t,v) in enumerate(((33.,.45),(37.,.9),(39.,.30),(41.,.5),(52.,.62),(54.,1.),(56.,.55)))]; M['drum']=x*.16; W['drum']=(0.,9.,0.)
     tot=np.zeros((N,2),np.float32); stop=int((STOP-T0)*SR); back=int((52-T0)*SR)
     for q,x in M.items():
         H=hall(W[q][:2],seed=sum(map(ord,q))); H=H/np.sqrt((H**2).sum(0)).mean(); one=x.copy(); one[stop:]=0; two=x.copy(); two[:back]=0; y1=one+wet(one,H)*db(W[q][2])*.62; y2=two+wet(two,H)*db(W[q][2])*.62; f=np.ones(N,np.float32); n=int(.012*SR); f[stop:]=0; f[stop-n:stop]=np.cos(np.linspace(0,np.pi/2,n))**2; y=y1*f[:,None]+y2; M[q]=y; tot+=y; log(f'  {q:6s} {20*np.log10(rms(y,29,32)):6.1f} {20*np.log10(rms(y,33.2,36)):6.1f} {20*np.log10(rms(y,37,41)):6.1f} {20*np.log10(rms(y,43,46)):6.1f} {20*np.log10(rms(y,52,55)):6.1f} {20*np.log10(rms(y,57,59)):6.1f}')      # the music stops with its hall: somebody has pressed stop

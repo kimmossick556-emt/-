@@ -3,7 +3,7 @@ FPS=24; TOTAL=59.6
 # name, start, end, kind (clip = the boat film full screen, room = screening room, canvas = node canvas, end = end card), world on the screen
 SHOTS=[('C1',0.,3.,'clip','sea'),('R1',3.,6.,'room','sea'),('N1',6.,8.,'canvas','sea'),('C2',8.,12.,'clip','paddy'),('C3',12.,16.,'clip','pines'),('C4',16.,18.,'clip','ridge'),
        ('R3',18.,20.2,'room','ridge'),('R4',20.2,24.2,'room','ridge'),('R5',24.2,28.,'room','ridge'),('C5',28.,31.,'clip','clouds'),('R7',31.,33.,'room','clouds'),('C6',33.,37.,'clip','far'),('C7',37.,41.,'clip','above'),
-       ('R6',41.,48.,'room','clouds'),('C8',48.,52.,'clip','sea'),('C9',52.,55.6,'clip','clouds'),('E',55.6,59.6,'end',None)]
+       ('R6',41.,48.,'room','clouds'),('C8',48.,52.,'clip','sea'),('C9',52.,56.,'clip','clouds'),('E',56.,59.6,'end',None)]
 SWAPS=[8.,12.,16.,28.,48.,52.]      # the key: "tok", a new world runs outward from the dip of the oar
 # who, start (about; the voice files decide the end), words, note for the voice
 LINES=[('client',1.15,'좋은데요…','warm, polite, a little too long a pause after it'),
@@ -21,10 +21,10 @@ LINES=[('client',1.15,'좋은데요…','warm, polite, a little too long a pause
        ('client',49.55,'…아, 산이 낫네요.','small, honest'),
        ('director',51.30,'네.','flat, half a breath faster'),
        ('voice',52.6,'배가 산으로 가도, 정상입니다.','narrator: dry and warm, a smile only at the end; the word for summit is also the word for all right'),
-       ('voice',56.55,'뉴테이크.','narrator: simple, sure')]
+       ('voice',56.65,'뉴테이크.','narrator: simple, sure')]
 # names of the functions: they stand still while the picture behind them changes, that is the demonstration. start, end, name, what it does
-CAPTIONS=[(6.12,7.95,'노드 캔버스',None),(8.9,12.75,'Newtake Switch','움직임과 구도는 그대로, 배경만'),(33.4,39.4,'World Camera','이미지 한 장을 여러 앵글로'),(53.70,55.6,'노드 캔버스',None)]
-PROOF=(54.12,55.6,'움직임도 구도도 그대로니까요.')      # under the last sentence, while the same boat rows in five worlds
+CAPTIONS=[(6.12,7.95,'노드 캔버스',None),(8.9,12.75,'Newtake Switch','움직임과 구도는 그대로, 배경만'),(33.4,39.4,'World Camera','이미지 한 장을 여러 앵글로'),(53.70,56.,'노드 캔버스',None)]
+PROOF=(54.12,56.,'움직임도 구도도 그대로니까요.')      # under the last sentence, while the same boat rows in five worlds
 def shot(t):
     for s in SHOTS:
         if s[1]<=t<s[2]-1e-9: return s

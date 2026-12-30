@@ -21,7 +21,7 @@ PICK=[
  ('[small voice, honest] …아, 산이 낫네요.',1.,1,(.09,1.80),[],1.05,49.50),
  ('[flat, calm] 네. … 네. … 네.',1.,1,(3.05,3.50),[],1.,51.27),
  ('[close, quiet, warm, natural] 배가 산으로 가도… 정상입니다.',.95,1,(.05,2.62),[(1.16,1.88,.33)],.94,52.47),      # the word for summit (and for all right) falls on the dip of the oar at 54.0
- ('[old man, close to the microphone, dry, warm, sure] 뉴테이크.',1.,2,(.15,.96),[],1.,56.55)]
+ ('[old man, close to the microphone, dry, warm, sure] 뉴테이크.',1.,2,(.15,.96),[],1.,56.65)]
 # words that are read only when they are said: pieces of the line, and where (seconds after its start) the quiet before the piece lies
 PARTS={1:[('바다가 좀…',None),(' 너무 바다 같아서요.',(.70,1.45))],3:[('초록 좋다.',None),('살짝만 더… 높은 느낌으로 안 될까요?',(.55,1.25))],6:[('감독님,',None),(' 배가…',(.55,1.15)),(' 산으로 가는데요.',1.93)],10:[('근데…',None),(' 처음 게 나은 것 같기도 하고요.',(.45,1.30))],14:[('배가 산으로 가도,',None),(' 정상입니다.',(1.0,1.65))]}
 HUSH={6:(1.50,1.97,.35)}      # line: from, to in the finished line, gain: the breath between the words must not sound like one more syllable

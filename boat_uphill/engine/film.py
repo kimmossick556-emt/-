@@ -176,7 +176,7 @@ def canvas(t):
     k0=1.035; k1=W/rw; k=math.exp(lerp(math.log(k0),math.log(k1),z)); u=(k-k0)/(k1-k0)*k1/k; cx,cy=lerp(985,rx+rw/2,u),lerp(540,ry+rh/2,u); M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); o=cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=BG[::-1])
     w,h=int(round(rw*k)),int(round(rh*k)); paste(o,cv2.resize(new,(w,h),interpolation=cv2.INTER_AREA),W/2+(rx-cx)*k,H/2+(ry-cy)*k,int(18*k*(1-z)**.5) if z<.995 else 0); return o
 # ================= the last canvas: one boat, five worlds, the way up =================
-FIVE=(('C1',0),('C2',192),('C3',288),('ridge',480),('C5',672)); FW,FH=346,195; FX=lambda i:W/2+(i-2)*(FW+28.); FY=lambda i:430.-(i-2)*120.      # the picture of every world that belongs to 52.0 s (the blade dips in all of them at once); size and middle of the windows
+FIVE=(('C1',0),('C2',192),('C3',288),('ridge',480),('C5',672)); FW,FH=340,191; FX=lambda i:W/2+(i-2)*(FW+27.); FY=lambda i:430.-(i-2)*120.      # the picture of every world that belongs to 52.0 s (the blade dips in all of them at once); size and middle of the windows
 BACK=(52.70,53.78); CLIMB_=(53.333,54.0)      # the camera draws back from the clouds; the light climbs from boat to boat and is at the top when the word for summit is said
 def world(i,f):
     n,k=FIVE[i]; q=f-1248+k
@@ -187,7 +187,7 @@ def world(i,f):
     if STRICT and j!=q: raise SystemExit(f'missing picture ridge {q}')
     return cv2.imread(f'{d}/{j:05d}.jpg')
 def five(t):
-    f=int(round(t*FPS)); z=ease((t-BACK[0])/(BACK[1]-BACK[0])); k1=W/FW; k=math.exp(lerp(math.log(k1),math.log(1+.018*sm(BACK[1]-.3,55.6,t)),z)); u=(1/k-1/k1)/(1-1/k1); cx,cy=lerp(FX(4),W/2,u),lerp(FY(4),H/2,u); S=lambda x,y:(W/2+k*(x-cx),H/2+k*(y-cy)); im=np.full((H,W,3),BG[::-1],np.uint8)
+    f=int(round(t*FPS)); z=ease((t-BACK[0])/(BACK[1]-BACK[0])); k1=W/FW; k=math.exp(lerp(math.log(k1),0.,z)); u=(1/k-1/k1)/(1-1/k1); k*=1+.014*sm(BACK[1]-.3,56.2,t); cx,cy=lerp(FX(4),W/2,u),lerp(FY(4),H/2,u); S=lambda x,y:(W/2+k*(x-cx),H/2+k*(y-cy)); im=np.full((H,W,3),BG[::-1],np.uint8)
     g=48.*k
     if g<200:
         xs,ys=[np.arange(int(np.floor((0-o)/g)),int(np.ceil((m-o)/g))+1)*g+o for o,m in ((S(24,0)[0]%g,W),(S(0,24)[1]%g,H))]
