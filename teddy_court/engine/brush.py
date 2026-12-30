@@ -188,6 +188,12 @@ def dust(x,box,k=4.,least=.012,deep=.02):
 def weave(x,poly,lo=1.7,hi=5.,k=.35,most=.16,s=10.):
     """rings like a fingerprint: the weave of the cloth and the raster of the picture beat against each other. Inside the outline the faint detail between two blurs (lo, hi pixels) keeps k of its strength; seams, hairs and outlines are stronger than `most` and stay"""
     P=np.array(poly,np.int32); X0,Y0,X1,Y1,p=area(x,(*P.min(0).tolist(),*P.max(0).tolist()),40); I=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(I,[P],1); I=G(I[Y0:Y1,X0:X1].astype(np.float32),s); l=np.log(p.astype(np.float32)+2e-3); a,b=(np.stack([G(l[...,c],q) for c in range(3)],-1) for q in (lo,hi)); d=a-b; w=np.clip((most-G(np.abs(d).max(-1),1.2))/(most*.4),0,1)*I*(1-k); x=x.copy(); x[Y0:Y1,X0:X1]=np.maximum(np.exp(l-d*w[...,None])-2e-3,0); return x
+def raster(x,box=None,lo=.010,hi=.030):
+    """every second row (or column) is a little darker than its neighbours, and when the picture is made smaller the weave turns into rings: where that is so, neighbouring rows (columns) are mixed 1:2:1; everywhere else nothing changes. lo, hi: strength of the stripes (in the logarithm of the light) at which the mixing begins and is complete"""
+    X0,Y0,X1,Y1=box or (0,0,x.shape[1],x.shape[0]); x=x.astype(np.float32).copy(); p=x[Y0:Y1,X0:X1]
+    for ax in (0,1):
+        l=np.log(p.max(-1)+3e-3); s=np.where(np.arange(l.shape[ax])%2==0,1.,-1.).astype(np.float32); s=s[:,None] if ax==0 else s[None]; a=G(np.abs(G((l-G(l,2.))*s,3.)),4.); w=np.clip((a-lo)/(hi-lo),0,1)[...,None]; k=np.float32([1,2,1])/4; p=p*(1-w)+cv2.filter2D(p,-1,k[:,None] if ax==0 else k[None],borderType=cv2.BORDER_REFLECT)*w
+    x[Y0:Y1,X0:X1]=p; return x
 def dusk(x,poly,k,s):
     """the inside of the outline gets k times its light, soft edge"""
     m=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],1); return x*(1+(k-1)*G(m.astype(np.float32),s))[...,None]
