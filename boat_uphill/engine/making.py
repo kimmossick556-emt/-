@@ -14,7 +14,7 @@ def views():
         while up: boat|=up.name.startswith('boat') or up.name.startswith('man'); up=up.parent
         n=o.name.lower(); q=(.95,.80,.52) if boat else next((v for k,v in col.items() if k in n),(.26,.32,.42)); o.color=(*q,1.)
         f=len(o.data.polygons); want=900 if boat and 'strake' not in n and 'floor' not in n else 2600 if 'summit' in n else 260 if 'rock' in n or 'stone' in n or 'cairn' in n else None      # a tight net would be a white patch: fewer threads
-        if want and f>want*1.3 and o.data.users==1: m=o.modifiers.new('few','DECIMATE'); m.ratio=want/f
+        if want and want*1.3<f<120000 and o.data.users==1: m=o.modifiers.new('few','DECIMATE'); m.ratio=want/f
         if o.data.materials:
             for i in range(len(o.data.materials)): o.material_slots[i].material=N.m
         else: o.data.materials.append(N.m)

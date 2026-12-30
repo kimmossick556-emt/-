@@ -39,7 +39,7 @@ def room(n,f):
     if os.path.exists(j): return cv2.resize(cv2.imread(j),(W,H),interpolation=cv2.INTER_CUBIC)
     im=np.full((H,W,3),30,np.uint8); cv2.putText(im,f'{n} {f}',(800,540),0,2,(120,120,120),3); return im
 # ================= the swap: a new world runs outward from the dip of the oar, the boat stays =================
-DIP=(286,893)      # where the blade meets the water when it dips (full size picture)
+DIP=(312,892)      # where the blade meets the water when it dips (full size picture)
 @functools.lru_cache(maxsize=2)
 def _far(cx,cy):
     y,x=np.mgrid[0:H,0:W].astype(np.float32); dx,dy=x-cx,(y-cy)*1.55; r=np.hypot(dx,dy); a=np.arctan2(dy,dx); n=np.zeros_like(r)
