@@ -44,18 +44,18 @@ class sea(World):
         r=water.rings(s.X,s.Y,src,t)*near; bl=np.array(s.B.dip); q=np.hypot(s.X-bl[0],(s.Y-bl[1])); r+=np.exp(-(q/.20)**2)*.022*near; P=np.stack([s.X+dx,s.Y+dy,h+r],-1).reshape(-1,3)
         if s.o is None: s.o=mesh('water',P,(s.F,),s.m.m)
         else: move(s.o,P)
-def peaks(places,material,near=0.,step=300):
+def peaks(places,material,near=0.,step=300,base=.16):
     """summits: places = [(x, y, width, height, seed, how craggy)]"""
     out=[]
     for x,y,w,h,q,c in places:
-        def f(X,Y): u,v=(X-x)/w*2,(Y-y)/(w*.62)*2; r=np.sqrt(u*u+v*v); d=land.fbm(X/w*2.2+q*3,Y/w*2.2,3,q)*.35; e=np.clip(1-(r+d),-.4,1); rr=land.ridged(X/w*3.1+q*7,Y/w*3.1,6,q); return h*(np.sign(e)*np.abs(e)**1.25*(1-.45*c+.9*c*rr)+.05*(rr-.5))-h*.02
-        V,F=land.field(f,x-w*.62,x+w*.62,y-w*.42,y+w*.42,step,int(step*.66)); keep=V[:,2]>-h*.16; F=F[keep[F].any(1)]; out.append(mesh('peak',V,F,material))
+        def f(X,Y): u,v=(X-x)/w*2,(Y-y)/(w*.62)*2; r=np.sqrt(u*u+v*v); d=land.fbm(X/w*2.2+q*3,Y/w*2.2,3,q)*.35; e=np.clip(1-(r+d),-1.,1); rr=land.ridged(X/w*3.1+q*7,Y/w*3.1,6,q); return h*(np.sign(e)*np.abs(e)**1.25*(1-.45*c+.9*c*rr)+.05*(rr-.5))-h*.02
+        V,F=land.field(f,x-w*.62,x+w*.62,y-w*.42,y+w*.42,step,int(step*.66)); keep=V[:,2]>-h*base; F=F[keep[F].any(1)]; out.append(mesh('peak',V,F,material))
     return out
 def rockmat(dark='#1d2628',light='#48514d',tree='#141d17'):
     N=Net('rock'); g=N.node('NewGeometry',out=1); u=N.node('SeparateXYZ',{0:g},out=2); n=N.noise(N.coord((.09,)*3),1.,6.,.62); m=N.noise(N.coord((.5,)*3),1.,4.,.6); c=N.mixc(N.step(n,.38,.66),lin(dark),lin(light)); c=N.mixc(N.math('MULTIPLY',N.step(N.math('ADD',u,N.math('MULTIPLY_ADD',m,.8,-.4)),.42,.70),.92),c,lin(tree)); N.set(Base_Color=c,Roughness=.95,Specular_IOR_Level=.1); N.bump(N.math('ADD',n,N.math('MULTIPLY',m,.4)),.9,3.); return N.m
 class clouds(World):
     """above the clouds, first sun. The islands of the sea are now summits"""
-    kind='cloud'; sun=(47,8.5); suncol='#ffc98c'; sunk=5.2; half=8; calm=1.; grade=dict(exposure=-.35,bloom=.22,sat=1.06)
+    kind='cloud'; nosun=(); sun=(47,8.5); suncol='#ffc98c'; sunk=5.2; half=8; calm=1.; grade=dict(exposure=-.50,bloom=.24,sat=1.32)
     air=dict(z0=.40,soft=.42,dens=2.1,big=9.,bigs=430.,mid=1.75,mids=15.,fine=1.05,fines=2.5,sunc=(9.4,5.4,2.5),zen=(.11,.22,.56),hor=(.52,.44,.52),gnd=(.035,.070,.20),g=.60,back=.40,mult=.62,drift=(.35,.12,.02),steps=240,lsteps=7,calm=8.,calm2=200.); hazed=1900.
     def __init__(s,*a,**k): k['clear']=True; super().__init__(*a,**k)
     def sky(s,D):
@@ -69,8 +69,8 @@ class clouds(World):
     def breath(s,t): d=s.B.dip; p=2*math.pi*t/STROKE; return dict(wake=.42,wx=-2.7,wy=0.,wdir=0.,wlen=15.,wwid=.60,boat=(.05,0,.1,2.7,.60,.34),oar=(d.x,d.y,.10+.16*abs(math.cos(p)),.45))
     def look(s,t):
         if s.B: s.B.stroke(t)
-        s.act(t); p=photo(seed=1+int(round(t*FPS))); cam=s.c.air(s.W,s.H); R=s.rays(cam); S=s.sky(R).astype(np.float32); a=p['a'][...,None]; z=p['z']; q={**A.CLOUD,**s.air,'t':t,'sun':s.dir,'grain':float(int(round(t*FPS))%64),'shift':(SPEED*t,0.)}; q.update(s.breath(t))
-        L,T,Z=A.march(s.W,s.H,cam,q,z); T=T[...,None]; hz=s.hazecol(R); far=lambda z:(1-np.exp(-np.clip(z,0,2e4)/s.hazed))[...,None]; h=far(np.where(p['a']>.5,z,0.)); x=p['rgb']*(1-h)+a*hz*h+(1-a)*S; hc=far(np.where(Z<1e8,Z,0.)); return x*T+L*(1-hc)+(1-T)*hz*hc
+        s.act(t); p=photo(seed=1+int(round(t*FPS))); cam=s.c.air(s.W,s.H); R=s.rays(cam); S=s.sky(R).astype(np.float32); a=p['a'][...,None]; z=p['z']; q={**A.CLOUD,**s.air,'t':t,'sun':s.dir,'grain':float(int(round(t*FPS))%64),'shift':(SPEED*t,0.)}; q.update(s.breath(t)); sh=sundepth(s.dir,(0,0,1),s.shadow,1024,hide=s.nosun) if s.shadow else None
+        L,T,Z=A.march(s.W,s.H,cam,q,z,sh); T=T[...,None]; hz=s.hazecol(R); far=lambda z:(1-np.exp(-np.clip(z,0,2e4)/s.hazed))[...,None]; h=far(np.where(p['a']>.5,z,0.)); x=p['rgb']*(1-h)+a*hz*h+(1-a)*S; hc=far(np.where(Z<1e8,Z,0.)); return x*T+L*(1-hc)+(1-T)*hz*hc
     def hazecol(s,R):
         d=np.array(s.dir); c=np.clip((R*d).sum(-1),0,1)[...,None]; return (np.array([.60,.58,.70])+c**8*np.array([.62,.30,.02])).astype(np.float32)
 def shot(w,out,scale=.5,ts=(0.,),half=None):

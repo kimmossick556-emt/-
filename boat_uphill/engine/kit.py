@@ -176,6 +176,7 @@ class Cam:
 SLOTS=2      # how many pictures may be rendered at the same time on this machine
 @contextlib.contextmanager
 def slot():
+    if os.environ.get('OWNSLOT'): yield; return      # the long night shoot has its own place
     fs=[open(f'{BUILD}/slot{i}','w') for i in range(SLOTS)]
     while True:
         for f in fs:

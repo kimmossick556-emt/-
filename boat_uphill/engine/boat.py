@@ -28,7 +28,7 @@ class Boat:
         for i in range(5):      # the dry floor inside
             a,b=-1+i*.4,-1+i*.4+.385; mesh('inner',*_strip(np.stack([x,wi*a,zi],1)[5:-3],np.stack([x,wi*b,zi],1)[5:-3],np.tile([0,0,1.],(56,1)),.02),wood('#7d6850',axis='x',tone=.4,fine=.24,rough=.75,scale=1.1,bump=.5,dirt=.5,key=i),s.b)
         for end in (0,-1):      # flat bow and stern plates, built from cross planks
-            X,B,T,Z0,Z1=x[end],wb[end],wt[end],zb[end],zt[end]; m=3; lean=(.10 if end else -.12); g=1 if end else -1
+            X,B,T,Z0,Z1=x[end],wb[end],wt[end],zb[end],zt[end]; m=3; lean=(.10 if end else -.12); g=1 if end else -1; X-=g*.035
             for j in range(m):
                 v0,v1=j/m,(j+.965)/m; q=lambda v,y:(X+lean*v+g*.012*j,y*((B+(T-B)*v**.8)+.018),Z0+(Z1-Z0)*v+(.03 if v>.9 else 0)); yy=np.linspace(-1,1,9); mesh('plate',*_strip([q(v0,y) for y in yy],[q(v1,y) for y in yy],np.tile([-g,0,0.],(9,1)),.04),old[j],s.b)
         for X,e in ((-1.28,.10),(.55,.05),(1.95,.09)):      # cross beams that stick out a little
