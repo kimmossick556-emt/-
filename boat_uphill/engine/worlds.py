@@ -20,7 +20,7 @@ class World:
     def look(s,t):
         """linear light of the whole picture at time t (seconds)"""
         if s.B: s.B.stroke(t)
-        s.act(t); p=photo(seed=1+int(round(t*FPS))); x=p['rgb']; z=p['z']; back=p['a']<.999
+        s.act(t); p=photo(seed=1+int(round(t*FPS))); x=p['rgb']; z=s.zz=p['z']; back=p['a']<.999
         if back.any() and bpy.context.scene.render.film_transparent: x=x+(1-p['a'])[...,None]*s.sky(s.rays()).astype(np.float32)
         q={**(A.CLOUD if s.kind=='cloud' else A.MIST),**s.air,'t':t,'sun':s.dir,'grain':float(int(round(t*FPS))%64),'shift':(SPEED*t,0.)}; q.update(s.breath(t)); sh=sundepth(s.dir,(0,2,0),s.shadow,1024) if s.shadow else None; L,T,Z=A.march(s.W,s.H,s.c.air(s.W,s.H),q,z,sh); s.T=T; return x*T[...,None]+L
     def breath(s,t): return {}

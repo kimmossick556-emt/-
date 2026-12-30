@@ -4,7 +4,7 @@
 Pictures come from build/lin (full size, linear light); what is not photographed yet is shown from the small pictures or as a grey card."""
 import os,sys,json,math,subprocess,functools,numpy as np,cv2
 from PIL import Image,ImageDraw,ImageFont
-import develop as D, timeline as TL
+import develop as D, timeline as TL, smear
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); BUILD=ROOT+'/build'; FPS=TL.FPS; W,H=1920,1080; FD=HERE+'/fonts/'; BRAND=os.environ.get('NEWTAKE_BRAND',BUILD+'/brand'); GSF=BRAND+'/gsf/static/GoogleSansFlex_72pt-SemiBold.ttf'
 VIOLET=(108,76,255); STROKE=2.
 CLIMB=9.      # degrees, end card
@@ -35,7 +35,9 @@ def clip(n,f):
     s,off=SRC.get(n,(n,0.)); q=f-round(off*FPS); 
     for a,b in ((n,f),(s,q)):
         p=f'{BUILD}/lin/{a}/{b:05d}.exr'
-        if os.path.exists(p): im=D.tone(_exr(p),**grade(n)); return crumbs(im) if n=='C6' else im
+        if os.path.exists(p):
+            if STRICT and a in smear.SHUTTER and not os.path.exists(smear.path(a,b)): raise SystemExit(f'missing distances {a} {b}')
+            im=D.tone(smear.smear(_exr(p),a,b),**grade(n)); return crumbs(im) if n=='C6' else im
     if STRICT: raise SystemExit(f'missing picture {n} {f}')
     h=_have(f'{BUILD}/lin/{s}','.exr'); k=min(h,key=lambda x:(abs(x-q),x)) if h else -99
     if abs(k-q)<=8: return clip(n,k+round(off*FPS))      # not photographed yet: the nearest picture there is

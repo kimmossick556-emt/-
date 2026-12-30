@@ -1,7 +1,7 @@
 """shoot.py - takes the pictures of the film. Linear light is kept (half float), so colours can still be graded afterwards.
     shoot.py SHOT [first=] [last=] [step=] [half=] [part=i,n]     SHOT: a name of timeline.SHOTS, or the name of a world: small pictures for the screen in the room
     build/lin/<shot>/<film frame>.exr      build/clip/<world>/<film frame>.jpg (960x540, for the screen in the room)"""
-from kit import *; import develop as D, timeline as TL, OpenEXR
+from kit import *; import develop as D, timeline as TL, smear, OpenEXR
 LIN=BUILD+'/lin'
 def save(p,x):
     os.makedirs(os.path.dirname(p),exist_ok=True); q=f'{p}.{os.getpid()}.exr'; h=dict(compression=OpenEXR.PIZ_COMPRESSION,type=OpenEXR.scanlineimage)
@@ -25,6 +25,7 @@ def clip(shot,world,F,half=None,scale=1.,threads=0,part=(0,1),out=None):
     for f in todo:
         t0=time.time(); x=w.look(f/FPS); small(world,f,x,w.grade)
         if scale==1: save(f'{out}/{f:05d}.exr',x)
+        if scale==1 and shot in smear.SHUTTER and hasattr(w,'zz'): smear.keep(shot,f,w.zz)      # the distances, for the blur of what glides past
         print(shot,f,round(time.time()-t0,1),flush=True)
 def room(n,F,half=None,threads=0,part=(0,1),every=1):
     """pictures of the screening room. Poses that come again are taken only once (room.py keeps its layers)"""

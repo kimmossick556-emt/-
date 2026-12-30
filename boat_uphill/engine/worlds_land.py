@@ -92,7 +92,7 @@ class Land(World):
         ok=np.zeros(len(x),bool); f=np.array(s.c.air(s.W,s.H)['fwd'])[:2]; f=f/np.linalg.norm(f)
         for o in np.linspace(-slide,slide,9): dx,dy=x-o-E[0],y-E[1]; z=dx*f[0]+dy*f[1]; l=dx*f[1]-dy*f[0]; ok|=(z>near)&(np.abs(l)<z*.270+side)
         return ok
-    def look(s,t): sh=s.sunmap(t) if s.shadow else None; s.B.stroke(t); s.act(t); return s.over(photo(seed=1+int(round(t*FPS)),R=3),sh,t)      # R=3: a smaller window for the noise filter keeps the blades crisp and saves 8 s
+    def look(s,t): sh=s.sunmap(t) if s.shadow else None; s.B.stroke(t); s.act(t); p=photo(seed=1+int(round(t*FPS)),R=3); s.zz=p['z']; return s.over(p,sh,t)      # R=3: a smaller window for the noise filter keeps the blades crisp and saves 8 s
     def sunmap(s,t):
         """what the sun sees of the land, taken once, at t0: the land is one rigid piece, so this picture only slides with it. The shafts are the same in every process, do not shimmer, and each photo is much cheaper"""
         if not hasattr(s,'sun0'): s.B.stroke(s.t0); s.act(s.t0); s.sun0=sundepth(s.dir,(2,3,2),s.shadow,1200,[o for o in s.B.root.children_recursive if o.type=='MESH'])
