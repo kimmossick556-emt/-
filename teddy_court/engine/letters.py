@@ -134,8 +134,10 @@ def burn(im,t,boil=0):
     a,b=max(0,ys[0]-70),min(H,ys[-1]+70); x=im[a:b].astype(np.float32)/255; m=A[a:b]; near=cv2.GaussianBlur(cv2.dilate(m,np.ones((7,7))),(0,0),3.); far=cv2.GaussianBlur(cv2.dilate(m,np.ones((23,23))),(0,0),20); x*=(1-.62*np.clip(far,0,1))[...,None]; x*=(1-.80*np.clip(near,0,1))[...,None]; x=x*(1-m[...,None])+C[a:b]*m[...,None]; o=im.copy(); o[a:b]=(np.clip(x,0,1)*255+.5).astype(np.uint8); return o
 def plain(i): return re.sub(r'\s+',' ',re.sub(r'\|\d+:','',CAP[i]).replace('/',' ')).strip()
 def srt(path):
+    """the subtitles as a file: the lines, and the sentence that stands there once more in the shot `turn` until it is turned over"""
+    o=sorted([tuple(c) for c in cues()]+[(S['turn']+FROM,S['turn']+ROWS[0][0][2],'r5','turn')])
     tm=lambda t:f'{int(t//3600):02d}:{int(t%3600//60):02d}:{int(t%60):02d},{int(round((t%1)*1000))%1000:03d}'
-    open(path,'w').write('\n'.join(f'{k+1}\n{tm(max(0,a))} --> {tm(b)}\n{plain(i)}\n' for k,(a,b,i,_) in enumerate(cues())))
+    open(path,'w').write('\n'.join(f'{k+1}\n{tm(max(0,a))} --> {tm(b)}\n{plain(i)}\n' for k,(a,b,i,_) in enumerate(o)))
 if __name__=='__main__':
     if sys.argv[1]=='srt': srt(sys.argv[2]); sys.exit()
     P=[]
