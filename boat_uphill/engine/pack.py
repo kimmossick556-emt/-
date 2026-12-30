@@ -8,11 +8,13 @@ HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); SUB
 CLEAN=['-map_metadata','-1','-map_chapters','-1','-fflags','+bitexact','-flags:v','+bitexact','-flags:a','+bitexact','-metadata:s:v:0','encoder=','-metadata:s:a:0','encoder=','-metadata:s:v:0','handler_name=','-metadata:s:a:0','handler_name=','-movflags','+faststart']
 def stamp(t): m=int(round(t*1000)); return f'{m//3600000:02d}:{m//60000%60:02d}:{m//1000%60:02d},{m%1000:03d}'
 def srt():
-    import film as F; L=F.lines(); R=[]
-    for i,(who,a,b,s,parts) in enumerate(L):
-        nx=L[i+1][1] if i+1<len(L) else 1e9; e=min(max(b+.45,a+1.1),nx-.04,F.TL.TOTAL-.05)
-        P=[(q,z) for q,z in parts] if parts else [(s,a)]
-        for j,(q,z) in enumerate(P): R.append((z,P[j+1][1]-.02 if j+1<len(P) else e,q))
+    """the same words at the same times as in the picture; a line that grows in the picture is one subtitle here"""
+    import film as F; R=[]
+    for who,a,e,q,parts,grow in F.spans():
+        if who=='voice': z=F.TL.PROOF; R+=[(a,z[0],q),(z[0],z[1],q+'\n'+z[2])]
+        elif parts and not grow: R+=[(z if j else a,parts[j+1][1]-.04 if j+1<len(parts) else e,w.strip()) for j,(w,z) in enumerate(parts)]
+        else: R.append((a,e,q))
+    who,a,b,q,_=F.lines()[-1]; R.append((a,b+.6,q)); assert all(x[1]<=y[0]+1e-6 for x,y in zip(R,R[1:])) and all(b>a+.3 for a,b,_ in R)
     open(SUB+'/자막.srt','w',encoding='utf-8').write('\n'.join(f'{i+1}\n{stamp(a)} --> {stamp(b)}\n{s}\n' for i,(a,b,s) in enumerate(R))); print(len(R),'subtitles')
 def run(*c): subprocess.run(['ffmpeg','-y','-v','error',*map(str,c)],check=True)
 def clean(src,out): run('-i',src,'-map','0:v:0','-map','0:a:0','-c','copy',*CLEAN,out); print(out,round(os.path.getsize(out)/1e6,1),'MB')

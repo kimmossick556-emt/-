@@ -114,6 +114,8 @@ def clip():
     # a new world runs outward: its own noise, narrow and dark first, then wide and bright
     for s,w,l in ((8.,'paddy',-21.),(12.,'pines',-21.),(16.,'ridge',-20.),(28.,'clouds',-20.),(48.,'sea',-27.),(52.,'clouds',-20.)):
         n=int(.62*SR); e=np.arange(n)/SR; src={'paddy':('rice',1,.6),'pines':('pinewind',1,3.2),'ridge':('ridge',1,3.0),'clouds':('mist',1,.40),'sea':('sea',1,1.2)}[w]; x=bp(FX.load(src[0],src[1]),180)[int(src[2]*SR):][:n]; x=np.pad(x,((0,n-len(x)),(0,0))); air=bp(np.random.default_rng(int(s)).standard_normal((n,2)),350,6500).astype(np.float32); x=x/np.sqrt((x**2).mean())+air/np.sqrt((air**2).mean())*.45; lo=bp(x,None,900); u=np.clip(e/.30,0,1)[:,None]; x=lo*(1-u)+x*u; m=x.mean(1,keepdims=True); x=m+(x-m)*(u*1.5); g=np.clip((e-.05)/.20,0,1)**1.4*np.exp(-np.clip(e-.25,0,9)/.12); x=x*g[:,None]; put(t,fade(x/(FX.level(x).max()+1e-9)*db(l),0,.05),s)
+    for w,p in (('sea',-.75),('paddy',-.4),('pines',0.),('ridge',.4)):      # 54.0: the same stroke in five worlds at once
+        for off,x,g in contact(w,27): off<.6 and put(t,pan(x,p,.6),54.+off,g-10.)
     gl=cut('gulls',1,.95,2.4,-33.,500,3800,.08,.5); far=lambda x:oaconvolve(x,HALL,axes=0).astype(np.float32); put(t,pan(gl+far(gl)[:len(gl)]*.9,.55),2.05); put(t,pan(cut('gulls',1,2.9,4.1,-36.,500,3200,.08,.5),-.6),4.7); wp=cut('woodpecker',1,.20,.86,-24.,250,5200,.002,.12); put(t,pan(wp,.55)+0,12.36); put(t,far(pan(wp,.4)),12.37,-7.)
     put(t,pan(cut('dip',1,1.40,2.2,-22.,250,None,.004,.3),-.1),58.92); put(t,pan(cut('drops',2,1.0,1.4,-24.,250,None,.002,.2),.1),59.20)
     return t
@@ -130,20 +132,23 @@ def helmet(x):
     y=eq(x,(20,-40),(150,-14),(260,0),(420,5),(560,3),(800,-3),(1150,3),(1500,4),(1900,-1),(2600,-1),(3300,-8),(4500,-20),(8000,-40),(20000,-60)); z=y.copy()
     for d,g in ((.00065,.42),(.00121,-.30),(.00198,.20)): k=int(d*SR); z[k:]+=y[:-k]*g
     return np.tanh(z*2.4)/2.4
+DAB={0:[(1.5215,-6.)],10:[(44.5950,-9.),(44.9095,-4.)]}      # line -> hard little pops of the lips: (second in the film, dB for everything above 2.5 kHz during a few thousandths)
 def voices(L):
     o=np.zeros((NT,2),np.float32); key=np.zeros(NT,np.float32)
     for i,q in enumerate(L):
         x=sf.read(f"{A}/{q['file']}",dtype='float32')[0]; g=0.
+        for t,d in DAB.get(i,()): h=sosfiltfilt(butter(3,2500,'hp',fs=SR,output='sos'),x); j=int((t-q['at'])*SR); w=np.zeros(len(x)); z=int(.0055*SR); w[j-z:j+z]=np.hanning(2*z); x=(x-h*w*(1-db(d))).astype(np.float32)
         if q['who']=='rider': x=helmet(x); x*=db(-20)/np.sqrt((x[np.abs(x)>.02]**2).mean())*.8
         if PLACE[i] is None: y=st(eq(x,(20,-12),(70,0),(160,1.5),(400,0),(3000,1),(9000,2),(20000,0)))*1.0; g=.3
         else: s,e,l,g=PLACE[i]; h=room(s,e,l,seed=40+i); h=h/np.abs(h[:int(.004*SR)]).sum(0).max(); y=through(x,h)*1.25
+        if q['who']=='voice' and q['start']<55: e=q['at']+np.arange(len(y))/SR; y=y*(10**(np.interp(e,[53.86,53.97],[0.,4.8])/20))[:,None].astype(np.float32)      # the last word is the one that counts
         put(o,y,q['at'],g); k=int(round(q['at']*SR)); m=min(len(x),NT-k); key[k:k+m]=np.maximum(key[k:k+m],np.abs(x[:m]))
     return o,key
 def roomsounds(L):
     """everything that happens among the chairs"""
     o=np.zeros((NT,2),np.float32); r=np.random.default_rng(12)
     def at(x,t,src,ear=(0.,4.4,1.2),look=-1,g=0.,seed=3): h=room(src,ear,look,seed=seed); h=h/np.abs(h[:int(.004*SR)]).sum(0).max(); put(o,through(x,h),t,g)
-    ty=cut('typing',1,.25,1.62,-15.5,130,9000,.004,.05); put(o,pan(ty,.12,.5),6.30); put(o,room_tail(ty),6.30,-12.)
+    ty=cut('typing',1,.25,1.36,-15.5,130,9000,.004,.05); put(o,pan(ty,.12,.5),6.27); put(o,room_tail(ty),6.27,-12.)
     at(cut('cup',1,.18,.74,-26.,300,None,.004,.08),5.50,(.0,3.2,1.2),(.05,2.3,1.2),1); at(cut('cup',1,.42,.74,-31.,300,None,.004,.08),42.62,(.0,3.2,1.2),(.2,1.9,1.2),1)
     p=L[3]['at']; e=L[4]['at']
     for k,t,s,g in ((3,10.17,(1.9,6.6,.6),-14.),(1,14.12,(-1.7,6.4,.6),-14.),(2,16.90,(1.3,6.9,.6),-13.),(4,17.50,(-.9,6.8,.6),-12.)):      # folding chairs: more people come
@@ -183,11 +188,12 @@ def ebur(p):
     r=subprocess.run(['ffmpeg','-hide_banner','-nostats','-i',p,'-filter_complex','ebur128=peak=true','-f','null','-'],capture_output=True,text=True).stderr; r=r[r.rfind('Summary:'):]; return {k:float(re.search(k+r':\s+(-?[\d.]+)',r).group(1)) for k in ('I','LRA','Peak')}
 def build(log=print):
     L=json.load(open(A+'/lines.json')); C=clip(); S=sf.read(B+'/score.wav',dtype='float32')[0]; S[int((STOP+.012)*SR):int(52*SR)]=0; S[:int(28*SR)]=0; q=int(.0015*SR); [S.__setitem__(slice(int(u*SR),int(u*SR)+q),S[int(u*SR):int(u*SR)+q]*np.linspace(0,1,q,dtype=np.float32)[:,None]) for u in(28,52)]
-    v,key=voices(L); say=follow(key); R=roomsounds(L); H=hole()
+    v,key=voices(L); say=follow(key)*lin((0,1),(52.2,1),(52.4,.75),(53.88,.75),(53.97,1.6),(54.55,1.6),(54.85,.6),(55.6,.6),(56.,1))[:,None];      # on the summit the music holds its breath for one word, then it opens
+    R=roomsounds(L); H=hole()
     # the boat film: full screen or out of the small boxes
     wide=steps((0,0),(3,-90),(8,0),(18,-90),(28,0),(33,.5),(37,1.),(41,-90),(48,0)); small=steps((0,-90),(3,-1.),(6,-6.),(8,-90),(18,-1.),(20.2,-2.),(24.2,-2.),(28,-90),(41,-6),(46,-90)); small*=lin((0,1),(24.0,1),(24.5,.05),(27.8,.05),(28,1),(59.6,1)); dead=np.ones(NT,np.float32); a,b=int(STOP*SR),int(48*SR); dead[a:b]=0; dead[a-240:a]=np.linspace(1,0,240)
     CW=C*(wide*dead)[:,None]; CR=speakers(C*(small*dead)[:,None])
-    MW=S*(steps((0,0),(41,-90),(48,0))*10**(lin((28,2.),(33,1.1),(36,-1.6),(37,-6.4),(41,-6.4),(52,-4.8),(55.,-4.2),(55.6,-4.2),(59.6,-.5))/20))[:,None]; MR=speakers(S*(steps((0,-90),(41,-9.),(46,-90))*lin((41,1),(43,1.2),(44,2.2),(45.5,2.4),(46,3.)))[:,None])*1.
+    MW=S*(steps((0,0),(41,-90),(48,0))*10**(lin((28,2.),(33,1.1),(36,-1.6),(37,-6.4),(41,-6.4),(52,-5.2),(53.3,-5.),(54.,-3.8),(54.7,-3.2),(55.6,-4.2),(59.6,-.5))/20))[:,None]; MR=speakers(S*(steps((0,-90),(41,-9.),(46,-90))*lin((41,1),(43,1.2),(44,2.2),(45.5,2.4),(46,3.)))[:,None])*1.
     vent=bed('vent',1,TL.TOTAL,-66.,.3,None,45,4000)*steps((0,-9),(3,0),(8,-9),(18,0),(28,-12),(41,0),(48,-9),(52,-14),(55.6,-60))[:,None]
     duck=lambda x,d,pre=0.: x*10**(-say*d/20)
     def give(x):      # under words the middle of the music steps back, its ground and its shine stay

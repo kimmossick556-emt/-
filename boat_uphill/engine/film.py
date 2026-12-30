@@ -177,7 +177,7 @@ def canvas(t):
     w,h=int(round(rw*k)),int(round(rh*k)); paste(o,cv2.resize(new,(w,h),interpolation=cv2.INTER_AREA),W/2+(rx-cx)*k,H/2+(ry-cy)*k,int(18*k*(1-z)**.5) if z<.995 else 0); return o
 # ================= the last canvas: one boat, five worlds, the way up =================
 FIVE=(('C1',0),('C2',192),('C3',288),('ridge',480),('C5',672)); FW,FH=346,195; FX=lambda i:W/2+(i-2)*(FW+28.); FY=lambda i:430.-(i-2)*120.      # the picture of every world that belongs to 52.0 s (the blade dips in all of them at once); size and middle of the windows
-BACK=(52.70,53.80); CLIMB_=(53.40,54.0)      # the camera draws back from the clouds; the light climbs from boat to boat and is at the top when the word for summit is said
+BACK=(52.70,53.78); CLIMB_=(53.333,54.0)      # the camera draws back from the clouds; the light climbs from boat to boat and is at the top when the word for summit is said
 def world(i,f):
     n,k=FIVE[i]; q=f-1248+k
     if n=='C3' and f>=1285:      # the forest begins its two seconds again (same stroke), so that the near trunk does not stand before the boatman
