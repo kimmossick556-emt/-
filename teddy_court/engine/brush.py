@@ -256,3 +256,13 @@ def rim(x,edges,A=(1.42,1.08,.72),h=14.,s=1.4,ends=9.):
     for e in edges:
         X=np.array([p[0] for p in e],np.float32); c=np.arange(int(X[0]),int(X[-1])+1); r=np.interp(c,X,[p[1] for p in e]).astype(np.float32)[None]; d=Y-r; w=np.minimum(np.clip((c-X[0])/ends,0,1) if X[0]>1 else 1.,np.clip((X[-1]-c)/ends,0,1))[None]; m[:,c]=np.maximum(m[:,c],np.where(d>=0,np.exp(-np.maximum(d,0)/h),np.clip(1+d/2.5,0,1))*w)
     m=G(m.astype(np.float32),s)[...,None]; return x/(1+np.array(A,np.float32)*m)
+def dye(x,poly,k,v=.12,s=1.):
+    """the pale ribbon inside the outline takes on another colour: k times its red, green and blue; what is darker than v (the cloth beside it) stays"""
+    m=np.zeros(x.shape[:2],np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],1); l=G(x.mean(-1),.8); w=(G(m.astype(np.float32),s)*np.clip((l/v-.8)/.4,0,1))[...,None]; return x*(1-w)+x*np.float32(k)*w
+def hole(x,box,v=.02,least=400,s=.9):
+    """an open mouth is dark all the way to its edge: whatever cuts into the largest dark place of the box goes (the dark place becomes convex); a shut mouth has none and stays as it is"""
+    X0,Y0,X1,Y1=box; p=x[Y0:Y1,X0:X1]; n,l,S,_=cv2.connectedComponentsWithStats((G(p.max(-1),1.)<v).astype(np.uint8)); 
+    if n<2: return x
+    i=1+int(np.argmax(S[1:,4]))
+    if S[i,4]<least: return x
+    c=max(cv2.findContours((l==i).astype(np.uint8),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0],key=len); m=np.zeros(p.shape[:2],np.uint8); cv2.fillPoly(m,[cv2.convexHull(c)],1); d=np.median(p[l==i],0); w=G(cv2.erode(m,El(3)).astype(np.float32),s)[...,None]; x=x.copy(); x[Y0:Y1,X0:X1]=p*(1-w)+np.minimum(p,d*1.3)*w; return x

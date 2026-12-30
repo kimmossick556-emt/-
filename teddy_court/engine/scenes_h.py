@@ -140,7 +140,7 @@ class object(Her):
     """the turning point. From behind: a small girl with a backpack before the closed tent, one black line from roof to floor. Then a voice that is not hers: her shoulders jump, nothing else. A switch is heard; on one single frame the blankets glow,
     and on them stands, huge above the child, the shadow of a man with messy hair, one hand raised as in school. She turns her head: a cheek, lashes, a nose with a warm edge.
     (For this picture the tent is a quarter bigger, and she stands nearer to the opening. The man is real: he kneels outside between the lamp of the living room and the blankets)"""
-    grade=dict(exposure=.65,bloom=.16); cut=dict(vignette=.36,zoom=(1.,1.03,.60,.40)); TURN=26.; AT=(-.34,-.20,SAUCER); LAMP=Vector((-.16,-3.4,.35)); PALM=(.100,-1.66,1.035)      # PALM: his right wrist beside his ear, the forearm upright, the elbow low
+    grade=dict(exposure=.65,bloom=.16); cut=dict(vignette=.36,zoom=(1.,1.03,.60,.40),lift=(0.,2.25,.66,.86,.60,.01)); TURN=26.; AT=(-.34,-.20,SAUCER); LAMP=Vector((-.16,-3.4,.35)); PALM=(.100,-1.66,1.035)      # PALM: his right wrist beside his ear, the forearm upright, the elbow low
     def build(s):
         from parents_body import father; from heads_parents import father_head; super().build(); G,T=s.G,s.W; nape(G); G.root.location=s.AT; T.C.show('front'); T.C.hide('tower','table','back','rack',solid=True); T.C.tent.j.scale=(1.25,)*3; T.C.slit(.014,.006); T.fill(.42)
         s.F=F=father(father_head,loc=(-.205,-1.66,0),rot=(0,0,180)); F.kneel(sit=0.,lean=2,raise_='R'); F.reach('R',F.here(s.PALM),bow=(-.62,-.70,-.75)); F.aim('handR',[[0,-1,0],[-1,0,0],[0,0,-1]]); s.open_=wave(F,1.42); s.sun=hidden(lamp('AREA',tuple(s.LAMP),(-.1,-1.,1.1),400.,'#ffb869',.014)); s.room=mesh('room',[(-1.6,-3.5,-.1),(1.6,-3.5,-.1),(1.6,-3.5,3.),(-1.6,-3.5,3.)],[(0,1,2,3)],glow('#c9772a',.55,'room')); s.room.visible_diffuse=s.room.visible_shadow=False
@@ -173,7 +173,7 @@ class andme(Her):
         u=k(t,(0,0.),(.67,0.),(1.0,1.,'io')); v=k(t,(0,0.),(1.67,0.),(1.92,1.,'io')); b=1. if .74<t<.84 or 2.57<t<2.68 else 0.; s.nod(15-15*u+2*v,-6*(1-u)+7*u-12*v); s.talk('g9',t,gaze=(on(.15*(1-u)+.35*u*(1-v)-.35*v,10),on(-.85*(1-u)+.30*u,10)),lids=(max(b,.22-.14*u),)*2,brow=(on(.15+.35*u,6),on(.45+.25*u,6)),mood=on(-.15-.25*v,8),tear=on(.10+.12*v,20)); e=s.eyes(); s.cam.look((.10,-.98,e.z+.05),(0,0,e.z-.045),24,2.2,tuple(e)); s.G.head.eyelight((.10,-.98,e.z+.05))
 class tang(Her):
     """she wants to stay a judge. Chin, one tear, a hammer made of breath: she says it with her whole mouth, and her head strikes once. Then the mouth lets go together with the lids; the torch clicks off: only the cold edge from below goes out, the warm light stays half a second on her closed eyes. The court is switched off, not the home"""
-    WARM=.55; LASH=(.42,.30); CLEAN=False; lights=lambda s:(proof.lights(s),edge(s)); wipe=lambda s:None; grade=dict(exposure=.12,bloom=.18); cut=dict(vignette=.32,labels=[dict(name='e5',t0=3.25,t1=9.,x=.5,y=.42,w=.74,rot=-2,big=True)])
+    WARM=.55; LASH=(.42,.30); CLEAN=False; lights=lambda s:(proof.lights(s),edge(s)); wipe=lambda s:None; grade=dict(exposure=.12,bloom=.18); cut=dict(vignette=.32)
     def act(s,t):
         e=s.eyes(); off=t>=s.M['black']-.01; click=t>=s.M['click']-.01
         if off and not hasattr(s,'_lit'): s._lit=[(o,o.hide_render) for o in bpy.data.objects if o.type=='LIGHT']

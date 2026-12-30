@@ -20,7 +20,7 @@ def empty_pack(loc=(0,0,0),rot=(0,0,0),hook=(0,.02,.34)):
     ball('inside',(.078,.0045,.036),mat('cloth','#1c2730',scale=12.),it,(0,-.0105,.204),seg=40); bpy.context.view_layer.update(); B.pull('L',hook); return B
 class morning(Shot):
     """the same court in the sun: the bear is the judge, the father is the accused"""
-    grade=dict(exposure=.2,bloom=.10); cut=dict(vignette=.18,black=12.42,labels=[dict(name='e5',t0=-.45,t1=1.85,x=.5,y=.42,w=.74,rot=-2,big=True,go=(0.,.25,.10)),dict(name='mom',t0=5.75,t1=7.5,x=.215,y=.165,w=.35)])
+    grade=dict(exposure=.2,bloom=.10); cut=dict(vignette=.18,black=12.42,labels=[dict(name='e5',t0=0.,t1=1.95,x=.5,y=.10,w=.74,rot=-2,big=True),dict(name='mom',t0=5.75,t1=7.5,x=.215,y=.165,w=.35)])
     LAP=-.42      # for the last two pictures he lies so much nearer to us: his head is in her lap
     TILT,HATZ,HATS=42.,-.075,1.5      # the sock on his head: how far it has slid onto the forehead, how deep it sits, how big it is
     def build(s):

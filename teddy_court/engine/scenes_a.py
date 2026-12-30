@@ -63,14 +63,14 @@ class bear(Shot):
         B.root.location=(.0015*w,0,STANDZ+SAUCER+.030*u-.016*q); B.root.scale=(1+.05*q,1+.05*q,1-.07*q); B.shift(legL=(0,0,-.024*u),legR=(0,0,-.024*u)); B.pose(head=h,hips=(0,1.6*w,0),legL=(89+20*u,0,0),legR=(89+20*u,0,0),armL=(0,-6-20*u-4*w,0),armR=(0,6+20*u-4*w,0)); s.N.feet()      # on tiptoe: the heels are up, the front edge of the soles stays on the plate
 class lawyer(Shot):
     """and my lawyer? The place beside him is empty, and now it even has a label"""
-    grade=dict(exposure=.35,bloom=.14); cut=dict(dust=.5,labels=[dict(name='seat',t0=1.00,t1=2.40,x=.275,y=.40,w=.47,rot=-1.5)])
+    grade=dict(exposure=.35,bloom=.14); cut=dict(dust=.5,labels=[dict(name='seat',t0=1.00,t1=2.40,x=.262,y=.497,w=.46,rot=-1.5)])      # over the little block: this is the seat
     def build(s): s.N=N=Night(1); N.front(); s.B=N.bear; N.beam(at=(.065,.015,.10),r=.255,hand=(.24,.92,1.62)); N.ears(); s.l=lamp('SPOT',(.62,.62,.50),(.285,-.015,.05),5.5,WHITE,.03,17,.8); s.l.visible_camera=False; s.cam.look((.17,1.20,.37),(.120,0,.168),27.5,3.2,(.02,.07,.32))
     def act(s,t):
         i=int(round(t*12)); q=poses(t,(0,dict(h=(-12,0,0),b=(0,0,0))),(.25,dict(h=(-12,0,0))),(.42,dict(h=(5,-4,-46),b=(0,0,-7)),'over'),(1.50,dict(h=(5,-4,-46),b=(0,0,-7))),(1.67,dict(h=(-13,5,3),b=(0,0,0)),'over'))
         s.B.root.location=(0,0,STANDZ+SAUCER); s.B.pose(head=q['h'],hips=q['b'],legL=(89,0,0),legR=(89,0,0)); s.N.feet()
 class order(Shot):
     """the gallery whispers: four toys put their heads together, one after the other. TANG: from the judge's seat steeply down into the depth. The hammer is a toy: its bellows are flat, then they breathe in again"""
-    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='title',t0=1.55,t1=3.20,x=.5,y=.232,w=.80),dict(name='e1',t0=2.18,t1=9.,x=.5,y=.408,w=.52,rot=-2,big=True)]); ROLL=80.
+    grade=dict(exposure=.45,bloom=.18); cut=dict(shake=[(.88,22,.45)],dust=.6,labels=[dict(name='e1',t0=2.18,t1=9.,x=.5,y=.410,w=.50,rot=-2,big=True),dict(name='title',t0=1.55,t1=3.20,x=.5,y=.214,w=.80)]); ROLL=80.      # the ribbon and its thread come down behind the letters of the title
     WHISPER=(('robot',(0,0,0),(-34,-8,-12),.08),('duck',(-40,6,0),(24,14,8),.25),('whale',(30,6,0),(6,16,-7),.42),('octopus',(26,0,6),(-6,-16,-15),.58))      # (turn, up, tilt)
     def build(s):
         s.S=S=Sets(); s.N=N=Night(1); s.G=G=judge(N,'gavel',head=girl_head); G.settle(); s.p0=G.state(); d=N.C.desk.matrix_world.translation; s.d=d.copy(); s.hit(0.); bpy.context.view_layer.update(); N.hold(G,k=1.5,air=2.4); s.B=N.bear; s.B.pose(head=(-30,0,0)); H=[o for o in G.hammer.root.children_recursive if o.type!='EMPTY']; c=bpy.data.collections.new('hammer'); [c.objects.link(o) for o in H]

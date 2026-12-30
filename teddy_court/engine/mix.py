@@ -41,6 +41,11 @@ def rb(x,st,formant=False):
     y,_=sf.read(c,dtype='float32'); return np.pad(y,(0,max(0,len(x)-len(y))))[:len(x)]
 def sat(x,k): return np.tanh(k*x)/np.tanh(k)
 def clip(i): return sf.read(VO+i+'.wav',dtype='float32')[0]
+def settle(x,t0,t1,to,lo=60,hi=320):      # f4 `still together` rose at its end like a question: `are we still together?`
+    """the melody of the end of a sentence goes down: from t0 on the pitch falls to `to` hertz at t1 instead of rising (WORLD vocoder, only that piece; before and after it the recording is untouched)"""
+    import pyworld as pw
+    a=int((t0-.25)*SR); q=x[a:].astype(np.float64); P=5.; f,t=pw.harvest(q,SR,f0_floor=lo,f0_ceil=hi,frame_period=P); f=pw.stonemask(q,f,t,SR); e=pw.cheaptrick(q,f,t,SR,fft_size=4096); n=pw.d4c(q,f,t,SR,fft_size=4096); u=t+t0-.25; h=float(np.median(f[(np.abs(u-t0)<.03)&(f>0)])); g=np.where((f>0)&(u>t0),np.exp(np.interp(u,[t0,t1],np.log([h,to]))),f)
+    y=pw.synthesize(g,e,n,SR,P)[:len(q)]; y=np.pad(y,(0,len(q)-len(y))); c=np.correlate(np.pad(y[int(.10*SR):int(.24*SR)],200),q[int(.10*SR):int(.24*SR)],'valid'); y=np.roll(y,-(int(np.argmax(c))-200)); v=np.arange(len(q))/SR; m=np.clip((v-.18)/.06,0,1)*np.clip((t1+.10-(t0-.25)-v)/.07,0,1); k=np.sqrt((q[int(.1*SR):int(.3*SR)]**2).mean()/(y[int(.1*SR):int(.3*SR)]**2).mean()); return np.concatenate([x[:a],(q*(1-m)+y*k*m).astype(np.float32)])
 def vocode(i,curve):
     """one voice turns into another: line i from the grown-up recording (0) to the child inside it (1) along curve [(seconds, 0..1)]. Pitch, throat and breath are blended frame by frame (WORLD vocoder); at 0 and at 1 the untouched recordings are heard"""
     import pyworld as pw
@@ -59,7 +64,7 @@ def voices():
     dry=np.zeros((NT,2),np.float32); wet={k:np.zeros((NT,2),np.float32) for k in ROOMS}; key=np.zeros(NT,np.float32)
     for n,_,c in timeline.TL:
         for i,o in c:
-            x=clip(i); t=S[n]+o; r=i[0]; g,send,p=dict(j=(1.5,.55,0.),p=(.5,.20,-.10),b=(-1.,.11,.04),r=(-1.,.15,.12),g=(-.5,.10,0.),f=(0.,.10,-.10),m=(-.5,.10,.12))[r]; room='hall' if n in COURT else 'day' if n=='morning' else 'tent'
+            x=clip(i); x=settle(x,1.70,1.86,82.) if i=='f4' else x; t=S[n]+o; r=i[0]; g,send,p=dict(j=(1.5,.55,0.),p=(.5,.20,-.10),b=(-1.,.11,.04),r=(-1.,.15,.12),g=(-.5,.10,0.),f=(0.,.10,-.10),m=(-.5,.10,.12))[r]; room='hall' if n in COURT else 'day' if n=='morning' else 'tent'
             if r=='j':      # the giant: two semitones lower, an octave below as a floor, overtones so that a phone can play it
                 y=rb(x,-2.2); lo=rb(x,-12.); y=y+.42*bp(lo,38,420); y=y+.22*bp(sat(3.*bp(y,90,500),2.2),420,2600); x=y*.8
                 if i=='j3': s=clip('j3_sh'); u=np.arange(len(x))/SR; k=np.clip((u-.20)/.05,0,1); x=x*(1-k)+s*k*1.1; send=.40      # it breaks off: a small high voice is left over
@@ -77,7 +82,7 @@ def voices():
                 s=bp(clip(i+'_sh'),220,3600); lv=dict(r5=-13.).get(i,-25.); y=pan(s,.0)*db(lv+g); put(dry,y,t); put(wet['hall'],y*.08,t)
     # the sentence once more, before it is turned over: far away, in the cathedral that is gone, as the rabbit said it and as she whispered it herself
     for a,b,at in ((.04,1.34,.32),(2.10,3.05,1.70)):
-        for i,lv in (('r5',-10.5),('r5_sh',-17.)): x=fade(bp(clip(i)[int(a*SR):int(b*SR)],260,3000),.02,.10); y=pan(x,.0); put(dry,y*db(lv-3.),T('turn',at)); put(wet['hall'],y*db(lv-3.)*.45,T('turn',at))
+        for i,lv in (('r5',-10.5),('r5_sh',-17.)): x=fade(bp(clip(i)[int(a*SR):int(b*SR)],260,3000),.02,.10); y=pan(x,.0); put(dry,y*db(lv+1.5),T('turn',at)); put(wet['hall'],y*db(lv+1.5)*.42,T('turn',at))
     return dry+wetten(wet),key
 # ---------------- sounds
 _fx={}
@@ -140,7 +145,7 @@ def effects():
     for at,g in ((T('tower','tang'),0.),(T('tower','tang2'),-1.5),(T('order','tang'),0.)): p(G,at,.50,g=g); p(sh(-22.),at-v,.1)
     p(cutout('dust',.3,3.6,-29.,lo=1500,fi=.3,fo=1.2),T('tower',.9),.15); h=hit('drop'); p(cutout('drop',0,2.2,-13.,hi=5000),T('tower','drop')+.42-h,.12); p(cutout('plushjump',.42,.8,-23.),T('tower',.52),.35); p(cutout('coat',.2,1.3,-24.,hi=2600,fi=.12,fo=.4,st=-4.),T('tower','lean'),.45); p(cutout('plushjump',.42,.75,-27.),T('tower',1.62),.3); p(cutout('plush',.35,.8,-31.),T('bear',1.34),.12); p(cutout('plushjump',.42,1.1,-20.),T('bear',2.19),.15); p(cutout('dust',.5,1.3,-33.,lo=2500),T('bear',.15),.05)
     tag(p,T('bear',.08),'hall')      # the charge without a word on it
-    for n_,q_,v_ in (('order','hall',.30),('ears','hall',.30),('open','tent',.5),('enter','tent',.5),('tang','tent',.5)): a=T(n_,'ep')+timeline.HIT; p(signature(n_=='tang'),a,v_,q_,-1.5*(q_=='tent')); p(cutout('thread',.35,.95,-31.,fi=.03,fo=.25),a-.13,.12,q_); p(cutout('cloth',.35,.75,-33.,fi=.05,fo=.2),a+.30,.12,q_)      # the ribbons of the episodes
+    for n_,q_,v_ in (('order','hall',.30),('ears','hall',.30),('open','tent',.5),('enter','tent',.5),('morning','day',.4)): a=T(n_,'ep')+timeline.HIT; p(signature(n_=='morning'),a,v_,q_,dict(open=-1.5,enter=-10.).get(n_,0.)); p(cutout('thread',.35,.95,-31.,fi=.03,fo=.25),a-.13,.12,q_); p(cutout('cloth',.35,.75,-33.,fi=.05,fo=.2),a+.30,.12,q_)      # the ribbons of the episodes. The fourth comes down while her father lifts the blanket, after a long silence: there its sign is only a breath of itself
     h=hit('loom'); p(cutout('loom',0,3,-13.,fi=.2,fo=.5),T('dino',-.15)+.75-h,.12); p(cutout('plush',0,1.4,-27.),T('dino',1.62),.12); p(cutout('plush',.2,1.4,-29.),T('lawyer',.02),.1); tag(p,T('lawyer','tag'),'hall')
     p(cutout('squeak',.02,.24,-29.,hi=2600,st=-5.),T('order','tang')+.03,.10); p(cutout('squeak',.30,.56,-31.,hi=2600,st=-5.),T('order','tang')+.19,.10)      # under the thunder, for whoever listens twice: a toy
     m=murmur(); n=int((MK['order']['tang']+.10)*SR); p(fade(m[:n]*db(-1.),.05,.03),T('order',-.10),.12); [p(cutout(c,a,b,l,st=st,fo=.06),T('order',o),.15) for c,a,b,l,st,o in(('hop',.1,.30,-31.,4.,.10),('hop',.1,.24,-29.,-2.,.27),('plush',.35,.62,-31.,0.,.44),('plush',.35,.62,-31.,-3.,.60))]      # four heads come together: cardboard, wood, wool, felt
@@ -150,6 +155,7 @@ def effects():
     p(cutout('cloth',.1,1.9,-28.,fi=.2,fo=.4),T('stitch',2.75),.1); p(cutout('cloth',.1,1.9,-29.,fi=.2,fo=.4),T('ears',.75),.1)
     for k,o in enumerate((1.15,1.45,1.75)): p(cutout('plush',.35,.62,-31.+k),T('climb',o),.2)
     for k,o in enumerate((.30,1.24,2.12,2.95,3.70)): p(heart(),T('climb',o),.12,'head',-25.+2.6*k)      # a heart begins to beat, long before one sees whose ears these are
+    p(fade(bp(quarrel(1.66,5),110,560)*db(-12.),1.2,.04),T('climb',2.18),.12,'head')      # and behind the heart, from far away, two voices: what she is thinking of
     # through the crack of the door: they shout, both pull, the wool snaps back, and at once nobody says a word while it falls
     d=D['gap']+D['press']; b=fx('ears'); b=bp(b,28,420); b=fade(b[int(1.3*SR):int((1.3+d)*SR)],.03,.03); b=b/np.percentile(np.abs(b),99.9)*db(-13.); u=np.arange(len(b))/SR-D['gap']; b=b*np.interp(u,[-.02,0,.92,.96,1.67,1.71],[1.,1.25,1.25,1.7,1.7,2.2])[:,None]; p(b,T('gap'),.0)
     p(cutout('plush',.36,.80,-15.,hi=1900,fi=.02),T('gap',-.10),.05,'head'); p(cutout('stamp',.10,.36,-17.,hi=420),T('gap',-.02),.05,'head'); p(fade(quarrel(1.60)*db(-4.),.03,.015),T('gap'),.10,'head'); p(cutout('cloth',1.30,1.48,-21.,hi=2400,st=-3.,fo=.06),T('gap',1.53),.12,'head'); p(cutout('hop',.1,.30,-25.,hi=1500,st=-6.),T('gap',1.50),.12,'head'); p(cutout('plushjump',.42,.9,-17.,hi=900),T('gap','plop')-.06,.1,'head')
@@ -172,14 +178,14 @@ def effects():
     p(cutout('bagpack',.02,.22,-30.,fo=.1),T('object',.66),.2,q); p(cutout('coat',.2,.8,-34.,fi=.03,fo=.3),T('object',.64),.2,q); h=hit('click'); p(cutout('click',max(0,h-.02),h+.14,-13.,lo=350,hi=5200,st=-4.),T('object','click'),.45,'night')      # the wall switch of the living room
     # a hand lands, the blanket goes aside, he crawls in, far too big; the little block goes, he kneels in its place
     p(cutout('stamp',.10,.36,-25.,hi=700),T('enter',.13),.15,q); p(cutout('blanket',.55,1.45,-18.,fi=.08,fo=.35),T('enter',.18),.15,q); p(cutout('knees',0,.6,-21.,fo=.15),T('enter',1.15),.15,q); p(cutout('knees',1.45,2.3,-22.,fo=.2),T('enter',1.42),.15,q); p(cutout('nudge',.15,.45,-29.,fi=.02,fo=.1,st=-4.),T('enter',3.0),.15,q); p(cutout('nudge',.84,1.12,-21.,hi=3000,fo=.12,st=-5.),T('enter',3.26),.2,q); p(cutout('plush',.2,1.1,-23.,fo=.3),T('enter',3.24),.15,q); p(cutout('knees',0,.6,-20.,hi=2500,fo=.15),T('enter',3.27),.15,q); p(cutout('blanket',.55,1.25,-30.,fi=.10,fo=.30),T('enter',3.16),.15,q); tag(p,T('enter','tag'),q); p(crayon()*db(-27.),T('enter','write'),.15,q)
-    p(cutout('pop',0,.5,-25.,fo=.1),T('foot',1.67),.15,q); tag(p,T('foot',1.92),q,-2.); p(cutout('knees',0,.6,-22.,fo=.15),T('foot',.10),.15,q); p(cutout('cloth',.1,1.1,-27.,fi=.08,fo=.35),T('foot',-.28),.15,q); p(cutout('zipbag',.55,1.20,-26.,fi=.03,fo=.3),T('foot',3.22),.15,q); p(cutout('turnsock',2.10,2.6,-29.,fi=.03,fo=.2),T('foot',2.02),.12,q); p(cutout('turnsock',2.6,3.0,-33.,fi=.05,fo=.15),T('foot',4.54),.12,q); p(cutout('coat',.1,.85,-31.,fi=.05,fo=.25),T('foot',5.42),.15,q); p(cutout('feet',2.15,2.6,-30.,fo=.15),T('foot',5.88),.15,q); p(cutout('knees',0,.6,-24.,fo=.15),T('mother',.28),.15,q); p(cutout('sniff',0,.55,-27.),T('proof',.10),.15,q); p(cutout('footup',.1,2.2,-30.,fi=.5,fo=.5),T('foot','rise'),.15,q); p(cutout('cloth',.3,1.5,-28.),T('mother',.05),.15,q)
+    p(cutout('pop',0,.5,-25.,fo=.1),T('foot',1.67),.15,q); tag(p,T('foot',1.92),q,-2.); p(cutout('knees',0,.6,-22.,fo=.15),T('foot',.10),.15,q); p(cutout('cloth',.1,1.1,-27.,fi=.08,fo=.35),T('foot',-.28),.15,q); p(cutout('zipbag',.55,1.20,-26.,fi=.03,fo=.3),T('foot',3.22),.15,q); p(cutout('turnsock',2.10,2.6,-29.,fi=.03,fo=.2),T('foot',2.02),.12,q); p(cutout('turnsock',2.6,3.0,-33.,fi=.05,fo=.15),T('foot',4.54),.12,q); p(cutout('coat',.1,.85,-31.,fi=.05,fo=.25),T('foot',5.42),.15,q); p(cutout('feet',2.15,2.6,-30.,fo=.15),T('foot',5.88),.15,q); p(cutout('knees',0,.6,-24.,fo=.15),T('mother',.28),.15,q); p(cutout('sniff',0,.55,-27.),T('proof',.10),.15,q); p(cutout('footup',.1,2.2,-30.,fi=.5,fo=.5),T('foot','rise'),.15,q); p(cutout('cloth',.3,1.5,-28.),T('mother',.05),.15,q); p(cutout('breath',.02,.40,-29.,fi=.06,fo=.05,st=-1.),T('mother',.12),.1,q)      # and she draws breath before she says it
     p(cutout('zipbag',.05,1.9,-20.),T('order2',.17),.15,q); 
-    p(cutout('zipbag',.55,1.35,-23.,fi=.03,fo=.3),T('turn','give')-.12,.15,q); p(cutout('zipbag',1.0,1.9,-28.,fi=.05,fo=.4),T('turn','free')+.10,.15,q)      # two hands take the bag; it sinks
+    p(cutout('zipbag',.55,1.35,-26.5,fi=.03,fo=.3),T('turn','give')-.12,.15,q); p(cutout('zipbag',1.0,1.9,-28.,fi=.05,fo=.4),T('turn','free')+.10,.15,q)      # two hands take the bag; it sinks
     for a,b,at,lv in ((.10,1.25,2.60,-22.),(1.5,1.95,4.62,-29.),(1.9,2.4,5.12,-25.),(2.3,3.5,5.38,-21.)): p(cutout('turnsock',a,b,lv,fi=.06,fo=.12),T('turn',at),.12,q)      # she draws; he helps, sticks, draws
     p(cutout('cloth',.10,.95,-26.,fi=.10,fo=.25),T('turn',2.52),.15,q)      # a strip of the sentence turns over like a patch of felt, slowly; the other two only open
     for at in (3.17,4.75,5.60): p(cutout('hop',.1,.32,-27.,st=7.),T('turn',at),.2,q); p(cutout('cloth',.45,.62,-29.,fi=.01,fo=.08),T('turn',at)-.14,.15,q)
     p(cutout('sleeve',.3,1.0,-31.,fi=.1,fo=.3),T('turn',7.06),.12,q); n=int(.16*SR); t=np.arange(n)/SR; y=np.sin(2*np.pi*np.cumsum(240+520*np.exp(-t*30))/SR)*np.exp(-t*34); p(pan(y)*db(-19.),T('turn','pop'),.4,q); p(cutout('plushjump',.42,.8,-21.),T('turn','pop'),.2,q)
-    h=hit('click'); p(cutout('click',max(0,h-.02),h+.12,-15.),T('tang','click'),.2,q); p(cutout('click',max(0,h-.02),h+.14,-21.,lo=300,hi=3200,st=-5.),T('tang','black'),.4,'night')      # her torch, then the light of the living room
+    h=hit('click'); p(cutout('click',max(0,h-.02),h+.12,-15.),T('tang','click'),.2,q); p(cutout('click',max(0,h-.02),h+.14,-18.5,lo=300,hi=3200,st=-5.),T('tang','black'),.4,'night')      # her torch, then the light of the living room, and then nothing for half a second
     h=hit('drop'); q='day'; p(cutout('drop',0,2.2,-22.,hi=2500),T('morning','drop')+.42-h,.1,q); p(cutout('plush',.3,1.2,-27.),T('morning',3.16),.2,q); p(cutout('stamp',.12,.36,-28.,hi=800),T('morning',5.43),.2,q); tag(p,T('morning',5.75),q); p(cutout('sip',0,1.,-27.,fo=.2),T('morning',6.42),.12,q); p(cutout('sleeve',.2,.7,-31.,fi=.05,fo=.2),T('morning',8.62),.15,q)
     p(cutout('squeak',.02,.27,-11.,fo=.03),T('morning','squeak')+.01,.25,q); p(cutout('squeak',.30,.62,-19.,fo=.05),T('morning',9.42),.25,q); p(cutout('cloth',1.30,1.62,-27.,fi=.01,fo=.12),T('morning',9.50),.2,q)      # in goes the air, out comes the air, and the label flips out of the sock
     p(cutout('breath',.02,.40,-27.,fi=.06,fo=.05,st=-3.),T('morning',11.98),.1,q); p(cutout('squeak',.02,.27,-9.,fo=.03),T('morning','last')+.08,.3,q)      # he is just going to read it aloud

@@ -3,6 +3,7 @@ from stage import *
 from scenes_f import Home,hidden,steps
 from turn import Turning
 from flow import flow
+from scenes_h import straps
 def tuck(H):
     """the loose locks at the mother's temples and forehead are tucked away behind her ears: seen from behind, one of them lay across her cheek like a scar"""
     i=np.flatnonzero(H.loose==1); H.strand[i]=np.array([0,.02,.15])+(H.strand[i]-H.strand[i].mean((0,1)))*.05; return H.sway(0,0)
@@ -18,10 +19,10 @@ class turn(Home):
     """(a) between the dark shoulders of her parents the girl gives the evidence out of her hand: for half a second all three hold it. (b) his hand in the sock, her hands at the cuff: `because of you`
     (c) her face: `still` (d) `we are together` (e) the sock is a sock: four arms from four corners, behind it a pair of eyes, her whole face under the hood. Only now it shows what it is: outside there are cream dots"""
     grade=dict(exposure=.25,bloom=.14); cut=dict(vignette=.3); CUTS=(2.45,4.05,5.05,6.50); FALLEN=([(0,0,.0005),(.004,-.002,.017),(.016,-.007,.019),(.027,-.011,.006)],[(0,0,.0005),(.004,-.004,.006),(.010,-.0085,-.004),(.017,-.0095,-.016),(.031,-.0095,-.024)]);      # the string after she has let go: one picture in the air, then it lies over the edge of the bag
-    PLACE=(0,-.42,.60); LAMP=(1.5,-2.6,0.)
+    PLACE=(0,-.42,.60); LAMP=(1.5,-2.6,0.); OVER=False      # OVER: the straps of her bag lie beside the scarf as in `andme`; the pictures of (e) were taken again with it (the piece at her right shoulder), all others before
     def build(s):
         import props; from girl_body import girl; super().build(); T=s.W; T.saucer.location=(0,0,0); tuck(s.D.head)
-        s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,0,SAUCER)); old=set(G.root.children_recursive); G.satchel(props.backpack('worn')); bag=G.p['satchel'].root; s.straps=[o for o in G.root.children_recursive if o not in old and o is not bag and o not in bag.children_recursive]; G.around(('floor',0.)); G.take('give'); s.arm(1.); G.settle(); s.p1=G.state(); s.ears=[o for k_,o in G.head.p.items() if k_.startswith('ear')]; bpy.context.view_layer.update(); s.grip=Vector(G.j['gripR'].matrix_world.translation)
+        s.G=G=girl(lambda p:girl_head(p,flat=True),loc=(0,0,SAUCER)); old=set(G.root.children_recursive); G.satchel(props.backpack('worn')); bag=G.p['satchel'].root; s.straps=[] if s.OVER else [o for o in G.root.children_recursive if o not in old and o is not bag and o not in bag.children_recursive]; s.OVER and straps(G,color='#3f9fe6'); G.around(('floor',0.)); G.take('give'); s.arm(1.); G.settle(); s.p1=G.state(); s.ears=[o for k_,o in G.head.p.items() if k_.startswith('ear')]; bpy.context.view_layer.update(); s.grip=Vector(G.j['gripR'].matrix_world.translation)
         s.arm(.92,'relaxed'); s.p2=G.state(); s.arm(.70,'relaxed'); s.p3=G.state(); G.take('together'); s.p4=G.state(); s.b=props.bag(drop=.035,with_peg=False); s.hair=G.head.bare=G.head.strand; bpy.app.handlers.render_pre.append(lambda *_:s.a and under(G)); s.cord=[s.b.p['thread']]+[thread('fallen',bez(P,40),.0011,mat('wool','#efe9dc',scale=30.,bump=.3,tone=.25),s.b.j['hang'],ply=3) for P in s.FALLEN]
         s.t=joint(None,s.PLACE,name='turning'); bpy.context.view_layer.update(); s.S=Turning(s.t,bag=False)
         G.set(s.p4); bpy.context.view_layer.update(); s.e=G.head.root.matrix_world.translation+Vector((0,-.10,.124)); print('eyes',tuple(round(v,3) for v in s.e))
