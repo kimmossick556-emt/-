@@ -27,6 +27,7 @@ def film(x,look='AgX - Medium High Contrast',exposure=0.):
         import bpy; c=o.Config.CreateFromFile(bpy.utils.system_resource('DATAFILES',path='colormanagement')+'/config.ocio'); d=o.DisplayViewTransform(src='scene_linear',display='sRGB',view='AgX'); v=o.LegacyViewingPipeline(); v.setDisplayViewTransform(d); v.setLooksOverrideEnabled(True); v.setLooksOverride(look); _C[look]=v.getProcessor(c).getDefaultCPUProcessor()
     y=np.ascontiguousarray(x*(2.**exposure),np.float32).copy(); s=y.shape; y=y.reshape(-1,1,3); d=o.PackedImageDesc(y,y.shape[0],1,3); _C[look].apply(d); return np.clip(y.reshape(s),0,1)
 GRADE=dict(exposure=0.,bloom=.10,warm=0.,sat=1.,look='AgX - Medium High Contrast',tint=(1,1,1),lift=0.,gamma=1.,vignette=0.)
+_dots=None
 def tone(x,**g):
     """linear light -> 8 bit picture (BGR) with bloom and grade"""
     g={**GRADE,**g}; h,w=x.shape[:2]; x=np.asarray(x,np.float32)
@@ -39,4 +40,6 @@ def tone(x,**g):
     if g['sat']!=1: l=(y@np.array([.2126,.7152,.0722],np.float32))[...,None]; y=np.clip(l+(y-l)*g['sat'],0,1)
     if g['gamma']!=1: y=y**(1/g['gamma'])
     if g['lift']: y=g['lift']+(1-g['lift'])*y
-    return (y[...,::-1]*255+.5).astype(np.uint8)
+    global _dots      # fine dots of one step in brightness, so that soft skies do not fall into stripes when they become 8 bit
+    if _dots is None or _dots.shape[0]<h or _dots.shape[1]<w: r=np.random.default_rng(7); _dots=(r.random((max(h,1080),max(w,1920),3),np.float32)-r.random((max(h,1080),max(w,1920),3),np.float32))*.9
+    return np.clip(y[...,::-1]*255+.5+_dots[:h,:w],0,255).astype(np.uint8)
