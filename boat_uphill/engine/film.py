@@ -20,13 +20,20 @@ def grade(n):
     if g is None:
         import shoot; g=GR[n]=dict(shoot.maker(WORLD[n]).grade)
     return g
+def crumbs(im):
+    """C6: a few loose flakes of cloud before the dark rock on the left looked like popcorn: the rock is painted over them"""
+    Y,X=850,400; c=im[Y:1050,:X].astype(np.float32); l=cv2.GaussianBlur(c,(0,0),1.).max(-1); n,lab,st,_=cv2.connectedComponentsWithStats((l>106).astype(np.uint8),connectivity=8); k=np.zeros(l.shape,np.float32); big=k.copy()
+    for i in range(1,n): (k if st[i,4]<1600 and st[i,1]+st[i,3]<l.shape[0] and st[i,0]+st[i,2]<270 else big)[lab==i]=1
+    if k.any():
+        e=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); w=cv2.GaussianBlur(cv2.dilate(k,e(15)),(0,0),3.)*(1-cv2.GaussianBlur(cv2.dilate(big,e(4)),(0,0),2.)); r=(l<63).astype(np.float32); q=cv2.GaussianBlur(c*r[...,None],(0,0),22)/np.maximum(cv2.GaussianBlur(r,(0,0),22)[...,None],1e-5); im=im.copy(); im[Y:1050,:X]=np.clip(c+(np.minimum(q,c)-c)*np.clip(w,0,1)[...,None]+.5,0,255).astype(np.uint8)
+    return im
 @functools.lru_cache(maxsize=6)
 def clip(n,f):
     """picture of a clip shot at film frame f, 8 bit BGR full size"""
     s,off=SRC.get(n,(n,0.)); q=f-round(off*FPS); 
     for a,b in ((n,f),(s,q)):
         p=f'{BUILD}/lin/{a}/{b:05d}.exr'
-        if os.path.exists(p): return D.tone(_exr(p),**grade(n))
+        if os.path.exists(p): im=D.tone(_exr(p),**grade(n)); return crumbs(im) if n=='C6' else im
     d=f'{BUILD}/clip/{WORLD[n]}'; have=sorted(int(x[:-4]) for x in os.listdir(d) if x.endswith('.jpg') and x[0].isdigit()) if os.path.isdir(d) else []
     if have: k=min(have,key=lambda x:(abs(x-q),x)) ; return cv2.resize(cv2.imread(f'{d}/{k:05d}.jpg'),(W,H),interpolation=cv2.INTER_CUBIC)
     im=np.full((H,W,3),70,np.uint8); cv2.putText(im,f'{n} {WORLD[n]} {f}',(700,540),0,2,(200,200,200),3); return im
