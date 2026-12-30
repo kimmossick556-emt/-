@@ -409,7 +409,7 @@ class R5(Room):
         for n in s.who: a=.5*round(2*math.sin(math.pi*T))/2*(n not in('friend','director')); out[n].update(sway=a,lean=(4*a,-5*a))
         w=1-ease(t,(24.52,0),(24.98,1)); h=snap(t,26.0,.25,.09); z=1-ease(t,(27.05,0),(27.5,1)); f=out['friend']; f.update(look=(toward(SEATS['friend'],SEATS['director'])*1.02*h*(.25+.75*z),4-9*h*z),lean=(3*h*z,5*h*z),brow=E((25.98,-.5),(26.14,1),(26.95,.8),(27.5,.2)),blink=blinks(t,25.0,26.50,27.06),hand=0.)
         if w>0: q=R4.whisper(t,1.); q['lean']=(3.,8.); f.update(look=tuple(w*a+(1-w)*b for a,b in zip(q['look'],f['look'])),lean=tuple(w*a+(1-w)*b for a,b in zip(q['lean'],f['lean'])),tilt=w*q['tilt'],nod=w*q['nod'],hand=None)
-        out['director'].update(look=(-3,E((24.2,2),(24.92,2),(25.34,5),(26.6,4.6),(26.86,2),(27.3,3))),tilt=E((24.2,0),(24.96,0),(25.40,6),(26.62,6),(26.92,1.),(27.3,1.4)),nod=.34*bump(t,26.80,.40)+.16*bump(t,27.80,.36),brow=E((24.96,0),(25.3,.8),(26.6,.7),(26.9,-.1)),lean=(E((26.7,0),(27.1,2.4),(27.74,2.4),(27.92,3.6)),0),press=E((27.78,0),(27.90,1)),blink=blinks(t,24.62,26.36)); return out
+        out['director'].update(look=(-3,E((24.2,2),(24.92,2),(25.34,5),(26.6,4.6),(26.86,2),(27.3,3))),tilt=E((24.2,0),(24.96,0),(25.40,6),(26.62,6),(26.92,1.),(27.3,1.4)),nod=.34*bump(t,26.80,.40)+.16*bump(t,27.80,.36),brow=0.,lean=(E((26.7,0),(27.1,2.4),(27.74,2.4),(27.92,3.6)),0),press=E((27.78,0),(27.90,1)),blink=blinks(t,24.62,26.36)); return out
     def fine(s,name): return 1 if name=='director' else 2
     def coarse(s,name): return 1 if name=='director' else 2
 class R6(Room):
