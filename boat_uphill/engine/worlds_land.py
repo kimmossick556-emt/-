@@ -350,7 +350,7 @@ class pines(Land):
         air_=shine(Net('faraway')); hills=[(330,1200,560,52,22,.0),(760,1290,620,66,24,.0),(-20,1330,520,50,23,.0)]; ranges(hills,air_,s.far,s.day('#25402f',.5,.05)); mesh('floor',[(-900,150,0),(1800,150,0),(1800,1600,0),(-900,1600,0)],[(0,1,2,3)],shine(Net('floor'),(.10,.20,.08,1)),s.far)
         ranges(((70,1100,420,130,1,0),(330,1500,640,190,2,.1),(-160,1700,620,150,3,0),(480,1900,820,250,4,.1),(980,1900,900,300,6,.2),(1500,2300,900,330,7,.2)),air_,s.far,s.day('#2c4c54',.5,.04))
         # ---- close trunks (drawn by front), pollen, dust
-        s.posts=((8.2,-.085,.10,2,.035),(6.0,1.255,.13,3,.03),(3.7,.52,.088,1,-.05)); m=9000; s.pol=np.c_[q.uniform(-14,30,m),q.uniform(-11,26,m),q.uniform(-2.5,9,m)]; s.pq=q.uniform(0,6.2832,(m,4)); s.pk=q.random(m)
+        s.posts=((8.2,-.36,.10,2,.035),(6.0,1.47,.13,3,.03),(3.7,.52,.088,1,-.05)); m=9000; s.pol=np.c_[q.uniform(-14,30,m),q.uniform(-11,26,m),q.uniform(-2.5,9,m)]; s.pq=q.uniform(0,6.2832,(m,4)); s.pk=q.random(m)
         print('trees',n,'ferns, sedge, litter',[len(k[0]) for k in s.move],flush=True)
     def act(s,t):
         o=s.off(t); s.g.location=(-o,0,-s.rise*o); s.key.data.energy=6.5+2.4*float(n1(t*.8,7)); i=s.near; z=s.gz.copy(); z[i]=s.cradle(s.gx[i]-o,s.gy[i],s.gz[i]-s.rise*o)+s.rise*o; move(s.soil,np.stack([s.gx,s.gy,z],1)); d=s.B.dip
