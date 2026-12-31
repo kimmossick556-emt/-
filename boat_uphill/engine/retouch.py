@@ -2,6 +2,7 @@
 import os,json,functools,numpy as np,cv2
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
+import hood
 H,W=1080,1920; T=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/tracks.json'))
 s_=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1)); lum=lambda c:c@np.float32([.114,.587,.299])
 def poly(P,M=None,soft=1.5,box=None):
@@ -27,20 +28,15 @@ def specks(im,x0,x1,d=11):
     """single bright dots in what is out of focus"""
     c=im[:,x0:x1]; m=cv2.medianBlur(c,5); b=(c.astype(np.int16)-m).max(-1)>d; b=cv2.dilate(b.astype(np.uint8),np.ones((3,3),np.uint8))>0; c[b]=cv2.GaussianBlur(m,(0,0),1.)[b]; return im
 # ================= the director from the side: R5 (24.2-28 s), R7 (31-33 s) =================
-HOOD=dict(R5=((1530,150),(1590,185),(1650,285),(1697,338),(1688,400),(1712,440),(1735,520),(1752,600),(1763,690),(1763,800),(1757,862),(1738,905),(1722,960),(1706,1010),(1696,1085),(1600,1085),(1640,1000),(1670,900),(1640,720),(1625,600),(1622,540),(1650,480),(1640,400),(1660,340),(1600,290),(1560,230)),
-          R7=((1500,150),(1540,175),(1610,270),(1660,328),(1652,392),(1675,430),(1700,510),(1722,590),(1732,690),(1730,800),(1724,850),(1702,905),(1686,960),(1674,1010),(1664,1085),(1575,1085),(1600,1000),(1640,900),(1608,720),(1592,600),(1590,540),(1615,480),(1605,400),(1625,340),(1565,290),(1520,230)))
 SEAM=dict(R5=((1076,945),(1100,946),(1114,944),(1121,939),(1129,937),(1137,943),(1142,952),(1137,960),(1118,960),(1100,957),(1078,955)),R7=((1022,917),(1050,919),(1062,918),(1070,911),(1077,909),(1086,917),(1092,926),(1086,933),(1066,933),(1048,930),(1024,928)))
 SHARD=dict(R5=((1159,886),(1178,890),(1200,902),(1196,930),(1170,945),(1152,938),(1160,918),(1168,910),(1162,900)),R7=((1105,852),(1140,860),(1174,876),(1176,900),(1150,922),(1128,942),(1112,958),(1096,952),(1088,930),(1092,920),(1104,906),(1112,885)))
 def side(im,s,f):
-    """a smudge on the cheek, a cold hard strip on the back of the hood, splinters and a hole at the end of the scarf"""
+    """a smudge on the cheek, splinters and a hole at the end of the scarf, the back of the hood (hood.py)"""
     im=im.copy(); x,y=T[s+' cheek'][str(f)]; even(im,oval(x+1,y+2,39,31) if s=='R5' else oval(x+1,y+1,37,33))
     M=T[s+' scarf'][str(f)]; m,(x0,x1,y0,y1)=poly(SHARD[s],M,1.2)
     if x1-x0>8 and y1-y0>8:
         c=im[y0:y1,x0:x1].astype(np.float32); B,G,R=c[...,0],c[...,1],c[...,2]; o=s_(.56,.70,(R-B)/np.maximum(R,1))*s_(52,84,R)*m; o=np.clip(cv2.GaussianBlur(cv2.dilate(o,np.ones((3,3),np.uint8)),(0,0),.9)*1.25,0,1); d=((c.max(-1)<78)&(o<.05)).astype(np.float32); w=cv2.GaussianBlur(d,(0,0),9)+1e-4; q=(cv2.GaussianBlur(c*d[...,None],(0,0),9)+1e-4*np.float32([16,24,38]))/w[...,None]; o=o[...,None]; im[y0:y1,x0:x1]=np.clip(c*(1-o)+q*.92*o+.5,0,255).astype(np.uint8)
-    heal(im,SEAM[s],M,1.4); im=strip(im,s,f); return specks(specks(im,0,560 if s=='R7' else 440),1700,1920)
-def strip(im,s,f):
-    """the cold hard strip on the back of the hood"""
-    M=T[s+' hood'][str(f)]; m,(x0,x1,y0,y1)=poly(HOOD[s],M,2.5); c=im[y0:y1,x0:x1].astype(np.float32); cold=s_(1.5,9.,c[...,0]-(.55*c[...,2]+.45*c[...,1]))*m; cold=cv2.GaussianBlur(cv2.dilate(cold,np.ones((3,3),np.uint8)),(0,0),1.5)*np.clip(m*1.2,0,1); l=lum(c)[...,None]; q=l*.40*(np.float32([.80,1.02,.86]) if s=='R5' else np.float32([.58,.92,1.12])); k=cold[...,None]*.96; c=c*(1-k)+q*k; b=cv2.GaussianBlur(c,(0,0),4.2); k=np.clip(cv2.GaussianBlur(cv2.dilate(cold,np.ones((7,7),np.uint8)),(0,0),4.),0,1)[...,None]; im[y0:y1,x0:x1]=np.clip(c*(1-k)+b*k+.5,0,255).astype(np.uint8); return im
+    heal(im,SEAM[s],M,1.4); return hood.dots(specks(specks(hood.strip(im,s,f),0,560 if s=='R7' else 440),1700,1920),s,f)
 def collar(im,f):
     """R4: under the back seam of the guard's jacket a white corner of the shirt came through: cloth over it"""
     x,y=T['R4 nape'][str(f)]; x0,x1,y0,y1=int(x)-40,int(x)+40,int(y)-30,int(y)+30; c=im[y0:y1,x0:x1]; q=c.astype(np.int16); yy,xx=np.mgrid[y0:y1,x0:x1]; near=np.hypot((xx-x)/25.,(yy-y)/15.)<1; skin=(q[...,2]-q[...,0]>22)&(q[...,2]>66); navy=(q[...,0]-q[...,2]>18)&(q.max(-1)<135); k=np.ones((3,3),np.uint8); h=(q.min(-1)>62)&(q[...,0]>=q[...,2])&near
