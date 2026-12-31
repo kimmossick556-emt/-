@@ -148,12 +148,12 @@ def caption(im,t):
     """the name of the function, always at the same place; it stands still while the picture changes behind it"""
     for a,b,en,ko in TL.CAPTIONS:
         if not a<=t<b: continue
-        k=min(1,(t-a+.02)/.18,(b-t)/.18); x,y=104+int((1-ease((t-a+.02)/.35))*-26)*(t<50),112; g=en.isascii(); one=en=='World Camera'; ko and corner(im,k*.44,1.18 if one else 1.); square(im,x,y-31,17,k); text(im,(x+36,y),en,(GSF if g and os.path.exists(GSF) else 'Pretendard-Bold',58 if g else 54),(255,255,255),k,shadow=.62); ko and text(im,(x+37,y+69),ko,('Pretendard-Bold',51),(255,255,255),k,shadow=.62)
+        k=min(1,(t-a+.02)/.18,(b-t)/.18); x,y=104+int((1-ease((t-a+.02)/.35))*-26)*(t<50),112; g=en.isascii(); one=en=='World Camera'; ko and corner(im,k*.44,1.18 if one else 1.,33<=t<37); square(im,x,y-31,17,k); text(im,(x+36,y),en,(GSF if g and os.path.exists(GSF) else 'Pretendard-Bold',58 if g else 54),(255,255,255),k,shadow=.62); ko and text(im,(x+37,y+69),ko,('Pretendard-Bold',51),(255,255,255),k,shadow=.62)
         if one: p,e=single(); paste(im,e,x+37-5,y+100-5,19,k); paste(im,p,x+37,y+100,14,k)      # the one image that the other views come from
     return im
 @functools.lru_cache(maxsize=2)
 def _corner(z): y,x=np.mgrid[0:H,0:W].astype(np.float32); u=np.clip((np.hypot(x/(930.*z),y/(350.*z))-.30)/.70,0,1); return (1-u*u*(3-2*u))[...,None]
-def corner(im,k,z=1.): h,w=int(350*z)+2,int(930*z)+2; im[:h,:w]=(im[:h,:w]*(1-k*_corner(z)[:h,:w])).astype(np.uint8)      # a soft shade behind the name of the function: white letters on a bright sky
+def corner(im,k,z=1.,gold=False): h,w=int(350*z)+2,int(930*z)+2; im[:h,:w]=(im[:h,:w]*(1-k*_corner(z)[:h,:w]*np.float32([.88,1.,1.04] if gold else [.66,1.,1.14]))).astype(np.uint8)      # a soft shade behind the name of the function: white letters on a bright sky; a little blue, as shadows out of doors are
 @functools.lru_cache(maxsize=1)
 def single(): p=clip('C5',743); w,h=304,171; q=cv2.resize(p[70:70+930,120:120+1653],(w,h),interpolation=cv2.INTER_AREA); return q,np.full((h+10,w+10,3),VIOLET[::-1],np.uint8)
 # ================= node canvas =================
