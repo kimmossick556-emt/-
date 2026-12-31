@@ -38,7 +38,13 @@ def side(im,s,f):
     if x1-x0>8 and y1-y0>8:
         c=im[y0:y1,x0:x1].astype(np.float32); B,G,R=c[...,0],c[...,1],c[...,2]; o=s_(.56,.70,(R-B)/np.maximum(R,1))*s_(52,84,R)*m; o=np.clip(cv2.GaussianBlur(cv2.dilate(o,np.ones((3,3),np.uint8)),(0,0),.9)*1.25,0,1); d=((c.max(-1)<78)&(o<.05)).astype(np.float32); w=cv2.GaussianBlur(d,(0,0),9)+1e-4; q=(cv2.GaussianBlur(c*d[...,None],(0,0),9)+1e-4*np.float32([16,24,38]))/w[...,None]; o=o[...,None]; im[y0:y1,x0:x1]=np.clip(c*(1-o)+q*.92*o+.5,0,255).astype(np.uint8)
     heal(im,SEAM[s],M,1.4); M=T[s+' hood'][str(f)]; m,(x0,x1,y0,y1)=poly(HOOD[s],M,2.5); c=im[y0:y1,x0:x1].astype(np.float32); cold=s_(1.5,9.,c[...,0]-(.55*c[...,2]+.45*c[...,1]))*m; cold=cv2.GaussianBlur(cv2.dilate(cold,np.ones((3,3),np.uint8)),(0,0),1.5)*np.clip(m*1.2,0,1); l=lum(c)[...,None]; q=l*.40*(np.float32([.80,1.02,.86]) if s=='R5' else np.float32([.58,.92,1.12])); k=cold[...,None]*.96; c=c*(1-k)+q*k; b=cv2.GaussianBlur(c,(0,0),4.2); k=np.clip(cv2.GaussianBlur(cv2.dilate(cold,np.ones((7,7),np.uint8)),(0,0),4.),0,1)[...,None]; im[y0:y1,x0:x1]=np.clip(c*(1-k)+b*k+.5,0,255).astype(np.uint8); return specks(specks(im,0,560 if s=='R7' else 440),1700,1920)
+def collar(im,f):
+    """R4: under the back seam of the guard's jacket a white corner of the shirt came through: cloth over it"""
+    x,y=T['R4 nape'][str(f)]; x0,x1,y0,y1=int(x)-40,int(x)+40,int(y)-30,int(y)+30; c=im[y0:y1,x0:x1]; q=c.astype(np.int16); yy,xx=np.mgrid[y0:y1,x0:x1]; near=np.hypot((xx-x)/25.,(yy-y)/15.)<1; skin=(q[...,2]-q[...,0]>22)&(q[...,2]>66); navy=(q[...,0]-q[...,2]>18)&(q.max(-1)<135); k=np.ones((3,3),np.uint8); h=(q.min(-1)>62)&(q[...,0]>=q[...,2])&near
+    if not h.any(): return im
+    h=(cv2.dilate(h.astype(np.uint8),k,iterations=2)>0)&~(cv2.erode(skin.astype(np.uint8),k)>0); w=(navy&~h).astype(np.float32); b=cv2.GaussianBlur(w,(0,0),6)+1e-4; o=cv2.GaussianBlur(c.astype(np.float32)*w[...,None],(0,0),6)/b[...,None]; a=np.clip(cv2.GaussianBlur(h.astype(np.float32),(0,0),.7)*1.3,0,1)[...,None]; im=im.copy(); im[y0:y1,x0:x1]=np.clip(o*a+c*(1-a)+.5,0,255).astype(np.uint8); return im
 def room(im,n,f):
+    if n=='R4': return collar(im,f)
     if n in('R5','R7'): return side(im,n,f)
     if n in('R3','R6'): return heal(im.copy(),oval(999.3,109.,6.5,6.5),edge=1.)      # a stray dot of light beside the lamp of the projector
     if n=='R1' and f in(80,81): im=im.copy(); heal(im,oval(649,338.6,15.5,6.4),edge=.9); heal(im,oval(772,338.,15.5,6.6),edge=.9); return im      # the lids were too short: a piece of the eye was seen above them
