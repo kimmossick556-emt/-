@@ -136,11 +136,13 @@ def ring(y,end,rt,g,seed,n=.12):
     """the recording stops right behind the last syllable: its last tenth of a second goes on as the faint, darker echo of a room (end: second inside y, g: dB below the syllable)"""
     j=min(int(end*SR),len(y)); a=y[j-int(n*SR):j].copy(); a*=np.sin(np.linspace(0,np.pi/2,len(a)))[:,None]**2; m=int(rt*1.1*SR); t=np.arange(m)/SR; h=bp(np.random.default_rng(seed).standard_normal((m,2)),180,3800,1)*np.exp(-6.91*t/rt)[:,None]; w=oaconvolve(a,h,axes=0); w*=np.sqrt((a**2).mean()/((w[len(a):len(a)+int(.05*SR)]**2).mean()+1e-12))*db(g); o=np.zeros((max(len(y),j-len(a)+len(w)),2),np.float32); o[:len(y)]=y; o[:j]=fade(o[:j],0,.012); k=j-len(a); u=np.clip(np.arange(len(w))/(.8*len(a)),0,1)[:,None]; o[k:k+len(w)]+=(w*u).astype(np.float32); return fade(o,0,.05)
 DAB={0:[(.9715,-6.)],10:[(44.5950,-9.),(44.9095,-4.)]}      # line -> hard little pops of the lips: (second in the film, dB for everything above 2.5 kHz during a few thousandths)
+HISS={10:[(44.255,44.345,-6.5)]}      # line -> a consonant that hisses far more than the others of the same voice: (from, to, dB for everything above 4 kHz)
 def voices(L):
     o=np.zeros((NT,2),np.float32); key=np.zeros(NT,np.float32)
     for i,q in enumerate(L):
         x=sf.read(f"{A}/{q['file']}",dtype='float32')[0]; g=0.
         for t,d in DAB.get(i,()): h=sosfiltfilt(butter(3,2500,'hp',fs=SR,output='sos'),x); j=int((t-q['at'])*SR); w=np.zeros(len(x)); z=int(.0055*SR); w[j-z:j+z]=np.hanning(2*z); x=(x-h*w*(1-db(d))).astype(np.float32)
+        for u,v,d in HISS.get(i,()): h=sosfiltfilt(butter(3,4000,'hp',fs=SR,output='sos'),x); t=q['at']+np.arange(len(x))/SR; w=np.interp(t,[u-.012,u,v,v+.012],[0,1,1,0]); x=(x-h*w*(1-db(d))).astype(np.float32)
         if q['who']=='rider': x=helmet(x); x*=db(-20)/np.sqrt((x[np.abs(x)>.02]**2).mean())*.8
         if PLACE[i] is None: y=st(eq(x,(20,-12),(70,0),(160,1.5),(400,0),(3000,1),(9000,2),(20000,0)))*1.0; g=.3
         else: s,e,l,g=PLACE[i]; h=room(s,e,l,seed=40+i); h=h/np.abs(h[:int(.004*SR)]).sum(0).max(); y=through(x,h)*1.25

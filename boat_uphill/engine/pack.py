@@ -2,6 +2,7 @@
     pack.py srt                 submit/자막.srt from audio/lines.json (speech in two breaths = two subtitles)
     pack.py small FILM.mp4      submit/배가산으로_작은파일.mp4 (1920x1080, below 95 MB) without any tags of the programs that made it
     pack.py clean FILM.mp4 OUT  the same film without tags (no new compression)
+    pack.py sound FILM.mp4 [k]  puts the present audio/mix.wav under a finished film (k kbit/s); its pictures stay as they are
     pack.py cover FRAME         submit/썸네일.jpg from the full size picture FRAME of the mountain top (shot C4), title climbing with the boat"""
 import os,sys,json,subprocess
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); SUB=ROOT+'/submit'; BUILD=ROOT+'/build'
@@ -22,6 +23,8 @@ def small(src,mb=88.):
     import film as F; k=int((mb*8e6/F.TL.TOTAL-256e3)); t=BUILD+'/two'; out=SUB+'/배가산으로_작은파일.mp4'
     for i in (1,2): run('-i',src,'-c:v','libx264','-preset','slow','-b:v',k,'-maxrate',int(k*1.8),'-bufsize',k*3,'-pass',i,'-passlogfile',t,'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',*(['-an','-f','null','/dev/null'] if i==1 else ['-c:a','aac','-b:a','256k',BUILD+'/two.mp4']))
     clean(BUILD+'/two.mp4',out)
+def sound(film,k=320):
+    import film as F; t=BUILD+'/sound.mp4'; run('-i',film,'-i',F.ROOT+'/audio/mix.wav','-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a',f'{k}k','-t',f'{round(F.TL.TOTAL*F.FPS)/F.FPS:.5f}',t); clean(t,film); os.remove(t)      # another sound under a finished film, its pictures stay as they are
 def cover(f):
     import film as F,thumb,cv2; p=BUILD+'/cover.png'; cv2.imwrite(p,F.clip('C4',int(f))); thumb.make(p,SUB+'/썸네일.jpg',1); print('cover',os.path.getsize(SUB+'/썸네일.jpg')//1000,'kB')
-if __name__=='__main__': a=sys.argv; os.makedirs(SUB,exist_ok=True); dict(srt=srt,small=small,clean=clean,cover=cover)[a[1]](*a[2:])
+if __name__=='__main__': a=sys.argv; os.makedirs(SUB,exist_ok=True); dict(srt=srt,small=small,clean=clean,sound=sound,cover=cover)[a[1]](*a[2:])
