@@ -355,9 +355,10 @@ class R4(Room):
     """20.2-24.2 s: twelve people row along. A loop of 48 pictures; the friend's whisper is a layer of its own"""
     name='R4'; world='ridge'; hole=True; steps=False; cam=dict(eye=(0,9.35,1.72),to=(0,0,1.72),fov=50.4); light=dict(power=1.,back=0.,contrast=1.5,sat=2.); ev=2.6; rim=.9; vignette=.2; dust=.35; sconce=[(g*(RX-.034),1.32,-90*g) for g in (1,-1)]; dodge=dict(office=.72,rider=.78,guard=.95,director=1.35,friend=1.2,client=1.2,granny=1.15,student=1.25,elder=1.1,beanie=1.08)
     AT=dict(mop=(-1.31,3.30),granny=(-.72,3.44),client=(-.17,3.34),friend=(.72,3.58),director=(1.36,3.30),perm=(-1.28,4.60),beanie=(-.36,4.50),elder=(.58,4.47),student=(1.40,4.55),rider=(-1.25,5.78),guard=(.13,5.92),office=(1.25,5.75))      # seen from behind nobody hides another; free view of the two who whisper
+    AHEAD=dict(mop=.023,client=.024,perm=.016,beanie=.040,rider=.049,guard=.050)      # who leans back so far sits a little further forward on the chair, else the back goes through the wood
     def seat(s,n): return s.AT[n]
     def person(s,n,x,y):
-        p=super().person(n,x,y)
+        p=super().person(n,x,y-R4.AHEAD.get(n,0.))
         if n=='mop':      # the mop goes along like an oar, also to the side
             def hands(a): w=a['sway']; m=p.pole; ax=Vector((-.138-.030*w+math.tan(math.radians(a['lean'][1])),.145-.105*w,1.)).normalized(); O=Vector((.045,-.430,.012)); m.location=O; m.rotation_mode='QUATERNION'; m.rotation_quaternion=ax.to_track_quat('Z','Y'); hz=p.h+p.f.hipz; P=lambda z:O+ax*((hz+z-.012)/ax.z); p.hold('R',P(.425),ax,Vector((.80,-.60,0)),.0150,18,(-.85,.1,-.7)); p.hold('L',P(.245),ax,Vector((-1,-.55,0)),.0150,16,(1.,-.85,-.35))
             p.hands=hands
@@ -365,7 +366,7 @@ class R4(Room):
     def pose(s,t):
         """the boatman pushes toward the bow = to the right of the picture; the whole room goes with him"""
         T=round(t*FPS)%48/FPS+22.; out={}
-        for n in s.who: a,b=row_(n,T); out[n]=dict(sway=a,lean=(9*a,-8.5*a+1.5*b),look=(0,3-3*a),tilt=-1.5*a)
+        for n in s.who: a,b=row_(n,T); out[n]=dict(sway=a,lean=((9 if a>0 or n!='guard' else 6.3)*a,-8.5*a+1.5*b),look=(0,3-3*a),tilt=-1.5*a)
         w=ease(t,(21.20,0),(21.58,1))      # the voice: 21.62-22.22, 22.62-23.42, 23.62-24.5 (goes on in R5)
         if w>0: out['friend']=s.whisper(t,w)
         return out

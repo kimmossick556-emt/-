@@ -224,7 +224,12 @@ class paddy(Land):
     def act(s,t):
         o=s.off(t); s.g.location=(-o,0,0); X,Y=s.rp[:,0]-o,s.rp[:,1]; d=s.B.dip; L,H=parting(X,Y,(d.x-.35,d.y,.34)); w=gust(s.rp[:,0],Y,t); f=np.stack([.04+.34*w+.028*np.sin(7.9*t+s.rf),-.02-.15*w+.028*np.cos(7.1*t+s.rf*1.7)],1); L=L+f*(1-.7*np.clip(np.linalg.norm(L,axis=1),0,1))[:,None]; lit=s.tone+.52*(w-.45)+.10*np.linalg.norm(L,axis=1)      # leaning blades turn their pale side up: the wind is a wave of light
         for i,h in s.rice: h.set(axes(s.rt[i],s.rk[i],L[i],H[i]),tone=lit[i])
-        P=lambda u:spot(.012+.090*u,.268-.034*u-.007*np.sin(u*1.7),42+3.*u); u=t-8.; p,v=P(u),P(u+.05)-P(u-.05); h=s.fly; h.o.location=p+[0,0,.05*np.sin(2*np.pi*2.1*t+2.)]; h.o.rotation_euler=(rad(-6),-math.atan2(v[2],math.hypot(v[0],v[1]))*.8,math.atan2(v[1],v[0])); h.beat(2*np.pi*2.1*t)
+        P=lambda u:spot(.012+.090*u,flight(u),42+3.*u); u=t-8.; p,v=P(u),P(u+.05)-P(u-.05); h=s.fly; h.o.location=p+[0,0,.05*np.sin(2*np.pi*2.1*t+2.)]; h.o.rotation_euler=(rad(-6),-math.atan2(v[2],math.hypot(v[0],v[1]))*.8,math.atan2(v[1],v[0])); h.beat(2*np.pi*2.1*t)
+def flight(u):
+    """height of the flying heron in the picture (0 top .. 1): it stays under the words at the upper left"""
+    old=lambda u:.268-.034*u-.007*np.sin(u*1.7); h=1e-3
+    if u<=1.7: return old(u)
+    from scipy.interpolate import PchipInterpolator,CubicHermiteSpline; K=np.array([1.7,2.15,2.75,3.45,4.2,5.2]); Y=np.array([old(1.7),.2115,.2330,.2520,.2610,.2640]); D=PchipInterpolator(K,Y).derivative()(K); D[0]=(old(1.7)-old(1.7-h))/h; return float(CubicHermiteSpline(K,Y,D)(min(u,5.2)))
 # ================= red pines =================
 # ================= my own tiles: drawn once, much faster than noise in the shader. They run on at every side =================
 def soft(q,h,w,sy,sx=None):

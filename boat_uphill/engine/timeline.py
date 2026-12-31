@@ -23,9 +23,9 @@ LINES=[('client',1.15,'좋은데요…','warm, polite, a little too long a pause
        ('voice',52.6,'배가 산으로 가도, 정상입니다.','narrator: dry and warm, a smile only at the end; the word for summit is also the word for all right'),
        ('voice',56.65,'뉴테이크.','narrator: simple, sure')]
 # names of the functions: they stand still while the picture behind them changes, that is the demonstration. start, end, name, what it does
-CAPTIONS=[(6.12,7.95,'노드 캔버스',None),(8.9,12.75,'Newtake Switch','움직임과 구도는 그대로, 바꿀 것만 새로'),(33.4,39.4,'World Camera','이미지 한 장을 여러 앵글로'),(52.92,56.,'노드 캔버스',None)]
+CAPTIONS=[(6.12,7.95,'노드 캔버스',None),(8.9,12.25,'Newtake Switch','움직임과 구도는 그대로, 바꿀 것만 새로'),(33.,39.4,'World Camera','이미지 한 장을 여러 앵글로'),(52.92,56.,'노드 캔버스 + Newtake Switch',None)]
 REMARKS=('너무 바다 같아서요','살짝만 더… 높은 느낌으로','공기 좋은 데 있잖아요','더 올라가도 될 것 같은데요?')      # on the last canvas: what was said about each world, the steps up the mountain
-PROOF=(54.48,56.,'움직임도 구도도 그대로니까요.')      # under the last sentence, while the same boat rows in five worlds
+PROOF=(54.30,56.,'움직임도 구도도 그대로니까요.')      # under the last sentence, while the same boat rows in five worlds
 def shot(t):
     for s in SHOTS:
         if s[1]<=t<s[2]-1e-9: return s
