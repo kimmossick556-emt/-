@@ -22,12 +22,21 @@ def grade(n):
     if g is None:
         import shoot; g=GR[n]=dict(shoot.maker(WORLD[n]).grade)
     return g
-def crumbs(im):
-    """C6: a few loose flakes of cloud before the dark rock on the left looked like popcorn: the rock is painted over them"""
-    Y,X=850,400; c=im[Y:1050,:X].astype(np.float32); l=cv2.GaussianBlur(c,(0,0),1.).max(-1); n,lab,st,_=cv2.connectedComponentsWithStats((l>106).astype(np.uint8),connectivity=8); k=np.zeros(l.shape,np.float32); big=k.copy()
-    for i in range(1,n): (k if st[i,4]<1600 and st[i,1]+st[i,3]<l.shape[0] and st[i,0]+st[i,2]<270 else big)[lab==i]=1
-    if k.any():
-        e=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); w=cv2.GaussianBlur(cv2.dilate(k,e(15)),(0,0),3.)*(1-cv2.GaussianBlur(cv2.dilate(big,e(4)),(0,0),2.)); r=(l<63).astype(np.float32); q=cv2.GaussianBlur(c*r[...,None],(0,0),22)/np.maximum(cv2.GaussianBlur(r,(0,0),22)[...,None],1e-5); im=im.copy(); im[Y:1050,:X]=np.clip(c+(np.minimum(q,c)-c)*np.clip(w,0,1)[...,None]+.5,0,255).astype(np.uint8)
+LOOSE=(((792,818,844),(117,45,-27),(983,994,1004),27,30,63,98),((792,818,844,870),(150,82,18,-48),(964,971,976,982),27,33,63,98),((792,818,844,870,888),(297,232,167,102,57),(919,927,941,953,961),30,38,63,98),
+       ((792,818,844,870,888),(1862,1830,1795,1758,1732),(863,872,881,889,895),25,31,122,128),((824,836,858,869,888),(1741,1723,1687,1670,1640),(889,894,902,909,916),24,18,122,128))      # C6, loose flakes: film frames, x, y, half width, half height, rock darker than, cloud brighter than
+def crumbs(im,f):
+    """C6: a few loose flakes of cloud before the dark rock looked like popcorn: they are followed through the whole clip and the rock is painted over them"""
+    e=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); im=im.copy()
+    for F,X,Y,rx,ry,dark,light in LOOSE:
+        g=14 if dark<100 else 9
+        x=float(np.interp(f,F,X)); y=float(np.interp(f,F,Y)); go=float(np.clip((f-F[0])/6.,0,1)) if F[0]>792 else 1.
+        x0,x1,y0,y1=max(0,int(x)-90),min(im.shape[1],int(x)+90),int(y)-90,min(im.shape[0],int(y)+90)
+        if x1-x0<20 or x<-rx or go<=0: continue
+        c=im[y0:y1,x0:x1].astype(np.float32); l=cv2.GaussianBlur(c,(0,0),1.).max(-1); q=cv2.copyMakeBorder((l>light).astype(np.uint8),0,0,40,40,cv2.BORDER_REPLICATE); body=cv2.morphologyEx(q,cv2.MORPH_OPEN,e(13))[:,40:-40].astype(np.float32)
+        yy,xx=np.mgrid[y0:y1,x0:x1].astype(np.float32); d=np.hypot((xx-x)/rx,(yy-y)/ry); w=np.clip((1.-d)/.22,0,1); w=w*w*(3-2*w)*(1-cv2.GaussianBlur(cv2.dilate(body,e(3)),(0,0),1.8))*go
+        r=(l<dark).astype(np.float32); s=np.maximum(cv2.GaussianBlur(r,(0,0),g),1e-5); q=cv2.GaussianBlur(c*r[...,None],(0,0),g)/s[...,None]
+        if dark>100: u=np.clip((l-q.max(-1)-1.5)/6.,0,1); w=w*np.clip(cv2.GaussianBlur(cv2.dilate(u,e(2)),(0,0),1.2),0,1)
+        im[y0:y1,x0:x1]=np.clip(c+(np.minimum(q,c)-c)*w[...,None]+.5,0,255).astype(np.uint8)
     return im
 def sink(im,f,d=4.6,X=(690,905),Y=(722,820)):
     """C6: the small boat far away lay on the clouds like a sticker: a little cloud in front of its keel, moving by"""
@@ -53,7 +62,7 @@ def clip(n,f):
         p=f'{BUILD}/lin/{a}/{b:05d}.exr'
         if os.path.exists(p):
             if STRICT and a in smear.SHUTTER and not os.path.exists(smear.path(a,b)): raise SystemExit(f'missing distances {a} {b}')
-            im=D.tone(smear.smear(_exr(p),a,b),**grade(n)); return sink(crumbs(im),b) if n=='C6' else paint(im,b) if n=='C4' else im
+            im=D.tone(smear.smear(_exr(p),a,b),**grade(n)); return sink(crumbs(im,b),b) if n=='C6' else paint(im,b) if n=='C4' else im
     if STRICT: raise SystemExit(f'missing picture {n} {f}')
     h=_have(f'{BUILD}/lin/{s}','.exr'); k=min(h,key=lambda x:(abs(x-q),x)) if h else -99
     if abs(k-q)<=8: return clip(n,k+round(off*FPS))      # not photographed yet: the nearest picture there is
