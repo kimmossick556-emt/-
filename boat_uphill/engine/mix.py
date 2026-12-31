@@ -132,6 +132,9 @@ def helmet(x):
     y=eq(x,(20,-40),(150,-14),(260,0),(420,5),(560,3),(800,-3),(1150,3),(1500,4),(1900,-1),(2600,-1),(3300,-8),(4500,-20),(8000,-40),(20000,-60)); z=y.copy()
     for d,g in ((.00065,.42),(.00121,-.30),(.00198,.20)): k=int(d*SR); z[k:]+=y[:-k]*g
     return np.tanh(z*2.4)/2.4
+def ring(y,end,rt,g,seed,n=.12):
+    """the recording stops right behind the last syllable: its last tenth of a second goes on as the faint, darker echo of a room (end: second inside y, g: dB below the syllable)"""
+    j=min(int(end*SR),len(y)); a=y[j-int(n*SR):j].copy(); a*=np.sin(np.linspace(0,np.pi/2,len(a)))[:,None]**2; m=int(rt*1.1*SR); t=np.arange(m)/SR; h=bp(np.random.default_rng(seed).standard_normal((m,2)),180,3800,1)*np.exp(-6.91*t/rt)[:,None]; w=oaconvolve(a,h,axes=0); w*=np.sqrt((a**2).mean()/((w[len(a):len(a)+int(.05*SR)]**2).mean()+1e-12))*db(g); o=np.zeros((max(len(y),j-len(a)+len(w)),2),np.float32); o[:len(y)]=y; o[:j]=fade(o[:j],0,.012); k=j-len(a); u=np.clip(np.arange(len(w))/(.8*len(a)),0,1)[:,None]; o[k:k+len(w)]+=(w*u).astype(np.float32); return fade(o,0,.05)
 DAB={0:[(.9715,-6.)],10:[(44.5950,-9.),(44.9095,-4.)]}      # line -> hard little pops of the lips: (second in the film, dB for everything above 2.5 kHz during a few thousandths)
 def voices(L):
     o=np.zeros((NT,2),np.float32); key=np.zeros(NT,np.float32)
@@ -143,6 +146,8 @@ def voices(L):
         else: s,e,l,g=PLACE[i]; h=room(s,e,l,seed=40+i); h=h/np.abs(h[:int(.004*SR)]).sum(0).max(); y=through(x,h)*1.25
         if q['who']=='voice' and q['start']<55: e=q['at']+np.arange(len(y))/SR; y=y*(10**(np.interp(e,[53.86,53.97,54.12,54.25,54.42],[0.,2.8,3.6,5.6,7.6])/20))[:,None].astype(np.float32); y=limiter(y,-9.,.002,.04)[0]      # the last word is the one that counts, down to its last syllable
         if q['who']=='voice' and q['start']>55: y=eq(y,(20,0),(110,-2.5),(260,-2.),(700,1.5),(1500,4.),(3500,5.),(7000,3.5),(20000,1))*db(.8)      # the name: said low and near, a telephone must give it too
+        if i==6: y=ring(y,24.505-q['at'],.42,-9.,71)
+        if q['who']=='voice' and q['start']<55: y=ring(y,54.640-q['at'],.70,-8.,72)
         put(o,y,q['at'],g); k=int(round(q['at']*SR)); m=min(len(x),NT-k); key[k:k+m]=np.maximum(key[k:k+m],np.abs(x[:m]))
     return o,key
 def roomsounds(L):
@@ -187,6 +192,9 @@ def limiter(x,ceil=CEIL,look=.004,rel=.10):
     s=np.interp(np.arange(len(x)),np.arange(len(o))*c+c/2,o); s=np.minimum(uniform_filter1d(np.minimum(s,g),n),1); return x*s[:,None].astype(np.float32),float(20*np.log10(s.min()))
 def ebur(p):
     r=subprocess.run(['ffmpeg','-hide_banner','-nostats','-i',p,'-filter_complex','ebur128=peak=true','-f','null','-'],capture_output=True,text=True).stderr; r=r[r.rfind('Summary:'):]; return {k:float(re.search(k+r':\s+(-?[\d.]+)',r).group(1)) for k in ('I','LRA','Peak')}
+def lift(x,f,a,b,g):
+    """one note of the music (and its octave) louder by g dB from a to b"""
+    i,j=int((a-.4)*SR),int((b+.4)*SR); s=x[i:j].copy(); y=sum(sosfiltfilt(butter(2,(q*.957,q*1.045),'bp',fs=SR,output='sos'),s,axis=0) for q in (f,2*f)); e=np.arange(i,j)/SR; x=x.copy(); x[i:j]+=(y*((10**(g/20)-1)*np.interp(e,[a-.05,a+.02,b-.08,b+.10],[0,1,1,0]))[:,None]).astype(np.float32); return x
 def build(log=print):
     L=json.load(open(A+'/lines.json')); C=clip(); S=sf.read(B+'/score.wav',dtype='float32')[0]; S[int((STOP+.012)*SR):int(52*SR)]=0; S[:int(28*SR)]=0; q=int(.0015*SR); [S.__setitem__(slice(int(u*SR),int(u*SR)+q),S[int(u*SR):int(u*SR)+q]*np.linspace(0,1,q,dtype=np.float32)[:,None]) for u in(28,52)]
     v,key=voices(L); say=follow(key)*lin((0,1),(52.2,1),(52.4,.75),(53.88,.75),(53.97,1.6),(54.55,1.6),(54.85,.6),(56.,.6),(56.4,1))[:,None];      # on the summit the music holds its breath for one word, then it opens
@@ -199,9 +207,10 @@ def build(log=print):
     duck=lambda x,d,pre=0.: x*10**(-say*d/20)
     def give(x):      # under words the middle of the music steps back, its ground and its shine stay
         a=np.arange(-1023,1024); w=np.blackman(2047); f=lambda c:np.sinc(2*c/SR*a)*2*c/SR*w; lo,hi=[oaconvolve(x,f(c)[:,None],axes=0,mode='same').astype(np.float32) for c in(280.,4600.)]; return lo*10**(-say*4/20)+(hi-lo)*10**(-say*10/20)+(x-hi)*10**(-say*6/20)
-    M=give(MW)+duck(MR,5.); F=duck(CW,8.)+duck(CR,7.); R=duck(R,9.); K=np.zeros((NT,2),np.float32); T=tok(); [put(K,T,s) for s in TL.SWAPS]
+    M=lift(give(MW)+duck(MR,5.),1174.66,54.05,54.60,5.5); F=duck(CW,8.)+duck(CR,7.); R=duck(R,9.); K=np.zeros((NT,2),np.float32); T=tok(); [put(K,T,s) for s in TL.SWAPS]
     for i in range(4): k=1+.06*i; put(K,pan(np.interp(np.arange(int(len(T)/k))*k,np.arange(len(T)),T[:,0]).astype(np.float32),-.66+.40*i,.5),53.+(2+i)/6,-12.)
     for s in (33.,37.): put(K,pan(T,-.42,.6),s,-5.)      # World Camera: one picture goes to its place, a new view of it opens. The same finger, further away
+    for i in range(3): k=1.12+.05*i; put(K,pan(np.interp(np.arange(int(len(T)/k))*k,np.arange(len(T)),T[:,0]).astype(np.float32),-.52,.5),36.625+.125*i,-12.)      # the word for the next view is written
     # above: the remarks light up on the last canvas: four light steps upward, from left to right
     bus=dict(voice=v,clip=F*H,room=R*H,music=M*np.where(np.arange(NT)<int(40*SR),1,H[:,0])[:,None].astype(np.float32),key=K,vent=vent*(1-.7*(1-H)))
     x=sum(bus.values()); x[:48]*=np.linspace(0,1,48)[:,None]; n=int(.30*SR); x[-n:]*=(np.cos(np.linspace(0,np.pi/2,n))**2)[:,None]; import pyloudnorm as pl; m=pl.Meter(SR); g=LUFS-m.integrated_loudness(x)

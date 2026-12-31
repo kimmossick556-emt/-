@@ -11,10 +11,10 @@ def srt():
     """the same words at the same times as in the picture; a line that grows in the picture is one subtitle here"""
     import film as F; R=[]
     for who,a,e,q,parts,grow in F.spans():
-        if who=='voice': z=F.TL.PROOF; p=parts[1][1]; m=p+.455; R+=[(a,p-.04,parts[0][0].strip()),(p,m,q),(m+.04,z[1],q+'\n'+z[2])]
-        elif parts: R+=[(a if j==0 else z,parts[j+1][1]-.04 if j+1<len(parts) else e,(''.join(x for x,_ in parts[:j+1]) if grow else w).strip()) for j,(w,z) in enumerate(parts)]      # no joke is read before it is said
+        if who=='voice': z=F.TL.PROOF; p=parts[1][1]; R+=[(a,p,parts[0][0].strip()),(p,z[1],q+'\n'+z[2])]
+        elif parts: R+=[(a if j==0 else z,parts[j+1][1] if j+1<len(parts) else e,(''.join(x for x,_ in parts[:j+1]) if grow else w).strip()) for j,(w,z) in enumerate(parts)]      # no joke is read before it is said
         else: R.append((a,e,q))
-    who,a,b,q,_=F.lines()[-1]; R.append((a,b+.6,q)); assert all(x[1]<=y[0]+1e-6 for x,y in zip(R,R[1:])) and all(b>a+.3 for a,b,_ in R)
+    who,a,b,q,_=F.lines()[-1]; R.append((a,b+.6,q)); R=[(a,R[i+1][0] if i+1<len(R) and 0<R[i+1][0]-b<.06 else b,q) for i,(a,b,q) in enumerate(R)]; assert all(x[1]<=y[0]+1e-6 for x,y in zip(R,R[1:])) and all(b>a+.3 for a,b,_ in R)
     open(SUB+'/자막.srt','w',encoding='utf-8').write('\n'.join(f'{i+1}\n{stamp(a)} --> {stamp(b)}\n{s}\n' for i,(a,b,s) in enumerate(R))); print(len(R),'subtitles')
 def run(*c): subprocess.run(['ffmpeg','-y','-v','error',*map(str,c)],check=True)
 def clean(src,out): run('-i',src,'-map','0:v:0','-map','0:a:0','-c','copy',*CLEAN,out); print(out,round(os.path.getsize(out)/1e6,1),'MB')
