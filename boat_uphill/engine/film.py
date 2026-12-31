@@ -29,6 +29,16 @@ def crumbs(im):
     if k.any():
         e=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); w=cv2.GaussianBlur(cv2.dilate(k,e(15)),(0,0),3.)*(1-cv2.GaussianBlur(cv2.dilate(big,e(4)),(0,0),2.)); r=(l<63).astype(np.float32); q=cv2.GaussianBlur(c*r[...,None],(0,0),22)/np.maximum(cv2.GaussianBlur(r,(0,0),22)[...,None],1e-5); im=im.copy(); im[Y:1050,:X]=np.clip(c+(np.minimum(q,c)-c)*np.clip(w,0,1)[...,None]+.5,0,255).astype(np.uint8)
     return im
+def sink(im,f,d=4.6,X=(690,905),Y=(722,820)):
+    """C6: the small boat far away lay on the clouds like a sticker: a little cloud in front of its keel, moving by"""
+    c=im[Y[0]:Y[1],X[0]:X[1]].astype(np.float32); m=cv2.morphologyEx(((c[...,2]-c[...,0]>62)&(c[...,0]<140)).astype(np.uint8),cv2.MORPH_OPEN,np.ones((5,3),np.uint8)); n,lab,st,_=cv2.connectedComponentsWithStats(m,connectivity=8)
+    if n<2: return im
+    m=lab==1+int(np.argmax(st[1:,4])); ok=m.sum(0)>5
+    if ok.sum()<60: return im
+    xs=np.arange(X[0],X[1]).astype(np.float32); lo=(m.shape[0]-1-np.argmax(m[::-1],0)+Y[0]).astype(np.float32); x0,x1=xs[ok][0],xs[ok][-1]; e=cv2.GaussianBlur(np.interp(xs,xs[ok],lo[ok]).astype(np.float32)[None],(0,0),3.)[0]
+    u=xs+.42*(f-792); dep=d+1.15*(np.sin(u*.115)+.7*np.sin(u*.233+1.3)+.5*np.sin(u*.41+.4)); side=np.clip((xs-x0+5)/6.,0,1)*np.clip((x1+9-xs)/7.,0,1); y=np.arange(Y[0],Y[1]).astype(np.float32)[:,None]
+    a=np.clip((y-(e-dep)[None])/(dep+1.)[None],0,1); a=(a*a*(3-2*a)*np.clip((e[None]+3.5-y)/2.,0,1)*side[None])[...,None]; B=cv2.GaussianBlur(c,(0,0),1.); k=np.clip(np.round(e+7).astype(int)-Y[0],0,c.shape[0]-6); cl=cv2.GaussianBlur(np.stack([B[k+i,np.arange(c.shape[1])] for i in range(5)]).mean(0)[None],(0,0),4.)
+    im=im.copy(); im[Y[0]:Y[1],X[0]:X[1]]=np.clip(c*(1-a)+cl*a+.5,0,255).astype(np.uint8); return im
 STONE=((384,400,416,431,484,532,580,628,672,688),(1669,1607,1544,1483,1264,1046,812,562,313,219))      # film frame, left edge of the letters on the summit stone in the full size picture
 def paint(im,f,o=(0.,0.),k=1.):
     """the two letters on the summit stone in fresh red: they must be read on a small screen, the last sentence plays on them. o, k: place and size of the clip inside the picture im"""
@@ -43,7 +53,7 @@ def clip(n,f):
         p=f'{BUILD}/lin/{a}/{b:05d}.exr'
         if os.path.exists(p):
             if STRICT and a in smear.SHUTTER and not os.path.exists(smear.path(a,b)): raise SystemExit(f'missing distances {a} {b}')
-            im=D.tone(smear.smear(_exr(p),a,b),**grade(n)); return crumbs(im) if n=='C6' else paint(im,b) if n=='C4' else im
+            im=D.tone(smear.smear(_exr(p),a,b),**grade(n)); return sink(crumbs(im),b) if n=='C6' else paint(im,b) if n=='C4' else im
     if STRICT: raise SystemExit(f'missing picture {n} {f}')
     h=_have(f'{BUILD}/lin/{s}','.exr'); k=min(h,key=lambda x:(abs(x-q),x)) if h else -99
     if abs(k-q)<=8: return clip(n,k+round(off*FPS))      # not photographed yet: the nearest picture there is
