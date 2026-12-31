@@ -110,7 +110,7 @@ def _far(cx,cy):
     y,x=np.mgrid[0:H,0:W].astype(np.float32); dx,dy=x-cx,(y-cy)*1.55; r=np.hypot(dx,dy); a=np.arctan2(dy,dx); n=np.zeros_like(r)
     for k,(m,g) in enumerate(((3,.5),(5,.32),(9,.2),(17,.12),(31,.07))): n+=g*np.sin(a*m+k*1.7+r*.0016*(k+1))
     return r*(1+.055*n)
-WAVE={8.:.80,12.:1.,16.:.94,28.:1.12,48.:.80,52.:.46}      # second of the exchange: how long the wave runs. Half old, half new, the same boat: that must be seen
+WAVE=TL.WAVE
 from scipy.interpolate import PchipInterpolator
 WAY=PchipInterpolator((0,.16,.30,.50,.70,.86,1.),(0,190,430,840,1270,1790,2420)); OVER=.965      # fast, slow over the boat, fast; after OVER nothing is left of the old world
 def swap(a,b,u,c=DIP):

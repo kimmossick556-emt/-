@@ -5,6 +5,7 @@ SHOTS=[('C1',0.,3.,'clip','sea'),('R1',3.,6.,'room','sea'),('N1',6.,8.,'canvas',
        ('R3',18.,20.2,'room','ridge'),('R4',20.2,24.2,'room','ridge'),('R5',24.2,28.,'room','ridge'),('C5',28.,31.,'clip','clouds'),('R7',31.,33.,'room','clouds'),('C6',33.,37.,'clip','far'),('C7',37.,41.,'clip','above'),
        ('R6',41.,48.,'room','clouds'),('C8',48.,52.,'clip','sea'),('C9',52.,56.,'clip','clouds'),('E',56.,59.6,'end',None)]
 SWAPS=[8.,12.,16.,28.,48.,52.]      # the key: "tok", a new world runs outward from the dip of the oar
+WAVE={8.:.80,12.:1.,16.:.94,28.:1.12,48.:.80,52.:.46}      # how long the new world runs, seconds. Half old, half new, the same boat: that must be seen
 # who, start (about; the voice files decide the end), words, note for the voice
 LINES=[('client',.55,'좋은데요…','warm, polite, a little too long a pause after it'),
        ('client',3.45,'바다가 좀… 너무 바다 같아서요.','sincerely searching for the word, no irony'),

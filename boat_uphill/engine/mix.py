@@ -102,7 +102,7 @@ def clip():
             if q>=STOP and q<48 or (w=='clouds' and 48<=q<52): continue
             for off,x,g in contact(w,int(q/2)): put(seg,pan(x,-.18,.9 if w!='clouds' else 1.2),max(0,q-a+off),g-4.5-(4 if dull else 0)+(4 if q==58. else 0)) if q<56 or q==58. else None
         f=np.ones(len(seg),np.float32); m=int((b-a)*SR); f[m:]=0; h=int(.02*SR); f[m-h:m]=np.linspace(1,0,h); on=int(.06*SR); 
-        if a>0: f[:on]*=0; k=int(.42*SR); f[on:on+k]*=np.linspace(0,1,k)**1.5
+        if a>0: f[:on]*=0; k=int(.62*TL.WAVE.get(a,.68)*SR); f[on:on+k]*=np.linspace(0,1,k)**1.5
         seg*=f[:,None]; mute=seg
         if w=='clouds' and a==28.: i0,i1=int((STOP-a)*SR),int((52-a)*SR); mute[i0:i1]=0; k=int(.4*SR); mute[i1:i1+int(.06*SR)]=0; mute[i1+int(.06*SR):i1+int(.06*SR)+k]*=(np.linspace(0,1,k)**1.5)[:,None]
         put(t,mute[:m],a)
@@ -113,10 +113,10 @@ def clip():
             if s+o<59 and not STOP-.4<s+o<48: put(t,pan(x,-.22,.8),s+o,r.normal(0,.3)-5.5*far-(2.5 if s==58 else 0))
     # a new world runs outward: its own noise, narrow and dark first, then wide and bright
     for s,w,l in ((8.,'paddy',-21.),(12.,'pines',-21.),(16.,'ridge',-20.),(28.,'clouds',-20.),(48.,'sea',-27.),(52.,'clouds',-20.)):
-        n=int(.62*SR); e=np.arange(n)/SR; src={'paddy':('rice',1,.6),'pines':('pinewind',1,3.2),'ridge':('ridge',1,3.0),'clouds':('mist',1,.40),'sea':('sea',1,1.2)}[w]; x=bp(FX.load(src[0],src[1]),180)[int(src[2]*SR):][:n]; x=np.pad(x,((0,n-len(x)),(0,0))); air=bp(np.random.default_rng(int(s)).standard_normal((n,2)),350,6500).astype(np.float32); x=x/np.sqrt((x**2).mean())+air/np.sqrt((air**2).mean())*.45; lo=bp(x,None,900); u=np.clip(e/.30,0,1)[:,None]; x=lo*(1-u)+x*u; m=x.mean(1,keepdims=True); x=m+(x-m)*(u*1.5); g=np.clip((e-.05)/.20,0,1)**1.4*np.exp(-np.clip(e-.25,0,9)/.12); x=x*g[:,None]; put(t,fade(x/(FX.level(x).max()+1e-9)*db(l),0,.05),s)
+        z=TL.WAVE[s]; n=int(z*SR); e=np.arange(n)/SR; src={'paddy':('rice',1,.6),'pines':('pinewind',1,3.2),'ridge':('ridge',1,3.0),'clouds':('mist',1,.40),'sea':('sea',1,1.2)}[w]; x=bp(FX.load(src[0],src[1]),180)[int(src[2]*SR):][:n]; x=np.pad(x,((0,n-len(x)),(0,0))); air=bp(np.random.default_rng(int(s)).standard_normal((n,2)),350,6500).astype(np.float32); x=x/np.sqrt((x**2).mean())+air/np.sqrt((air**2).mean())*.45; lo=bp(x,None,900); u=np.clip(e/(.48*z),0,1)[:,None]; x=lo*(1-u)+x*u; m=x.mean(1,keepdims=True); x=m+(x-m)*(u*1.5); g=np.clip((e-.05)/(.42*z-.05),0,1)**1.4*np.exp(-np.clip(e-.42*z,0,9)/(.19*z)); x=x*g[:,None]; put(t,fade(x/(FX.level(x).max()+1e-9)*db(l),0,.05),s)
     for w,p in (('sea',-.75),('paddy',-.4),('pines',0.),('ridge',.4)):      # 54.0: the same stroke in five worlds at once
         for off,x,g in contact(w,27): off<.6 and put(t,pan(x,p,.6),54.+off,g-10.)
-    gl=cut('gulls',1,.95,2.4,-33.,500,3800,.08,.5); far=lambda x:oaconvolve(x,HALL,axes=0).astype(np.float32); put(t,pan(gl+far(gl)[:len(gl)]*.9,.55),2.05); put(t,pan(cut('gulls',1,2.9,4.1,-36.,500,3200,.08,.5),-.6),4.7); wp=cut('woodpecker',1,.20,.86,-24.,250,5200,.002,.12); put(t,pan(wp,.55)+0,12.36); put(t,far(pan(wp,.4)),12.37,-7.)
+    gl=cut('gulls',1,.95,2.4,-33.,500,3800,.08,.5); far=lambda x:oaconvolve(x,HALL,axes=0).astype(np.float32); put(t,pan(gl+far(gl)[:len(gl)]*.9,.55),2.05); put(t,pan(cut('gulls',1,2.9,4.1,-36.,500,3200,.08,.5),-.6),4.7); wp=cut('woodpecker',1,.20,.86,-24.,250,5200,.002,.12); put(t,pan(wp,-.35),12.36); put(t,far(pan(wp,.4)),12.37,-7.)
     put(t,pan(cut('dip',1,1.40,2.2,-22.,250,None,.004,.3),-.1),58.92); put(t,pan(cut('drops',2,1.0,1.4,-24.,250,None,.002,.2),.1),59.20)
     return t
 def outside(rt=1.6,seed=9):
