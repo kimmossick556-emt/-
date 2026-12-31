@@ -142,6 +142,7 @@ def voices(L):
         if PLACE[i] is None: y=st(eq(x,(20,-12),(70,0),(160,1.5),(400,0),(3000,1),(9000,2),(20000,0)))*1.0; g=.3
         else: s,e,l,g=PLACE[i]; h=room(s,e,l,seed=40+i); h=h/np.abs(h[:int(.004*SR)]).sum(0).max(); y=through(x,h)*1.25
         if q['who']=='voice' and q['start']<55: e=q['at']+np.arange(len(y))/SR; y=y*(10**(np.interp(e,[53.86,53.97,54.12,54.25,54.42],[0.,2.8,3.6,5.6,7.6])/20))[:,None].astype(np.float32); y=limiter(y,-9.,.002,.04)[0]      # the last word is the one that counts, down to its last syllable
+        if q['who']=='voice' and q['start']>55: y=eq(y,(20,0),(110,-2.5),(260,-2.),(700,1.5),(1500,4.),(3500,5.),(7000,3.5),(20000,1))*db(.8)      # the name: said low and near, a telephone must give it too
         put(o,y,q['at'],g); k=int(round(q['at']*SR)); m=min(len(x),NT-k); key[k:k+m]=np.maximum(key[k:k+m],np.abs(x[:m]))
     return o,key
 def roomsounds(L):
