@@ -52,11 +52,6 @@ def room(im,n,f):
 def deck(x,f,p):
     """C7, linear light: the inside of the boat, taken once more without clouds (deck.py), is laid over the picture. p: the kept piece"""
     q=np.load(p); x0,x1,y0,y1=q['box']; m=q['m'][...,None].astype(np.float32)/255; x=x.copy(); x[y0:y1,x0:x1]=x[y0:y1,x0:x1]*(1-m)+q['rgb'].astype(np.float32)*m; return x
-def needles(im,x0=1000,x1=1530,y0=640,y1=905):
-    """C3: needles thrown up by the bow looked like orange pen strokes on the hull: taken away there, the ones on the ground stay"""
-    c=im[y0:y1,x0:x1]; f=cv2.GaussianBlur(c.astype(np.float32),(0,0),.6); o=f[...,2]-f[...,0]; k=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(11,11)); low=cv2.morphologyEx(o,cv2.MORPH_OPEN,k); b=cv2.medianBlur(c,23).astype(np.float32); hull=(b[...,2]-b[...,0]<64)&(lum(b)>50)&(lum(b)<150)&(b[...,1]-b[...,2]<4); m=((o-low>19)&hull&(f[...,2]-f[...,1]>17)).astype(np.uint8); n,l,s,_=cv2.connectedComponentsWithStats(m,connectivity=8); keep=np.zeros(n,bool); keep[1:]=s[1:,4]>=9; m=cv2.dilate(keep[l].astype(np.uint8),np.ones((5,5),np.uint8))
-    if m.any(): im=im.copy(); im[y0:y1,x0:x1]=cv2.inpaint(c,m,4,cv2.INPAINT_TELEA)
-    return im
 @functools.lru_cache(maxsize=2)
 def _veins(seed):
     """structure for a big rock seen from far: broad soft light and dark, and long steep folds. about -1..1, wider than the picture"""

@@ -4,7 +4,7 @@
 Pictures come from build/lin (full size, linear light); what is not photographed yet is shown from the small pictures or as a grey card."""
 import os,sys,json,math,subprocess,functools,numpy as np,cv2
 from PIL import Image,ImageDraw,ImageFont
-import develop as D, timeline as TL, smear, retouch
+import develop as D, timeline as TL, smear, retouch, small
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); BUILD=ROOT+'/build'; FPS=TL.FPS; W,H=1920,1080; FD=HERE+'/fonts/'; BRAND=os.environ.get('NEWTAKE_BRAND',BUILD+'/brand'); GSF=BRAND+'/gsf/static/GoogleSansFlex_72pt-SemiBold.ttf'
 VIOLET=(108,76,255); STROKE=2.
 CLIMB=9.      # degrees, end card
@@ -54,6 +54,11 @@ def paint(im,f,o=(0.,0.),k=1.):
     x=float(np.interp(f,*STONE)); x0,x1,y0,y1=[int(round(q)) for q in (o[0]+k*(x-18),o[0]+k*(x+118),o[1]+k*472,o[1]+k*float(np.interp(f,(384,431,484,600,672,688),(688,690,706,714,728,732))))]; x0,x1=max(0,x0),min(im.shape[1],x1); s=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1))
     if x1-x0<8: return im
     c=im[y0:y1,x0:x1].astype(np.float32); b=cv2.GaussianBlur(c,(0,0),max(.45,.8*k)); m=s(13,38,b[...,2]-b[...,1])*(1-s(14,26,np.abs(b[...,1]-b[...,0]))); r=max(1,int(round(3*k))); e=np.clip(cv2.GaussianBlur(cv2.dilate(m,np.ones((2*r+1,)*2,np.uint8)),(0,0),1.6*k)-m,0,1)[...,None]; m=m[...,None]; im=im.copy(); im[y0:y1,x0:x1]=np.clip(c*(1-.30*e)*(1-m)+c*np.array([.60,.74,1.66],np.float32)*m,0,255).astype(np.uint8); return im
+def gap(im):
+    """C1: two planks in the corner of the bow do not quite meet, and the bright sea blinks through: the shadow of the corner closes the gap"""
+    x0,x1,y0,y1=1370,1402,704,738; a=im[y0:y1,x0:x1].astype(np.float32); b=a[...,0]; t=np.percentile(b,92); core=(b>t+34).astype(np.uint8)      # wood has little blue, the light of the sea has much
+    if not core.any(): return im
+    m=(np.clip((b-t-3)/9,0,1)*cv2.dilate(core,np.ones((3,5),np.uint8)))[...,None]; q=np.minimum(np.roll(a,5,0),np.roll(a,7,0)); im=im.copy(); im[y0:y1,x0:x1]=np.clip(a*(1-m)+q*m+.5,0,255).astype(np.uint8); return im
 @functools.lru_cache(maxsize=6)
 def clip(n,f):
     """picture of a clip shot at film frame f, 8 bit BGR full size"""
@@ -67,7 +72,7 @@ def clip(n,f):
                 q_=f'{BUILD}/deck/{b:05d}.npz'
                 if os.path.exists(q_): x=retouch.deck(x,b,q_)
                 elif STRICT: raise SystemExit(f'missing inside of the boat {b}')
-            im=D.tone(x,**grade(n)); return retouch.cliffs(sink(crumbs(im,b),b),b) if n=='C6' else paint(im,b) if n=='C4' else retouch.needles(im) if n=='C3' else golden(im) if n=='C7' else im
+            im=D.tone(x,**grade(n)); return retouch.cliffs(sink(crumbs(im,b),b),b) if n=='C6' else paint(im,b) if n=='C4' else small.heron(im,b) if a=='C2' else small.pine(im,b) if a=='C3' else small.bow(im,b) if a=='C5' else golden(im) if n=='C7' else gap(im) if a=='C1' else im
     if STRICT: raise SystemExit(f'missing picture {n} {f}')
     h=_have(f'{BUILD}/lin/{s}','.exr'); k=min(h,key=lambda x:(abs(x-q),x)) if h else -99
     if abs(k-q)<=8: return clip(n,k+round(off*FPS))      # not photographed yet: the nearest picture there is
@@ -80,13 +85,17 @@ def _have(d,ext): return sorted(int(x[:-4]) for x in os.listdir(d) if x.endswith
 def behind(x,gain=1.8,wall=.90):
     """R4: more light on the twelve people (they row, that is the joke), a little less on the wall they look at"""
     y,X=np.mgrid[0:H,0:W].astype(np.float32); f=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1)); l=cv2.GaussianBlur(x@np.array([.2126,.7152,.0722],np.float32),(0,0),2.2); w=f(484,496,X)*f(1436,1424,X)*f(241,253,y)*f(783,771,y); k=f(560,700,y)*(1-w*f(.040,.085,l)); return x*((1+(gain-1)*k)*(1-(1-wall)*w*(1-k)))[...,None]
+def blue(x,s=.66):
+    """R6: in the orange light of the clouds the blue suit had become brown and the officer's cap grey, as if they had changed their clothes. On blue things (bluer than green and red when the light is taken away) that light is about half as orange; faces, wall and the beam of the projector stay"""
+    f=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1)); Y=np.array([.2126,.7152,.0722],np.float32); L=np.array([1.373,.733,.336],np.float32); N=(L@Y)/L      # L: the white shirt of the client in this light
+    y=np.mgrid[0:H,0:W][0].astype(np.float32); c=cv2.GaussianBlur(x,(0,0),1.6); n=c*N; r,g,b=n[...,0],n[...,1],n[...,2]; w=f(1.,1.28,b/np.maximum(g,1e-4))*f(1.10,1.55,b/np.maximum(r,1e-4))*(1-f(.74,1.,c[...,2]/np.maximum(c[...,0],1e-4)))*f(0,.055,n@Y-.042-.075*(1-f(480,640,y)))*f(335,365,y); q=x*N**s; q*=(x@Y/np.maximum(q@Y,1e-6))[...,None]; w=w[...,None]; return x*(1-w)+q*w
 def speck(im):
     """R6: a bit of the light strip at the foot of the wall peeps out between two people, a white dash: away with it"""
     c=im[844:850,530:556]; m=(c.min(-1)>75)&(c[...,2].astype(int)-c[...,0]<42); c[m]=im[840,540]; return im
 @functools.lru_cache(maxsize=4)
 def room(n,f):
     d,e=f'{BUILD}/lin/{n}',f'{BUILD}/room/{n}'; p=f'{d}/{f:05d}.exr'
-    if os.path.exists(p): return retouch.room(paint(D.tone(behind(_exr(p)),**roomgrade(n)),f,(490.,247.),.4900) if n=='R4' else speck(D.tone(_exr(p),**roomgrade(n))) if n=='R6' else D.tone(_exr(p),**roomgrade(n)),n,f)
+    if os.path.exists(p): return retouch.room(paint(D.tone(behind(_exr(p)),**roomgrade(n)),f,(490.,247.),.4900) if n=='R4' else speck(D.tone(blue(_exr(p)),**roomgrade(n))) if n=='R6' else D.tone(_exr(p),**roomgrade(n)),n,f)
     if STRICT: raise SystemExit(f'missing picture {n} {f}')
     for q,k in ((d,'.exr'),(e,'.jpg')):      # not photographed yet: the nearest picture there is
         h=_have(q,k)
@@ -205,6 +214,11 @@ def tag(im,t):
         k=min(1,(u+.045)/.12)*(1-(sm(.66,.88,u) if a==16. else sm(1.02,1.28,u))); f=(GSF if os.path.exists(GSF) else 'Pretendard-Bold',35); w=int(font(*f).getlength('Newtake Switch'))+34; h=54; c=np.full((h,w,3),VIOLET[::-1],np.uint8); text(c,(17,39),'Newtake Switch',f); paste(im,c,1475-w,612+(1-ease((u+.045)/.20))*8,11,k)
     return im
 WC=(33.125,33.667); ONE=(141,212,304,171)      # World Camera: the picture from the side stands still for a moment, then it shrinks into its place, and behind it is the new view
+def order(im,t,k):
+    """which view it is to be: the word is written first, then comes the key, then the picture"""
+    x,y,w,h=ONE; a=36.46; i=int((t-a)/.125+1e-6) if t>=a else 9; s='멀리서' if t<a else '위에서'[:i]; f=('Pretendard-Bold',39); c=np.full((58,146,3),VIOLET[::-1],np.uint8); s and text(c,(21,42),s,f)
+    if a<=t<37.-1e-6: u=23+int(font(*f).getlength(s))+(2 if s else 0); c[12:47,u:u+3]=255
+    paste(im,c,x-5,y+h+13,11,k)
 def one_picture(im,t,k=1.):
     """the one image that the other views come from"""
     x,y,w,h=ONE
@@ -213,7 +227,7 @@ def one_picture(im,t,k=1.):
         if z>0:      # a new view again: its frame lights up
             m=np.zeros((h+160,w+160),np.float32); m[80-5:80+h+5,80-5:80+w+5]=1; m=np.maximum(cv2.GaussianBlur(m,(0,0),22)*1.25,cv2.GaussianBlur(m,(0,0),7))*z*k; m=np.clip(m,0,1)[...,None]; q=im[y-80:y+h+80,x-80:x+w+80]; im[y-80:y+h+80,x-80:x+w+80]=np.clip(q*(1-m)+np.array(VIOLET[::-1],np.float32)*1.0*m,0,255).astype(np.uint8); g=int(round(5+5*z)); e=np.full((h+2*g,w+2*g,3),VIOLET[::-1],np.uint8); paste(im,e,x-g,y-g,14+g,k)
         else: paste(im,e,x-5,y-5,19,k)
-        paste(im,p,x,y,14,k); return im
+        paste(im,p,x,y,14,k); order(im,t,k*min(1.,(t-WC[1]+.02)/.17)); return im
     P=clip('C5',743); A=np.zeros((H,W,3),np.float32); M=np.zeros((H,W,1),np.float32); N=1 if t<WC[0]-.3/FPS else 37
     for q in (np.linspace(-.25,.25,N)/FPS if N>1 else (0.,)):
         u=ease((t+q-WC[0])/(WC[1]-WC[0])); X0,Y0,X1,Y1=lerp(0,120,u),lerp(0,70,u),lerp(W,1773,u),lerp(H,1000,u); ww=math.exp(lerp(math.log(W),math.log(w),u)); v=(W-ww)/(W-w); hh=ww*lerp(H/W,h/w,v); xx,yy=x*v,y*v; s=ww/(X1-X0); b=lerp(9.,5.,u); rr=lerp(0,14,sm(0,.35,u))
@@ -264,8 +278,9 @@ def board(t):
     if t<7.62 and (t<7.15 or int(t*3.2)%2==0): i=min(1,len(R)-1); cx=int(49+font(*pf).getlength(R[i])); cv2.rectangle(c,(cx,y0+22+i*62),(cx+3,y0+70+i*62),VIOLET[::-1],-1)
     dn=max(0,1-abs(t-8.02)/.10) if t>7.9 else 0; hot=sm(7.60,7.72,t); bw,bh=iw,72; z=1-.06*dn; b_=np.full((int(bh*z),int(bw*z),3),tuple(int(round(lerp(q,v,hot))) for q,v in zip((28,24,24),VIOLET[::-1])),np.uint8); text(b_,(b_.shape[1]//2,b_.shape[0]//2+14),'생성',('Pretendard-SemiBold',38),(255,255,255),anchor='ms'); paste(c,b_,26+(bw-b_.shape[1])//2,ph-26-bh+(bh-b_.shape[0])//2,14); paste(im,c,px,py,24)
     new=swap(clip('C1',f%96),clip('C2',f),(t-8.)/WAVE[8.]) if go else (sea*.35+np.array(BG[::-1])*.65).astype(np.uint8); q=cv2.resize(new,(rw,rh),interpolation=cv2.INTER_AREA); paste(im,q,rx,ry,18); text(im,(rx+2,ry-20),'결과',('Pretendard-SemiBold',36),(210,210,214)); return im,new
+DIVE=(8.15,.76)      # start and length of the dive into the result: first the green reaches the boatman, sharp, then the camera goes
 def cam_in(t):
-    k0=1.035; k1=W/R_[2]; k=math.exp(lerp(math.log(k0),math.log(k1),ease((t-8.02)/.80))); u=(k-k0)/(k1-k0)*k1/k; return k,lerp(985,R_[0]+R_[2]/2,u),lerp(540,R_[1]+R_[3]/2,u)
+    k0=1.035; k1=W/R_[2]; k=math.exp(lerp(math.log(k0),math.log(k1),ease((t-DIVE[0])/DIVE[1]))); u=(k-k0)/(k1-k0)*k1/k; return k,lerp(985,R_[0]+R_[2]/2,u),lerp(540,R_[1]+R_[3]/2,u)
 def cam_out(t):
     k1=W/FW; k=math.exp(lerp(math.log(k1),0.,ease((t-BACK[0])/(BACK[1]-BACK[0])))); u=(1/k-1/k1)/(1-1/k1); k*=1+.014*sm(BACK[1]-.3,56.2,t); return k,lerp(FX(4),W/2,u),lerp(FY(4),H/2,u)
 def swept(draw,cam,t,wide,n=25):
@@ -276,8 +291,8 @@ def swept(draw,cam,t,wide,n=25):
     for q in np.linspace(-h,h,n): k,x,y=cam(t+q); z=k/kb; a+=cv2.warpAffine(b,np.float32([[z,0,W/2*(1-z)+k*(xb-x)],[0,z,H/2*(1-z)+k*(yb-y)]]),(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
     return np.clip(a/n+.5,0,255).astype(np.uint8)
 def canvas(t):
-    im,new=board(t); z=ease((t-8.02)/.80); d=(t-6)/2; rx,ry,rw,rh=R_
-    if t<8.02: k=1.0+.035*sm(0,1,d); cx,cy=lerp(925,985,sm(0,1,d)),540; M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); return cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
+    im,new=board(t); z=ease((t-DIVE[0])/DIVE[1]); d=(t-6)/2; rx,ry,rw,rh=R_
+    if t<DIVE[0]: k=1.0+.035*sm(0,1,d); cx,cy=lerp(925,985,sm(0,1,d)),540; M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); return cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
     k,cx,cy=cam_in(t); M=np.float32([[k,0,W/2-k*cx],[0,k,H/2-k*cy]]); o=cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=BG[::-1])
     w,h=int(round(rw*k)),int(round(rh*k)); paste(o,cv2.resize(new,(w,h),interpolation=cv2.INTER_AREA),W/2+(rx-cx)*k,H/2+(ry-cy)*k,int(18*k*(1-z)**.5) if z<.995 else 0); return o
 # ================= the last canvas: one boat, five worlds, the way up =================
@@ -286,7 +301,7 @@ BACK=(52.46,53.30); CLIMB_=(53.333,54.0); DARK=.36      # the camera draws back 
 def world(i,f):
     n,k=FIVE[i]; q=f-1248+k
     if n=='C3' and f>=1285:      # the forest begins its two seconds again (same stroke), so that the near trunk does not stand before the boatman
-        u=min(1.,(f-1284)/8); return clip(n,q-48) if u>=1 or q-48<288 and u>.5 else cv2.addWeighted(clip(n,q),1-u,clip(n,max(288,q-48)),u,0)
+        u=min(1.,(f-1284)/8); return clip(n,q-48) if u>=1 else cv2.addWeighted(clip(n,q),1-u,clip(n,max(281,q-48)),u,0)
     if n!='ridge': return clip(n,q)
     d=f'{BUILD}/clip/ridge'; h=_have(d,'.jpg'); j=q if q in h else min(h,key=lambda x:abs(x-q))
     if STRICT and j!=q: raise SystemExit(f'missing picture ridge {q}')
@@ -342,7 +357,7 @@ def grain(im,f,k=2.1):
     g=np.random.default_rng(f).normal(0,k,(H//2,W//2)).astype(np.float32); g=cv2.resize(g,(W,H),interpolation=cv2.INTER_LINEAR)*1.35; l=im.mean(-1)/255.; return np.clip(im.astype(np.float32)+(g*(.35+1.3*np.clip(l*(1.25-l),0,1)))[...,None]+.0,0,255).astype(np.uint8)
 def picture(f):
     t=f/FPS; n,a,b,kind,w=TL.shot(t); i=[s[0] for s in TL.SHOTS].index(n); u=t-a
-    if n=='N1' or (n=='C2' and u<.90): im=swept(canvas,cam_in,t,-1) if 8.03<t<8.83 else canvas(t)
+    if n=='N1' or (n=='C2' and u<.92): im=swept(canvas,cam_in,t,-1) if DIVE[0]+.01<t<sum(DIVE)+.01 else canvas(t)
     elif n=='C9' and t>BACK[0]: im=swept(five,cam_out,t,1) if t<BACK[1]+.02 else five(t)
     elif kind=='clip':
         im=clip(n,f); im=crane(im,n,t) if n in('C6','C7') else im; old={'C3':'C2','C4':'C3','C5':'C4','C8':'C5','C9':'C8'}.get(n)
