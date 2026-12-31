@@ -132,7 +132,7 @@ def helmet(x):
     y=eq(x,(20,-40),(150,-14),(260,0),(420,5),(560,3),(800,-3),(1150,3),(1500,4),(1900,-1),(2600,-1),(3300,-8),(4500,-20),(8000,-40),(20000,-60)); z=y.copy()
     for d,g in ((.00065,.42),(.00121,-.30),(.00198,.20)): k=int(d*SR); z[k:]+=y[:-k]*g
     return np.tanh(z*2.4)/2.4
-DAB={0:[(1.5215,-6.)],10:[(44.5950,-9.),(44.9095,-4.)]}      # line -> hard little pops of the lips: (second in the film, dB for everything above 2.5 kHz during a few thousandths)
+DAB={0:[(.9715,-6.)],10:[(44.5950,-9.),(44.9095,-4.)]}      # line -> hard little pops of the lips: (second in the film, dB for everything above 2.5 kHz during a few thousandths)
 def voices(L):
     o=np.zeros((NT,2),np.float32); key=np.zeros(NT,np.float32)
     for i,q in enumerate(L):
@@ -149,7 +149,7 @@ def roomsounds(L):
     """everything that happens among the chairs"""
     o=np.zeros((NT,2),np.float32); r=np.random.default_rng(12)
     def at(x,t,src,ear=(0.,4.4,1.2),look=-1,g=0.,seed=3): h=room(src,ear,look,seed=seed); h=h/np.abs(h[:int(.004*SR)]).sum(0).max(); put(o,through(x,h),t,g)
-    ty=cut('typing',1,.25,1.36,-15.5,130,9000,.004,.05); put(o,pan(ty,.12,.5),6.27); put(o,room_tail(ty),6.27,-12.)
+    ty=cut('typing',1,.25,1.10,-15.5,130,9000,.004,.05); put(o,pan(ty,.12,.5),6.27); put(o,room_tail(ty),6.27,-12.)
     at(cut('cup',1,.18,.74,-26.,300,None,.004,.08),5.50,(.0,3.2,1.2),(.05,2.3,1.2),1); at(cut('cup',1,.42,.74,-31.,300,None,.004,.08),42.62,(.0,3.2,1.2),(.2,1.9,1.2),1)
     p=L[3]['at']; e=L[4]['at']
     for k,t,s,g in ((3,10.17,(1.9,6.6,.6),-14.),(1,14.12,(-1.7,6.4,.6),-14.),(2,16.90,(1.3,6.9,.6),-13.),(4,17.50,(-.9,6.8,.6),-12.)):      # folding chairs: more people come
@@ -200,7 +200,9 @@ def build(log=print):
     def give(x):      # under words the middle of the music steps back, its ground and its shine stay
         a=np.arange(-1023,1024); w=np.blackman(2047); f=lambda c:np.sinc(2*c/SR*a)*2*c/SR*w; lo,hi=[oaconvolve(x,f(c)[:,None],axes=0,mode='same').astype(np.float32) for c in(280.,4600.)]; return lo*10**(-say*4/20)+(hi-lo)*10**(-say*10/20)+(x-hi)*10**(-say*6/20)
     M=give(MW)+duck(MR,5.); F=duck(CW,8.)+duck(CR,7.); R=duck(R,9.); K=np.zeros((NT,2),np.float32); T=tok(); [put(K,T,s) for s in TL.SWAPS]
-    for i in range(4): k=1+.06*i; put(K,pan(np.interp(np.arange(int(len(T)/k))*k,np.arange(len(T)),T[:,0]).astype(np.float32),-.66+.40*i,.5),53.+(2+i)/6,-12.)      # the remarks light up on the last canvas: four light steps upward, from left to right
+    for i in range(4): k=1+.06*i; put(K,pan(np.interp(np.arange(int(len(T)/k))*k,np.arange(len(T)),T[:,0]).astype(np.float32),-.66+.40*i,.5),53.+(2+i)/6,-12.)
+    for s in (33.,37.): put(K,pan(T,-.42,.6),s,-5.)      # World Camera: one picture goes to its place, a new view of it opens. The same finger, further away
+    # above: the remarks light up on the last canvas: four light steps upward, from left to right
     bus=dict(voice=v,clip=F*H,room=R*H,music=M*np.where(np.arange(NT)<int(40*SR),1,H[:,0])[:,None].astype(np.float32),key=K,vent=vent*(1-.7*(1-H)))
     x=sum(bus.values()); x[:48]*=np.linspace(0,1,48)[:,None]; n=int(.30*SR); x[-n:]*=(np.cos(np.linspace(0,np.pi/2,n))**2)[:,None]; import pyloudnorm as pl; m=pl.Meter(SR); g=LUFS-m.integrated_loudness(x)
     for _ in range(4): y,gr=limiter(bp(x,24)*db(g)); g+=LUFS-m.integrated_loudness(y)

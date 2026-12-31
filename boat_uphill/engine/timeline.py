@@ -6,7 +6,7 @@ SHOTS=[('C1',0.,3.,'clip','sea'),('R1',3.,6.,'room','sea'),('N1',6.,8.,'canvas',
        ('R6',41.,48.,'room','clouds'),('C8',48.,52.,'clip','sea'),('C9',52.,56.,'clip','clouds'),('E',56.,59.6,'end',None)]
 SWAPS=[8.,12.,16.,28.,48.,52.]      # the key: "tok", a new world runs outward from the dip of the oar
 # who, start (about; the voice files decide the end), words, note for the voice
-LINES=[('client',1.15,'좋은데요…','warm, polite, a little too long a pause after it'),
+LINES=[('client',.55,'좋은데요…','warm, polite, a little too long a pause after it'),
        ('client',3.45,'바다가 좀… 너무 바다 같아서요.','sincerely searching for the word, no irony'),
        ('director',6.10,'네. 배는 그대로 두고, 바다만.','dry, calm, quick; she has heard this before'),
        ('perm',8.95,'초록 좋다. 살짝만 더… 높은 느낌으로 안 될까요?','cheerful, delighted, then a careful small wish'),

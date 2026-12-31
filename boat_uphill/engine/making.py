@@ -37,10 +37,10 @@ def code(w,h,file='summit.py',start='    def stone('):
 def sheet(path):
     import film as F; from PIL import Image
     G,M,TOP=24,48,150; w=2*PW+G+2*M; sw=(2*PW+G-4*16)//5; sh=sw*9//16; h=TOP+2*PH+G+96+sh+M+44; im=np.full((h,w,3),(14,11,11),np.uint8); P=[code(PW,PH),cv2.imread(OUT+'/wire.png'),cv2.imread(OUT+'/light.png'),cv2.resize(F.clip('C4',round(T*24)),(PW,PH),interpolation=cv2.INTER_AREA)]
-    F.square(im,M,62,30); F.text(im,(M+52,96),'「배가 산으로」 한 장면이 만들어지는 과정',('Pretendard-ExtraBold',62)); F.text(im,(w-M,94),'생성형 AI가 코드를 쓰고, 그 코드가 한 장씩 찍었습니다',('Pretendard-Medium',35),(190,190,200),anchor='rs')
+    F.square(im,M,62,30); F.text(im,(M+52,96),'「배가 산으로」 한 장면이 만들어지는 과정',('Pretendard-ExtraBold',62)); F.text(im,(w-M,94),'생성형 AI가 코드를 쓰고, 그 코드가 한 장씩 그려 냈습니다',('Pretendard-Medium',35),(190,190,200),anchor='rs')
     for i,(p,s) in enumerate(zip(P,('생성형 AI가 산과 배, 표지석까지 코드로 씁니다','코드가 바위와 풀, 배와 사공을 세웁니다','빛이 어디에 닿는지 계산합니다','안개를 채우고 색을 맞추면 한 장이 됩니다'))):
         x,y=M+i%2*(PW+G),TOP+i//2*(PH+G); p=p.copy(); p[PH-76:]=(p[PH-76:]*.22+np.array([16,12,12])*.78).astype(np.uint8); F.paste(im,p,x,y,20); F.text(im,(x+28,y+PH-26),str(i+1),('Pretendard-ExtraBold',38),(160,138,255)); F.text(im,(x+66,y+PH-27),s,('Pretendard-SemiBold',34))
-    y=TOP+2*PH+G+66; F.text(im,(M,y),'배와 사공, 노 젓는 박자는 다섯 풍경에서 똑같습니다. 바뀌는 것은 세상뿐입니다.',('Pretendard-SemiBold',38)); y+=30
+    y=TOP+2*PH+G+66; F.text(im,(M,y),'배와 사공, 노 젓는 박자는 다섯 풍경에서 똑같습니다. 바뀌는 것은 배경뿐입니다.',('Pretendard-SemiBold',38)); y+=30
     for i,(n,f) in enumerate((('C1',24),('C2',216),('C3',312),('C4',408),('C5',696))): F.paste(im,cv2.resize(F.clip(n,f),(sw,sh),interpolation=cv2.INTER_AREA),M+i*(sw+16),y,14)
     cv2.imwrite(path,im,[1,93]); print(path,im.shape)
 if __name__=='__main__': views() if sys.argv[1]=='views' else sheet(sys.argv[2])

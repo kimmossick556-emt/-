@@ -2,10 +2,10 @@
  {
   "who": "client",
   "text": "좋은데요…",
-  "start": 1.1,
-  "end": 1.825,
+  "start": 0.55,
+  "end": 1.275,
   "file": "voice/01_client.wav",
-  "at": 1.01
+  "at": 0.46
  },
  {
   "who": "client",
@@ -37,9 +37,9 @@
   "who": "perm",
   "text": "초록 좋다. 살짝만 더… 높은 느낌으로 안 될까요?",
   "start": 8.5,
-  "end": 11.665,
+  "end": 11.675,
   "file": "voice/04_perm.wav",
-  "at": 8.485,
+  "at": 8.49,
   "parts": [
    [
     "초록 좋다.",
@@ -47,7 +47,7 @@
    ],
    [
     "살짝만 더… 높은 느낌으로 안 될까요?",
-    9.235
+    9.24
    ]
   ]
  },
@@ -117,7 +117,7 @@
   "who": "client",
   "text": "근데… 처음 게 나은 것 같기도 하고요.",
   "start": 43.08,
-  "end": 45.64,
+  "end": 45.645,
   "file": "voice/11_client.wav",
   "at": 43.05,
   "parts": [
@@ -143,9 +143,9 @@
   "who": "client",
   "text": "…아, 산이 낫네요.",
   "start": 49.5,
-  "end": 50.945,
+  "end": 50.95,
   "file": "voice/13_client.wav",
-  "at": 49.395
+  "at": 49.4
  },
  {
   "who": "director",

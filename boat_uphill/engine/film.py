@@ -346,14 +346,15 @@ def picture(f):
     im=im.copy()
     if kind!='end': im=grain(im,f)
     if n=='C9': im=ground(im,.42*sm(52.34,52.50,t)*(1-sm(52.72,52.98,t)))
+    if n=='R6': im=ground(im,.40,800.,190.)
     if n=='N1': text(im,(W-104,110),NOTE,('Pretendard-Medium',32),(255,255,255),.70*(1-sm(7.86,8.0,t)),anchor='rs')
     if n=='C9': text(im,(141,160),NOTE,('Pretendard-Medium',32),(255,255,255),.70*sm(53.24,53.5,t))
     im=caption(tag(im,t),t); return subtitle(im,t)
 NOTE='연출된 화면으로, 실제와 다를 수 있습니다.'
-def ground(im,k):
-    """a soft shade from below, so that the last sentence reads on the bright clouds"""
+def ground(im,k,a=600.,d=330.):
+    """a soft shade from below, so that a sentence reads on bright clouds and on bright clothes"""
     if k<=0: return im
-    g=np.clip((np.arange(H)-600.)/330.,0,1); return (im*(1-k*(g*g*(3-2*g)))[:,None,None]).astype(np.uint8)
+    g=np.clip((np.arange(H)-a)/d,0,1); return (im*(1-k*(g*g*(3-2*g)))[:,None,None]).astype(np.uint8)
 def clip_at(n,f):
     """the clip n carried on after its end (for the first moments of the next one)"""
     if n=='C5' and f>=48*FPS: f-=round(20*FPS)      # clouds before the grey sea comes back

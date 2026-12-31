@@ -6,7 +6,7 @@ OUT=ROOT+'/audio/voice'; os.makedirs(OUT,exist_ok=True); SR=48000
 VOICE=dict(client='Hc7qM4QKH7n9dkwIFGT2',director='5TDyOtad19MynWoLlAAX',friend='2yNXOIO2Ytr6o8D3ZsRC',perm='l8LvKdZAWSv8LAgdmF9j',elder='UUeYkdN1qaI7Ihjcb3zW',rider='Lg25ckkY3fUgahqDoAud',voice='uTGI3cl5519fe5l09SmZ')
 # one entry per line of timeline.LINES: words with direction, speed, seed of the chosen take | from, to in the take | pauses [from,to,what is left] | tempo | start in the film | parts for the subtitles (time in the take)
 PICK=[
- ('[warm, polite, trailing off] 좋은데요…',1.,1,(0.,.86),[],1.,1.10),
+ ('[warm, polite, trailing off] 좋은데요…',1.,1,(0.,.86),[],1.,.55),
  ('[sincerely searching for the right word, natural] 바다가 좀… 너무 바다 같아서요.',1.18,2,(.17,3.27),[(1.36,1.86,.24)],1.13,2.95),
  ('[calm, dry, businesslike] 네. 배는 그대로 두고, 바다만.',1.08,3,(.09,2.12),[],1.09,5.90),
  ('[delighted, chatty, quick] 초록 좋다. 살짝만 더… 높은 느낌으로 안 될까요?',1.2,1,(.02,3.76),[],1.17,8.50),
