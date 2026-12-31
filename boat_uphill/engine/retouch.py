@@ -2,7 +2,7 @@
 import os,json,functools,numpy as np,cv2
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
-import hood
+import hood,shirt
 H,W=1080,1920; T=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/tracks.json'))
 s_=lambda a,b,v:(lambda u:u*u*(3-2*u))(np.clip((v-a)/(b-a),0,1)); lum=lambda c:c@np.float32([.114,.587,.299])
 def poly(P,M=None,soft=1.5,box=None):
@@ -42,14 +42,8 @@ def collar(im,f):
     x,y=T['R4 nape'][str(f)]; x0,x1,y0,y1=int(x)-40,int(x)+40,int(y)-30,int(y)+30; c=im[y0:y1,x0:x1]; q=c.astype(np.int16); yy,xx=np.mgrid[y0:y1,x0:x1]; near=np.hypot((xx-x)/25.,(yy-y)/15.)<1; skin=(q[...,2]-q[...,0]>22)&(q[...,2]>66); navy=(q[...,0]-q[...,2]>18)&(q.max(-1)<135); k=np.ones((3,3),np.uint8); h=(q.min(-1)>62)&(q[...,0]>=q[...,2])&near
     if not h.any(): return im
     h=(cv2.dilate(h.astype(np.uint8),k,iterations=2)>0)&~(cv2.erode(skin.astype(np.uint8),k)>0); w=(navy&~h).astype(np.float32); b=cv2.GaussianBlur(w,(0,0),6)+1e-4; o=cv2.GaussianBlur(c.astype(np.float32)*w[...,None],(0,0),6)/b[...,None]; a=np.clip(cv2.GaussianBlur(h.astype(np.float32),(0,0),.7)*1.3,0,1)[...,None]; im=im.copy(); im[y0:y1,x0:x1]=np.clip(o*a+c*(1-a)+.5,0,255).astype(np.uint8); return im
-def rim(im,f):
-    """R1: black slits and stripes between the splinters at the rim of the client's shirt are closed with what is beside them"""
-    x,y=T['R1 rim'][str(f)]; x0,x1,y0,y1=int(x)-84,int(x)+74,int(y)-66,int(y)+24; c=im[y0:y1,x0:x1].astype(np.float32); yy,xx=np.mgrid[y0:y1,x0:x1]; near=np.clip((1-np.hypot((xx-x+5)/62.,(yy-y+25)/23.))*5,0,1).astype(np.float32); e=lambda n:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n)); top=c.max(-1)
-    black=((top<74)&(c[...,2]-c[...,0]<24)).astype(np.uint8); black&=1-cv2.morphologyEx(black,cv2.MORPH_OPEN,e(13)); big=cv2.morphologyEx(c,cv2.MORPH_CLOSE,e(17)); a=cv2.GaussianBlur(cv2.dilate(black,e(5)).astype(np.float32),(0,0),1.)*near; l=cv2.morphologyEx(lum(c),cv2.MORPH_CLOSE,e(5))-lum(c); a=np.maximum(a,s_(16,40,l)*near*(lum(big)>120)*(lum(c)<92))[...,None]
-    if a.max()<.02: return im
-    im=im.copy(); im[y0:y1,x0:x1]=np.clip(c*(1-a)+cv2.GaussianBlur(big,(0,0),1.5)*a+.5,0,255).astype(np.uint8); return im
 def room(im,n,f):
-    if n=='R1': im=rim(im,f)
+    if n=='R1': im=shirt.shirt(im,f)
     if n=='R4': return collar(im,f)
     if n in('R5','R7'): return side(im,n,f)
     if n in('R3','R6'): return heal(im.copy(),oval(999.3,109.,6.5,6.5),edge=1.)      # a stray dot of light beside the lamp of the projector
